@@ -64,6 +64,8 @@ class RouteNames {
   static const String jobList = '$jobs/$jobListSegment';
   static const String jobContracts = '$jobs/$jobContractsSegment';
   static const String jobCreate = '/jobs/new';
+  static const String _jobEdit = '/jobs/edit';
+  static const String jobEdit = '$_jobEdit/:jobId';
   static const String jobMatching = '/jobs/matching';
   static const String _jobDetail = '/jobs/view';
 
@@ -97,6 +99,12 @@ class RouteNames {
   static String orderDetailPath(String id) =>
       '$orders/${Uri.encodeComponent(id)}';
 
+  static String jobEditPath(String id) =>
+      '$_jobEdit/${Uri.encodeComponent(id)}';
+
+  /// AI matching for one of my jobs (T6).
+  static String jobMatchingFor(String id) =>
+      Uri(path: jobMatching, queryParameters: {'job': id}).toString();
   static String jobDetailPath(String id) =>
       '$_jobDetail/${Uri.encodeComponent(id)}';
   static String jobStatusPath(String id) =>

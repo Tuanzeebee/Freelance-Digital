@@ -157,6 +157,64 @@ class RecordingJobs extends PreviewJobsRepository {
     ];
   }
 
+  /// The last POST/PUT /jobs body.
+  Map<String, Object?>? input;
+  Object? budgetError;
+
+  @override
+  Future<Job> create(Map<String, Object?> input) async {
+    final job = await super.create(input);
+    calls.add('create ${job.id}');
+    this.input = input;
+    return job;
+  }
+
+  @override
+  Future<Job> update(String id, Map<String, Object?> input) async {
+    calls.add('update $id');
+    this.input = input;
+    return views.containsKey(id)
+        ? views[id]!.job.copyWith(title: input['title']! as String)
+        : super.update(id, input);
+  }
+
+  @override
+  Future<Job> publish(String id, {String? ndaHash}) async {
+    calls.add('publish $id ${ndaHash ?? '-'}');
+    return super.publish(id, ndaHash: ndaHash);
+  }
+
+  @override
+  Future<Attachment> uploadAttachment(
+    String jobId,
+    String filename,
+    Uint8List bytes, {
+    String purpose = 'brief',
+  }) async {
+    calls.add('upload $jobId $filename');
+    return super.uploadAttachment(jobId, filename, bytes, purpose: purpose);
+  }
+
+  @override
+  Future<BudgetSuggestion> budget({
+    required JobCategory category,
+    JobLevel? level,
+    String? title,
+    List<String> skills = const [],
+    int? effortDays,
+  }) async {
+    calls.add(
+      'budget ${category.name} ${level?.name} ${skills.join(',')} $effortDays',
+    );
+    if (budgetError case final e?) throw e;
+    return super.budget(
+      category: category,
+      level: level,
+      skills: skills,
+      effortDays: effortDays,
+    );
+  }
+
   @override
   Future<Uint8List> attachmentBytes(String jobId, String attachmentId) async {
     calls.add('download $jobId $attachmentId');

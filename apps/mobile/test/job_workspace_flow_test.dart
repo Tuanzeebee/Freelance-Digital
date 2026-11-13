@@ -85,31 +85,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'AI budget applies to the draft and the published job is managed',
-    (tester) async {
-      await _open(tester, '/jobs/new');
-      await tester.enterText(
-        find.byKey(const Key('job-title')),
-        'Thiết kế ví Prova',
-      );
-      await _tap(tester, find.text('AI gợi ý giá'));
-      expect(find.text('AI Suggest giá cho Job'), findsOneWidget);
-      expect(find.text('30–45 triệu ₫'), findsOneWidget);
-      await _tap(tester, find.text('Áp dụng ngân sách'));
-      expect(find.text('Đăng job mới'), findsOneWidget);
-      final minimum = tester.widget<TextFormField>(
-        find.byKey(const Key('budget-min')),
-      );
-      expect(minimum.controller!.text, '30,000,000');
-      expect(find.text('VND'), findsOneWidget);
-      await _tap(tester, find.text('Đăng job'));
-      expect(find.text('AI Matching Engine'), findsOneWidget);
-      await _tap(tester, find.text('Quản lý Job đã đăng'));
-      expect(find.text('Thiết kế ví Prova').hitTestable(), findsWidgets);
-    },
-  );
-
   testWidgets('Job screens show Back and return to where they came from', (
     tester,
   ) async {

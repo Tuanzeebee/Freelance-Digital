@@ -102,7 +102,10 @@ void main() {
       expect(find.textContaining('USDT'), findsNothing);
       expect(find.text('Hình thức làm việc'), findsNothing);
       expect(find.text('Remote'), findsNothing);
-      expect(find.text('VND'), findsOneWidget);
+      expect(
+        find.textContaining('Ngân sách dự kiến (VND)', findRichText: true),
+        findsOneWidget,
+      );
     });
 
     testWidgets('application_is_vnd_only_without_links', (tester) async {

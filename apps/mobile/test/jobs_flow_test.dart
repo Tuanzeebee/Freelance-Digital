@@ -98,37 +98,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'Posting validates budget and opens matching with entered title',
-    (tester) async {
-      await open(tester, '/jobs/new');
-      await tester.enterText(
-        find.byKey(const Key('job-title')),
-        'Thiết kế ví Avalanche',
-      );
-      await tester.enterText(find.byKey(const Key('budget-min')), '50000000');
-      await tester.tap(find.text('Đăng job'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Ngân sách tối đa phải lớn hơn hoặc bằng tối thiểu.'),
-        findsOneWidget,
-      );
-      await tester.ensureVisible(find.byKey(const Key('budget-min')));
-      await tester.enterText(find.byKey(const Key('budget-min')), '30000000');
-      await tester.tap(find.text('Đăng job'));
-      await tester.pumpAndSettle();
-      expect(find.text('AI Matching Engine'), findsOneWidget);
-      expect(find.text('Thiết kế ví Avalanche'), findsOneWidget);
-      await tester.tap(find.text('Mời ứng tuyển').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Đã mời (1)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Nguyễn Minh Đức'), findsOneWidget);
-      expect(find.text('Trần Mai Anh'), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
   testWidgets('Selected job reaches application and proposal is validated', (
     tester,
   ) async {

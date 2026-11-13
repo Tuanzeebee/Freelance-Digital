@@ -502,11 +502,17 @@ List<RouteBase> _routes(
     GoRoute(
       path: RouteNames.jobCreate,
       builder: (_, state) => CreateJobScreen(
-        workspace: jobs,
         initialBudget: switch (state.extra) {
           JobBudget budget => budget,
           _ => null,
         },
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.jobEdit,
+      builder: (_, state) => CreateJobScreen(
+        key: ValueKey(state.pathParameters['jobId']),
+        jobId: state.pathParameters['jobId'],
       ),
     ),
     GoRoute(
@@ -518,6 +524,10 @@ List<RouteBase> _routes(
       builder: (_, state) => JobPricingScreen(
         inbox: inbox,
         returnToDraft: state.uri.queryParameters['draft'] == '1',
+        seed: switch (state.extra) {
+          JobPricingSeed seed => seed,
+          _ => null,
+        },
       ),
     ),
     GoRoute(
