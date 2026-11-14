@@ -2508,9 +2508,9 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1794641138.6166472,
-    "seen": 1794641509.9970727,
-    "ast_hash": "173c0b472419146078bc129e66f6f93a",
+    "mtime": 1794642791.566144,
+    "seen": 1794643654.7482204,
+    "ast_hash": "3a71695cb1da8154b0cf75c24d1f9ae5",
     "semantic_hash": ""
   },
   "docs/FLOWCHART.md": {
@@ -3612,9 +3612,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/entity/order.go": {
-    "mtime": 1794636795.285514,
-    "seen": 1794641509.9970727,
-    "ast_hash": "83d3a861b4fc50b96ea115d53a70b06b",
+    "mtime": 1794642441.157969,
+    "seen": 1794643654.793048,
+    "ast_hash": "ae775732cc8587dd090443d19bcd1a7f",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/queue/consumer.go": {
@@ -3702,15 +3702,15 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/ordercode.go": {
-    "mtime": 1794636795.2990003,
-    "seen": 1794641509.9970727,
-    "ast_hash": "49de43ead0223290a8ed325b64768281",
+    "mtime": 1794642441.157969,
+    "seen": 1794643654.7975829,
+    "ast_hash": "1a1ce410d61f8e81cd072c4377065015",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/ordercode_test.go": {
-    "mtime": 1794636795.2990003,
-    "seen": 1794641509.9970727,
-    "ast_hash": "c2a4019cafca26309ffe4db5149f093f",
+    "mtime": 1794642386.9959946,
+    "seen": 1794643654.7975829,
+    "ast_hash": "f7e639616d2338a196fe6d28e3771223",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/state.go": {
@@ -3822,15 +3822,15 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/events.go": {
-    "mtime": 1794636795.2960944,
-    "seen": 1794641509.9970727,
-    "ast_hash": "cf463b59dccd62bd0318d17660fb4908",
+    "mtime": 1794642590.096795,
+    "seen": 1794643654.7965975,
+    "ast_hash": "721c3e2db4cd64f437e7a64636e2368f",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/funding_usecase.go": {
-    "mtime": 1794636795.2975352,
-    "seen": 1794641509.9970727,
-    "ast_hash": "8c4518f11c5f926fe046a79c88f5d729",
+    "mtime": 1794642441.157969,
+    "seen": 1794643654.7965975,
+    "ast_hash": "d4b513a7a8197245b81ec7751ce4d1ad",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/integration_test.go": {
@@ -24096,9 +24096,9 @@
     "semantic_hash": ""
   },
   "services/billing-service/internal/config/config.go": {
-    "mtime": 1794641040.3692186,
-    "seen": 1794641509.9970727,
-    "ast_hash": "635b4423648a93a83b77b546b937307d",
+    "mtime": 1794642791.4831207,
+    "seen": 1794643654.7809658,
+    "ast_hash": "9dc863dd3b4cba62f9ba29bb6c7fc409",
     "semantic_hash": ""
   },
   "services/billing-service/internal/db/postgres.go": {
@@ -24108,21 +24108,21 @@
     "semantic_hash": ""
   },
   "services/billing-service/internal/entity/entity.go": {
-    "mtime": 1794640722.2821994,
-    "seen": 1794641509.9970727,
-    "ast_hash": "90dcfd7b43458fba7ee88b05791d0730",
+    "mtime": 1794643191.1845477,
+    "seen": 1794643654.7809658,
+    "ast_hash": "f38b9c95a11a052d9c5a99b3b512ef2d",
     "semantic_hash": ""
   },
   "services/billing-service/internal/handler/handler.go": {
-    "mtime": 1794641007.2465217,
-    "seen": 1794641509.9970727,
-    "ast_hash": "0e191b96bfff63a45b109340ff29f7c4",
+    "mtime": 1794643279.5669203,
+    "seen": 1794643654.7809658,
+    "ast_hash": "64d3f59b5c02c5466f3adde9827bde56",
     "semantic_hash": ""
   },
   "services/billing-service/internal/handler/handler_integration_test.go": {
-    "mtime": 1794640953.8336604,
-    "seen": 1794641509.9970727,
-    "ast_hash": "3f58589a24c3cda099ac6605dcc9ce17",
+    "mtime": 1794643279.5928667,
+    "seen": 1794643654.7809658,
+    "ast_hash": "6f2673569988eb221c9daf3181ba84da",
     "semantic_hash": ""
   },
   "services/billing-service/internal/handler/response.go": {
@@ -24132,9 +24132,9 @@
     "semantic_hash": ""
   },
   "services/billing-service/internal/queue/consumer.go": {
-    "mtime": 1794640547.5652244,
-    "seen": 1794641509.9970727,
-    "ast_hash": "690c235e1b621628156fd6d17f0835d4",
+    "mtime": 1794642986.5608015,
+    "seen": 1794643654.7809658,
+    "ast_hash": "dcbf2a1f4735d507b1a302684e87cf74",
     "semantic_hash": ""
   },
   "services/billing-service/internal/queue/rabbitmq.go": {
@@ -24222,9 +24222,9 @@
     "semantic_hash": ""
   },
   "services/billing-service/main.go": {
-    "mtime": 1794641040.3702312,
-    "seen": 1794641509.9970727,
-    "ast_hash": "f3f7eb6ce72d50f856d2fd3bdbe20428",
+    "mtime": 1794643308.0199263,
+    "seen": 1794643654.7819648,
+    "ast_hash": "a1f3ddccc684fbb40635b11b6237b66d",
     "semantic_hash": ""
   },
   "services/billing-service/migrations/0001_billing.down.sql": {
@@ -24279,6 +24279,102 @@
     "mtime": 1794638857.474396,
     "seen": 1794641509.9980688,
     "ast_hash": "05f7102ba2c41622a6faa0bd79256d71",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/handler/checkout_handler.go": {
+    "mtime": 1794643279.5669203,
+    "seen": 1794643654.7809658,
+    "ast_hash": "7a070bdc62666248221296a7b842afee",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/handler/lifecycle_handler.go": {
+    "mtime": 1794643279.524017,
+    "seen": 1794643654.7809658,
+    "ast_hash": "ff3b8d6cfbd668db6fecb984c7a0ed45",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/repository/invoices.go": {
+    "mtime": 1794642951.9973989,
+    "seen": 1794643654.7819648,
+    "ast_hash": "743f08ced8400545ef6d9b65581bb5bd",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/repository/subscriptions.go": {
+    "mtime": 1794642952.4352539,
+    "seen": 1794643654.7819648,
+    "ast_hash": "56ed7fb342e1c5f723bc57f7c75ba0a8",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/repository/sweep.go": {
+    "mtime": 1794643191.2410882,
+    "seen": 1794643654.7819648,
+    "ast_hash": "c9746cdd9c855a20e16b9e184a2ae064",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/usecase/checkout_integration_test.go": {
+    "mtime": 1794642654.90496,
+    "seen": 1794643654.7819648,
+    "ast_hash": "a12720e0243211a5eec3efaaff35c0b2",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/usecase/payment_integration_test.go": {
+    "mtime": 1794642881.4220555,
+    "seen": 1794643654.7819648,
+    "ast_hash": "319856b4e1680d72b9f6d962f281e00b",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/usecase/payment_usecase.go": {
+    "mtime": 1794642953.6999538,
+    "seen": 1794643654.7819648,
+    "ast_hash": "ed50ba19cec0f56cad98d92d48483a2d",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/usecase/subscription_usecase.go": {
+    "mtime": 1794642718.1682706,
+    "seen": 1794643654.7819648,
+    "ast_hash": "381ad629d870eb88f442d4f8991d462d",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/usecase/sweep_integration_test.go": {
+    "mtime": 1794643035.243249,
+    "seen": 1794643654.7819648,
+    "ast_hash": "0cfc3951e469a70c1bfc38af3edf37d7",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/usecase/sweep_usecase.go": {
+    "mtime": 1794643218.5804756,
+    "seen": 1794643654.7819648,
+    "ast_hash": "f58f0866b133b0a17239ae5015410534",
+    "semantic_hash": ""
+  },
+  "services/billing-service/migrations/0003_subtx_account_nullable.down.sql": {
+    "mtime": 1794642951.973179,
+    "seen": 1794643654.7819648,
+    "ast_hash": "800bb67f840574df75cb2b205c104812",
+    "semantic_hash": ""
+  },
+  "services/billing-service/migrations/0003_subtx_account_nullable.up.sql": {
+    "mtime": 1794642951.900282,
+    "seen": 1794643654.7819648,
+    "ast_hash": "754cccbe2db56025f1d533610b3463a9",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/usecase/funding_billing_integration_test.go": {
+    "mtime": 1794642400.5274806,
+    "seen": 1794643654.7965975,
+    "ast_hash": "ddf1055f73ebb53ea8ed9d30023b72a2",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/migrations/0016_payments_billing.down.sql": {
+    "mtime": 1794642462.6480532,
+    "seen": 1794643654.8008971,
+    "ast_hash": "f81c3d479129906330bbf09df7fd5bee",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/migrations/0016_payments_billing.up.sql": {
+    "mtime": 1794642462.586158,
+    "seen": 1794643654.8008971,
+    "ast_hash": "26ee91af6608ba03f5349a4ef5a109b0",
     "semantic_hash": ""
   },
   "package-lock.json": {
