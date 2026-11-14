@@ -17,6 +17,8 @@ type Config struct {
 	InternalHMACSecret string
 	SweepInterval      time.Duration // lifecycle sweep (Part B)
 	StripeSecretKey    string        // empty = Stripe rail off (ADR-048 R1); never logged
+	// VietQR receiving account: must be escrow-service's account, which owns the bank webhook.
+	VietQRBankBIN, VietQRAccountNo, VietQRAccountName string
 }
 
 // Rails lists the payment rails this deployment accepts: VietQR always, Stripe only with a key.
@@ -36,6 +38,9 @@ func Load() (*Config, error) {
 		RabbitURL:          getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
 		InternalHMACSecret: getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
 		StripeSecretKey:    os.Getenv("STRIPE_SECRET_KEY"),
+		VietQRBankBIN:      getEnv("VIETQR_BANK_BIN", "970422"),
+		VietQRAccountNo:    strings.TrimSpace(getEnv("VIETQR_ACCOUNT_NO", "0000000000")),
+		VietQRAccountName:  getEnv("VIETQR_ACCOUNT_NAME", "FDASMART SANDBOX"),
 	}
 	var err error
 	if cfg.SweepInterval, err = duration("BILLING_SWEEP_INTERVAL", "1m"); err != nil {
@@ -47,6 +52,9 @@ func Load() (*Config, error) {
 	if cfg.AppEnv == "production" {
 		if cfg.InternalHMACSecret == "dev-internal-secret" {
 			return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")
+		}
+		if cfg.VietQRAccountNo == "0000000000" || cfg.VietQRAccountName == "FDASMART SANDBOX" {
+			return nil, fmt.Errorf("config.Load: VIETQR_ACCOUNT_NO and VIETQR_ACCOUNT_NAME must be the real receiving account in production")
 		}
 		if strings.Contains(cfg.RabbitURL, "guest:guest@") {
 			return nil, fmt.Errorf("config.Load: RABBITMQ_URL must not use the default guest login in production")

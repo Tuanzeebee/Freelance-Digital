@@ -75,7 +75,10 @@ func main() {
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "billing-service"})
 	})
-	handler.New(accounts, cfg.Rails()).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
+	h := handler.New(accounts, cfg.Rails())
+	h.Subs = usecase.NewSubscriptionUsecase(store, time.Now, usecase.QRConfig{BankBIN: cfg.VietQRBankBIN,
+		AccountNo: cfg.VietQRAccountNo, AccountName: cfg.VietQRAccountName})
+	h.Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
 
 	go func() {
 		log.Printf("billing-service listening on :%s", cfg.Port)

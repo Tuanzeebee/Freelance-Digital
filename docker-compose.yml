@@ -395,6 +395,10 @@ services:
       dockerfile: services/billing-service/Dockerfile
     ports: ["8089:8089"]
     environment:
+      # Same receiving account as escrow-service: escrow owns the bank webhook and routes PVS codes here.
+      VIETQR_BANK_BIN: ${VIETQR_BANK_BIN:-970422}
+      VIETQR_ACCOUNT_NO: ${VIETQR_ACCOUNT_NO:-0000000000}
+      VIETQR_ACCOUNT_NAME: ${VIETQR_ACCOUNT_NAME:-FDASMART SANDBOX}
       DATABASE_URL: postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable
       # Outbox relay publishes billing.* events; billing-service still starts when the broker is down.
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/

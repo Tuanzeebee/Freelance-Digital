@@ -16,6 +16,7 @@ import (
 type Handler struct {
 	accounts *usecase.AccountUsecase
 	rails    []string // payment rails this deployment accepts ("vietqr", "stripe")
+	Subs     *usecase.SubscriptionUsecase
 }
 
 // New returns a Handler.
@@ -32,6 +33,10 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	me := app.Group("/billing", requireIdentity)
 	me.Get("/me", h.me)
 	me.Get("/credits/transactions", h.creditTransactions)
+	me.Post("/checkout", h.checkout)
+	me.Get("/invoices", h.invoices)
+	me.Get("/invoices/:id", h.invoice)
+	me.Post("/invoices/:id/refresh", h.refreshInvoice)
 }
 
 func (h *Handler) plans(c *fiber.Ctx) error {

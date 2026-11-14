@@ -90,3 +90,37 @@ type CreditTx struct {
 	Reason       string     `json:"reason"`
 	CreatedAt    time.Time  `json:"created_at"`
 }
+
+// Invoice kinds and statuses.
+const (
+	InvoiceNew     = "new"
+	InvoiceRenewal = "renewal"
+	InvoiceUpgrade = "upgrade"
+
+	InvoiceOpen    = "open"
+	InvoicePaid    = "paid"
+	InvoiceExpired = "expired"
+	InvoiceVoid    = "void"
+)
+
+// Invoice is one row of billing.invoices: one payment to collect, its amount fixed when opened.
+type Invoice struct {
+	ID             uuid.UUID  `json:"id"`
+	Number         string     `json:"number"`
+	AccountID      uuid.UUID  `json:"-"`
+	SubscriptionID *uuid.UUID `json:"subscription_id"`
+	IdempotencyKey string     `json:"-"`
+	Kind           string     `json:"kind"`
+	PlanCode       string     `json:"plan"`
+	Rail           string     `json:"rail"`
+	AmountVND      int64      `json:"amount_vnd"`
+	IsIntro        bool       `json:"is_intro"`
+	PaymentCode    string     `json:"payment_code,omitempty"`
+	Status         string     `json:"status"`
+	ExpiresAt      time.Time  `json:"expires_at"`
+	PaidAt         *time.Time `json:"paid_at"`
+	BuyerName      string     `json:"buyer_name,omitempty"`
+	BuyerTaxCode   string     `json:"buyer_tax_code,omitempty"`
+	BuyerAddress   string     `json:"buyer_address,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
+}

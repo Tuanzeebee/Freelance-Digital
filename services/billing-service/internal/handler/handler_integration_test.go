@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -38,6 +39,7 @@ func newTestApp(t *testing.T, rails []string) (*fiber.App, *pgxpool.Pool) {
 	t.Cleanup(pool.Close)
 	store := repository.NewStore(pool)
 	h := New(usecase.NewAccountUsecase(store, time.Now), rails)
+	h.Subs = usecase.NewSubscriptionUsecase(store, time.Now, usecase.QRConfig{BankBIN: "970422", AccountNo: "0000000000", AccountName: "FDASMART SANDBOX"})
 	app := fiber.New()
 	h.Register(app, goauth.InternalAuth(testSecret))
 	return app, pool
@@ -53,7 +55,13 @@ func signed(account string) map[string]string {
 
 func call(t *testing.T, app *fiber.App, path string, headers map[string]string) (int, map[string]any) {
 	t.Helper()
-	req := httptest.NewRequest("GET", path, nil)
+	return send(t, app, "GET", path, "", headers)
+}
+
+func send(t *testing.T, app *fiber.App, method, path, body string, headers map[string]string) (int, map[string]any) {
+	t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
@@ -141,6 +149,66 @@ func TestCreditTransactions_NewAccount_OneGrant(t *testing.T) {
 func TestCreditTransactions_BadCursor_400(t *testing.T) {
 	app, _ := newTestApp(t, nil)
 	if st, _ := call(t, app, "/billing/credits/transactions?cursor=abc", signed(uuid.NewString())); st != 400 {
+		t.Fatalf("status %d, want 400", st)
+	}
+}
+
+func withKey(h map[string]string, key string) map[string]string {
+	out := map[string]string{"Idempotency-Key": key}
+	for k, v := range h {
+		out[k] = v
+	}
+	return out
+}
+
+func errCode(env map[string]any) string {
+	e, _ := env["error"].(map[string]any)
+	c, _ := e["code"].(string)
+	return c
+}
+
+func TestCheckout_NoIdempotencyKey_400(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	st, env := send(t, app, "POST", "/billing/checkout", `{"plan":"plus","kind":"new","rail":"vietqr"}`, signed(uuid.NewString()))
+	if st != 400 || errCode(env) != "VALIDATION_ERROR" {
+		t.Fatalf("status %d %v", st, env)
+	}
+}
+
+func TestCheckout_Plus_201WithQR(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	id := uuid.NewString()
+	st, env := send(t, app, "POST", "/billing/checkout", `{"plan":"plus","kind":"new","rail":"vietqr"}`, withKey(signed(id), uuid.NewString()))
+	inv, _ := data(env)["invoice"].(map[string]any)
+	qr, _ := data(env)["qr"].(map[string]any)
+	if st != 201 || inv["amount_vnd"] != float64(26000) || qr["content"] != inv["payment_code"] || qr["image_url"] == "" {
+		t.Fatalf("status %d %v", st, env)
+	}
+	st, env = call(t, app, "/billing/invoices", signed(id))
+	if items, _ := data(env)["items"].([]any); st != 200 || len(items) != 1 {
+		t.Fatalf("list status %d %v", st, env)
+	}
+	// another account cannot read it
+	if st, _ := call(t, app, "/billing/invoices/"+inv["id"].(string), signed(uuid.NewString())); st != 404 {
+		t.Fatalf("other account status %d, want 404", st)
+	}
+	// still payable: refresh is a conflict
+	if st, env := send(t, app, "POST", "/billing/invoices/"+inv["id"].(string)+"/refresh", "", signed(id)); st != 409 || errCode(env) != "INVOICE_NOT_EXPIRED" {
+		t.Fatalf("refresh status %d %v", st, env)
+	}
+}
+
+func TestCheckout_RenewalWithoutPlan_409(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	st, env := send(t, app, "POST", "/billing/checkout", `{"plan":"plus","kind":"renewal","rail":"vietqr"}`, withKey(signed(uuid.NewString()), "k1"))
+	if st != 409 || errCode(env) != "KIND_NOT_ALLOWED" {
+		t.Fatalf("status %d %v", st, env)
+	}
+}
+
+func TestInvoice_BadID_400(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	if st, _ := call(t, app, "/billing/invoices/not-a-uuid", signed(uuid.NewString())); st != 400 {
 		t.Fatalf("status %d, want 400", st)
 	}
 }
