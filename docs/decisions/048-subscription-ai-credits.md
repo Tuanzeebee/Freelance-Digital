@@ -24,7 +24,7 @@
 | D9 | Hai cách thanh toán: Stripe và VietQR. VietQR có hoá đơn. |
 | D10 | Ân hạn 3 ngày sau khi hết kỳ. |
 | D11 | Nâng cấp Plus → Pro giữa kỳ: kỳ Pro mới bắt đầu ngay, cộng phần chênh lệch Credit (800 − 300 = 500). Phần ngày Plus còn lại không hoàn. |
-| D12 | ~~Khi vượt giới hạn dự án sau hết hạn: chỉ chặn tạo mới, không tự ẩn dự án nào.~~ **Thay bằng D18** (14/11/2026). Phần "chặn tạo mới ngay khi vượt" vẫn giữ. |
+| D12 | Khi vượt giới hạn dự án sau hết hạn hoặc hạ cấp: chỉ chặn tạo mới, không tự ẩn dự án nào. Người khác vẫn xem, mua, ứng tuyển như cũ (owner chốt lại 14/11/2026, thay D18). |
 | D13 | Đợt này làm: slot + Credit + gating. "AI nâng cao", "thống kê hiệu suất", "quản lý kho nâng cao" là plan riêng. |
 | D14 | Web responsive trước; Flutter để sau. |
 
@@ -42,7 +42,7 @@
 |---|---|
 | D15 (Q-A) | Giá VND: Plus tháng đầu **26.000 đ**, Plus **130.000 đ**/tháng, Pro **520.000 đ**/tháng. Giá nằm trong bảng `billing.plans`, đổi qua migration hoặc admin. |
 | D16 (Q-B) | **Đếm riêng từng loại, cùng một giới hạn.** Asset LISTED tính vào giới hạn asset, job open tính vào giới hạn job (vd. Plus: 10 asset LISTED **và** 10 job open). Draft không tính. Mỗi service tự kiểm trong transaction của mình, không gọi service khác. |
-| D18 | **Tự đóng phần vượt sau thời hạn cảnh báo** (owner thêm 14/11/2026). Vượt giới hạn → chặn tạo mới ngay + cảnh báo. Sau `overflow_grace_days` ngày (cấu hình, đề xuất **7**) mà vẫn vượt, hệ thống tự tạm dừng asset / đóng job đủ để về đúng giới hạn, theo thứ tự §7.1. Không bao giờ tự đóng dự án đang có giao dịch, hợp đồng hoặc tranh chấp. Không xoá dữ liệu; khôi phục được khi còn chỗ. |
+| D18 | ~~**Tự đóng phần vượt sau thời hạn cảnh báo** (owner thêm 14/11/2026). Vượt giới hạn → chặn tạo mới ngay + cảnh báo. Sau `overflow_grace_days` ngày (cấu hình, đề xuất **7**) mà vẫn vượt, hệ thống tự tạm dừng asset / đóng job đủ để về đúng giới hạn, theo thứ tự §7.1. Không bao giờ tự đóng dự án đang có giao dịch, hợp đồng hoặc tranh chấp. Không xoá dữ liệu; khôi phục được khi còn chỗ.~~ **Bỏ** (owner 14/11/2026): quay lại D12. |
 | D17 (Q-C) | Dùng **SDK chính thức**: `github.com/stripe/stripe-go` (billing-service) và `openai` Python (ai-service). Phiên bản chính xác ghim lúc code (Phase 4), lấy bản ổn định đã phát hành ít nhất 2 tuần. Lý do: kiểm chữ ký webhook bằng `webhook.ConstructEvent` đã được kiểm chứng, ghim API version, retry và idempotency key có sẵn, type an toàn. Bảo mật đường truyền: cả hai SDK chỉ gọi HTTPS (TLS 1.2+), kiểm chứng chỉ mặc định, không tắt `InsecureSkipVerify`. Key chỉ đọc từ Vault/env, không log request body (chứa nội dung người dùng). |
 
 ## 3. Kiến trúc
@@ -81,7 +81,7 @@ CREATE TABLE billing.plans (
     intro_price_vnd     BIGINT CHECK (intro_price_vnd > 0),     -- chỉ plus: kỳ đầu
     period_days         INT    NOT NULL DEFAULT 30 CHECK (period_days > 0),
     project_limit       INT    CHECK (project_limit > 0),       -- NULL = không giới hạn
-    overflow_grace_days INT    NOT NULL DEFAULT 7 CHECK (overflow_grace_days > 0), -- D18
+    overflow_grace_days INT    NOT NULL DEFAULT 7 CHECK (overflow_grace_days > 0), -- D18 đã bỏ: còn trong event, bên nhận bỏ qua
     kyc_bonus_slots     INT    NOT NULL DEFAULT 0,              -- free: 2
     profile_bonus_slots INT    NOT NULL DEFAULT 0,              -- free: 1
     period_credits      INT    NOT NULL CHECK (period_credits >= 0),
@@ -233,7 +233,7 @@ CREATE TABLE billing.outbox ( /* giống outbox user-service: id, routing_key, p
 
 `project_limit` áp riêng cho từng loại (D16): asset LISTED và job open mỗi loại tối đa `project_limit`.
 
-Không thêm trạng thái Hidden/Archived mới (tự đóng ở D18 dùng luôn trạng thái có sẵn):
+Không thêm trạng thái Hidden/Archived mới:
 
 | Yêu cầu | Trạng thái có sẵn |
 |---|---|
@@ -259,7 +259,7 @@ Không thêm trạng thái Hidden/Archived mới (tự đóng ở D18 dùng luô
 | "Huỷ gia hạn" | `renew = false`. VietQR: ngừng nhắc. Stripe: `cancel_at_period_end = true`. Gói chạy tới hết kỳ, không hoàn tiền. Bật lại được khi chưa hết kỳ. |
 | Nâng cấp Plus → Pro | Invoice `upgrade` với giá Pro đầy đủ. Trả tiền → subscription đổi `plan_code`, kỳ mới bắt đầu ngay, Credit `+ (pro.period_credits − plus.period_credits)`, ghi `upgraded`. Stripe: đổi price, `proration_behavior=none`, `billing_cycle_anchor=now`. |
 | Hạ cấp Pro → Plus | Đợt này không làm đổi gói giữa kỳ: tắt gia hạn Pro, hết kỳ thì mua Plus. Giữ đơn giản và không có hoàn tiền. |
-| Hết ân hạn | `expired`, entitlement về Free (3 + bonus KYC/profile), ví Credit xoay về kỳ Free (§6). Dự án vượt giới hạn mới đi theo §7.1 (cảnh báo → tự đóng sau `overflow_grace_days`). |
+| Hết ân hạn | `expired`, entitlement về Free (3 + bonus KYC/profile), ví Credit xoay về kỳ Free (§6). Dự án đang mở vượt giới hạn vẫn giữ nguyên, chỉ bị chặn đăng thêm (§7.1). |
 | Tiền sai số tiền | VietQR: `payment_mismatch`, invoice vẫn `open`, vào hàng đối soát admin (hoàn tay theo ADR-037 D6). |
 | Tiền đến khi invoice đã `expired` | Vẫn nhận (tiền đã vào STK) nếu invoice không bị `void`. Invoice `void` (đã có invoice mới) → `payment_mismatch` cho admin. |
 | Webhook/event trùng | `uq_subtx_provider` từ chối dòng thứ hai → bỏ qua, trả 200. |
@@ -297,46 +297,31 @@ Chống lợi dụng đổi gói: cộng phần chênh lệch chỉ xảy ra tro
 
 **Billing tính giới hạn:** `limit = plan.project_limit + (free ? kyc_bonus·kyc_verified + profile_bonus·profile_complete : 0)`, NULL = không giới hạn. Mỗi khi gói, KYC hoặc profile thay đổi thì publish `billing.entitlement.changed {account_id, plan, project_limit, version}`. `version` tăng dần; bên nhận bỏ qua event có version cũ hơn.
 
-**Asset-service và job-service:** thêm bảng `plan_limits(account_id PK, project_limit INT NULL, plan TEXT, version BIGINT, overflow_grace_days INT, over_limit_since TIMESTAMPTZ, warned_at TIMESTAMPTZ)` (asset-service đã có bảng `entitlements` cho quyền tải nên không dùng tên đó). Chưa có dòng thì dùng 3 (giới hạn Free cơ bản, an toàn khi event chưa tới).
+**Asset-service và job-service:** thêm bảng `plan_limits(account_id PK, project_limit INT NULL, plan TEXT, version BIGINT)` (asset-service đã có bảng `entitlements` cho quyền tải nên không dùng tên đó). Chưa có dòng thì dùng 3 (giới hạn Free cơ bản, an toàn khi event chưa tới).
 
 **Chỗ kiểm** (trong transaction, khoá dòng `plan_limits` bằng `FOR UPDATE` để hai request đồng thời không cùng lọt):
 
 - asset: `MarketUsecase.List` (DRAFT/PAUSED → LISTED): `count(LISTED, owner) < limit`, không thì `403 PROJECT_LIMIT_REACHED` kèm `{limit, active}`.
 - job: `JobUsecase.Publish` (draft → open) và `JobUsecase.Reopen` (closed → open): `count(open, client) < limit`.
 
-Không kiểm khi tạm dừng/đóng (luôn được phép), nên người dùng luôn tự giảm được số dự án. Màn Project Limit Management cho chọn dự án để tạm dừng/đóng, và cho thấy trước dự án nào sẽ bị tự đóng, vào ngày nào (§7.1).
+Không kiểm khi tạm dừng/đóng (luôn được phép), nên người dùng luôn tự giảm được số dự án. Màn Project Limit Management cho chọn dự án để tạm dừng/đóng.
 
-### 7.1 Tự đóng phần vượt (D18)
+### 7.1 Vượt giới hạn (D12)
 
-**Khi nào bắt đầu đếm.** Mỗi service tự kiểm sau mọi thay đổi entitlement hoặc số dự án: `active_count > limit` và chưa có mốc → ghi `plan_limits.over_limit_since = now()` cho loại đó (asset-service một mốc, job-service một mốc), outbox `project.limit_exceeded {account_id, kind, active, limit, closes_at}`. `active_count ≤ limit` → xoá mốc (người dùng đã tự đóng bớt hoặc đã nâng cấp), outbox `project.limit_resolved`. Nâng cấp làm `limit` tăng nên tự xoá mốc.
+Gói hết hạn hoặc hạ cấp làm số dự án đang mở lớn hơn giới hạn: **không ẩn, không tạm dừng, không đóng dự án nào**. Asset vẫn hiện và vẫn mua được, job vẫn hiện và vẫn nhận ứng tuyển, không có hạn N ngày. Chỉ chặn đăng thêm: `List` / `Publish` / `Reopen` trả `403 PROJECT_LIMIT_REACHED` cho tới khi người dùng tự gỡ bớt về dưới giới hạn hoặc nâng cấp. Màn hình đọc `{active, limit}` để hiện "5/3, không đăng thêm được".
 
-**Thời hạn.** `closes_at = over_limit_since + overflow_grace_days`. Billing gửi `overflow_grace_days` trong `billing.entitlement.changed` (cột mới `billing.plans.overflow_grace_days`, mặc định 7, chỉ dùng cho dòng `free` vì Plus/Pro hết hạn đều rơi về Free). Thông báo: lúc bắt đầu vượt, trước 2 ngày, và khi đã tự đóng (notification-service, qua event).
-
-**Sweep mỗi giờ** ở asset-service và job-service: tài khoản có `over_limit_since + grace ≤ now` → trong một transaction khoá dòng entitlement, đếm lại, chọn `active − limit` dự án theo thứ tự dưới, đổi trạng thái, ghi lý do, outbox `project.auto_closed {account_id, kind, ids}`.
-
-| Loại | Không bao giờ chọn | Thứ tự chọn (đầu danh sách bị đóng trước) |
-|---|---|---|
-| Asset (`LISTED → PAUSED`, `pause_reason = 'plan_limit'`) | Có đơn ở `AWAITING_PAYMENT`, `CLAIM_WINDOW`, `DISPUTED`, `REFUND_PENDING` | 1. Chưa từng bán được (không có đơn `COMPLETED`) · 2. Giá VND thấp nhất · 3. Đăng bán lâu nhất |
-| Job (`open → closed`, `close_reason = 'plan_limit'`) | Có hợp đồng đang hiệu lực, đề xuất đã chấp nhận, hoặc tranh chấp mở | 1. Chưa có đề xuất nào · 2. `budget_max_vnd` thấp nhất · 3. Mở lâu nhất |
-
-Asset-service hiện chỉ nghe `payment.completed` và `escrow.refunded`, nên cần thêm bảng chiếu `asset_open_orders(asset_id, order_id, status)` cập nhật từ các event escrow đã có (`escrow.created/funded/cancelled/expired/refunded`, đơn tranh chấp, `payment.completed`). "Đã từng bán" lấy từ `payment.completed` (asset-service đã lưu quyền tải của người mua). Job-service tự biết hợp đồng/đề xuất của mình. Nếu sau khi loại trừ vẫn không đủ dự án để về giới hạn thì đóng hết số được phép, giữ mốc, và người dùng vẫn bị chặn tạo mới.
-
-**Biết trước.** `GET /assets/me/limit` và `GET /jobs/me/limit` trả `{active, limit, closes_at, candidates: [id]}`, lấy theo cùng hàm chọn với sweep, để màn hình hiện đúng dự án nào sẽ bị đóng và ngày nào. Người dùng tự đóng bớt dự án khác thì danh sách đổi theo.
-
-**Khôi phục.** Asset `PAUSED` / job `closed` có lý do `plan_limit` hiện nút "Khôi phục" ở màn Giới hạn dự án. Khôi phục đi qua đúng `MarketUsecase.List` / `JobUsecase.Reopen`, nên vẫn kiểm giới hạn: còn chỗ (hoặc đã nâng cấp) thì được, không thì `403 PROJECT_LIMIT_REACHED`. Không tự mở lại khi nâng cấp, vì người dùng có thể không muốn mở lại hết.
-
-**Đếm:** `GET /assets/me/limit` và `GET /jobs/me/limit` (mỗi service tự trả số của mình, xem §7.1). Web ghép với `GET /billing/me` để hiện "8/10 asset · 3/10 job".
+**Đếm:** `GET /assets/me/limit` và `GET /jobs/me/limit` (mỗi service tự trả `{active, limit}` của mình). Web ghép với `GET /billing/me` để hiện "8/10 asset · 3/10 job".
 
 ## 8. Thay đổi ở service khác
 
 | Service | Thay đổi |
 |---|---|
 | **escrow-service** | Migration: thêm `'billing'` vào CHECK `payments.match_status`. `Fund()`: `locate` không thấy đơn `FDA…` mà nội dung có mã `PVS…` hợp lệ → chèn payment `match_status='billing'` + outbox `billing.payment.received {provider, txn_id, payment_code, amount_vnd, received_at}` trong cùng transaction. `ordercode.go`: thêm `ValidCode(s, prefix)` dùng chung Luhn. Không đổi máy trạng thái đơn, ledger hay webhook handler. |
-| **asset-service** | Migration `plan_limits` và cột `assets.pause_reason`, bảng chiếu `asset_open_orders` + consumer các event `escrow.*`, consumer `billing.entitlement.changed`, kiểm ở `MarketUsecase.List`, sweep tự tạm dừng (§7.1), `GET /assets/me/limit`. |
-| **job-service** | Như asset-service, kiểm ở `Publish`/`Reopen`, sweep tự đóng với `close_reason = 'plan_limit'` (cột đã có, kiểu TEXT), `GET /jobs/me/limit`. |
+| **asset-service** | Migration `plan_limits`, consumer `billing.entitlement.changed`, kiểm ở `MarketUsecase.List`, `GET /assets/me/limit`. |
+| **job-service** | Như asset-service, kiểm ở `Publish`/`Reopen`, `GET /jobs/me/limit`. |
 | **user-service** | Outbox `profile.completeness {account_id, complete}` khi bio/headline/skills thay đổi làm đổi trạng thái (D8). Billing tiêu thụ hai event có sẵn, không sửa: `profile.kyc_reviewed` (cộng slot KYC) và `auth.account.registered` (tạo ví Free). |
 | **ai-service** | Consumer `ai.generate.requested` → OpenAI qua SDK `openai` (D17) (model trong env `OPENAI_MODEL`, key `OPENAI_API_KEY`, timeout 60 giây, retry 3 lần backoff) → publish `ai.generate.completed`. Prompt tiếng Việt/Anh cho 2 thao tác, giới hạn độ dài đầu ra. pytest với OpenAI giả. |
-| **notification-service** | Thêm loại thông báo cho `project.limit_exceeded`, `project.auto_closed`, nhắc trước 2 ngày, `billing.renewal_due`, `billing.subscription.activated/expired`, `billing.payment_mismatch` vào `usecase/build.go`. |
+| **notification-service** | Thêm loại thông báo cho `billing.renewal_due`, `billing.subscription.activated/expired`, `billing.payment_mismatch` vào `usecase/build.go`. |
 | **api-gateway** | Proxy `/billing/*` (cần đăng nhập, trừ webhook Stripe). `POST /billing/ai/generations` giới hạn 10/phút mỗi tài khoản. Webhook Stripe public, kiểm chữ ký ở billing, rate limit theo IP. |
 | **web** | Bỏ tự sinh trong `AssetAssist.tsx`, thay mock bằng API thật + hộp xác nhận Credit. Thêm 6 màn ở Phase 3. |
 | **infra** | Service mới trong `docker-compose.yml`, image arm64, Caddy không đổi (đi qua gateway), biến `OPENAI_*`, `STRIPE_*` trong Vault. |
@@ -363,6 +348,6 @@ Response theo envelope chuẩn. `402` dành cho hết Credit, `403 PROJECT_LIMIT
 ## 10. Kế hoạch test (Phase 5)
 
 - **Unit usecase (≥ 80%):** tính giá theo độ dài, tính giới hạn (free + bonus, plus, pro), máy trạng thái gói, quy tắc giá tháng đầu một lần, xoay kỳ Credit.
-- **Integration (Postgres thật, trong docker):** hold → commit, hold → release, retry cùng key không trừ hai lần, cùng key khác input → 409, 50 request đồng thời không làm âm số dư, event completed trùng, generation treo bị sweep hoàn, webhook SePay trùng không kích hoạt hai lần, sai số tiền, tiền đến khi invoice expired/void, gia hạn trong grace không mất ngày, hết ân hạn về Free, nâng cấp cộng chênh lệch một lần, chữ ký Stripe sai/quá hạn, kiểm slot đồng thời ở asset/job, tự đóng: chưa tới hạn thì không đóng, tới hạn đóng đúng `active − limit` theo thứ tự §7.1, không chọn dự án có đơn/hợp đồng/tranh chấp, tự đóng bớt trước hạn thì xoá mốc, nâng cấp thì xoá mốc, sweep chạy hai lần không đóng thêm, khôi phục vẫn kiểm giới hạn.
+- **Integration (Postgres thật, trong docker):** hold → commit, hold → release, retry cùng key không trừ hai lần, cùng key khác input → 409, 50 request đồng thời không làm âm số dư, event completed trùng, generation treo bị sweep hoàn, webhook SePay trùng không kích hoạt hai lần, sai số tiền, tiền đến khi invoice expired/void, gia hạn trong grace không mất ngày, hết ân hạn về Free, nâng cấp cộng chênh lệch một lần, chữ ký Stripe sai/quá hạn, kiểm slot đồng thời ở asset/job, hạ cấp xuống dưới số dự án đang mở thì dự án vẫn mở và vẫn mua/ứng tuyển được, chỉ chặn đăng thêm.
 - **E2E (`test/e2e`):** mua Plus qua sandbox webhook → slot 10 → hết hạn giả lập → chặn tạo mới → nâng cấp lại.
 - **Web (Vitest):** hộp xác nhận Credit, huỷ không gọi API, `COST_CHANGED` hỏi lại. Playwright: luồng mua gói.

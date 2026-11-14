@@ -8,14 +8,14 @@
 
 **Tech Stack:** Go 1.26 toolchain + Fiber v2 + pgx v5 + amqp091 + golang-migrate; `github.com/stripe/stripe-go` (mới, D17); Python 3.11 + `openai` (mới, D17) + aio-pika có sẵn; Next.js 14 + react-query + Vitest.
 
-**Spec:** [ADR-048](../../decisions/048-subscription-ai-credits.md) (D1–D18) · [UI spec](../specs/2026-11-14-subscription-ui-design.md) · [mockup](../specs/2026-11-14-subscription-ui-mockup.html)
+**Spec:** [ADR-048](../../decisions/048-subscription-ai-credits.md) (D1–D17; D18 bỏ 14/11, về D12) · [UI spec](../specs/2026-11-14-subscription-ui-design.md) · [mockup](../specs/2026-11-14-subscription-ui-mockup.html)
 
 ## Global Constraints
 
 - Layer `handler/ → usecase/ → repository/ → entity/`; usecase publish qua outbox trong cùng transaction; error luôn `fmt.Errorf("pkg.Func: %w", err)`.
 - Không gọi service → service; chỉ qua gateway hoặc RabbitMQ exchange `fdasmart.events` (topic).
 - Response envelope chuẩn `{success,data,error,meta}`; `402 INSUFFICIENT_CREDITS`, `403 PROJECT_LIMIT_REACHED`, `409` trùng/xung đột idempotency, `202` khi đã nhận generation.
-- Giá VND (D15): Plus tháng đầu **26.000**, Plus **130.000**/tháng, Pro **520.000**/tháng; chu kỳ 30 ngày; ân hạn **3 ngày** (D10); tự đóng sau **7 ngày** (D18).
+- Giá VND (D15): Plus tháng đầu **26.000**, Plus **130.000**/tháng, Pro **520.000**/tháng; chu kỳ 30 ngày; ân hạn **3 ngày** (D10); vượt giới hạn chỉ chặn đăng thêm, không ẩn/đóng gì (D12).
 - Giới hạn (D4, D16): Free 3 + 2 (KYC) + 1 (profile), Plus 10, Pro NULL; đếm riêng asset `LISTED` và job `open`.
 - Credit (D5–D7): Free 50/tháng, Plus 300, Pro 800, không chuyển dư; 10 Credit khi input ≤ 1.000 ký tự Unicode, 15 khi dài hơn.
 - Profile hoàn chỉnh (D8): `bio` ≠ "" và `headline` ≠ "" và ≥ 1 skill.
@@ -45,9 +45,9 @@ MSYS_NO_PATHCONV=1 docker run --rm --network freelance-digital_default \
 
 1. **Bấm "Dùng 15 Credit" hai lần hoặc mạng retry** → chỉ một lần giữ Credit (Task D1 `TestCreditUsecase_Generate_SameKeyTwice_HoldsOnce`).
 2. **SePay gửi lại cùng giao dịch / tiền tới sau khi hoá đơn hết hạn** → kích hoạt đúng một lần, invoice `expired` vẫn nhận (Task B3 `TestSubscriptionUsecase_ApplyPayment_Redelivered_ActivatesOnce`, `..._ExpiredInvoice_StillActivates`).
-3. **Sweep tự đóng chạy hai pod cùng lúc** → không đóng quá `active − limit` (Task E3 `TestAutoClose_TwoSweepsConcurrent_ClosesExactlyExcess`).
+3. **Hai lần đăng bán cùng lúc tranh slot cuối** → chỉ một lần thành công (Task E2 `TestMarketList_Concurrent_TwoAtLastSlot_OneWins`).
 4. **Kết quả AI tới sau khi sweep đã hoàn Credit** → bỏ qua, không trừ lại (Task D1 `TestCreditUsecase_Complete_AfterStaleRelease_Ignored`).
-5. **Người dùng vừa đóng bớt job vừa đúng lúc sweep chạy** → sweep đếm lại trong transaction và không đóng thêm (Task E4 `TestJobAutoClose_UserClosedMeanwhile_NothingClosed`).
+5. **Hạ cấp khi đang mở nhiều hơn giới hạn** → dự án vẫn mở, vẫn mua/ứng tuyển được, chỉ chặn đăng thêm (Task E2 `TestDowngrade_OverLimit_ListingsStayOnSale_NewOneRefused`, Task E4 `TestDowngrade_OverLimit_JobsStayOpen_NewOneRefused`).
 
 ---
 
@@ -244,53 +244,43 @@ MSYS_NO_PATHCONV=1 docker run --rm --network freelance-digital_default \
 - [ ] **Step 1:** Test: `TestProfileComplete_AllThree_True`, `TestProfileComplete_NoSkill_False`, `TestProfileUsecase_Update_BecomesComplete_EmitsOnce`, `TestProfileUsecase_Update_StillComplete_NoEvent`.
 - [ ] **Step 2–4 → Step 5:** Commit `feat(user-service): emit profile completeness for plan bonus`.
 
-### Task E2: asset-service — entitlement, đơn đang mở, kiểm khi đăng bán
+> **Sửa 14/11 (owner):** bỏ D18. Vượt giới hạn chỉ chặn đăng thêm; asset/job đang mở giữ nguyên, người khác vẫn xem, mua, ứng tuyển. Task E3 (tự tạm dừng) bị bỏ; E2/E4 không còn đếm ngược, `asset_open_orders`, `pause_reason`, sweep hay event `project.*`.
 
-**Files:** Create `services/asset-service/migrations/00NN_plan_limits.{up,down}.sql` (`plan_limits(account_id PK, plan, project_limit NULL, overflow_grace_days, version, over_limit_since NULL, warned_at NULL)` — tên `entitlements` đã dùng cho quyền tải, `asset_open_orders(order_id PK, asset_id, status)` + index `asset_id`, cột `assets.pause_reason TEXT NULL`), `internal/usecase/limit_usecase.go`, `internal/repository/limits.go`, tests; Modify `market_usecase.go` (`List`), consumer (`billing.entitlement.changed`, `escrow.created|funded|disputed|completed|cancelled|expired|refunded`), `handler` (`GET /assets/me/limit`). Đọc `services/asset-service/HANDOVER.md` trước.
+### Task E2: asset-service — entitlement, kiểm khi đăng bán
 
-**Interfaces — Produces:**
-- `LimitUsecase.OnEntitlement(ctx, e Entitlement) error` (bỏ qua `version` cũ hơn) → gọi `reconcile(tx, owner)`.
-- `LimitUsecase.reconcile(tx, owner uuid.UUID) error` — `active > limit` và `over_limit_since IS NULL` → đặt mốc + outbox `project.limit_exceeded {account_id, kind:"asset", active, limit, closes_at}`; `active ≤ limit` và có mốc → xoá + `project.limit_resolved`. Gọi sau `OnEntitlement`, `List`, pause, xoá asset.
-- `MarketUsecase.List`: trong tx, `SELECT … FROM plan_limits WHERE account_id=$1 FOR UPDATE` (không có dòng → limit 3), `count(LISTED) >= limit` → `ErrProjectLimit` (403 `PROJECT_LIMIT_REACHED` `{limit, active}`); relist asset có `pause_reason='plan_limit'` đi đúng đường này và xoá `pause_reason`.
-- `GET /assets/me/limit` → `{active, limit, closes_at, candidates:[asset_id], auto_closed:[{id,title,paused_at}]}`; `candidates` = `autoCloseCandidates(tx, owner, n)` của Task E3.
-
-- [ ] **Step 1:** Test: `TestMarketList_AtLimit_403`, `TestMarketList_NoEntitlementRow_Limit3`, `TestMarketList_ProNil_Unlimited`, `TestMarketList_Concurrent_TwoAtLastSlot_OneWins`, `TestOnEntitlement_OldVersion_Ignored`, `TestReconcile_OverLimit_SetsMarkAndEventOnce`, `TestReconcile_BackUnder_ClearsMark`, `TestOpenOrders_CreatedThenCompleted_NotOpen`.
-- [ ] **Step 2–4 → Step 5:** Commit `feat(asset-service): plan limit projection and listing check`.
-
-### Task E3: asset-service — tự tạm dừng phần vượt
-
-**Files:** Modify `limit_usecase.go` (+ `AutoCloseSweep`, `autoCloseCandidates`), `main.go` / worker (ticker 1 giờ), tests `autoclose_integration_test.go`
+**Files:** Create `services/asset-service/migrations/0011_plan_limits.{up,down}.sql` (`plan_limits(account_id PK, plan, project_limit NULL, version)`; tên `entitlements` đã dùng cho quyền tải), `internal/usecase/limit_usecase.go`, `internal/repository/limits.go`, tests; Modify `market_usecase.go` (`List`), consumer (`billing.entitlement.changed`), handler (`GET /me/assets/limit`). Đọc `services/asset-service/HANDOVER.md` trước.
 
 **Interfaces — Produces:**
-- `autoCloseCandidates(tx, owner uuid.UUID, n int) ([]uuid.UUID, error)` — asset `LISTED` của owner, loại có dòng `asset_open_orders`; sắp `(đã bán: EXISTS dòng `entitlements` quyền tải của người mua) ASC, price_vnd ASC NULLS FIRST, listed_at ASC`; lấy `n`.
-- `LimitUsecase.AutoCloseSweep(ctx, now time.Time) (int, error)` — tài khoản `over_limit_since + overflow_grace_days ≤ now` (`FOR UPDATE SKIP LOCKED` dòng `plan_limits`), đếm lại, `n = active − limit`, `SetSaleStatus(PAUSED)` + `pause_reason='plan_limit'`, outbox `project.auto_closed {account_id, kind:"asset", ids}`, `reconcile`.
+- `LimitUsecase.OnEntitlement(ctx, body []byte) error`: bỏ qua `version` cũ hơn.
+- `MarketUsecase.List`: trong tx khoá dòng `plan_limits` (không có dòng → Free 3), `count(LISTED) >= limit` → `ErrProjectLimit` (403 `PROJECT_LIMIT_REACHED` `{limit, active}`).
+- `GET /me/assets/limit` → `{active, limit}`.
 
-- [ ] **Step 1:** Test: `TestAutoClose_BeforeDeadline_Nothing`, `TestAutoClose_PausesExactlyExcess`, `TestAutoClose_Order_UnsoldThenCheapest`, `TestAutoClose_SkipsOpenOrder`, `TestAutoClose_NotEnoughCandidates_KeepsMark`, `TestAutoClose_TwoSweepsConcurrent_ClosesExactlyExcess`, `TestAutoClose_UpgradedBefore_NoPause`, `TestRelist_PlanLimitPaused_NeedsSlot`.
-- [ ] **Step 2–4 → Step 5:** Commit `feat(asset-service): auto-pause listings over the plan limit`.
+- [ ] **Step 1:** Test: `TestMarketList_AtLimit_403`, `TestMarketList_NoEntitlementRow_Limit3`, `TestMarketList_ProNil_Unlimited`, `TestMarketList_Concurrent_TwoAtLastSlot_OneWins`, `TestOnEntitlement_OldVersion_Ignored`, `TestDowngrade_OverLimit_ListingsStayOnSale_NewOneRefused`.
+- [ ] **Step 2–4 → Step 5:** Commit `feat(asset-service): plan limit check on listing`.
 
-### Task E4: job-service — kiểm khi đăng + tự đóng
+### Task E3: ~~asset-service — tự tạm dừng phần vượt~~ Bỏ (D12)
 
-**Files:** Create `services/job-service/migrations/00NN_plan_limits.{up,down}.sql` (`job.plan_limits` như E2), `internal/usecase/limit_usecase.go`, `internal/repository/limits.go`, tests; Modify `job_usecase.go` (`Publish`, `Reopen`, close), consumer (`billing.entitlement.changed`), handler `GET /jobs/me/limit`, `main.go` (ticker 1 giờ). Đọc `services/job-service/HANDOVER.md` trước.
+### Task E4: job-service — kiểm khi đăng
 
-**Interfaces — Produces:** cùng hình dạng E2/E3 với `kind:"job"`:
+**Files:** Create `services/job-service/migrations/0022_plan_limits.{up,down}.sql` (`job.plan_limits` như E2), `internal/usecase/limit_usecase.go`, `internal/repository/limits.go`, tests; Modify `job_usecase.go` (`Publish`, `Reopen`), consumer (`billing.entitlement.changed`), handler `GET /me/jobs/limit`. Đọc `services/job-service/HANDOVER.md` trước.
+
+**Interfaces — Produces:** cùng hình dạng E2:
 - `Publish`/`Reopen`: `count(status='open') >= limit` → 403 `PROJECT_LIMIT_REACHED`.
-- `autoCloseCandidates`: job `open` của client, loại job có hợp đồng chưa kết thúc, đề xuất đã chấp nhận, hoặc tranh chấp mở; sắp `(có đề xuất) ASC, budget_max_vnd ASC, published_at ASC`.
-- `AutoCloseSweep`: đóng bằng đúng hàm đóng job hiện có (để applicant nhận `job.closed` như cũ) với `close_reason='plan_limit'`.
-- `GET /jobs/me/limit` → `{active, limit, closes_at, candidates:[job_id], auto_closed:[{id,title,closed_at}]}`.
+- `GET /me/jobs/limit` → `{active, limit}`.
 
-- [ ] **Step 1:** Test: `TestPublish_AtLimit_403`, `TestReopen_AtLimit_403`, `TestJobAutoClose_PicksNoProposalsThenLowestBudget`, `TestJobAutoClose_SkipsActiveContract`, `TestJobAutoClose_UserClosedMeanwhile_NothingClosed`, `TestJobAutoClose_ApplicantsGetJobClosed`, `TestJobLimit_CandidatesMatchSweep`.
-- [ ] **Step 2–4 → Step 5:** Commit `feat(job-service): plan limit check and auto-close`.
+- [ ] **Step 1:** Test: `TestPublish_AtLimit_403`, `TestPublish_ProUnlimited`, `TestReopen_AtLimit_403`, `TestJobOnEntitlement_OldVersion_Ignored`, `TestDowngrade_OverLimit_JobsStayOpen_NewOneRefused`.
+- [ ] **Step 2–4 → Step 5:** Commit `feat(job-service): plan limit check on publish and reopen`.
 
 ### Task E5: Thông báo
 
 **Files:** Modify `services/notification-service/internal/usecase/build.go` (+ test `build_test.go`), consumer bindings.
 
-**Interfaces — Consumes:** `project.limit_exceeded`, `project.auto_closed`, `billing.renewal_due`, `billing.subscription.activated`, `billing.subscription.expired`, `billing.payment_mismatch`. Nhắc "còn 2 ngày" cho `project.limit_exceeded`: notification-service không có lịch → asset/job sweep phát thêm `project.limit_closing_soon` khi `closes_at − 2d ≤ now` một lần (cột `warned_at` trong `plan_limits`).
+**Interfaces — Consumes:** `billing.renewal_due`, `billing.subscription.activated`, `billing.subscription.expired`, `billing.payment_mismatch`. (Không còn `project.*`.)
 
-- [ ] **Step 1:** Test: mỗi routing key ra đúng `kind` + data chỉ id/số/ngày (không tiêu đề job nda); `closing_soon` gửi một lần.
-- [ ] **Step 2–4 → Step 5:** Commit `feat(notification-service): plan, renewal and limit notifications`.
+- [ ] **Step 1:** Test: mỗi routing key ra đúng `kind` + data chỉ id/số/ngày.
+- [ ] **Step 2–4 → Step 5:** Commit `feat(notification-service): plan and renewal notifications`.
 
-**Checkpoint E** — test 5 service xanh; thử tay: tài khoản Free 7 job → banner/notification → đẩy `over_limit_since` lùi 7 ngày → sweep đóng đúng 2 job. **Dừng chờ duyệt.**
+**Checkpoint E** — test 5 service xanh; thử tay: tài khoản Plus 5 job → hết hạn về Free 3 → 5 job vẫn mở, freelancer vẫn ứng tuyển được, đăng job thứ 6 bị 403. **Dừng chờ duyệt.**
 
 ---
 

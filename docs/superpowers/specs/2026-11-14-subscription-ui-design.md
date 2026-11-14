@@ -1,7 +1,7 @@
 # Thiết kế UI: Gói dịch vụ, AI Credit, giới hạn dự án (Phase 3)
 
 - **Ngày:** 2026-11-14 · **Trạng thái:** owner DUYỆT 14/11 (bản 2, bảng giá giữ 3 thẻ như bản 1)
-- **Nghiệp vụ:** [ADR-048](../../decisions/048-subscription-ai-credits.md) (D1–D18)
+- **Nghiệp vụ:** [ADR-048](../../decisions/048-subscription-ai-credits.md) (D1–D17, D12; D18 bỏ 14/11)
 - **Mockup:** [2026-11-14-subscription-ui-mockup.html](2026-11-14-subscription-ui-mockup.html). Mở bằng trình duyệt; thanh trên cùng chuyển giữa 6 màn + hộp xác nhận AI, có nút sáng/tối. Tailwind CDN chỉ để xem; code thật dùng token trong `apps/web/app/globals.css`.
 - **Quy tắc:** [apps/web/DESIGN.md](../../../apps/web/DESIGN.md). Skill áp dụng: `frontend-design`, `impeccable` (critique bản 1: 25/40, snapshot ở `.impeccable/critique/`).
 
@@ -25,11 +25,11 @@ Màn vận hành (Gói của tôi, Ví Credit, Giới hạn, Lịch sử) ưu ti
 | Gói của tôi, Ví Credit, Giới hạn dự án, Lịch sử | Một mục sidebar workspace mới **"Gói & AI Credit"** (id `billing`, icon `Gem`) cho cả client và freelancer, đặt trên "Cài đặt"; bên trong 4 tab `FilterTabs`. Mobile vào từ menu tài khoản. |
 | Huy hiệu gói | `UserProfileDropdown` hiện Free / Plus / Pro và dòng "Gói & AI Credit". |
 | Hết chỗ khi đăng | API trả `403 PROJECT_LIMIT_REACHED` → `Dialog` "Đã dùng 10/10 tài sản đang bán" + "Quản lý dự án" / "Xem gói". Client không tự chặn trước. |
-| Cảnh báo vượt giới hạn | Dải amber trên đầu workspace khi có `closes_at` (D18), link tới tab Giới hạn dự án. Thông báo qua notification-service lúc bắt đầu vượt, trước 2 ngày, và khi đã tự đóng. |
+| Cảnh báo vượt giới hạn | Dải amber trên đầu workspace khi `active > limit` (D12): "Bạn đang có 5 job mở, gói hiện tại cho 3. Các job vẫn mở bình thường; muốn đăng thêm hãy đóng bớt hoặc nâng cấp." Link tới tab Giới hạn dự án. |
 
 ## 3. Từng màn
 
-**Bảng giá.** Tiêu đề, một câu nói rõ gói chỉ đổi số dự án và Credit. Ba thẻ gói, một đoạn quyền lợi chung. Ba câu hỏi dạng `dl`, trong đó có luật tự đóng sau 7 ngày. Nút theo người xem: chưa đăng nhập → "Bắt đầu miễn phí" / "Dùng Plus với 26.000 đ"; đã dùng giá tháng đầu → "Chọn Plus"; gói hiện tại → nút khoá "Gói hiện tại".
+**Bảng giá.** Tiêu đề, một câu nói rõ gói chỉ đổi số dự án và Credit. Ba thẻ gói, một đoạn quyền lợi chung. Ba câu hỏi dạng `dl`, trong đó có câu "Hết gói thì sao?": dự án đang mở vẫn giữ nguyên, chỉ không đăng thêm được. Nút theo người xem: chưa đăng nhập → "Bắt đầu miễn phí" / "Dùng Plus với 26.000 đ"; đã dùng giá tháng đầu → "Chọn Plus"; gói hiện tại → nút khoá "Gói hiện tại".
 
 **Thanh toán, 2 bước.** Bước 1: xác nhận gói + thông tin hoá đơn (không bắt buộc), xong thì thu gọn thành một dòng có "Sửa". Bước 2: VietQR | Thẻ quốc tế (rail server tắt thì ẩn). VietQR dùng lại phần QR của `CheckoutPanel` (ảnh, số tiền, `CopyValue` mã `PVS…` vùng chạm 44px, đếm ngược `role="status"`) + `SandboxBanner`. Trạng thái mã hết hạn có "Tạo mã mới" và nói rõ tiền đã chuyển vẫn được ghi nhận. Tóm tắt nằm **trên** QR ở mobile, dính bên phải ở desktop. Có link "Đổi gói". Trang chỉ hiện điều billing-service báo, không tự kết luận đã trả.
 
@@ -37,7 +37,7 @@ Màn vận hành (Gói của tôi, Ví Credit, Giới hạn, Lịch sử) ưu ti
 
 **Ví Credit.** Số còn lại lớn, ngày làm mới. Thanh 3 đoạn có `aria-label` đọc đủ số, chú thích ô vuông màu + chữ (đã dùng dùng slate đủ đậm). Giá mỗi thao tác đọc từ API. Lịch sử phân trang.
 
-**Giới hạn dự án.** Dòng giới hạn hiện tại + link nhận chỗ thưởng. Khi vượt: dải amber "7 job đang mở, giới hạn là 5… nếu đến 21/11 vẫn vượt, hệ thống sẽ đóng 2 job được đánh dấu" + "Nâng cấp Plus". Tab Tài sản x/y · Job x/y. Danh sách chọn nhiều; mỗi dòng có badge **"Tự đóng 21/11"** cho đúng các dự án sweep sẽ chọn (`candidates` từ `GET …/me/limit`) hoặc **"Không tự đóng"** cho dự án có đơn/hợp đồng/tranh chấp; badge xuống dưới ở mobile. Một đoạn giải thích thứ tự chọn (ADR-048 §7.1). "Đóng job đã chọn" / "Tạm dừng đã chọn" luôn qua `Dialog` xác nhận nêu tên dự án. Mục **"Hệ thống đã đóng"** liệt kê dự án có lý do `plan_limit` với nút "Khôi phục" (vẫn kiểm giới hạn ở server).
+**Giới hạn dự án.** Dòng giới hạn hiện tại + link nhận chỗ thưởng. Khi vượt: dải amber "5 job đang mở, giới hạn là 3. Job vẫn mở và nhận ứng tuyển; muốn đăng thêm hãy đóng bớt 3 job hoặc nâng cấp Plus." Tab Tài sản x/y · Job x/y. Danh sách chọn nhiều; "Đóng job đã chọn" / "Tạm dừng đã chọn" luôn qua `Dialog` xác nhận nêu tên dự án. Không có badge tự đóng, không có mục "Hệ thống đã đóng".
 
 **Lịch sử.** Bảng hoá đơn cuộn ngang trong khung (khung `relative` để nhãn ẩn không làm tràn trang), danh sách thay đổi gói. "Xem hoá đơn" mở trang in được (`@media print`), ghi rõ là hoá đơn nội bộ, chưa phải hoá đơn điện tử (ADR-048 R2).
 
@@ -68,5 +68,5 @@ Code mới: `lib/billing.ts` (types + hook react-query như `lib/orders.ts`), `a
 
 1. ~~Thang dự án làm điểm nhấn~~ → owner chọn giữ 3 thẻ như bản 1 (đã sửa mockup 14/11).
 2. Thanh toán 2 bước (hoá đơn trước QR).
-3. Giao diện luật tự đóng: dải cảnh báo có ngày, badge "Tự đóng 21/11" trên đúng dự án sẽ bị đóng, mục "Hệ thống đã đóng" có Khôi phục.
+3. Vượt giới hạn: dải cảnh báo nói rõ dự án vẫn mở, nút đăng mới bị khoá kèm lý do, không có hạn đóng.
 4. Thời hạn cảnh báo 7 ngày (cấu hình được).
