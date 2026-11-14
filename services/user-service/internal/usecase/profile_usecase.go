@@ -180,6 +180,11 @@ func (u *ProfileUsecase) UpdateOwn(ctx context.Context, accountID uuid.UUID, rol
 			return fmt.Errorf("load profile: %w", err)
 		}
 		oldUsername = p.Username
+		skills, err := skillCount(ctx, r, p.ID)
+		if err != nil {
+			return err
+		}
+		wasComplete := ProfileComplete(p.Bio, p.Headline, skills)
 
 		var changed []string
 		if in.Username != nil && *in.Username != strings.ToLower(p.Username) {
@@ -237,6 +242,9 @@ func (u *ProfileUsecase) UpdateOwn(ctx context.Context, accountID uuid.UUID, rol
 			return err
 		}
 		if err := u.emitMatchCard(ctx, r, p, roles); err != nil {
+			return err
+		}
+		if err := u.emitCompleteness(ctx, r, p.ID, wasComplete, ProfileComplete(p.Bio, p.Headline, skills)); err != nil {
 			return err
 		}
 		updated = p
@@ -517,7 +525,15 @@ func (u *ProfileUsecase) SetSkills(ctx context.Context, accountID uuid.UUID, rol
 			return fmt.Errorf("load profile: %w", err)
 		}
 		uname = p.Username
+		before, err := skillCount(ctx, r, accountID)
+		if err != nil {
+			return err
+		}
 		if err := r.Skills.ReplaceProfileSkills(ctx, accountID, items); err != nil {
+			return err
+		}
+		if err := u.emitCompleteness(ctx, r, accountID, ProfileComplete(p.Bio, p.Headline, before),
+			ProfileComplete(p.Bio, p.Headline, len(items))); err != nil {
 			return err
 		}
 		if err := r.Outbox.Insert(ctx, "profile.skills_updated", map[string]any{
