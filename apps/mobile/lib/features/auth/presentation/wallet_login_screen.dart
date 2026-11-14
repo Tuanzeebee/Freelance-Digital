@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../data/auth_controller.dart';
+import '../data/wallet_connector.dart';
 import 'widgets/auth_option_scaffold.dart';
+import 'widgets/complete_sign_in.dart';
 import 'widgets/login_reference_icon.dart';
 
 class WalletLoginScreen extends StatefulWidget {
-  const WalletLoginScreen({super.key, this.initialProvider});
+  const WalletLoginScreen({super.key, this.initialProvider, this.auth});
   final String? initialProvider;
+  final AuthController? auth;
   @override
   State<WalletLoginScreen> createState() => _WalletLoginScreenState();
 }
@@ -54,10 +58,16 @@ class _WalletLoginScreenState extends State<WalletLoginScreen> {
             child: InkWell(
               onTap: () {
                 setState(() => _selected = _wallets[i].$1);
-                authUnavailable(
-                  context,
-                  'Kết nối ${_wallets[i].$2} sẽ sớm khả dụng.',
-                );
+                final auth = widget.auth;
+                if (auth != null && auth.wallets.configured) {
+                  final brand = WalletBrand.values.byName(_wallets[i].$1);
+                  runSignIn(context, auth, () => auth.signInWithWallet(brand));
+                } else {
+                  authUnavailable(
+                    context,
+                    'Kết nối ${_wallets[i].$2} sẽ sớm khả dụng.',
+                  );
+                }
               },
               child: Padding(
                 padding: EdgeInsets.all(16 * scale),

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
@@ -8,14 +9,16 @@ import '../../../core/config/theme/app_gradients.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../../marketplace/data/marketplace_preview.dart';
+import '../../marketplace/presentation/widgets/asset_thumb.dart';
+import '../../marketplace/providers/market_providers.dart';
 import 'widgets/feature_shortcuts.dart';
-import 'widgets/featured_freelancers.dart';
 import 'widgets/hero_card.dart';
 import 'widgets/home_navigation_header.dart';
 import 'widgets/home_artwork.dart';
@@ -37,8 +40,6 @@ class _HomeScreenState extends State<HomeScreen> {
   InboxPreview? _localInbox;
   InboxPreview get _inbox => widget.inbox ?? (_localInbox ??= InboxPreview());
 
-  final _favourites = <String>{};
-
   static const _heroRoutes = [
     RouteNames.marketplace,
     RouteNames.jobMatching,
@@ -46,45 +47,46 @@ class _HomeScreenState extends State<HomeScreen> {
     RouteNames.portfolio,
   ];
 
-  static final _featuredAssets =
+  static final List<({MarketAsset asset, String title, String? cover})>
+  _featuredAssets =
       [
-            (
-              id: 'a2',
-              title: 'Dashboard Admin Template',
-              cover: 'dashboard',
-              rating: '4.7 (86)',
-            ),
+            (id: 'a2', title: 'Dashboard Admin Template', cover: 'dashboard'),
             (
               id: 'a4',
               title: 'Landing page SaaS (Next.js 14)',
               cover: 'landing',
-              rating: '4.8 (156)',
             ),
             (
               id: 'a3',
               title: 'Ứng dụng quản lý dự án (Flutter)',
               cover: 'mobile',
-              rating: '4.9 (52)',
             ),
           ]
           .map((item) {
             final asset = MarketplacePreview.assets.firstWhere(
               (a) => a.id == item.id,
             );
-            return (
-              asset: asset,
-              title: item.title,
-              cover: item.cover,
-              rating: item.rating,
-            );
+            return (asset: asset, title: item.title, cover: item.cover);
           })
           .toList(growable: false);
 
-  static const _freelancers = [
-    FreelancerPill(name: 'Minh Khoa', rating: '4.9', avatar: 'minh-khoa'),
-    FreelancerPill(name: 'Ngọc Anh', rating: '4.8', avatar: 'ngoc-anh'),
-    FreelancerPill(name: 'Tuấn Duy', rating: '4.9', avatar: 'tuan-duy'),
-  ];
+  /// The template's featured trio in the demo; the newest real listings
+  /// when the Gateway is configured.
+  List<({MarketAsset asset, String title, String? cover})> _featured(
+    WidgetRef ref,
+  ) {
+    if (!ref.watch(appConfigProvider).apiConfigured) return _featuredAssets;
+    final listed =
+        ref
+            .watch(
+              marketSearchProvider(const MarketFilter(sort: MarketSort.newest)),
+            )
+            .value ??
+        const <MarketAsset>[];
+    return [
+      for (final a in listed.take(3)) (asset: a, title: a.title, cover: null),
+    ];
+  }
 
   @override
   void initState() {
@@ -99,28 +101,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _open(String route) => context.push(route);
-
-  void _openFreelancers() => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (_) => SafeArea(
-      top: false,
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-        children: [
-          const Text('Freelancer nổi bật', style: AppTypography.headingMD),
-          const SizedBox(height: 12),
-          for (final freelancer in _freelancers)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: freelancer,
-            ),
-        ],
-      ),
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -173,52 +153,57 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: AppColors.surface.withValues(alpha: 0.96),
                           borderRadius: AppRadius.cardMD,
                           clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            children: [
-                              for (final (index, item)
-                                  in _featuredAssets.indexed) ...[
-                                if (index > 0)
-                                  const Divider(
-                                    height: 1,
-                                    indent: AppSpacing.md,
-                                    endIndent: AppSpacing.md,
-                                    color: AppColors.borderSoft,
+                          child: Consumer(
+                            builder: (context, ref, _) {
+                              final featured = _featured(ref);
+                              if (featured.isEmpty) {
+                                return const Padding(
+                                  padding: EdgeInsets.all(AppSpacing.md),
+                                  child: AppText.bodySM(
+                                    'Chưa có tài sản đang bán.',
                                   ),
-                                ProjectCard(
-                                  title: item.title,
-                                  priceLabel: formatVnd(item.asset.priceVnd),
-                                  ratingLabel: item.rating,
-                                  thumbnail: item.cover,
-                                  onChain: item.asset.onchain,
-                                  favourite: _favourites.contains(
-                                    item.asset.id,
-                                  ),
-                                  onTap: () => _open(
-                                    RouteNames.projectDetailPath(item.asset.id),
-                                  ),
-                                  onFavouriteTap: () => setState(() {
-                                    if (!_favourites.add(item.asset.id)) {
-                                      _favourites.remove(item.asset.id);
-                                    }
-                                  }),
-                                ),
-                              ],
-                            ],
+                                );
+                              }
+                              return Column(
+                                children: [
+                                  for (final (index, item)
+                                      in featured.indexed) ...[
+                                    if (index > 0)
+                                      const Divider(
+                                        height: 1,
+                                        indent: AppSpacing.md,
+                                        endIndent: AppSpacing.md,
+                                        color: AppColors.borderSoft,
+                                      ),
+                                    ProjectCard(
+                                      title: item.title,
+                                      priceLabel: formatVnd(
+                                        item.asset.priceVnd,
+                                      ),
+                                      thumbnail: item.cover ?? '',
+                                      artwork: item.cover == null
+                                          ? AssetThumb(
+                                              item.asset.kind,
+                                              imageUrl: item
+                                                  .asset
+                                                  .imageUrls
+                                                  .firstOrNull,
+                                              scale: 1,
+                                              fit: BoxFit.cover,
+                                            )
+                                          : null,
+                                      onChain: item.asset.onchain,
+                                      onTap: () => _open(
+                                        RouteNames.projectDetailPath(
+                                          item.asset.id,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      _HomeSection(
-                        title: 'Freelancer nổi bật',
-                        icon: HomeIcons.users,
-                        onSeeAll: _openFreelancers,
-                        child: AdaptiveRow(
-                          minItemWidth:
-                              110 *
-                              MediaQuery.textScalerOf(
-                                context,
-                              ).scale(1).clamp(1.0, 2.0),
-                          children: _freelancers,
                         ),
                       ),
                     ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
@@ -9,27 +10,26 @@ import '../../../core/config/theme/app_shadows.dart';
 import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../account_settings/presentation/widgets/prova_settings_widgets.dart';
 import '../../home/presentation/widgets/home_icons.dart';
 import '../../home/presentation/widgets/home_navigation_header.dart';
 import '../../inbox/data/inbox_preview.dart';
-import '../../orders/data/orders_preview.dart';
 import 'widgets/more_menu.dart';
 
 /// Function directory. Custom shortcuts stay on this device for this session.
-class MoreScreen extends StatefulWidget {
-  const MoreScreen({super.key, required this.inbox, required this.orders});
+class MoreScreen extends ConsumerStatefulWidget {
+  const MoreScreen({super.key, required this.inbox});
 
   final InboxPreview inbox;
-  final OrdersPreview orders;
 
   @override
-  State<MoreScreen> createState() => _MoreScreenState();
+  ConsumerState<MoreScreen> createState() => _MoreScreenState();
 }
 
-class _MoreScreenState extends State<MoreScreen> {
+class _MoreScreenState extends ConsumerState<MoreScreen> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   final _quickIds = quickMenu.map((entry) => entry.id).toSet();
@@ -136,8 +136,6 @@ class _MoreScreenState extends State<MoreScreen> {
         showProvaLanguage(context);
       case 'support':
         _showHelp();
-      case 'disputes':
-        _showDisputes();
     }
   }
 
@@ -177,49 +175,11 @@ class _MoreScreenState extends State<MoreScreen> {
     ),
   );
 
-  void _showDisputes() => showProvaSettingsSheet<void>(
-    context,
-    title: 'Tranh chấp',
-    content: (sheetContext) => ListenableBuilder(
-      listenable: widget.orders,
-      builder: (_, __) {
-        final disputes = [
-          for (final role in OrderRole.values)
-            ...widget.orders
-                .mine(role)
-                .where((order) => order.status == OrderStatus.disputed),
-        ];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (disputes.isEmpty)
-              const AppText.body('Bạn chưa có đơn hàng đang khiếu nại.'),
-            for (final order in disputes)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: AppText.body(
-                  order.code,
-                  color: AppColors.textPrimary,
-                  weight: FontWeight.w600,
-                ),
-                subtitle: AppText.bodySM(order.asset.title),
-                trailing: const Icon(HomeIcons.chevronRight, size: 18),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  context.push(RouteNames.orderDetailPath(order.id));
-                },
-              ),
-          ],
-        );
-      },
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
-    final query = _searchable(_query.trim());
+    final query = foldVietnamese(_query.trim());
     bool matches(MoreMenuEntry entry) =>
-        _searchable('${entry.title} ${entry.subtitle}').contains(query);
+        foldVietnamese('${entry.title} ${entry.subtitle}').contains(query);
     final quick = quickMenu
         .where(
           (entry) =>
@@ -549,22 +509,4 @@ class _MenuTile extends StatelessWidget {
       ),
     ),
   );
-}
-
-String _searchable(String text) {
-  var value = text.toLowerCase();
-  const accents = [
-    'àáảãạăằắẳẵặâầấẩẫậ',
-    'èéẻẽẹêềếểễệ',
-    'ìíỉĩị',
-    'òóỏõọôồốổỗộơờớởỡợ',
-    'ùúủũụưừứửữự',
-    'ỳýỷỹỵ',
-    'đ',
-  ];
-  const letters = ['a', 'e', 'i', 'o', 'u', 'y', 'd'];
-  for (var i = 0; i < accents.length; i++) {
-    value = value.replaceAll(RegExp('[${accents[i]}]'), letters[i]);
-  }
-  return value;
 }

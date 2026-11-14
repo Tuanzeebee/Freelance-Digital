@@ -8,8 +8,11 @@ import 'widgets/auth_option_scaffold.dart';
 import 'widgets/complete_sign_in.dart';
 
 class EmailLoginScreen extends StatefulWidget {
-  const EmailLoginScreen({super.key, this.auth});
+  const EmailLoginScreen({super.key, this.auth, this.mfaOnly = false});
   final AuthController? auth;
+
+  /// Google or wallet sign-in asked for TOTP: show only the code step.
+  final bool mfaOnly;
   @override
   State<EmailLoginScreen> createState() => _EmailLoginScreenState();
 }
@@ -24,7 +27,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
   @override
   void initState() {
     super.initState();
-    widget.auth?.resetChallenge();
+    if (!widget.mfaOnly) widget.auth?.resetChallenge();
     widget.auth?.initialize();
     widget.auth?.addListener(_authChanged);
   }
@@ -135,75 +138,77 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
       key: _form,
       child: Column(
         children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 10 * scale),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Đăng nhập bằng Email',
-                  style: authText(24, weight: FontWeight.w700, height: 1.2),
-                ),
-                SizedBox(height: 8 * scale),
-                Text(
-                  'Nhập email để nhận mã xác thực',
-                  style: authText(14, color: const Color(0xFF7B8AA8)),
-                ),
-                SizedBox(height: 24 * scale),
-                Text(
-                  'Email của bạn',
-                  style: authText(14, weight: FontWeight.w500),
-                ),
-                SizedBox(height: 7 * scale),
-                TextFormField(
-                  key: const Key('auth-email'),
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.email],
-                  autocorrect: false,
-                  style: authText(15),
-                  onFieldSubmitted: (_) => _send(),
-                  validator: (value) =>
-                      RegExp(
-                        r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                      ).hasMatch((value ?? '').trim())
-                      ? null
-                      : 'Vui lòng nhập email hợp lệ.',
-                  decoration: InputDecoration(
-                    hintText: 'nguyenvanan@example.com',
-                    hintStyle: authText(15),
-                    filled: true,
-                    fillColor: Colors.white,
-                    prefixIcon: Icon(
-                      Icons.mail_outline_rounded,
-                      size: 21 * scale,
-                      color: const Color(0xFF536987),
-                    ),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 14 * scale,
-                      vertical: 13 * scale,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(11 * scale),
-                      borderSide: const BorderSide(color: Color(0xFFDAE3F1)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(11 * scale),
-                      borderSide: const BorderSide(color: Color(0xFF005BFF)),
-                    ),
-                    errorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(11 * scale),
-                      borderSide: const BorderSide(color: Colors.red),
+          if (!widget.mfaOnly) ...[
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 10 * scale),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Đăng nhập bằng Email',
+                    style: authText(24, weight: FontWeight.w700, height: 1.2),
+                  ),
+                  SizedBox(height: 8 * scale),
+                  Text(
+                    'Nhập email để nhận mã xác thực',
+                    style: authText(14, color: const Color(0xFF7B8AA8)),
+                  ),
+                  SizedBox(height: 24 * scale),
+                  Text(
+                    'Email của bạn',
+                    style: authText(14, weight: FontWeight.w500),
+                  ),
+                  SizedBox(height: 7 * scale),
+                  TextFormField(
+                    key: const Key('auth-email'),
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.email],
+                    autocorrect: false,
+                    style: authText(15),
+                    onFieldSubmitted: (_) => _send(),
+                    validator: (value) =>
+                        RegExp(
+                          r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                        ).hasMatch((value ?? '').trim())
+                        ? null
+                        : 'Vui lòng nhập email hợp lệ.',
+                    decoration: InputDecoration(
+                      hintText: 'nguyenvanan@example.com',
+                      hintStyle: authText(15),
+                      filled: true,
+                      fillColor: Colors.white,
+                      prefixIcon: Icon(
+                        Icons.mail_outline_rounded,
+                        size: 21 * scale,
+                        color: const Color(0xFF536987),
+                      ),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14 * scale,
+                        vertical: 13 * scale,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(11 * scale),
+                        borderSide: const BorderSide(color: Color(0xFFDAE3F1)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(11 * scale),
+                        borderSide: const BorderSide(color: Color(0xFF005BFF)),
+                      ),
+                      errorBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(11 * scale),
+                        borderSide: const BorderSide(color: Colors.red),
+                      ),
                     ),
                   ),
-                ),
-                SizedBox(height: 19 * scale),
-                authAction(scale, 'Gửi mã OTP', _send),
-              ],
+                  SizedBox(height: 19 * scale),
+                  authAction(scale, 'Gửi mã OTP', _send),
+                ],
+              ),
             ),
-          ),
-          SizedBox(height: 32 * scale),
+            SizedBox(height: 32 * scale),
+          ],
           Stack(
             clipBehavior: Clip.none,
             children: [
@@ -237,7 +242,9 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                     ),
                     SizedBox(height: 7 * scale),
                     Text(
-                      'Nhập mã 6 số từ email của bạn',
+                      widget.auth?.needsMfa == true
+                          ? 'Nhập mã 6 số từ ứng dụng xác thực của bạn'
+                          : 'Nhập mã 6 số từ email của bạn',
                       style: authText(13, color: const Color(0xFF7B8AA8)),
                     ),
                     SizedBox(height: 24 * scale),
@@ -309,38 +316,43 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                           style: authText(12, color: Colors.red),
                         ),
                       ),
-                    SizedBox(height: 8 * scale),
-                    Center(
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          Text(
-                            'Không nhận được mã?',
-                            style: authText(12, color: const Color(0xFF7B8AA8)),
-                          ),
-                          TextButton(
-                            onPressed: _send,
-                            style: TextButton.styleFrom(
-                              minimumSize: Size.zero,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 4 * scale,
-                                vertical: 5 * scale,
-                              ),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: Text(
-                              'Gửi lại mã',
+                    if (!widget.mfaOnly) ...[
+                      SizedBox(height: 8 * scale),
+                      Center(
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            Text(
+                              'Không nhận được mã?',
                               style: authText(
                                 12,
-                                color: const Color(0xFF005BFF),
-                                weight: FontWeight.w600,
+                                color: const Color(0xFF7B8AA8),
                               ),
                             ),
-                          ),
-                        ],
+                            TextButton(
+                              onPressed: _send,
+                              style: TextButton.styleFrom(
+                                minimumSize: Size.zero,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 4 * scale,
+                                  vertical: 5 * scale,
+                                ),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                'Gửi lại mã',
+                                style: authText(
+                                  12,
+                                  color: const Color(0xFF005BFF),
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                     SizedBox(height: 8 * scale),
                     authAction(scale, 'Xác nhận', _confirm),
                   ],

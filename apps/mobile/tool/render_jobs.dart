@@ -4,10 +4,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_typography.dart';
 import 'package:freelance_digital_mobile/features/inbox/data/inbox_preview.dart';
-import 'package:freelance_digital_mobile/features/jobs/data/job_preview.dart';
 import 'package:freelance_digital_mobile/features/jobs/presentation/ai_matching_screen.dart';
 import 'package:freelance_digital_mobile/features/jobs/presentation/create_job_screen.dart';
 import 'package:freelance_digital_mobile/features/jobs/presentation/job_application_screen.dart';
@@ -42,25 +42,28 @@ void main() {
       ('create-job', const CreateJobScreen()),
       ('ai-matching', const AiMatchingScreen()),
       ('jobs', JobListScreen(inbox: inbox)),
-      ('application', JobApplicationScreen(job: JobPreview.samples.first)),
+      ('application', const JobApplicationScreen(jobId: 'staking')),
     ];
     for (final (name, screen) in screens) {
       final key = GlobalKey();
       await tester.pumpWidget(
         RepaintBoundary(
           key: key,
-          child: MaterialApp(
-            key: ValueKey(name),
-            debugShowCheckedModeBanner: false,
-            theme: ThemeData(
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xFF005BFF),
-                primary: const Color(0xFF005BFF),
+          // The demo repositories (no backend configured).
+          child: ProviderScope(
+            child: MaterialApp(
+              key: ValueKey(name),
+              debugShowCheckedModeBanner: false,
+              theme: ThemeData(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: const Color(0xFF005BFF),
+                  primary: const Color(0xFF005BFF),
+                ),
+                useMaterial3: true,
+                fontFamily: AppTypography.sans,
               ),
-              useMaterial3: true,
-              fontFamily: AppTypography.sans,
+              home: screen,
             ),
-            home: screen,
           ),
         ),
       );

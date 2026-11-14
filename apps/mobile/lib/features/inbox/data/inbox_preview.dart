@@ -1,12 +1,50 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
+import '../../../core/network/api_client.dart';
+import '../../../core/network/session_tokens.dart';
+import '../../../core/utils/formatters.dart';
+import 'call_controller.dart';
+import 'notification_text.dart';
+import 'webrtc_link.dart';
+
+part 'inbox_api.dart';
+
 class PreviewMessage {
-  const PreviewMessage(this.text, this.time, {this.isMine = false});
+  const PreviewMessage(
+    this.text,
+    this.time, {
+    this.isMine = false,
+    this.sequence = 0,
+    this.attachment,
+  });
 
   final String text;
   final String time;
   final bool isMine;
+
+  /// Server order of the message; 0 in the demo.
+  final int sequence;
+
+  /// File name of an attached file, if any.
+  final String? attachment;
 }
+
+/// `Linh Nguyễn` → `LN`.
+String initialsOf(String name) => name
+    .split(RegExp(r'\s+'))
+    .where((word) => word.isNotEmpty)
+    .take(2)
+    .map((word) => String.fromCharCode(word.runes.first))
+    .join()
+    .toUpperCase();
+
+/// Someone to start a chat with (`/chat/users`).
+typedef ChatPerson = ({String id, String name, String username});
 
 class PreviewConversation {
   PreviewConversation({
@@ -17,20 +55,31 @@ class PreviewConversation {
     required List<PreviewMessage> messages,
     int unreadCount = 0,
     this.isOnline = false,
+    this.peerId = '',
   }) : _messages = List.of(messages),
        _unreadCount = unreadCount;
 
   final String id;
   final String name;
   final String initials;
-  final String subject;
+  String subject;
   final bool isOnline;
+  final String peerId;
   final List<PreviewMessage> _messages;
   int _unreadCount;
+  bool _archived = false;
+
+  /// The highest sequence the other side has read.
+  int _peerRead = 0;
 
   List<PreviewMessage> get messages => List.unmodifiable(_messages);
   PreviewMessage get latest => _messages.last;
   int get unreadCount => _unreadCount;
+  bool get archived => _archived;
+
+  /// The other side has read [message] (only known with a backend).
+  bool seen(PreviewMessage message) =>
+      message.isMine && message.sequence > 0 && message.sequence <= _peerRead;
 }
 
 class PreviewNotification {
@@ -39,12 +88,18 @@ class PreviewNotification {
     required this.detail,
     required this.time,
     this.conversationId,
+    this.id = '',
+    this.route,
   });
 
   final String title;
   final String detail;
   final String time;
   final String? conversationId;
+  final String id;
+
+  /// Where tapping it goes (T17); otherwise [conversationId]'s chat.
+  final String? route;
 }
 
 /// In-memory data shared by the inbox, conversation, and notification routes.
@@ -129,9 +184,44 @@ class InboxPreview extends ChangeNotifier {
 
   final _readNotifications = <PreviewNotification>{};
 
+  /// True when the data comes from the Gateway.
+  bool get remote => false;
+
+  /// Voice/video calls; only a real backend has them.
+  CallController? get calls => null;
+
   List<PreviewConversation> get conversations => List.unmodifiable(
-    _conversations.where((conversation) => conversation._messages.isNotEmpty),
+    _conversations.where((c) => c._messages.isNotEmpty && !c._archived),
   );
+
+  /// T18: conversations moved out of the inbox.
+  List<PreviewConversation> get archivedConversations => List.unmodifiable(
+    _conversations.where((c) => c._messages.isNotEmpty && c._archived),
+  );
+
+  /// Reloads lists from the server; nothing to do in the demo.
+  Future<void> refresh() async {}
+
+  /// Loads a thread's messages; the demo already holds them.
+  Future<void> loadMessages(PreviewConversation conversation) async {}
+
+  /// A conversation that may not be in the loaded list yet.
+  Future<PreviewConversation?> fetchConversation(String id) async =>
+      conversation(id);
+
+  void setArchived(PreviewConversation conversation, bool archived) {
+    if (conversation._archived == archived) return;
+    conversation._archived = archived;
+    notifyListeners();
+  }
+
+  /// People to start a chat with; the demo has no directory.
+  Future<List<ChatPerson>> searchPeople(String query) async => const [];
+
+  /// Opens (or creates) the chat with [peerId], or about an order / job /
+  /// contract / asset; returns its id. The demo has no server threads.
+  Future<String?> openWith({String? peerId, String? kind, String? id}) async =>
+      null;
   int get unreadNotifications =>
       notifications.length - _readNotifications.length;
 
@@ -156,17 +246,10 @@ class InboxPreview extends ChangeNotifier {
     final existing = conversation(id);
     if (existing != null) return existing;
 
-    final initials = name
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .take(2)
-        .map((word) => String.fromCharCode(word.runes.first))
-        .join()
-        .toUpperCase();
     final thread = PreviewConversation(
       id: id,
       name: name,
-      initials: initials,
+      initials: initialsOf(name),
       subject: subject,
       messages: const [],
     );
@@ -200,6 +283,10 @@ class InboxPreview extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Sends and fails loudly, for screens that report the error.
+  Future<void> send(PreviewConversation conversation, String text) async =>
+      sendMessage(conversation, text);
 
   void sendMessage(PreviewConversation conversation, String text) {
     conversation._messages.add(PreviewMessage(text, 'Vừa xong', isMine: true));

@@ -34,6 +34,10 @@ type Config struct {
 	// static-auth-secret (Vault in production); without TURN, calls behind strict NAT cannot connect.
 	ChatSTUNURLs, ChatTURNURLs []string
 	ChatTURNSecret             string
+
+	// Firebase service-account key for phone push (ADR-046): the JSON itself (one line, as in .env)
+	// or a file path. Neither set turns push off.
+	FCMServiceAccountJSON, FCMServiceAccountFile string
 }
 
 // Load reads configuration from the environment. Production refuses the dev HMAC secret and the
@@ -56,6 +60,8 @@ func Load() (*Config, error) {
 		ChatStagingBucket:    getEnv("CHAT_STAGING_BUCKET", "chat-staging"),
 		ChatAttachmentBucket: getEnv("CHAT_ATTACHMENT_BUCKET", "chat-attachments"),
 		ClamdAddr:            os.Getenv("CLAMD_ADDR"),
+		FCMServiceAccountJSON: os.Getenv("FCM_SERVICE_ACCOUNT_JSON"),
+		FCMServiceAccountFile: os.Getenv("FCM_SERVICE_ACCOUNT_FILE"),
 		ChatSTUNURLs:         splitList(getEnv("CHAT_STUN_URLS", "stun:stun.l.google.com:19302")),
 		ChatTURNURLs:         splitList(os.Getenv("CHAT_TURN_URLS")),
 		ChatTURNSecret:       os.Getenv("CHAT_TURN_SECRET"),

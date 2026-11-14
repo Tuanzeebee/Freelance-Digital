@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
@@ -9,21 +10,39 @@ import '../../../core/config/theme/ref_tokens.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/ref_widgets.dart';
 import '../data/orders_preview.dart';
+import '../data/orders_store.dart';
+import '../providers/orders_providers.dart';
 import 'widgets/order_ref_ui.dart';
 
 /// Purchases and sales with their current escrow state.
-class MyOrdersScreen extends StatefulWidget {
-  const MyOrdersScreen({super.key, required this.orders});
-  final OrdersPreview orders;
+class MyOrdersScreen extends ConsumerStatefulWidget {
+  const MyOrdersScreen({super.key});
 
   @override
-  State<MyOrdersScreen> createState() => _MyOrdersScreenState();
+  ConsumerState<MyOrdersScreen> createState() => _MyOrdersScreenState();
 }
 
-class _MyOrdersScreenState extends State<MyOrdersScreen> {
+class _MyOrdersScreenState extends ConsumerState<MyOrdersScreen> {
   OrderRole _role = OrderRole.buyer;
+  Future<void>? _loading;
+
+  OrdersStore get _orders => ref.read(ordersStoreProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _loading = _orders.refresh(_role);
+  }
+
+  void _load() {
+    final loading = _orders.refresh(_role);
+    setState(() {
+      _loading = loading;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,9 +55,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: RefTokens.maxWidth),
             child: ListenableBuilder(
-              listenable: widget.orders,
+              listenable: ref.watch(ordersStoreProvider),
               builder: (context, _) {
-                final list = widget.orders.mine(_role);
+                final list = _orders.mine(_role);
                 return ListView(
                   padding: EdgeInsets.fromLTRB(18 * s, 2 * s, 18 * s, 16 * s),
                   children: [
@@ -61,7 +80,28 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                     ),
                     SizedBox(height: 13 * s),
                     if (list.isEmpty)
-                      _Empty(_role, scale: s)
+                      FutureBuilder(
+                        future: _loading,
+                        builder: (context, snap) => switch (snap) {
+                          AsyncSnapshot(
+                            connectionState: ConnectionState.waiting,
+                          ) =>
+                            const Padding(
+                              padding: EdgeInsets.all(24),
+                              child: Center(child: CircularProgressIndicator()),
+                            ),
+                          AsyncSnapshot(:final error?) => Column(
+                            children: [
+                              AppText.body(errorText(error)),
+                              TextButton(
+                                onPressed: _load,
+                                child: const Text('Thử lại'),
+                              ),
+                            ],
+                          ),
+                          _ => _Empty(_role, scale: s),
+                        },
+                      )
                     else ...[
                       const _EscrowNotice(),
                       SizedBox(height: 14 * s),
@@ -85,7 +125,10 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     return Semantics(
       selected: selected,
       child: TextButton(
-        onPressed: () => setState(() => _role = role),
+        onPressed: () {
+          _role = role;
+          _load();
+        },
         style: TextButton.styleFrom(
           backgroundColor: selected ? AppColors.primary : RefTokens.tagBg,
           foregroundColor: selected ? AppColors.surface : RefTokens.ink,

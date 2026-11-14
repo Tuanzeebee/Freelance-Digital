@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
@@ -6,33 +9,38 @@ import '../../../core/config/theme/app_typography.dart';
 import '../../../core/config/theme/ref_tokens.dart';
 import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/ref_widgets.dart';
 import '../../home/presentation/widgets/bottom_nav_bar.dart';
 import '../../home/presentation/widgets/home_app_bar.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../data/marketplace_preview.dart';
+import '../providers/market_providers.dart';
 import 'widgets/market_asset_card.dart';
 
-/// Browse and search listed assets.
-class MarketplaceScreen extends StatefulWidget {
-  MarketplaceScreen({
+/// Browse and search listed assets (asset-service search, the newest
+/// listings when search is empty or down).
+class MarketplaceScreen extends ConsumerStatefulWidget {
+  const MarketplaceScreen({
     super.key,
     required this.inbox,
     this.initialQuery = '',
     this.initialKind,
-    List<MarketAsset>? assets,
-  }) : assets = assets ?? MarketplacePreview.assets;
+  });
 
   final String initialQuery;
   final InboxPreview inbox;
   final AssetKind? initialKind;
-  final List<MarketAsset> assets;
 
   @override
-  State<MarketplaceScreen> createState() => _MarketplaceScreenState();
+  ConsumerState<MarketplaceScreen> createState() => _MarketplaceScreenState();
 }
 
-class _MarketplaceScreenState extends State<MarketplaceScreen> {
+class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
+  /// The typed text reaches the server after a pause, not per keystroke.
+  late String _query = widget.initialQuery;
+  Timer? _debounce;
+  List<MarketAsset> _last = const [];
   late final _search = TextEditingController(text: widget.initialQuery);
   final _scroll = ScrollController();
   late var _filter = MarketFilter(
@@ -42,16 +50,24 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         ? MarketSort.newest
         : MarketSort.relevance,
   );
-  final _favourites = <String>{};
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  void _set(MarketFilter next) => setState(() => _filter = next);
+  void _set(MarketFilter next) {
+    _debounce?.cancel();
+    if (next.query != _query) {
+      _debounce = Timer(const Duration(milliseconds: 400), () {
+        if (mounted) setState(() => _query = _filter.query);
+      });
+    }
+    setState(() => _filter = next);
+  }
 
   void _clearAll() {
     _search.clear();
@@ -82,7 +98,12 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     final s = RefTokens.scale(context, frame: 430);
     final inset = EdgeInsets.symmetric(horizontal: 17 * s);
     final gridInset = EdgeInsets.symmetric(horizontal: 12 * s);
-    final hits = _filter.apply(widget.assets);
+    final key = _filter.copyWith(query: _query);
+    final result = ref.watch(marketSearchProvider(key));
+    // Keep the last results on screen while the next search loads.
+    final hits = result.value ?? _last;
+    if (result.hasValue) _last = result.value!;
+    final failed = result.hasError && !result.isLoading;
     final rows = (hits.length / 2).ceil();
     return Scaffold(
       backgroundColor: AppColors.surfaceSecondary,
@@ -152,7 +173,26 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                 SliverToBoxAdapter(
                   child: _resultBar(s, gridInset, hits.length),
                 ),
-                if (hits.isEmpty)
+                if (failed)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: inset,
+                      child: AsyncView(
+                        value: result,
+                        onRetry: () =>
+                            ref.invalidate(marketSearchProvider(key)),
+                        data: (_) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  )
+                else if (hits.isEmpty && result.isLoading)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  )
+                else if (hits.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: _Empty(
@@ -244,10 +284,6 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     asset,
     key: ValueKey(asset.id),
     scale: s,
-    favourite: _favourites.contains(asset.id),
-    onFavouriteTap: () => setState(() {
-      if (!_favourites.add(asset.id)) _favourites.remove(asset.id);
-    }),
     onTap: () => context.push(RouteNames.projectDetailPath(asset.id)),
   );
 
@@ -301,13 +337,6 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     final active = <(String, MarketFilter)>[
       if (_filter.band case final band?)
         (band.label, _filter.copyWith(band: () => null)),
-      for (final license in _filter.licenses)
-        (
-          'Giấy phép ${license.label.toLowerCase()}',
-          _filter.copyWith(licenses: {..._filter.licenses}..remove(license)),
-        ),
-      if (_filter.onchainOnly)
-        ('Đã đăng ký on-chain', _filter.copyWith(onchainOnly: false)),
     ];
     return Padding(
       padding: inset,
@@ -444,8 +473,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: Colors.white,
-      builder: (_) =>
-          _FilterSheet(filter: _filter, assets: widget.assets, scale: s),
+      builder: (_) => _FilterSheet(filter: _filter, assets: _last, scale: s),
     );
     if (mounted && next != null) _set(next);
   }
@@ -504,48 +532,6 @@ class _FilterSheetState extends State<_FilterSheet> {
                     ),
                   ),
               ],
-            ),
-            SizedBox(height: 21 * s),
-            label('Giấy phép sử dụng'),
-            Wrap(
-              spacing: 8 * s,
-              runSpacing: 8 * s,
-              children: [
-                for (final license in AssetLicense.values)
-                  RefChip(
-                    label: license.label,
-                    scale: s,
-                    selected: _draft.licenses.contains(license),
-                    onTap: () => setState(() {
-                      final next = {..._draft.licenses};
-                      if (!next.remove(license)) next.add(license);
-                      _draft = _draft.copyWith(licenses: next);
-                    }),
-                  ),
-              ],
-            ),
-            SizedBox(height: 13 * s),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _draft.onchainOnly,
-              activeTrackColor: RefTokens.blue,
-              inactiveThumbColor: RefTokens.hint,
-              inactiveTrackColor: RefTokens.chipBg,
-              trackOutlineColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? Colors.transparent
-                    : RefTokens.chipBorder,
-              ),
-              onChanged: (v) =>
-                  setState(() => _draft = _draft.copyWith(onchainOnly: v)),
-              title: Text(
-                'Chỉ tài sản đã đăng ký on-chain',
-                style: RefTokens.text(14, weight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                'Quyền sở hữu được ghi trên Avalanche, không thể làm giả.',
-                style: RefTokens.text(12, color: RefTokens.muted),
-              ),
             ),
             SizedBox(height: 13 * s),
             Row(

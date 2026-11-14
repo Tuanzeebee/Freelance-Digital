@@ -20,6 +20,8 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications (ADR-046) needs library desugaring.
+        coreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -53,8 +55,20 @@ android {
             signingConfig = hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
     }
+
+    // Privy's dependencies ship the same OSGi manifest in two jars (jspecify,
+    // bouncycastle); Android never reads it.
+    packaging {
+        resources {
+            excludes += ["META-INF/versions/9/OSGI-INF/MANIFEST.MF"]
+        }
+    }
 }
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"
 }

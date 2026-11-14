@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/config/theme/app_theme.dart';
 import 'core/router/app_router.dart';
+import 'features/inbox/presentation/call_layer.dart';
 
 /// Root widget of the Prova mobile app.
 class ProvaApp extends StatelessWidget {
@@ -13,7 +15,13 @@ class ProvaApp extends StatelessWidget {
       title: 'Prova',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      // Built-in widgets (date picker, text selection menu) in Vietnamese,
+      // like the rest of the app.
+      locale: const Locale('vi'),
+      supportedLocales: const [Locale('vi')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: appRouter,
+      builder: (context, child) => CallLayer(child: child!),
     );
   }
 }

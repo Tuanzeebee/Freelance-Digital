@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,15 +14,17 @@ Future<void> _pump(WidgetTester tester, {String path = RouteNames.home}) async {
   final router = createAppRouter(initialLocation: path);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(
-      routerConfig: router,
-      theme: AppTheme.light(),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: const TextScaler.linear(1.5),
-          padding: const EdgeInsets.only(top: 24, bottom: 24),
+    ProviderScope(
+      child: MaterialApp.router(
+        routerConfig: router,
+        theme: AppTheme.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(1.5),
+            padding: const EdgeInsets.only(top: 24, bottom: 24),
+          ),
+          child: child!,
         ),
-        child: child!,
       ),
     ),
   );
@@ -45,7 +48,7 @@ void main() {
     expect(find.text('Hồ sơ cá nhân'), findsOneWidget);
     expect(find.byType(ProvaWordmark), findsOneWidget);
     await _tapText(tester, 'Chỉnh sửa');
-    expect(find.text('AI cập nhật thông tin'), findsOneWidget);
+    expect(find.text('Chỉnh sửa hồ sơ'), findsOneWidget);
 
     final bio = find.byKey(const Key('profile-bio'));
     await tester.ensureVisible(bio);
@@ -56,24 +59,31 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
-    await _tapText(tester, 'AWS +');
-    expect(find.text('AWS'), findsOneWidget);
+    final skill = find.ancestor(
+      of: find.text('Thêm kỹ năng (ví dụ: Python)'),
+      matching: find.byType(TextField),
+    );
+    await tester.ensureVisible(skill);
+    await tester.enterText(skill, 'Figma');
+    await tester.ensureVisible(find.byTooltip('Thêm kỹ năng'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Thêm kỹ năng'));
+    await tester.pumpAndSettle();
+    expect(find.text('Figma'), findsOneWidget);
     await _tapText(tester, 'Lưu cập nhật');
     expect(find.text('Hồ sơ cá nhân'), findsOneWidget);
     expect(find.text('Mình xây dựng ứng dụng Flutter.'), findsOneWidget);
     await _tapText(tester, '+4');
-    expect(find.text('AWS'), findsOneWidget);
+    expect(find.text('Figma'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Public profile follows and opens the matching portfolio', (
+  testWidgets('Public profile messages and opens the matching portfolio', (
     tester,
   ) async {
     await _pump(tester, path: '/profiles/linhdao');
     expect(find.text('Hồ sơ người dùng'), findsOneWidget);
-    expect(find.text('linhdao'), findsOneWidget);
-    await _tapText(tester, 'Theo dõi');
-    expect(find.text('Đang theo dõi'), findsOneWidget);
+    expect(find.text('Linh Đào'), findsOneWidget);
     expect(find.byTooltip('Quay lại'), findsNothing);
     await _tapText(tester, 'Nhắn tin');
     expect(find.text('Linh Đào'), findsOneWidget);
@@ -81,7 +91,7 @@ void main() {
     await tester.pumpAndSettle();
     await _tapText(tester, 'Xem portfolio đầy đủ');
     expect(find.text('Portfolio on-chain'), findsOneWidget);
-    expect(find.text('21'), findsOneWidget);
+    expect(find.text('Landing Page Template'), findsOneWidget);
     await _tapText(tester, 'On-chain');
     expect(find.text('Bằng chứng on-chain'), findsOneWidget);
     expect(find.text('Avalanche Fuji'), findsOneWidget);

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/core/utils/formatters.dart';
 import 'package:freelance_digital_mobile/features/marketplace/data/marketplace_preview.dart';
 import 'package:freelance_digital_mobile/features/orders/data/orders_preview.dart';
+import 'package:freelance_digital_mobile/features/orders/providers/orders_providers.dart';
 import 'package:freelance_digital_mobile/features/orders/presentation/widgets/sample_qr.dart';
 import 'package:freelance_digital_mobile/shared/widgets/prova_logo.dart';
 
@@ -25,13 +27,17 @@ Future<GoRouter> _pump(
   tester.platformDispatcher.textScaleFactorTestValue = text;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  final router = createAppRouter(
-    initialLocation: location,
-    orders: orders ?? OrdersPreview(clock: () => _start),
-  );
+  final router = createAppRouter(initialLocation: location);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ProviderScope(
+      overrides: [
+        ordersStoreProvider.overrideWithValue(
+          orders ?? OrdersPreview(clock: () => _start),
+        ),
+      ],
+      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ),
   );
   await tester.pumpAndSettle();
   return router;
@@ -68,10 +74,10 @@ void main() {
     expect(shortHash('0x9f3c41d27ab08e55c1'), '0x9f3c…55c1');
   });
 
-  test('OrdersPreview walks the escrow lifecycle', () {
+  test('OrdersPreview walks the escrow lifecycle', () async {
     var now = _start;
     final orders = OrdersPreview(clock: () => now);
-    final order = orders.create(_asset('a1'));
+    final order = await orders.create(_asset('a1'));
     expect(order.status, OrderStatus.awaitingPayment);
     expect(order.payment!.amountVnd, 1490000);
     expect(order.payment!.content, order.code);
@@ -84,11 +90,11 @@ void main() {
     expect(order.status, OrderStatus.expired);
     expect(orders.openFor(_asset('a1')), isNull);
 
-    final paid = orders.create(_asset('a1'));
-    orders.simulatePaid(paid);
+    final paid = await orders.create(_asset('a1'));
+    await orders.simulatePaid(paid);
     expect(paid.status, OrderStatus.claimWindow);
     expect(paid.claimWindowEndsAt, now.add(const Duration(days: 7)));
-    orders.dispute(paid, 'Thiếu thư mục backend');
+    await orders.dispute(paid, 'Thiếu thư mục backend');
     expect(paid.status, OrderStatus.disputed);
     expect(paid.caseNo, startsWith('DSP-'));
     expect(paid.events.map((e) => e.to), [
@@ -207,7 +213,7 @@ void main() {
     'Reopening checkout resumes the same payment and reference code',
     (tester) async {
       final orders = OrdersPreview(clock: () => _start);
-      final order = orders.create(_asset('a1'));
+      final order = await orders.create(_asset('a1'));
       await _pump(tester, RouteNames.checkoutPath('a1'), orders: orders);
       expect(tester.widget<SampleQr>(find.byType(SampleQr)).seed, order.code);
       expect(find.text(order.code), findsWidgets);
@@ -402,15 +408,19 @@ void main() {
     );
     await tester.tap(find.text('Xem quyền sở hữu NFT'));
     await tester.pumpAndSettle();
-    expect(router.state.uri.path, RouteNames.nftOwnership);
+    expect(router.state.uri.path, startsWith('${RouteNames.nftOwnership}/'));
+    expect(find.text('Chứng nhận NFT'), findsOneWidget);
   });
 
-  testWidgets('Unknown asset or order redirects to a list', (tester) async {
+  testWidgets('Unknown asset or order says so', (tester) async {
     final router = await _pump(tester, RouteNames.checkoutPath('nope'));
+    expect(find.text('Không tìm thấy dữ liệu.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
     expect(router.state.uri.path, RouteNames.marketplace);
     router.go(RouteNames.orderDetailPath('nope'));
     await tester.pumpAndSettle();
-    expect(router.state.uri.path, RouteNames.orders);
+    expect(find.text('Không tìm thấy dữ liệu.'), findsOneWidget);
   });
 
   for (final location in [

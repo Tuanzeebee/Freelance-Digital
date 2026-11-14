@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,6 +10,7 @@ import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/prova_logo.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../data/inbox_preview.dart';
 import 'widgets/inbox_ui.dart';
 
@@ -23,6 +26,34 @@ class InboxScreen extends StatefulWidget {
 class _InboxScreenState extends State<InboxScreen> {
   String _query = '';
   bool _unreadOnly = false;
+  bool _archived = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.inbox.refresh();
+  }
+
+  Future<void> _newChat() async {
+    final person = await showModalBottomSheet<ChatPerson>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _PeopleSearch(inbox: widget.inbox),
+    );
+    if (person == null || !mounted) return;
+    try {
+      final id = await widget.inbox.openWith(peerId: person.id);
+      if (id != null && mounted) {
+        await context.push(RouteNames.chatThreadPath(id));
+      }
+    } on Object catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(errorText(e))));
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -33,8 +64,13 @@ class _InboxScreenState extends State<InboxScreen> {
         child: ListenableBuilder(
           listenable: widget.inbox,
           builder: (context, _) {
-            final conversations = widget.inbox.conversations.where((item) {
-              if (_unreadOnly && item.unreadCount == 0) return false;
+            final source = _archived
+                ? widget.inbox.archivedConversations
+                : widget.inbox.conversations;
+            final conversations = source.where((item) {
+              if (!_archived && _unreadOnly && item.unreadCount == 0) {
+                return false;
+              }
               return item.name.toLowerCase().contains(_query) ||
                   item.subject.toLowerCase().contains(_query);
             }).toList();
@@ -81,9 +117,26 @@ class _InboxScreenState extends State<InboxScreen> {
                     AppSpacing.xs,
                     AppSpacing.lg,
                   ),
-                  child: InboxFilters(
-                    unreadOnly: _unreadOnly,
-                    onChanged: (value) => setState(() => _unreadOnly = value),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: InboxFilters(
+                          unreadOnly: _unreadOnly,
+                          archived: _archived,
+                          onChanged: (value) => setState(() {
+                            _unreadOnly = value;
+                            _archived = false;
+                          }),
+                          onArchived: () => setState(() => _archived = true),
+                        ),
+                      ),
+                      if (widget.inbox.remote)
+                        IconButton.filledTonal(
+                          tooltip: 'Nhắn tin mới',
+                          onPressed: _newChat,
+                          icon: const Icon(Icons.edit_square),
+                        ),
+                    ],
                   ),
                 ),
                 if (conversations.isEmpty)
@@ -94,7 +147,11 @@ class _InboxScreenState extends State<InboxScreen> {
                     child: Text(
                       _query.isNotEmpty
                           ? 'Không tìm thấy hội thoại'
-                          : 'Không có hội thoại chưa đọc',
+                          : _archived
+                          ? 'Không có hội thoại lưu trữ'
+                          : _unreadOnly
+                          ? 'Không có hội thoại chưa đọc'
+                          : 'Chưa có hội thoại',
                       textAlign: TextAlign.center,
                       style: AppTypography.bodyMD,
                     ),
@@ -297,4 +354,89 @@ class _ConversationTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// T18: find someone by name or @username to start a chat.
+class _PeopleSearch extends StatefulWidget {
+  const _PeopleSearch({required this.inbox});
+
+  final InboxPreview inbox;
+
+  @override
+  State<_PeopleSearch> createState() => _PeopleSearchState();
+}
+
+class _PeopleSearchState extends State<_PeopleSearch> {
+  Timer? _debounce;
+  List<ChatPerson> _people = const [];
+  String? _error;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _search(String q) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () async {
+      try {
+        final people = await widget.inbox.searchPeople(q);
+        if (mounted) {
+          setState(() {
+            _people = people;
+            _error = null;
+          });
+        }
+      } on Object catch (e) {
+        if (mounted) setState(() => _error = errorText(e));
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      AppSpacing.lg,
+      0,
+      AppSpacing.lg,
+      MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Nhắn tin mới', style: AppTypography.headingLG),
+        const SizedBox(height: AppSpacing.md),
+        TextField(
+          key: const Key('people-search'),
+          autofocus: true,
+          onChanged: _search,
+          decoration: const InputDecoration(
+            hintText: 'Tên hoặc @username',
+            prefixIcon: Icon(Icons.search_rounded),
+          ),
+        ),
+        if (_error case final e?)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Text(e, style: AppTypography.bodySM),
+          ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 320),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final p in _people)
+                ListTile(
+                  title: Text(p.name.isEmpty ? '@${p.username}' : p.name),
+                  subtitle: p.username.isEmpty ? null : Text('@${p.username}'),
+                  onTap: () => Navigator.pop(context, p),
+                ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -27,7 +28,9 @@ Future<GoRouter> _pump(
   final router = createAppRouter(initialLocation: location);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ProviderScope(
+      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ),
   );
   await tester.pumpAndSettle();
   return router;
@@ -53,30 +56,11 @@ void main() {
       sort: MarketSort.priceAsc,
     ).apply(_assets);
     expect(cheap.map((a) => a.priceVnd), [320000, 390000, 450000]);
-    expect(
-      const MarketFilter(
-        onchainOnly: true,
-      ).apply(_assets).every((a) => a.onchain),
-      isTrue,
-    );
-    expect(
-      const MarketFilter(
-        licenses: {AssetLicense.extended},
-      ).apply(_assets).single.id,
-      'a6',
-    );
     final newest = const MarketFilter(sort: MarketSort.newest).apply(_assets);
     expect(newest.first.id, 'a1');
     expect(PriceBand.to1m.contains(1000000), isFalse);
     expect(PriceBand.to2m.contains(1000000), isTrue);
-    expect(
-      const MarketFilter(
-        band: PriceBand.over2m,
-        licenses: {AssetLicense.personal},
-        onchainOnly: true,
-      ).sheetCount,
-      3,
-    );
+    expect(const MarketFilter(band: PriceBand.over2m).sheetCount, 1);
   });
 
   testWidgets('Marketplace lists every asset and narrows by type and search', (
@@ -99,6 +83,8 @@ void main() {
     expect(find.text('2 sản phẩm'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'zalo');
+    // The search reaches the server after a 400 ms pause.
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('1 sản phẩm'), findsOneWidget);
     expect(
@@ -107,6 +93,8 @@ void main() {
     );
 
     await tester.enterText(find.byType(TextField), 'không tồn tại');
+    // The search reaches the server after a 400 ms pause.
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.text('Không có tài sản khớp'), findsOneWidget);
     await tester.tap(find.text('Xoá tìm kiếm và bộ lọc'));
@@ -127,13 +115,6 @@ void main() {
     expect(find.text('Thương mại'), findsOneWidget);
     expect(find.text('Đã đăng ký on-chain'), findsOneWidget);
     expect(find.byIcon(Icons.verified_rounded), findsOneWidget);
-    expect(
-      tester.getSize(find.byTooltip('Yêu thích')).shortestSide,
-      greaterThanOrEqualTo(44),
-    );
-    await tester.tap(find.byTooltip('Yêu thích'));
-    await tester.pump();
-    expect(find.byTooltip('Bỏ yêu thích'), findsOneWidget);
   });
 
   testWidgets('Default browse shows the four illustrated covers first', (
@@ -196,16 +177,17 @@ void main() {
     await _pump(tester, RouteNames.marketplace);
     await tester.tap(find.byTooltip('Bộ lọc'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Chỉ tài sản đã đăng ký on-chain'));
+    await tester.tap(find.text(PriceBand.under500k.label));
     await tester.pumpAndSettle();
-    final onchain = _assets.where((a) => a.onchain).length;
-    expect(find.text('Xem $onchain kết quả'), findsOneWidget);
-    await tester.tap(find.text('Xem $onchain kết quả'));
+    final cheap = _assets
+        .where((a) => PriceBand.under500k.contains(a.priceVnd))
+        .length;
+    expect(find.text('Xem $cheap kết quả'), findsOneWidget);
+    await tester.tap(find.text('Xem $cheap kết quả'));
     await tester.pumpAndSettle();
-    expect(find.text('$onchain sản phẩm'), findsOneWidget);
-    expect(find.text('Đã đăng ký on-chain'), findsWidgets);
+    expect(find.text('$cheap sản phẩm'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Bỏ lọc Đã đăng ký on-chain'));
+    await tester.tap(find.byTooltip('Bỏ lọc ${PriceBand.under500k.label}'));
     await tester.pumpAndSettle();
     expect(find.text('${_assets.length} sản phẩm'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -258,6 +240,9 @@ void main() {
 
   testWidgets('Unknown product id returns to Marketplace', (tester) async {
     final router = await _pump(tester, RouteNames.projectDetailPath('unknown'));
+    expect(find.text('Không tìm thấy dữ liệu.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Quay lại'));
+    await tester.pumpAndSettle();
     expect(router.state.uri.path, RouteNames.marketplace);
   });
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -23,7 +24,9 @@ Future<GoRouter> _open(
   final router = createAppRouter(initialLocation: location);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ProviderScope(
+      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ),
   );
   await tester.pumpAndSettle();
   return router;
@@ -45,29 +48,17 @@ void main() {
       await _tap(tester, find.byKey(const Key('explore-applications')));
       expect(router.state.uri.path, RouteNames.jobApplications);
       expect(find.byType(ProvaWordmark), findsOneWidget);
-      expect(find.text('Tất cả (3)'), findsOneWidget);
-      expect(find.byType(JobApplicationCard), findsNWidgets(3));
+      expect(find.text('Tất cả (2)'), findsOneWidget);
+      expect(find.byType(JobApplicationCard), findsNWidgets(2));
 
-      await _tap(tester, find.text('Phỏng vấn (1)'));
-      expect(find.byType(JobApplicationCard), findsOneWidget);
-      expect(find.text('MetaPlay'), findsOneWidget);
-      await _tap(tester, find.text('Xem chi tiết'));
-      final sheet = find.byType(BottomSheet);
-      expect(
-        find.descendant(
-          of: sheet,
-          matching: find.textContaining('Xây dựng NFT marketplace'),
-        ),
-        findsOneWidget,
-      );
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-
-      await _tap(tester, find.text('Đề nghị (0)'));
+      await _tap(tester, find.text('Có hợp đồng (0)'));
       expect(find.text('Chưa có job ở trạng thái này.'), findsOneWidget);
       await _tap(tester, find.text('Đã từ chối (1)'));
-      expect(find.text('DeFiHub'), findsOneWidget);
+      expect(find.byType(JobApplicationCard), findsOneWidget);
+      expect(find.text('Thiết kế UI/UX cho DeFi Dashboard'), findsOneWidget);
       expect(find.text('Hủy ứng tuyển'), findsNothing);
+      await _tap(tester, find.text('Xem chi tiết'));
+      expect(router.state.uri.path, RouteNames.jobDetailPath('defi-ui'));
       expect(tester.takeException(), isNull);
     },
   );
@@ -80,14 +71,13 @@ void main() {
     await _tap(tester, withdraw);
     expect(find.text('Hủy ứng tuyển?'), findsOneWidget);
     await _tap(tester, find.text('Giữ ứng tuyển'));
-    expect(find.text('Tất cả (3)'), findsOneWidget);
+    expect(find.text('Đã gửi (1)'), findsOneWidget);
 
     await _tap(tester, withdraw);
     await _tap(tester, find.text('Xác nhận hủy'));
-    expect(find.text('Tất cả (2)'), findsOneWidget);
-    expect(find.text('BlockWave Labs'), findsNothing);
-    expect(find.text('Đã hủy ứng tuyển trong bản xem trước.'), findsOneWidget);
-    await _tap(tester, find.text('Đang xem xét (0)'));
+    expect(find.text('Đã rút (1)'), findsOneWidget);
+    expect(find.text('Đã rút đề xuất.'), findsOneWidget);
+    await _tap(tester, find.text('Đã gửi (0)'));
     expect(find.byType(JobApplicationCard), findsNothing);
   });
 
@@ -95,9 +85,11 @@ void main() {
     'All actions remain reachable on a narrow phone with large text',
     (tester) async {
       await _open(tester, size: const Size(320, 568), textScale: 1.5);
-      final detail = find.text('Xem chi tiết').last;
-      await _tap(tester, detail);
-      expect(find.byType(BottomSheet), findsOneWidget);
+      final router = GoRouter.of(
+        tester.element(find.byType(JobApplicationCard).first),
+      );
+      await _tap(tester, find.text('Xem chi tiết').last);
+      expect(router.state.uri.path, startsWith('/jobs/view/'));
       expect(tester.takeException(), isNull);
     },
   );

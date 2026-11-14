@@ -24,6 +24,24 @@ flutter run
 
 Use `flutter create .` once if platform folders (android/ios) are missing.
 
+## Sign-in and backend
+
+Every value comes from `--dart-define`; none is committed. Without `PROVA_API_BASE_URL` the app is the offline demo (sample data, no gate, "Xem trước Prova").
+
+| Define | Needed for |
+|---|---|
+| `PROVA_API_BASE_URL` | Gateway HTTPS origin without `/api/v1` (debug builds also accept `http://localhost`, `127.0.0.1`, `10.0.2.2`). Turns on the session gate. |
+| `PRIVY_APP_ID`, `PRIVY_CLIENT_ID` | Privy email OTP, Google and the embedded wallet. The client ID must allow package `com.freelancedigital.mobile`, the OAuth URL scheme `provaspace` must be registered, and "Return user data in an identity token" must stay on. Without both, email uses the backend OTP. |
+| `REOWN_PROJECT_ID` | Reserved for external wallets (MetaMask, OKX, Core), deferred until Reown AppKit supports `flutter_secure_storage` 11 (ADR-045). Wallet buttons say "sẽ sớm khả dụng". |
+
+```bash
+flutter run   --dart-define=PROVA_API_BASE_URL=https://your-gateway.example   --dart-define=PRIVY_APP_ID=...   --dart-define=PRIVY_CLIENT_ID=...
+```
+
+Or copy `dart_defines.example.json` to `dart_defines.local.json` (git-ignored), fill it in, and run `flutter run --dart-define-from-file=dart_defines.local.json` (same flag for `flutter build apk`).
+
+After sign-in the app loads `/me`: onboarding answers picked before sign-in are saved then, and an account without onboarding opens the onboarding steps. Linked wallets: **Cài đặt → Ví đã liên kết**. Decisions: [ADR-045](../../docs/decisions/045-mobile-data-layer-and-auth.md).
+
 ## Quick login
 
 Email OTP and MFA use the existing Gateway endpoints. Enable the real connection with an **HTTPS origin**, without `/api/v1`:

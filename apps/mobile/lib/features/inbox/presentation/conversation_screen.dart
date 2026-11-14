@@ -6,8 +6,54 @@ import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_shadows.dart';
 import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
+import '../../../shared/widgets/async_view.dart';
+import '../data/call_controller.dart';
 import '../data/inbox_preview.dart';
 import 'widgets/inbox_ui.dart';
+
+/// Finds a server thread that is not in the loaded list yet.
+class ConversationLoader extends StatefulWidget {
+  const ConversationLoader({super.key, required this.inbox, required this.id});
+
+  final InboxPreview inbox;
+  final String id;
+
+  @override
+  State<ConversationLoader> createState() => _ConversationLoaderState();
+}
+
+class _ConversationLoaderState extends State<ConversationLoader> {
+  late final _found = widget.inbox.fetchConversation(widget.id);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _found,
+    builder: (context, snap) => switch (snap) {
+      AsyncSnapshot(:final data?) => ConversationScreen(
+        inbox: widget.inbox,
+        conversation: data,
+      ),
+      AsyncSnapshot(connectionState: ConnectionState.done) => const Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              Align(alignment: Alignment.centerLeft, child: InboxBackButton()),
+              Expanded(
+                child: Center(
+                  child: Text(
+                    'Không tìm thấy hội thoại.',
+                    style: AppTypography.bodyMD,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
+    },
+  );
+}
 
 class ConversationScreen extends StatefulWidget {
   const ConversationScreen({
@@ -30,8 +76,16 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      if (widget.inbox.remote) {
+        try {
+          await widget.inbox.loadMessages(widget.conversation);
+        } on Object catch (e) {
+          if (mounted) _showFeedback(errorText(e));
+        }
+        if (!mounted) return;
+      }
       widget.inbox.markConversationRead(widget.conversation);
       _scrollToLatest();
     });
@@ -48,14 +102,60 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
   }
 
-  void _send() {
+  Future<void> _send() async {
     final text = _composer.text.trim();
     if (text.isEmpty) return;
-    widget.inbox.sendMessage(widget.conversation, text);
     _composer.clear();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _scrollToLatest();
     });
+    try {
+      await widget.inbox.send(widget.conversation, text);
+    } on Object catch (e) {
+      if (!mounted) return;
+      _composer.text = text;
+      _showFeedback(errorText(e));
+    }
+  }
+
+  void _toggleArchive() {
+    final archived = !widget.conversation.archived;
+    widget.inbox.setArchived(widget.conversation, archived);
+    _showFeedback(
+      archived ? 'Đã lưu trữ hội thoại' : 'Đã đưa hội thoại về hộp thư',
+    );
+  }
+
+  Future<void> _call() async {
+    final calls = widget.inbox.calls;
+    if (calls == null) {
+      return _showFeedback(
+        'Gọi thoại và video có khi đăng nhập tài khoản Prova.',
+      );
+    }
+    final media = await showModalBottomSheet<CallMedia>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.call_outlined),
+              title: const Text('Gọi thoại'),
+              onTap: () => Navigator.pop(context, CallMedia.audio),
+            ),
+            ListTile(
+              leading: const Icon(Icons.videocam_outlined),
+              title: const Text('Gọi video'),
+              onTap: () => Navigator.pop(context, CallMedia.video),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (media == null) return;
+    await calls.start(widget.conversation.id, widget.conversation.name, media);
   }
 
   void _showFeedback(String text) {
@@ -127,9 +227,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
           children: [
             _ConversationHeader(
               conversation: widget.conversation,
-              onCall: () =>
-                  _showFeedback('Cuộc gọi chưa có trong bản xem trước.'),
+              onCall: _call,
               onCopySubject: _copySubject,
+              onArchive: _toggleArchive,
             ),
             Expanded(
               child: ListenableBuilder(
@@ -165,8 +265,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ),
             _ConversationComposer(
               controller: _composer,
-              onAttach: () =>
-                  _showFeedback('Đính kèm tệp chưa có trong bản xem trước.'),
+              onAttach: () => _showFeedback(
+                'Gửi tệp trong chat chưa có trên ứng dụng. Hãy gửi từ web Prova.',
+              ),
               onEmoji: _pickEmoji,
               onSend: _send,
             ),
@@ -182,11 +283,13 @@ class _ConversationHeader extends StatelessWidget {
     required this.conversation,
     required this.onCall,
     required this.onCopySubject,
+    required this.onArchive,
   });
 
   final PreviewConversation conversation;
   final VoidCallback onCall;
   final VoidCallback onCopySubject;
+  final VoidCallback onArchive;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -238,11 +341,20 @@ class _ConversationHeader extends StatelessWidget {
           child: PopupMenuButton<_ConversationAction>(
             tooltip: 'Tùy chọn hội thoại',
             icon: const Icon(Icons.more_horiz_rounded),
-            onSelected: (_) => onCopySubject(),
-            itemBuilder: (context) => const [
-              PopupMenuItem(
+            onSelected: (action) => switch (action) {
+              _ConversationAction.copySubject => onCopySubject(),
+              _ConversationAction.archive => onArchive(),
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
                 value: _ConversationAction.copySubject,
                 child: Text('Sao chép chủ đề'),
+              ),
+              PopupMenuItem(
+                value: _ConversationAction.archive,
+                child: Text(
+                  conversation.archived ? 'Bỏ lưu trữ' : 'Lưu trữ hội thoại',
+                ),
               ),
             ],
           ),
@@ -258,7 +370,7 @@ class _ConversationHeader extends StatelessWidget {
   );
 }
 
-enum _ConversationAction { copySubject }
+enum _ConversationAction { copySubject, archive }
 
 class _ConversationTopic extends StatelessWidget {
   const _ConversationTopic({required this.subject});
@@ -378,7 +490,7 @@ class _MessageBubble extends StatelessWidget {
                         vertical: AppSpacing.sm,
                       ),
                       child: Text(
-                        message.text,
+                        _bubbleText(message),
                         style: AppTypography.bodyLG.copyWith(
                           color: isMine
                               ? AppColors.textOnDark
@@ -405,12 +517,19 @@ class _MessageBubble extends StatelessWidget {
                         ),
                         if (isMine) ...[
                           const SizedBox(width: AppSpacing.xs),
-                          const Icon(
-                            Icons.check_rounded,
-                            size: 16,
-                            color: AppColors.primary,
-                            semanticLabel: 'Đã gửi',
-                          ),
+                          conversation.seen(message)
+                              ? const Icon(
+                                  Icons.done_all_rounded,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                  semanticLabel: 'Đã xem',
+                                )
+                              : const Icon(
+                                  Icons.check_rounded,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                  semanticLabel: 'Đã gửi',
+                                ),
                         ],
                       ],
                     ),
@@ -521,4 +640,12 @@ class _ConversationComposer extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A file shows its name; a caption follows on the next line.
+String _bubbleText(PreviewMessage message) {
+  final file = message.attachment;
+  if (file == null || file.isEmpty) return message.text;
+  final caption = message.text == 'Đã gửi một tệp' ? '' : message.text;
+  return caption.isEmpty ? '📎 $file' : '📎 $file\n$caption';
 }

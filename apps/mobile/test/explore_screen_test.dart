@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -24,7 +25,12 @@ Future<GoRouter> _open(
   final router = createAppRouter(initialLocation: route);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(theme: theme ?? AppTheme.light(), routerConfig: router),
+    ProviderScope(
+      child: MaterialApp.router(
+        theme: theme ?? AppTheme.light(),
+        routerConfig: router,
+      ),
+    ),
   );
   await tester.pumpAndSettle();
   return router;
@@ -94,7 +100,7 @@ void main() {
     expect(find.byKey(const Key('explore-job-2')), findsOneWidget);
     expect(find.byKey(const Key('explore-asset-a1')), findsOneWidget);
     expect(find.byKey(const Key('explore-asset-a5')), findsOneWidget);
-    expect(find.text('30–45 triệu ₫'), findsOneWidget);
+    expect(find.text('50–120 triệu ₫'), findsOneWidget);
     expect(find.text('1.490.000đ'), findsOneWidget);
     for (final label in [
       'Tìm kiếm',
@@ -144,7 +150,8 @@ void main() {
       await tester.pumpAndSettle();
     }
     await _tap(tester, find.byKey(const Key('explore-contracts')));
-    expect(find.text('Chưa có hợp đồng'), findsOneWidget);
+    // The real contract list (demo data here), not a placeholder.
+    expect(find.text('Tôi là client'), findsOneWidget);
     await _tap(tester, find.byTooltip('Quay lại'));
     expect(router.state.uri.path, '/jobs/workspace');
     await _tap(tester, find.byTooltip('Về Khám phá'));
@@ -182,8 +189,8 @@ void main() {
   ) async {
     final router = await _open(tester);
     await _tap(tester, find.byKey(const Key('explore-job-0')));
-    expect(router.state.uri.path, RouteNames.jobApply);
-    expect(find.text('MetaVerse Labs'), findsOneWidget);
+    expect(router.state.uri.path, RouteNames.jobDetailPath('staking'));
+    expect(find.text('Xây dựng dApp staking trên Ethereum'), findsWidgets);
     router.pop();
     await tester.pumpAndSettle();
     await _tap(tester, find.byKey(const Key('explore-asset-a1')));
@@ -199,11 +206,13 @@ void main() {
     await _tap(tester, find.byKey(const Key('explore-all-jobs')));
     expect(router.state.uri.path, '/jobs/list');
     await tester.enterText(find.byKey(const Key('job-search')), 'NFT');
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(
-      find.text('NFT Marketplace\n(Frontend + Smart Contract)'),
+      find.text('NFT Marketplace (Frontend + Smart Contract)'),
       findsOneWidget,
     );
+    expect(find.text('Web3 Mobile App'), findsNothing);
     await tester.tap(find.text('Khám phá'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, RouteNames.jobs);

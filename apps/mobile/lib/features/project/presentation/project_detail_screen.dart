@@ -38,8 +38,6 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       );
   bool get _isReference => _asset.id == _referenceAssetId;
 
-  bool _favourite = false;
-  bool _following = false;
   bool _expanded = false;
 
   void _openChat() {
@@ -102,14 +100,6 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                       ),
                       const Spacer(),
                       _ProductIconButton(
-                        icon: HomeIcons.heart,
-                        label: _favourite ? 'Bỏ yêu thích' : 'Yêu thích',
-                        selected: _favourite,
-                        onPressed: () =>
-                            setState(() => _favourite = !_favourite),
-                      ),
-                      const SizedBox(width: 9),
-                      _ProductIconButton(
                         icon: HomeIcons.share,
                         label: 'Chia sẻ',
                         onPressed: _share,
@@ -123,6 +113,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         : AssetThumb(
                             asset.kind,
                             coverAsset: asset.coverAsset,
+                            imageUrl: asset.imageUrls.firstOrNull,
                             scale: 1.5,
                             fit: BoxFit.cover,
                           ),
@@ -177,12 +168,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     ),
                   ],
                   const SizedBox(height: 12),
-                  _SellerCard(
-                    asset: asset,
-                    reference: reference,
-                    following: _following,
-                    onFollow: () => setState(() => _following = !_following),
-                  ),
+                  _SellerCard(asset: asset, reference: reference),
                   if (asset.onchain || reference) ...[
                     const SizedBox(height: 11),
                     _TrustPanel(onchain: asset.onchain, aiChecked: reference),
@@ -193,6 +179,12 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     expanded: _expanded,
                     onToggle: () => setState(() => _expanded = !_expanded),
                   ),
+                  if (asset.fileCount > 0 ||
+                      asset.files.isNotEmpty ||
+                      asset.readme != null) ...[
+                    const SizedBox(height: 14),
+                    PackagePreview(asset),
+                  ],
                 ],
               ),
             ),
@@ -272,14 +264,12 @@ class _ProductIconButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.action = false,
-    this.selected = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
   final bool action;
-  final bool selected;
 
   @override
   Widget build(BuildContext context) => IconButton(
@@ -289,12 +279,12 @@ class _ProductIconButton extends StatelessWidget {
       fixedSize: action ? const Size(52, 50) : const Size.square(44),
       padding: EdgeInsets.zero,
       alignment: Alignment.center,
-      backgroundColor: action || selected
+      backgroundColor: action
           ? AppColors.primary.withValues(alpha: .07)
           : AppColors.borderSoft,
-      foregroundColor: action || selected ? AppColors.primary : _ink,
+      foregroundColor: action ? AppColors.primary : _ink,
       side: BorderSide(
-        color: action || selected
+        color: action
             ? AppColors.primary.withValues(alpha: .18)
             : AppColors.border,
       ),
@@ -326,17 +316,10 @@ class _ProductPill extends StatelessWidget {
 }
 
 class _SellerCard extends StatelessWidget {
-  const _SellerCard({
-    required this.asset,
-    required this.reference,
-    required this.following,
-    required this.onFollow,
-  });
+  const _SellerCard({required this.asset, required this.reference});
 
   final MarketAsset asset;
   final bool reference;
-  final bool following;
-  final VoidCallback onFollow;
 
   @override
   Widget build(BuildContext context) {
@@ -387,34 +370,13 @@ class _SellerCard extends StatelessWidget {
                 ],
               ),
               AppText.bodySM(
-                reference ? 'Freelancer · 312 sản phẩm' : 'Người bán',
+                reference ? 'Freelancer' : 'Người bán',
                 color: AppColors.textSecondary,
               ),
             ],
           ),
         ),
       ],
-    );
-    final follow = OutlinedButton(
-      onPressed: onFollow,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primary,
-        minimumSize: const Size(44, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 9),
-        side: BorderSide(color: AppColors.primary.withValues(alpha: .38)),
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
-        textStyle: AppTypography.labelSM,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!following) ...[
-            const Icon(HomeIcons.plus, size: 12),
-            const SizedBox(width: 2),
-          ],
-          Flexible(child: Text(following ? 'Đang theo dõi' : 'Theo dõi')),
-        ],
-      ),
     );
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 9),
@@ -424,54 +386,20 @@ class _SellerCard extends StatelessWidget {
         border: Border.all(color: AppColors.border),
         boxShadow: AppShadows.card,
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final stacked =
-              constraints.maxWidth <
-              235 * MediaQuery.textScalerOf(context).scale(1);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (stacked) ...[
-                seller,
-                Align(alignment: AlignmentDirectional.centerEnd, child: follow),
-              ] else
-                Row(
-                  children: [
-                    Expanded(child: seller),
-                    const SizedBox(width: 7),
-                    follow,
-                  ],
-                ),
-              const Divider(height: 12, color: AppColors.borderSoft),
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 5,
-                  alignment: WrapAlignment.spaceBetween,
-                  children: [
-                    if (reference)
-                      const _SellerStat(
-                        icon: HomeIcons.star,
-                        iconColor: AppColors.warning,
-                        label: '4.8 (124 đánh giá)',
-                      ),
-                    _SellerStat(
-                      icon: HomeIcons.box,
-                      label: 'Đã bán ${asset.sales}${reference ? '+' : ''}',
-                    ),
-                    if (reference)
-                      const _SellerStat(
-                        icon: HomeIcons.clock,
-                        label: 'Phản hồi <1h',
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          seller,
+          // The seller's rating (reviews are per user, not per asset).
+          if (reference) ...[
+            const Divider(height: 12, color: AppColors.borderSoft),
+            const _SellerStat(
+              icon: HomeIcons.star,
+              iconColor: AppColors.warning,
+              label: '4.8 (124 đánh giá)',
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -674,6 +602,98 @@ class _ProductDescription extends StatelessWidget {
           AppText.bodySM('Loại tài sản · ${asset.kind.label}'),
           const SizedBox(height: 3),
           AppText.bodySM('Giấy phép · ${asset.license.label}'),
+        ],
+      ],
+    );
+  }
+}
+
+String _size(int bytes) => bytes >= 1 << 20
+    ? '${(bytes / (1 << 20)).toStringAsFixed(1)} MB'
+    : '${(bytes / 1024).ceil()} KB';
+
+/// What the package holds before buying (T8): file count, size, version,
+/// how far the duplicate check went, languages, the file tree and README.
+class PackagePreview extends StatelessWidget {
+  const PackagePreview(this.asset, {super.key});
+  final MarketAsset asset;
+
+  static const _shownFiles = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = asset.languages.values.fold(0, (a, b) => a + b);
+    final languages = asset.languages.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final readme = asset.readme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const AppText.label(
+          'Xem trước gói',
+          color: _ink,
+          weight: FontWeight.w800,
+        ),
+        const SizedBox(height: 4),
+        AppText.bodySM(
+          [
+            if (asset.fileCount > 0) '${asset.fileCount} tệp',
+            if (asset.sizeBytes > 0) _size(asset.sizeBytes),
+            'phiên bản ${asset.version}',
+            if (asset.detectionLevel.isNotEmpty)
+              'kiểm tra trùng: ${asset.detectionLevel}',
+          ].join(' · '),
+        ),
+        if (languages.isNotEmpty && total > 0) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final l in languages.take(4))
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text('${l.key} ${(l.value * 100 / total).round()}%'),
+                ),
+            ],
+          ),
+        ],
+        if (asset.files.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          for (final f in asset.files.take(_shownFiles))
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.insert_drive_file_outlined,
+                    size: 14,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(child: AppText.bodySM(f.path, maxLines: 1)),
+                ],
+              ),
+            ),
+          if (asset.files.length > _shownFiles)
+            AppText.bodySM('và ${asset.files.length - _shownFiles} tệp khác'),
+        ],
+        if (readme != null) ...[
+          const SizedBox(height: 8),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.surfaceSecondary,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: AppText(
+                readme,
+                style: AppTypography.sized(10.5, base: AppTypography.bodySM),
+                maxLines: 12,
+              ),
+            ),
+          ),
         ],
       ],
     );

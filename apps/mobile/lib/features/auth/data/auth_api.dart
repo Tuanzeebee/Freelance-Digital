@@ -3,27 +3,14 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../core/config/app_config.dart';
 import 'auth_session.dart';
 
 /// Auth traffic goes through the Gateway, using its existing mobile transport.
 class AuthApi {
   AuthApi({required String baseUrl, http.Client? client})
     : _client = client ?? http.Client(),
-      baseUrl = baseUrl.trim().replaceFirst(RegExp(r'/$'), '') {
-    if (this.baseUrl.isNotEmpty) {
-      final uri = Uri.parse(this.baseUrl);
-      if (uri.scheme != 'https' ||
-          uri.host.isEmpty ||
-          uri.userInfo.isNotEmpty ||
-          uri.path.isNotEmpty ||
-          uri.hasQuery ||
-          uri.hasFragment) {
-        throw ArgumentError(
-          'PROVA_API_BASE_URL must be an HTTPS Gateway origin',
-        );
-      }
-    }
-  }
+      baseUrl = baseUrl.trim().isEmpty ? '' : AppConfig.validateOrigin(baseUrl);
 
   final http.Client _client;
   final String baseUrl;
@@ -41,9 +28,47 @@ class AuthApi {
     'refresh_token': session.refreshToken,
   }, access: session.accessToken);
 
+  /// Swaps verified Privy tokens for a Prova session or an MFA challenge.
+  Future<Map<String, dynamic>> privyExchange(
+    String accessToken,
+    String identityToken,
+  ) => _post('/auth/privy/exchange', {
+    'access_token': accessToken,
+    'identity_token': identityToken,
+  });
+
+  /// Mirrors the Privy user's linked methods (e.g. a new embedded wallet).
+  Future<void> privySync(String identityToken, String accessToken) async =>
+      _post('/auth/privy/sync', {
+        'identity_token': identityToken,
+      }, access: accessToken);
+
+  /// The EIP-4361 message the wallet must sign.
+  Future<String> walletNonce(String address, int chainId) async {
+    final data = await _post('/auth/wallet/nonce', {
+      'address': address,
+      'chainId': chainId,
+    });
+    final message = data['message'];
+    if (message is! String || message.isEmpty) {
+      throw const FormatException('Missing SIWE message');
+    }
+    return message;
+  }
+
+  Future<Map<String, dynamic>> walletVerify(
+    String message,
+    String signature,
+    String walletType,
+  ) => _post('/auth/wallet/verify', {
+    'message': message,
+    'signature': signature,
+    'wallet_type': walletType,
+  });
+
   Future<Map<String, dynamic>> _post(
     String path,
-    Map<String, String> body, {
+    Map<String, Object> body, {
     String? access,
   }) async {
     if (!configured) {
@@ -77,6 +102,16 @@ class AuthApi {
             'ACCOUNT_LOCKED' => 'Tài khoản tạm khóa. Vui lòng thử lại sau.',
             'TOKEN_INVALID' ||
             'TOKEN_REUSED' => 'Phiên đã hết hạn. Vui lòng đăng nhập bằng OTP.',
+            'SIWE_BAD_SIGNATURE' ||
+            'SIWE_NONCE_INVALID' ||
+            'SIWE_EXPIRED' ||
+            'SIWE_BAD_MESSAGE' ||
+            'SIWE_DOMAIN_MISMATCH' ||
+            'SIWE_BINDING_MISMATCH' =>
+              'Chữ ký ví không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.',
+            'SIWE_CHAIN_UNSUPPORTED' => 'Ví đang ở mạng không được hỗ trợ.',
+            'PRIVY_IDENTITY_MISMATCH' =>
+              'Tài khoản Privy này thuộc người dùng khác.',
             _ =>
               response.statusCode == 429
                   ? 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.'

@@ -1,198 +1,280 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_typography.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../../core/router/route_names.dart';
-import '../../inbox/data/inbox_preview.dart';
-import '../data/profile_preview.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/async_view.dart';
+import '../../inbox/data/inbox_preview.dart';
+import '../data/profile_models.dart';
+import '../providers/profile_providers.dart';
 import 'widgets/profile_ui.dart';
 
-class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.profile, required this.inbox});
+class ProfileScreen extends ConsumerStatefulWidget {
+  const ProfileScreen({super.key, required this.inbox});
 
-  final ProfilePreview profile;
   final InboxPreview inbox;
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   int _tab = 0;
   bool _showAllSkills = false;
 
   @override
-  Widget build(BuildContext context) => ProfileFrame(
-    inbox: widget.inbox,
-    navigationHeader: true,
-    child: ListenableBuilder(
-      listenable: widget.profile,
-      builder: (context, _) {
-        const sample = ProfileSample.minh;
-        final details = widget.profile.details;
-        final rate = details.hourlyRate.toString().replaceAllMapped(
-          RegExp(r'\B(?=(\d{3})+(?!\d))'),
-          (_) => '.',
-        );
-        return Padding(
-          padding: profileInset,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) {
+    final profile = ref.watch(myProfileProvider);
+    final demo = !ref.watch(appConfigProvider).apiConfigured;
+    return ProfileFrame(
+      inbox: widget.inbox,
+      navigationHeader: true,
+      child: Padding(
+        padding: profileInset,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Hồ sơ cá nhân', style: AppTypography.headingLG),
+            const SizedBox(height: 12),
+            AsyncView(
+              value: profile,
+              onRetry: () => ref.read(myProfileProvider.notifier).reload(),
+              data: _body,
+            ),
+            const SizedBox(height: 20),
+            const AppText.headingSM('Hoạt động của tôi'),
+            const SizedBox(height: 8),
+            const _SettingsList(_SettingsList.activity),
+            const SizedBox(height: 20),
+            const AppText.headingSM('Cài đặt tài khoản'),
+            const SizedBox(height: 8),
+            _SettingsList([
+              ..._SettingsList.settings,
+              // Sample profile only in the demo (owner decision 13/11/2026).
+              if (demo) _SettingsList.demoPublic,
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _body(Profile p) {
+    final skills = [for (final s in p.skills) s.name];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) => Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const Text('Hồ sơ cá nhân', style: AppTypography.headingLG),
-              const SizedBox(height: 12),
-              LayoutBuilder(
-                builder: (context, constraints) => Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+              ProfileAvatar(
+                image: p.avatarUrl,
+                name: p.name,
+                size: (constraints.maxWidth * .37).clamp(86.0, 128.0),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ProfileAvatar(
-                      image: details.avatar == 'minh'
-                          ? 'minh-profile'
-                          : details.avatar,
-                      size: (constraints.maxWidth * .37).clamp(86.0, 128.0),
-                      available: true,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: ProfileAction(
-                              'Chỉnh sửa',
-                              Icons.edit_outlined,
-                              () => context.push(RouteNames.profileEdit),
-                              neutral: true,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          const ProfileIdentity(profile: sample),
-                          const SizedBox(height: 7),
-                        ],
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: ProfileAction(
+                        'Chỉnh sửa',
+                        Icons.edit_outlined,
+                        () => context.push(RouteNames.profileEdit),
+                        neutral: true,
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                details.bio,
-                style: AppTypography.bodyMD.copyWith(
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              ProfileSkills(
-                skills: _showAllSkills
-                    ? details.skills
-                    : details.skills.take(7).toList(),
-                extra: details.skills.length > 7
-                    ? ActionChip(
-                        label: Text(
-                          _showAllSkills
-                              ? 'Thu gọn'
-                              : '+${details.skills.length - 7}',
-                        ),
-                        onPressed: () =>
-                            setState(() => _showAllSkills = !_showAllSkills),
-                        visualDensity: VisualDensity.compact,
-                        shape: const StadiumBorder(),
-                        side: BorderSide.none,
-                        backgroundColor: AppColors.surfaceSecondary,
-                      )
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 13,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceSecondary,
-                  borderRadius: AppRadius.cardSM,
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.monetization_on_rounded,
-                      color: AppColors.primary,
-                      size: 30,
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('$rate ₫/giờ', style: AppTypography.price),
-                          const Text(
-                            'Mức giá dịch vụ',
-                            style: AppTypography.bodySM,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '● Đang nhận việc',
-                            style: AppTypography.labelMD.copyWith(
-                              color: AppColors.verified,
-                            ),
-                          ),
-                          const Text(
-                            'Sẵn sàng hợp tác',
-                            style: AppTypography.bodySM,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              ProfileTabs(
-                labels: const ['Tổng quan', 'Tài sản', 'Đánh giá', 'On-chain'],
-                selected: _tab,
-                onSelected: (index) => setState(() => _tab = index),
-              ),
-              const SizedBox(height: 16),
-              switch (_tab) {
-                1 => ProfileAssetStrip(assets: sample.assets),
-                2 => const ProfileReview(sample),
-                3 => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const ProfileChainCard(sample),
                     const SizedBox(height: 12),
-                    ProfileAction(
-                      'Xem portfolio đầy đủ',
-                      Icons.folder_open_outlined,
-                      () => context.push(RouteNames.portfolio),
-                    ),
+                    ProfileIdentity(profile: p),
+                    const SizedBox(height: 7),
                   ],
                 ),
-                _ => const ProfileStats(profile: sample),
-              },
-              const SizedBox(height: 20),
-              const AppText.headingSM('Hoạt động của tôi'),
-              const SizedBox(height: 8),
-              const _SettingsList(_SettingsList.activity),
-              const SizedBox(height: 20),
-              const AppText.headingSM('Cài đặt tài khoản'),
-              const SizedBox(height: 8),
-              const _SettingsList(_SettingsList.settings),
+              ),
             ],
           ),
-        );
-      },
+        ),
+        if (p.bio != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            p.bio!,
+            style: AppTypography.bodyMD.copyWith(color: AppColors.textPrimary),
+          ),
+        ],
+        const SizedBox(height: 12),
+        ProfileSkills(
+          skills: _showAllSkills ? skills : skills.take(7).toList(),
+          extra: skills.length > 7
+              ? ActionChip(
+                  label: Text(
+                    _showAllSkills ? 'Thu gọn' : '+${skills.length - 7}',
+                  ),
+                  onPressed: () =>
+                      setState(() => _showAllSkills = !_showAllSkills),
+                  visualDensity: VisualDensity.compact,
+                  shape: const StadiumBorder(),
+                  side: BorderSide.none,
+                  backgroundColor: AppColors.surfaceSecondary,
+                )
+              : null,
+        ),
+        const SizedBox(height: 16),
+        ProfileTabs(
+          labels: const [
+            'Tổng quan',
+            'Tài sản',
+            'Đánh giá',
+            'On-chain',
+            'Hoạt động',
+          ],
+          selected: _tab,
+          onSelected: (index) => setState(() => _tab = index),
+        ),
+        const SizedBox(height: 16),
+        switch (_tab) {
+          1 => _Assets(username: p.username),
+          2 => _Reviews(profile: p),
+          3 => const _OnChain(),
+          4 => const _Activity(),
+          _ => const _Overview(),
+        },
+      ],
+    );
+  }
+}
+
+class _Overview extends ConsumerWidget {
+  const _Overview();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
+    value: ref.watch(myOverviewProvider),
+    onRetry: () => ref.invalidate(myOverviewProvider),
+    data: (o) => ProfileStats(
+      stats: [
+        stat(
+          Icons.star_rounded,
+          ratingText(o.ratingAverage, o.reviewCount),
+          'Đánh giá (${o.reviewCount})',
+          warm: true,
+        ),
+        stat(Icons.task_alt_rounded, o.completedProjects, 'Dự án hoàn thành'),
+        stat(Icons.token_outlined, o.nftsOwned, 'NFT sở hữu'),
+        stat(
+          Icons.account_balance_wallet_outlined,
+          o.linkedWallets,
+          'Ví đã liên kết',
+        ),
+        for (final m in o.earnings)
+          stat(Icons.storage_rounded, moneyText(m), 'Thu nhập'),
+        if (o.reputationScore != null)
+          stat(Icons.shield_outlined, o.reputationScore!, 'Điểm uy tín'),
+      ],
+    ),
+  );
+}
+
+class _Assets extends ConsumerWidget {
+  const _Assets({required this.username});
+
+  final String username;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
+    value: ref.watch(portfolioProvider(username, null)),
+    onRetry: () => ref.invalidate(portfolioProvider(username, null)),
+    data: (page) => ProfileAssetStrip(
+      items: [
+        for (final i in page.items)
+          if (i.kind != PortfolioKind.nftOwned) i,
+      ],
+    ),
+  );
+}
+
+class _Reviews extends ConsumerWidget {
+  const _Reviews({required this.profile});
+
+  final Profile profile;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
+    value: ref.watch(profileReviewsProvider(profile.username)),
+    onRetry: () => ref.invalidate(profileReviewsProvider(profile.username)),
+    data: (reviews) => ProfileReviews(
+      ratingAvg: profile.ratingAvg,
+      ratingCount: profile.ratingCount,
+      reviews: reviews,
+    ),
+  );
+}
+
+class _OnChain extends ConsumerWidget {
+  const _OnChain();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
+    value: ref.watch(myOverviewProvider),
+    onRetry: () => ref.invalidate(myOverviewProvider),
+    data: (o) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ProfileChainCard(
+          facts: [
+            ('${o.linkedWallets}', 'Ví đã liên kết'),
+            ('${o.nftsOwned}', 'NFT sở hữu'),
+          ],
+          proofs: [
+            for (final a in o.activities)
+              if (a.txHash != null) a,
+          ],
+        ),
+        const SizedBox(height: 12),
+        ProfileAction(
+          'Xem portfolio đầy đủ',
+          Icons.folder_open_outlined,
+          () => context.push(RouteNames.portfolio),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Activity extends ConsumerWidget {
+  const _Activity();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AsyncView(
+    value: ref.watch(myOverviewProvider),
+    onRetry: () => ref.invalidate(myOverviewProvider),
+    data: (o) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (o.activities.isEmpty) const ProfileEmpty('Chưa có hoạt động nào.'),
+        for (final a in o.activities)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              a.txHash == null ? Icons.history_rounded : Icons.link_rounded,
+              color: AppColors.primary,
+            ),
+            title: Text(a.title),
+            subtitle: Text(formatDateTime(a.at.toLocal())),
+          ),
+        if (o.nextCursor != null)
+          TextButton(
+            onPressed: () => ref.read(myOverviewProvider.notifier).loadMore(),
+            child: const Text('Xem thêm'),
+          ),
+      ],
     ),
   );
 }
@@ -211,16 +293,22 @@ class _SettingsList extends StatelessWidget {
     (Icons.sell_outlined, 'Thiết lập skill tags', RouteNames.profileSkills),
     (Icons.badge_outlined, 'Xác minh danh tính', RouteNames.profileKyc),
     (
+      Icons.account_balance_outlined,
+      'Tài khoản nhận tiền',
+      RouteNames.profilePayout,
+    ),
+    (
       Icons.star_outline_rounded,
       'Đánh giá & nhận xét',
       RouteNames.profileReviews,
     ),
-    (
-      Icons.person_search_outlined,
-      'Hồ sơ công khai mẫu (Linh Đào)',
-      RouteNames.publicProfile,
-    ),
   ];
+
+  static const demoPublic = (
+    Icons.person_search_outlined,
+    'Hồ sơ công khai mẫu (Linh Đào)',
+    RouteNames.demoPublicProfile,
+  );
 
   @override
   Widget build(BuildContext context) => DecoratedBox(

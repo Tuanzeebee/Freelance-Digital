@@ -13,22 +13,20 @@ class ProjectCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.priceLabel,
-    required this.ratingLabel,
     required this.thumbnail,
     required this.onChain,
     required this.onTap,
-    required this.onFavouriteTap,
-    this.favourite = false,
+    this.artwork,
   });
 
   final String title;
   final String priceLabel;
-  final String ratingLabel;
   final String thumbnail;
+
+  /// A real listing's image; [thumbnail] names the sample artwork otherwise.
+  final Widget? artwork;
   final bool onChain;
   final VoidCallback onTap;
-  final VoidCallback onFavouriteTap;
-  final bool favourite;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -55,42 +53,7 @@ class ProjectCard extends StatelessWidget {
                   height: 72,
                   child: ClipRRect(
                     borderRadius: AppRadius.cardSM,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(child: HomeArtwork(thumbnail)),
-                        Positioned(
-                          top: 0,
-                          right: 0,
-                          child: IconButton(
-                            onPressed: onFavouriteTap,
-                            tooltip: favourite ? 'Bỏ yêu thích' : 'Yêu thích',
-                            constraints: const BoxConstraints(
-                              minWidth: 44,
-                              minHeight: 44,
-                            ),
-                            padding: EdgeInsets.zero,
-                            icon: DecoratedBox(
-                              decoration: const BoxDecoration(
-                                color: AppColors.surface,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(AppSpacing.xs),
-                                child: Icon(
-                                  favourite
-                                      ? Icons.favorite_rounded
-                                      : HomeIcons.heart,
-                                  color: favourite
-                                      ? AppColors.error
-                                      : AppColors.textSecondary,
-                                  size: 18,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: artwork ?? HomeArtwork(thumbnail),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
@@ -110,46 +73,25 @@ class ProjectCard extends StatelessWidget {
                             price,
                           ],
                         ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Wrap(
-                        spacing: AppSpacing.md,
-                        runSpacing: AppSpacing.xs,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 16,
-                                color: AppColors.warning,
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              AppText.bodySM(
-                                ratingLabel,
-                                weight: FontWeight.w500,
-                              ),
-                            ],
-                          ),
-                          if (onChain)
-                            const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  HomeIcons.circleCheck,
-                                  size: 14,
-                                  color: AppColors.verified,
-                                ),
-                                SizedBox(width: AppSpacing.xs),
-                                AppText.bodySM(
-                                  'On-chain',
-                                  color: AppColors.textPrimary,
-                                  weight: FontWeight.w500,
-                                ),
-                              ],
+                      if (onChain) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              HomeIcons.circleCheck,
+                              size: 14,
+                              color: AppColors.verified,
                             ),
-                        ],
-                      ),
+                            SizedBox(width: AppSpacing.xs),
+                            AppText.bodySM(
+                              'On-chain',
+                              color: AppColors.textPrimary,
+                              weight: FontWeight.w500,
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

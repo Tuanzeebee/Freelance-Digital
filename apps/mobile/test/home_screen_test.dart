@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -26,7 +27,9 @@ Future<void> _pumpHome(
   addTearDown(tester.view.reset);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ProviderScope(
+      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -103,13 +106,6 @@ void main() {
       greaterThanOrEqualTo(44),
     );
 
-    await tester.ensureVisible(cards.first);
-    await tester.pumpAndSettle();
-    final favourite = find.descendant(
-      of: cards.first,
-      matching: find.byTooltip('Yêu thích'),
-    );
-    expect(tester.getSize(favourite).shortestSide, greaterThanOrEqualTo(44));
     expect(tester.takeException(), isNull);
   });
 
@@ -175,10 +171,7 @@ void main() {
     expect(find.text('Tài sản số nổi bật'), findsOneWidget);
     expect(find.byType(ProjectCard), findsNWidgets(3));
     expect(find.text('890.000đ'), findsOneWidget);
-    expect(find.text('4.7 (86)'), findsOneWidget);
     expect(find.text('On-chain'), findsNWidgets(2));
-    expect(find.text('Freelancer nổi bật'), findsOneWidget);
-    expect(find.text('Ngọc Anh'), findsOneWidget);
     final nav = tester.widget<HomeBottomNav>(find.byType(HomeBottomNav));
     expect(nav.unreadMessages, 3);
     for (final label in [
@@ -394,14 +387,6 @@ void main() {
     router.pop();
     await tester.pumpAndSettle();
 
-    final card = find.byType(ProjectCard).first;
-    await tester.ensureVisible(card);
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: card, matching: find.byTooltip('Yêu thích')),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Bỏ yêu thích'), findsOneWidget);
     expect(router.state.uri.path, RouteNames.home);
     for (final (index, id, title, seller, price, onchain) in [
       (
@@ -594,15 +579,17 @@ void main() {
       final router = _router();
       addTearDown(router.dispose);
       await tester.pumpWidget(
-        MaterialApp.router(
-          theme: AppTheme.light(),
-          routerConfig: router,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: const TextScaler.linear(1.5),
-              padding: const EdgeInsets.only(top: 44, bottom: 34),
+        ProviderScope(
+          child: MaterialApp.router(
+            theme: AppTheme.light(),
+            routerConfig: router,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.5),
+                padding: const EdgeInsets.only(top: 44, bottom: 34),
+              ),
+              child: child!,
             ),
-            child: child!,
           ),
         ),
       );

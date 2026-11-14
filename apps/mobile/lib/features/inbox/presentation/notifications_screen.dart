@@ -22,6 +22,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _unreadOnly = false;
 
   @override
+  void initState() {
+    super.initState();
+    widget.inbox.refresh();
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
     body: DecoratedBox(
       decoration: BoxDecoration(gradient: InboxUi.background),
@@ -130,7 +136,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 onTap: () {
                                   widget.inbox.markNotificationRead(item);
                                   final conversationId = item.conversationId;
-                                  if (conversationId != null) {
+                                  if (item.route case final route?) {
+                                    context.push(route);
+                                  } else if (conversationId != null) {
                                     context.push(
                                       RouteNames.chatThreadPath(conversationId),
                                     );
@@ -246,13 +254,15 @@ class _NotificationTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(item.title, style: AppTypography.headingMD),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        item.detail,
-                        style: AppTypography.sized(
-                          13,
-                        ).copyWith(color: AppColors.darkBgMid),
-                      ),
+                      if (item.detail.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          item.detail,
+                          style: AppTypography.sized(
+                            13,
+                          ).copyWith(color: AppColors.darkBgMid),
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.xs),
                       Text(item.time, style: AppTypography.bodySM),
                     ],

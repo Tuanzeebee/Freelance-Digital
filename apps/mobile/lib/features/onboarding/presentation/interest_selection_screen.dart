@@ -14,7 +14,15 @@ enum OnboardingInterest {
   web3('web3_blockchain', 'Web3', OnboardingGlyph.box),
   uiUx('ui_ux_design', 'UI/UX', OnboardingGlyph.design),
   mobileApp('mobile_app', 'Mobile App', OnboardingGlyph.phone),
-  saasTemplate('templates_no_code', 'SaaS Template', OnboardingGlyph.layers);
+  saasTemplate('templates_no_code', 'SaaS Template', OnboardingGlyph.layers),
+  marketing('digital_marketing', 'Marketing số', OnboardingGlyph.megaphone),
+  writing('writing_translation', 'Viết & dịch thuật', OnboardingGlyph.pen),
+  education(
+    'education_coaching',
+    'Giáo dục & coaching',
+    OnboardingGlyph.graduation,
+  ),
+  other('other', 'Khác', OnboardingGlyph.more);
 
   const OnboardingInterest(this.apiValue, this.label, this.icon);
 

@@ -1,168 +1,146 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/config/theme/ref_tokens.dart';
+import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../inbox/data/inbox_preview.dart';
+import '../../orders/data/orders_preview.dart';
+import '../../orders/providers/orders_providers.dart';
 import '../data/wallet_preview.dart';
 import 'widgets/wallet_ui.dart';
 
-class WalletHistoryScreen extends StatefulWidget {
+/// Money in (sales) and out (purchases), from my orders, in VND.
+class WalletHistoryScreen extends ConsumerStatefulWidget {
   const WalletHistoryScreen({
     super.key,
     required this.inbox,
     this.initialFilter,
   });
   final InboxPreview inbox;
-  final WalletActivityType? initialFilter;
+  final WalletFlow? initialFilter;
 
   @override
-  State<WalletHistoryScreen> createState() => _WalletHistoryScreenState();
+  ConsumerState<WalletHistoryScreen> createState() =>
+      _WalletHistoryScreenState();
 }
 
-class _WalletHistoryScreenState extends State<WalletHistoryScreen> {
-  late WalletActivityType? _filter = widget.initialFilter;
+class _WalletHistoryScreenState extends ConsumerState<WalletHistoryScreen> {
+  late WalletFlow? _filter = widget.initialFilter;
 
   @override
-  Widget build(BuildContext context) {
-    final rows = WalletPreview.activity
-        .where((entry) => _filter == null || entry.movement.type == _filter)
-        .toList();
-    return WalletFrame(
-      inbox: widget.inbox,
-      title: 'Lịch sử giao dịch ví',
-      subtitle: 'Giao dịch AVAX mẫu trên Avalanche Fuji',
-      showBack: true,
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final type in [null, ...WalletActivityType.values])
-                Padding(
-                  padding: const EdgeInsets.only(right: 5),
-                  child: ChoiceChip(
-                    label: Text(type?.label ?? 'Tất cả'),
-                    selected: _filter == type,
-                    showCheckmark: false,
-                    selectedColor: RefTokens.blue,
-                    backgroundColor: RefTokens.tagBg,
-                    side: BorderSide.none,
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 7),
-                    labelStyle: AppTypography.labelSM.copyWith(
-                      color: _filter == type
-                          ? Colors.white
-                          : RefTokens.chipText,
-                    ),
-                    onSelected: (_) => setState(() => _filter = type),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 5),
-        WalletPanel(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Column(
-            children: [
-              for (final (index, entry) in rows.indexed) ...[
-                if (index != 0)
-                  const Divider(height: 1, color: RefTokens.statDivider),
-                _ActivityRow(
-                  entry: entry,
-                  onTap: () => _showActivity(context, entry),
-                ),
-              ],
-              if (rows.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: AppText.body('Chưa có giao dịch ở nhóm này.'),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
+  void initState() {
+    super.initState();
+    final orders = ref.read(ordersStoreProvider);
+    for (final role in OrderRole.values) {
+      orders.refresh(role).ignore();
+    }
   }
 
-  Future<void> _showActivity(
-    BuildContext context,
-    WalletActivity entry,
-  ) => showDialog<void>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text(entry.movement.title),
-      content: Text(
-        '${entry.movement.description}\n'
-        '${formatDemoAvax(entry.amount, signed: true)} · ${formatDayTime(entry.date)}\n'
-        'Avalanche Fuji · Demo',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialog),
-          child: const Text('Đóng'),
-        ),
-      ],
-    ),
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: ref.watch(ordersStoreProvider),
+    builder: (context, _) {
+      final orders = ref.read(ordersStoreProvider);
+      final rows = [
+        for (final flow in WalletFlow.values)
+          if (_filter == null || _filter == flow)
+            for (final e in financeFromOrders(orders, flow)) (flow, e),
+      ]..sort((a, b) => b.$2.date.compareTo(a.$2.date));
+      return WalletFrame(
+        inbox: widget.inbox,
+        title: 'Lịch sử giao dịch',
+        subtitle: 'Tiền bán và mua sản phẩm số qua bảo chứng (VND)',
+        showBack: true,
+        children: [
+          Wrap(
+            spacing: 5,
+            children: [
+              for (final flow in [null, ...WalletFlow.values])
+                ChoiceChip(
+                  label: Text(flow?.label ?? 'Tất cả'),
+                  selected: _filter == flow,
+                  showCheckmark: false,
+                  selectedColor: RefTokens.blue,
+                  backgroundColor: RefTokens.tagBg,
+                  side: BorderSide.none,
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                  labelStyle: AppTypography.labelSM.copyWith(
+                    color: _filter == flow ? Colors.white : RefTokens.chipText,
+                  ),
+                  onSelected: (_) => setState(() => _filter = flow),
+                ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          WalletPanel(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Column(
+              children: [
+                for (final (index, (flow, entry)) in rows.indexed) ...[
+                  if (index != 0)
+                    const Divider(height: 1, color: RefTokens.statDivider),
+                  _ActivityRow(flow: flow, entry: entry),
+                ],
+                if (rows.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: AppText.body('Chưa có giao dịch ở nhóm này.'),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    },
   );
 }
 
 class _ActivityRow extends StatelessWidget {
-  const _ActivityRow({required this.entry, required this.onTap});
-  final WalletActivity entry;
-  final VoidCallback onTap;
+  const _ActivityRow({required this.flow, required this.entry});
+  final WalletFlow flow;
+  final FinanceEntry entry;
 
   @override
   Widget build(BuildContext context) {
-    final (icon, tint) = switch (entry.movement) {
-      WalletMovement.escrowIn => (
-        Icons.arrow_downward_rounded,
-        RefTokens.successText,
-      ),
-      WalletMovement.escrowOut => (
-        Icons.arrow_upward_rounded,
-        RefTokens.warnText,
-      ),
-      WalletMovement.stake => (Icons.layers_rounded, AppColors.aiAccent),
-      WalletMovement.unstake => (Icons.publish_rounded, RefTokens.blue),
-      WalletMovement.slash => (Icons.gpp_bad_outlined, AppColors.error),
-      WalletMovement.platformFee => (
-        Icons.receipt_long_rounded,
-        RefTokens.iconMuted,
-      ),
-      WalletMovement.transfer => (Icons.near_me_outlined, RefTokens.blue),
-    };
-    final date = entry.date;
-    final time = MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(date),
-      alwaysUse24HourFormat: true,
-    );
+    final income = flow == WalletFlow.income;
+    final id = entry.orderId;
     return InkWell(
-      onTap: onTap,
+      onTap: id == null
+          ? null
+          : () => context.push(RouteNames.orderDetailPath(id)),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 15),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            WalletGlyph(icon, tint, size: 41),
+            WalletGlyph(
+              income
+                  ? Icons.arrow_downward_rounded
+                  : Icons.arrow_upward_rounded,
+              income ? RefTokens.successText : RefTokens.warnText,
+              size: 41,
+            ),
             const SizedBox(width: 9),
             Expanded(
               flex: 3,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppText.label(entry.movement.title, color: RefTokens.ink),
+                  AppText.label(entry.title, color: RefTokens.ink),
                   const SizedBox(height: 2),
                   AppText.bodySM(
-                    entry.movement.description,
+                    income ? 'Bán sản phẩm số' : 'Mua sản phẩm số',
                     color: RefTokens.cardMeta,
                   ),
                   const SizedBox(height: 2),
                   AppText.bodySM(
-                    '${formatDate(date)} $time',
+                    formatDayTime(entry.date),
                     color: RefTokens.cardMeta,
                   ),
                 ],
@@ -175,15 +153,21 @@ class _ActivityRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   AppText(
-                    formatDemoAvax(entry.amount, signed: true),
+                    '${income ? '+' : '−'}${formatVnd(entry.amount)}',
                     style: AppTypography.priceSmall,
-                    color: entry.amount >= 0
-                        ? RefTokens.successText
-                        : AppColors.error,
+                    color: income ? RefTokens.successText : AppColors.error,
                     align: TextAlign.end,
                   ),
                   const SizedBox(height: 6),
-                  const WalletTag('Hoàn tất', color: RefTokens.successText),
+                  entry.held
+                      ? const WalletTag(
+                          'Đang bảo chứng',
+                          color: RefTokens.warnText,
+                        )
+                      : const WalletTag(
+                          'Hoàn tất',
+                          color: RefTokens.successText,
+                        ),
                 ],
               ),
             ),

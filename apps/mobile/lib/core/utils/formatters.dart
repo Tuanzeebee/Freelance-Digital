@@ -35,3 +35,22 @@ String formatRemaining(Duration left) {
 String shortHash(String hash) => hash.length <= 12
     ? hash
     : '${hash.substring(0, 6)}…${hash.substring(hash.length - 4)}';
+
+/// Lower case without Vietnamese marks, for search and NAPAS names.
+String foldVietnamese(String text) {
+  var value = text.toLowerCase();
+  const accents = [
+    'àáảãạăằắẳẵặâầấẩẫậ',
+    'èéẻẽẹêềếểễệ',
+    'ìíỉĩị',
+    'òóỏõọôồốổỗộơờớởỡợ',
+    'ùúủũụưừứửữự',
+    'ỳýỷỹỵ',
+    'đ',
+  ];
+  const letters = ['a', 'e', 'i', 'o', 'u', 'y', 'd'];
+  for (var i = 0; i < accents.length; i++) {
+    value = value.replaceAll(RegExp('[${accents[i]}]'), letters[i]);
+  }
+  return value;
+}

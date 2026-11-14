@@ -5,6 +5,8 @@ import 'package:http/testing.dart';
 import 'package:freelance_digital_mobile/features/auth/data/auth_api.dart';
 import 'package:freelance_digital_mobile/features/auth/data/auth_controller.dart';
 import 'package:freelance_digital_mobile/features/auth/data/device_credentials.dart';
+import 'package:freelance_digital_mobile/features/auth/data/privy_gateway.dart';
+import 'package:freelance_digital_mobile/features/auth/data/wallet_connector.dart';
 
 class MemoryCredentials implements DeviceCredentials {
   bool supported = true;
@@ -68,9 +70,80 @@ http.Response apiResponse(
 
 AuthController controllerFor(
   MemoryCredentials device,
-  Future<http.Response> Function(http.Request) handler,
-) => AuthController(
+  Future<http.Response> Function(http.Request) handler, {
+  PrivyGateway? privy,
+  WalletConnector? wallets,
+}) => AuthController(
   api: AuthApi(baseUrl: 'https://gateway.example', client: MockClient(handler)),
   device: device,
+  privy: privy,
+  wallets: wallets,
   now: () => DateTime.utc(2026, 11, 11),
 );
+
+/// Records calls; [fail] makes the named step throw.
+class FakePrivy implements PrivyGateway {
+  FakePrivy({this.walletAddress = '0xembedded', this.hasWallet = false});
+  final calls = <String>[];
+  final Map<String, Object> fail = {};
+  String walletAddress;
+  bool hasWallet;
+  int tokenCalls = 0;
+
+  void _step(String name) {
+    calls.add(name);
+    if (fail[name] case final Object error) throw error;
+  }
+
+  @override
+  bool get configured => true;
+  @override
+  Future<void> sendEmailCode(String email) async => _step('send:$email');
+  @override
+  Future<void> loginWithEmailCode(String email, String code) async =>
+      _step('login:$email:$code');
+  @override
+  Future<void> loginWithGoogle() async => _step('google');
+  @override
+  Future<PrivyTokens> tokens() async {
+    _step('tokens');
+    tokenCalls++;
+    return (accessToken: 'privy-access', identityToken: 'privy-id-$tokenCalls');
+  }
+
+  @override
+  Future<({String address, bool created})> ensureEmbeddedWallet() async {
+    _step('wallet');
+    final created = !hasWallet;
+    hasWallet = true;
+    return (address: walletAddress, created: created);
+  }
+
+  @override
+  Future<void> logout() async => _step('logout');
+}
+
+class FakeWallet implements WalletConnector {
+  FakeWallet({this.address = '0xAbC0000000000000000000000000000000000001'});
+  final String address;
+  final calls = <String>[];
+  Object? connectError;
+
+  @override
+  bool get configured => true;
+  @override
+  Future<String> connect(WalletBrand brand) async {
+    calls.add('connect:${brand.api}');
+    if (connectError != null) throw connectError!;
+    return address;
+  }
+
+  @override
+  Future<String> personalSign(String message, String address) async {
+    calls.add('sign:$address');
+    return '0xsigned';
+  }
+
+  @override
+  Future<void> disconnect() async => calls.add('disconnect');
+}

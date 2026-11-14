@@ -1,30 +1,58 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/utils/formatters.dart';
 import '../../inbox/data/inbox_preview.dart';
-import '../data/job_workspace_preview.dart';
+import '../data/job_models.dart';
+import '../providers/jobs_providers.dart';
 import 'widgets/job_workspace_ui.dart';
 import 'widgets/jobs_ui.dart';
 
-class JobPricingScreen extends StatefulWidget {
+/// What the post form already knows when it asks for a budget.
+typedef JobPricingSeed = ({
+  JobCategory? category,
+  JobLevel level,
+  String title,
+  List<String> skills,
+});
+
+/// `12000000` → `12 triệu ₫`, `8500000` → `8,5 triệu ₫`.
+String millions(int vnd) {
+  if (vnd < 1000000) return formatVnd(vnd);
+  final m = (vnd / 100000).round() / 10;
+  final text = m == m.roundToDouble()
+      ? m.toStringAsFixed(0)
+      : m.toStringAsFixed(1).replaceAll('.', ',');
+  return '$text triệu ₫';
+}
+
+String _millionsRange(int lo, int hi) =>
+    '${millions(lo).replaceAll(' triệu ₫', '')}–${millions(hi)}';
+
+/// AI budget (ADR-013): VN day rate × work days from `/pricing/job-budget`.
+/// Only public fields go out: category, level, title, skills, work days.
+class JobPricingScreen extends ConsumerStatefulWidget {
   const JobPricingScreen({
     super.key,
     required this.inbox,
     this.returnToDraft = false,
+    this.seed,
   });
   final InboxPreview inbox;
   final bool returnToDraft;
+  final JobPricingSeed? seed;
 
   @override
-  State<JobPricingScreen> createState() => _JobPricingScreenState();
+  ConsumerState<JobPricingScreen> createState() => _JobPricingScreenState();
 }
 
-class _JobPricingScreenState extends State<JobPricingScreen> {
-  static const _types = ['Development', 'Thiết kế UI/UX', 'Kiểm thử'];
-  static const _complexities = ['Cơ bản', 'Trung bình', 'Phức tạp'];
-  static const _periods = ['2–4 tuần', '1 - 3 tháng', '3–6 tháng'];
+class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
   static const _skillOptions = [
     'Solidity',
     'React',
@@ -36,24 +64,82 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
     'Next.js',
     'Python',
   ];
-  final _skills = _skillOptions.take(4).toSet();
-  int _type = 0, _complexity = 2, _period = 1;
+  late JobCategory? _category = widget.seed?.category;
+  late JobLevel _level = widget.seed?.level ?? JobLevel.intermediate;
+  late final Set<String> _skills = {...?widget.seed?.skills.take(5)};
+  final _days = TextEditingController();
+  Timer? _debounce;
+  BudgetSuggestion? _result;
+  bool _loading = false, _failed = false;
   RangeValues? _adjusted;
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _days.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fetch() async {
+    final category = _category;
+    if (category == null) return;
+    final days = int.tryParse(_days.text.trim());
+    final request = ++_request;
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final r = await ref
+          .read(jobsRepositoryProvider)
+          .budget(
+            category: category,
+            level: _level,
+            title: widget.seed?.title,
+            skills: _skills.toList(),
+            effortDays: days != null && days >= 1 && days <= 365 ? days : null,
+          );
+      if (!mounted || request != _request) return;
+      setState(() {
+        _result = r;
+        _adjusted = null;
+      });
+    } catch (_) {
+      if (mounted && request == _request) {
+        setState(() {
+          _result = null;
+          _failed = true;
+        });
+      }
+    } finally {
+      if (mounted && request == _request) setState(() => _loading = false);
+    }
+  }
+
+  void _changed(VoidCallback update) {
+    setState(update);
+    _fetch();
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Sample estimate in millions of VND. Production pricing comes from the gateway.
-    final minimum =
-        [18, 13, 11][_type] +
-        _complexity * 4 +
-        _period * 4 +
-        _skills.length -
-        4;
-    final maximum = minimum + 10 + _complexity * 2 + _period;
+    final r = _result;
+    // The slider moves in 100.000 ₫ steps around the suggested band.
+    final lo = r == null ? 0.0 : (r.p25 * 0.8 / 100000).floorToDouble();
+    final hi = r == null ? 1.0 : (r.p75 * 1.2 / 100000).ceilToDouble();
     final selected =
-        _adjusted ?? RangeValues(minimum.toDouble(), maximum.toDouble());
-    final weeks = ['2–4 tuần', '6–10 tuần', '12–20 tuần'][_period];
-    final typical = (minimum + maximum) ~/ 2;
+        _adjusted ??
+        RangeValues(
+          r == null ? 0 : r.p25 / 100000,
+          r == null ? 1 : r.p75 / 100000,
+        );
     return JobWorkspaceFrame(
       inbox: widget.inbox,
       title: 'AI Suggest giá cho Job',
@@ -62,17 +148,19 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
       footer: JobAction(
         label: 'Áp dụng ngân sách',
         icon: Icons.arrow_forward_rounded,
-        onPressed: () {
-          final JobBudget budget = (
-            minimum: selected.start.round() * 1000000,
-            maximum: selected.end.round() * 1000000,
-          );
-          if (widget.returnToDraft && context.canPop()) {
-            context.pop(budget);
-          } else {
-            context.push(RouteNames.jobCreate, extra: budget);
-          }
-        },
+        onPressed: r == null || _loading
+            ? null
+            : () {
+                final JobBudget budget = (
+                  minimum: (selected.start * 100000).round(),
+                  maximum: (selected.end * 100000).round(),
+                );
+                if (widget.returnToDraft && context.canPop()) {
+                  context.pop(budget);
+                } else {
+                  context.push(RouteNames.jobCreate, extra: budget);
+                }
+              },
       ),
       children: [
         JobPanel(
@@ -85,31 +173,48 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: _choice(
-                      'Loại job',
-                      _types,
-                      _type,
-                      (value) => _type = value,
+                    child: _choice<JobCategory>(
+                      const Key('pricing-category'),
+                      'Danh mục',
+                      _category,
+                      {for (final c in JobCategory.values) c: c.label},
+                      (v) => _changed(() => _category = v),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: _choice(
-                      'Độ phức tạp',
-                      _complexities,
-                      _complexity,
-                      (value) => _complexity = value,
+                    child: _choice<JobLevel>(
+                      const Key('pricing-level'),
+                      'Cấp độ',
+                      _level,
+                      {for (final l in JobLevel.values) l: l.label},
+                      (v) => _changed(() => _level = v),
                       icon: Icons.bar_chart_rounded,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              _choice(
-                'Thời gian dự kiến',
-                _periods,
-                _period,
-                (value) => _period = value,
+              const JobFieldLabel('Số ngày công (để trống: AI ước tính)'),
+              TextField(
+                key: const Key('pricing-days'),
+                controller: _days,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: workspaceText(12, strong: true),
+                decoration: JobsStyle.input(
+                  context,
+                  hint: 'Ví dụ: 10',
+                  prefix: const Icon(
+                    Icons.schedule,
+                    size: 18,
+                    color: JobsStyle.blue,
+                  ),
+                ),
+                onChanged: (_) {
+                  _debounce?.cancel();
+                  _debounce = Timer(const Duration(milliseconds: 400), _fetch);
+                },
               ),
               const SizedBox(height: 8),
               const JobFieldLabel('Kỹ năng yêu cầu (tối đa 5)'),
@@ -184,121 +289,26 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Ước tính mẫu theo loại job, độ phức tạp và thời gian',
+                      'Đơn giá ngày (lương TopCV 2025–2026) nhân số ngày công',
                       style: workspaceText(11),
                     ),
                   ],
                 ),
               ),
               JobPanel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Khoảng ngân sách đề xuất',
-                                style: workspaceText(12),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${selected.start.round()}–${selected.end.round()} triệu ₫',
-                                style: JobsStyle.text(
-                                  22,
-                                  weight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        const Flexible(
-                          child: WorkspaceBadge('Độ tin cậy mẫu · 85%'),
-                        ),
-                      ],
-                    ),
-                    RangeSlider(
-                      min: minimum - 6,
-                      max: maximum + 10,
-                      divisions: maximum - minimum + 16,
-                      values: selected,
-                      labels: RangeLabels(
-                        '${selected.start.round()} triệu ₫',
-                        '${selected.end.round()} triệu ₫',
-                      ),
-                      semanticFormatterCallback: (value) =>
-                          '${value.round()} triệu đồng',
-                      onChanged: (value) => setState(() => _adjusted = value),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('${minimum - 6} triệu', style: workspaceText(10)),
-                        Text('${maximum + 10} triệu', style: workspaceText(10)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _PricingMetric(
-                            Icons.schedule,
-                            'Thời gian ước tính',
-                            weeks,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: _PricingMetric(
-                            Icons.bar_chart_rounded,
-                            'Mức giá tham chiếu',
-                            '$typical triệu ₫',
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 7),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceSecondary,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(9),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'So sánh thị trường',
-                              style: workspaceText(12, strong: true),
-                            ),
-                            const SizedBox(height: 5),
-                            WorkspaceMeta(
-                              Icons.check_rounded,
-                              'Giá tham chiếu theo loại job: ${_types[_type]}',
-                            ),
-                            const SizedBox(height: 3),
-                            const WorkspaceMeta(
-                              Icons.check_rounded,
-                              'Ước tính theo độ phức tạp và thời lượng đã chọn',
-                            ),
-                            const SizedBox(height: 3),
-                            WorkspaceMeta(
-                              Icons.check_rounded,
-                              '${_skills.length} kỹ năng trong phạm vi công việc',
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                child: _category == null
+                    ? Text(
+                        'Chọn danh mục để xem gợi ý.',
+                        style: workspaceText(12),
+                      )
+                    : _failed
+                    ? Text(
+                        'AI gợi ý giá đang không khả dụng. Bạn vẫn có thể tự nhập ngân sách.',
+                        style: workspaceText(12),
+                      )
+                    : r == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : _suggestion(r, selected, lo, hi),
               ),
             ],
           ),
@@ -307,19 +317,134 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
     );
   }
 
-  Widget _choice(
+  Widget _suggestion(
+    BudgetSuggestion r,
+    RangeValues selected,
+    double lo,
+    double hi,
+  ) {
+    final start = (selected.start * 100000).round();
+    final end = (selected.end * 100000).round();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Khoảng ngân sách đề xuất', style: workspaceText(12)),
+                  const SizedBox(height: 4),
+                  Text(
+                    _millionsRange(start, end),
+                    style: JobsStyle.text(22, weight: FontWeight.w800),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: WorkspaceBadge(
+                r.confidence == 'medium'
+                    ? 'Độ tin cậy: trung bình'
+                    : 'Độ tin cậy: thấp',
+              ),
+            ),
+          ],
+        ),
+        RangeSlider(
+          min: lo,
+          max: hi,
+          divisions: (hi - lo).round().clamp(1, 1000),
+          values: RangeValues(
+            selected.start.clamp(lo, hi),
+            selected.end.clamp(lo, hi),
+          ),
+          labels: RangeLabels(millions(start), millions(end)),
+          semanticFormatterCallback: (v) => millions((v * 100000).round()),
+          onChanged: (v) => setState(() => _adjusted = v),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(millions((lo * 100000).round()), style: workspaceText(10)),
+            Text(millions((hi * 100000).round()), style: workspaceText(10)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _PricingMetric(
+                Icons.schedule,
+                'Ngày công ước tính',
+                '${r.effortDays} ngày',
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: _PricingMetric(
+                Icons.bar_chart_rounded,
+                'Mức giá tham chiếu',
+                millions(r.p50),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 7),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceSecondary,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(9),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Cách tính', style: workspaceText(12, strong: true)),
+                const SizedBox(height: 5),
+                WorkspaceMeta(
+                  Icons.check_rounded,
+                  'Đơn giá ngày ${formatVnd(r.dayRateLo)} – ${formatVnd(r.dayRateHi)}',
+                ),
+                const SizedBox(height: 3),
+                WorkspaceMeta(
+                  Icons.check_rounded,
+                  'Nhân với ${r.effortDays} ngày công',
+                ),
+                const SizedBox(height: 3),
+                WorkspaceMeta(
+                  Icons.check_rounded,
+                  '${_skills.length} kỹ năng trong phạm vi công việc',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _choice<T>(
+    Key key,
     String label,
-    List<String> options,
-    int index,
-    ValueChanged<int> update, {
+    T? value,
+    Map<T, String> options,
+    ValueChanged<T> update, {
     IconData? icon,
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       JobFieldLabel(label),
-      DropdownButtonFormField<int>(
-        initialValue: index,
+      DropdownButtonFormField<T>(
+        key: key,
+        initialValue: value,
         isExpanded: true,
+        hint: Text('Chọn', style: workspaceText(12)),
         style: workspaceText(12, strong: true),
         decoration: JobsStyle.input(
           context,
@@ -328,22 +453,22 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
               : Icon(icon, size: 18, color: JobsStyle.blue),
         ),
         items: [
-          for (final (index, option) in options.indexed)
+          for (final e in options.entries)
             DropdownMenuItem(
-              value: index,
-              child: Text(option, overflow: TextOverflow.ellipsis),
+              value: e.key,
+              child: Text(e.value, overflow: TextOverflow.ellipsis),
             ),
         ],
-        onChanged: (value) => setState(() {
-          update(value!);
-          _adjusted = null;
-        }),
+        onChanged: (v) {
+          if (v != null) update(v);
+        },
       ),
     ],
   );
 
   Future<void> _chooseSkills() async {
     final draft = _skills.toSet();
+    final options = {..._skillOptions, ..._skills}.toList();
     final selected = await showModalBottomSheet<Set<String>>(
       context: context,
       isScrollControlled: true,
@@ -365,7 +490,7 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
                 Wrap(
                   spacing: 6,
                   children: [
-                    for (final skill in _skillOptions)
+                    for (final skill in options)
                       FilterChip(
                         label: Text(skill),
                         selected: draft.contains(skill),
@@ -393,12 +518,11 @@ class _JobPricingScreenState extends State<JobPricingScreen> {
       ),
     );
     if (!mounted || selected == null) return;
-    setState(() {
-      _skills
+    _changed(
+      () => _skills
         ..clear()
-        ..addAll(selected);
-      _adjusted = null;
-    });
+        ..addAll(selected),
+    );
   }
 }
 

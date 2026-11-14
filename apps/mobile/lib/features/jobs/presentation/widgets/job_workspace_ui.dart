@@ -6,22 +6,22 @@ import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../shared/widgets/prova_logo.dart';
 import '../../../inbox/data/inbox_preview.dart';
-import '../../data/job_workspace_preview.dart';
+import '../../data/job_models.dart';
 import 'jobs_ui.dart';
 
 class JobWorkspaceFrame extends StatelessWidget {
   const JobWorkspaceFrame({
     super.key,
-    required this.inbox,
     required this.title,
     required this.children,
+    this.inbox,
     this.subtitle,
     this.footer,
     this.backFallback = RouteNames.jobs,
-    this.freelancer = false,
   });
 
-  final InboxPreview inbox;
+  /// Shows the bell and the profile button; null hides both.
+  final InboxPreview? inbox;
   final String title;
   final String? subtitle;
   final List<Widget> children;
@@ -29,7 +29,6 @@ class JobWorkspaceFrame extends StatelessWidget {
 
   /// Where Back goes when there is nothing to pop (screen opened directly).
   final String backFallback;
-  final bool freelancer;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -51,26 +50,26 @@ class JobWorkspaceFrame extends StatelessWidget {
         textStyle: AppTypography.sized(23, base: AppTypography.headingLG),
       ),
       actions: [
-        ListenableBuilder(
-          listenable: inbox,
-          builder: (_, __) => NotificationBell(
-            hasUnread: inbox.unreadNotifications > 0,
-            onTap: () => context.push(RouteNames.notifications),
+        if (inbox case final inbox?) ...[
+          ListenableBuilder(
+            listenable: inbox,
+            builder: (_, __) => NotificationBell(
+              hasUnread: inbox.unreadNotifications > 0,
+              onTap: () => context.push(RouteNames.notifications),
+            ),
           ),
-        ),
-        IconButton(
-          tooltip: 'Hồ sơ cá nhân',
-          onPressed: () => context.go(RouteNames.profile),
-          icon: freelancer
-              ? const JobAvatar('khoa', size: 30)
-              : const CircleAvatar(
-                  radius: 15,
-                  backgroundColor: AppColors.brandCobalt,
-                  foregroundColor: Colors.white,
-                  child: Text('P'),
-                ),
-        ),
-        const SizedBox(width: 6),
+          IconButton(
+            tooltip: 'Hồ sơ cá nhân',
+            onPressed: () => context.go(RouteNames.profile),
+            icon: const CircleAvatar(
+              radius: 15,
+              backgroundColor: AppColors.brandCobalt,
+              foregroundColor: Colors.white,
+              child: Text('P'),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
       ],
     ),
     body: SafeArea(
@@ -137,23 +136,6 @@ TextStyle workspaceText(double size, {bool strong = false}) => JobsStyle.text(
   color: strong ? JobsStyle.ink : JobsStyle.muted,
   weight: strong ? FontWeight.w700 : FontWeight.w400,
 );
-
-class JobAvatar extends StatelessWidget {
-  const JobAvatar(this.name, {super.key, this.size = 42});
-  final String name;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => ClipOval(
-    child: Image.asset(
-      'assets/images/jobs-workspace/$name.png',
-      width: size,
-      height: size,
-      fit: BoxFit.cover,
-      excludeFromSemantics: true,
-    ),
-  );
-}
 
 class WorkspaceBadge extends StatelessWidget {
   const WorkspaceBadge(this.label, {super.key, this.neutral = false});
@@ -276,16 +258,18 @@ String workspaceDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/'
     '${date.month.toString().padLeft(2, '0')}/${date.year}';
 
+/// One of my jobs: title, status, dates and the brief.
 class ManagedJobSummary extends StatelessWidget {
-  const ManagedJobSummary(this.entry, {super.key, this.action, this.metrics});
-  final ManagedJob entry;
+  const ManagedJobSummary(this.view, {super.key, this.action, this.metrics});
+  final JobView view;
   final Widget? action, metrics;
 
   @override
   Widget build(BuildContext context) {
-    final job = entry.job;
-    final closedAt = entry.closedAt;
-    final deadline = entry.deadline;
+    final job = view.job;
+    final closedAt = job.closedAt;
+    final posted = job.publishedAt ?? job.createdAt;
+    final (icon, _) = jobVisual(job.category);
     return JobPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,7 +284,7 @@ class ManagedJobSummary extends StatelessWidget {
                   color: JobsStyle.tint,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(job.icon, color: JobsStyle.blue, size: 21),
+                child: Icon(icon, color: JobsStyle.blue, size: 21),
               ),
               const SizedBox(width: 9),
               Expanded(
@@ -311,8 +295,8 @@ class ManagedJobSummary extends StatelessWidget {
                   children: [
                     Text(job.title, style: workspaceText(13, strong: true)),
                     WorkspaceBadge(
-                      entry.status.label,
-                      neutral: entry.status == ManagedJobStatus.closed,
+                      job.status.label,
+                      neutral: job.status == JobStatus.closed,
                     ),
                   ],
                 ),
@@ -325,28 +309,34 @@ class ManagedJobSummary extends StatelessWidget {
             spacing: 10,
             runSpacing: 4,
             children: [
-              WorkspaceMeta(Icons.public_outlined, job.category, size: 10),
-              WorkspaceMeta(
-                Icons.event_outlined,
-                'Đăng ${workspaceDate(entry.postedAt)}',
-                size: 10,
-              ),
+              WorkspaceMeta(Icons.public_outlined, jobKind(job), size: 10),
+              if (posted != null)
+                WorkspaceMeta(
+                  Icons.event_outlined,
+                  '${job.publishedAt == null ? 'Tạo' : 'Đăng'} ${workspaceDate(posted)}',
+                  size: 10,
+                ),
               if (closedAt != null)
                 WorkspaceMeta(
                   Icons.event_available_outlined,
                   'Đóng ${workspaceDate(closedAt)}',
                   size: 10,
                 )
-              else if (deadline != null)
+              else if (job.deadline.isNotEmpty)
                 WorkspaceMeta(
                   Icons.event_busy_outlined,
-                  'Hạn ${workspaceDate(deadline)}',
+                  'Hạn ${formatDeadline(job.deadline)}',
                   size: 10,
                 ),
             ],
           ),
           const SizedBox(height: 7),
-          Text(job.description, style: workspaceText(12)),
+          Text(
+            jobBlurb(view),
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: workspaceText(12),
+          ),
           if (metrics != null) ...[const SizedBox(height: 9), metrics!],
         ],
       ),

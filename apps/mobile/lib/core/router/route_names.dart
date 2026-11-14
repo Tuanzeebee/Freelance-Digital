@@ -12,6 +12,7 @@ class RouteNames {
   static const String login = '/login';
   static const String loginMethods = '$login?method=choose';
   static const String loginEmail = '/login/email';
+  static const String loginMfa = '$loginEmail?step=mfa';
   static const String loginWallet = '/login/wallet';
   static const String loginSocial = '/login/social';
   static const String home = '/home';
@@ -29,14 +30,23 @@ class RouteNames {
   static const String notifications = '/notifications';
   static const String profile = '/profile';
   static const String settings = '/settings';
+  static const String settingsWallets = '/settings/wallets';
   static const String profileEdit = '/profile/edit';
   static const String profileTotp = '/profile/security/totp';
   static const String profileSkills = '/profile/skills';
   static const String profileKyc = '/profile/kyc';
+  static const String profilePayout = '/profile/payout';
   static const String profileReviews = '/profile/reviews';
   static const String portfolio = '/profile/portfolio';
-  static const String publicProfile = '/profiles/linhdao';
-  static const String publicPortfolio = '/profiles/linhdao/portfolio';
+  static const String publicProfile = '/profiles/:username';
+  static const String publicPortfolio = '/profiles/:username/portfolio';
+  static String publicProfileOf(String username) =>
+      '/profiles/${Uri.encodeComponent(username)}';
+  static String publicPortfolioOf(String username) =>
+      '${publicProfileOf(username)}/portfolio';
+
+  /// The sample profile of the demo build.
+  static const String demoPublicProfile = '/profiles/linhdao';
   static const String projectDetail = '/project';
   static const String projectAssetDetail = '$projectDetail/:assetId';
   static const String marketplace = '/marketplace';
@@ -45,6 +55,12 @@ class RouteNames {
   static const String orders = '/orders';
   static const String orderDetail = '$orders/:orderId';
   static const String nftOwnership = '/nft';
+  static const String nftProof = '/nft/:assetId';
+  static String nftProofPath(String assetId) =>
+      '$nftOwnership/${Uri.encodeComponent(assetId)}';
+
+  /// Seller's assets (T9).
+  static const String myAssets = '/my-assets';
   static const String jobs = '/jobs';
   static const String exploreWorkSegment = 'workspace';
   static const String exploreAssetsSegment = 'assets';
@@ -54,9 +70,19 @@ class RouteNames {
   static const String exploreAssets = '$jobs/$exploreAssetsSegment';
   static const String jobList = '$jobs/$jobListSegment';
   static const String jobContracts = '$jobs/$jobContractsSegment';
+
+  /// One contract (T7), under the jobs tab; its terms editor (client).
+  static const String contractSegment = ':contractId';
+  static const String contractTermsSegment = 'terms';
+  static const String contractBoardSegment = 'board';
   static const String jobCreate = '/jobs/new';
+  static const String _jobEdit = '/jobs/edit';
+  static const String jobEdit = '$_jobEdit/:jobId';
   static const String jobMatching = '/jobs/matching';
-  static const String jobApply = '/jobs/apply';
+  static const String _jobDetail = '/jobs/view';
+
+  /// A job's detail and proposal form (T4 NDA gate).
+  static const String jobDetail = '$_jobDetail/:jobId';
   static const String jobApplications = '/jobs/applications';
   static const String jobManage = '/jobs/manage';
   static const String jobPricing = '/jobs/price-suggestion';
@@ -85,6 +111,26 @@ class RouteNames {
   static String orderDetailPath(String id) =>
       '$orders/${Uri.encodeComponent(id)}';
 
+  static String jobEditPath(String id) =>
+      '$_jobEdit/${Uri.encodeComponent(id)}';
+
+  /// AI matching for one of my jobs (T6).
+  static String jobMatchingFor(String id) =>
+      Uri(path: jobMatching, queryParameters: {'job': id}).toString();
+  static String jobDetailPath(String id) =>
+      '$_jobDetail/${Uri.encodeComponent(id)}';
   static String jobStatusPath(String id) =>
       '$_jobStatus/${Uri.encodeComponent(id)}';
+
+  /// Order disputes (T11).
+  static const String cases = '/cases';
+  static const String caseDetail = '/cases/:caseNo';
+  static String casePath(String no) => '$cases/${Uri.encodeComponent(no)}';
+
+  static String contractPath(String id) =>
+      '$jobContracts/${Uri.encodeComponent(id)}';
+  static String contractTermsPath(String id) =>
+      '${contractPath(id)}/$contractTermsSegment';
+  static String contractBoardPath(String id) =>
+      '${contractPath(id)}/$contractBoardSegment';
 }

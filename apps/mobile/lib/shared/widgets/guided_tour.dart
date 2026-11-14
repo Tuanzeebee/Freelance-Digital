@@ -178,13 +178,17 @@ class _GuidedTourState extends State<_GuidedTour> {
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 200),
                     opacity: _moving ? 0 : 1,
-                    child: _TourCard(
-                      step: step,
-                      position: '${_index + 1}/${widget.steps.length}',
-                      last: last,
-                      onSkip: () => Navigator.of(context).pop(),
-                      onBack: _index == 0 ? null : () => _step(-1),
-                      onNext: () => _step(1),
+                    // The 240 estimate can be short (long copy, large
+                    // text): scroll inside the space instead of overflowing.
+                    child: SingleChildScrollView(
+                      child: _TourCard(
+                        step: step,
+                        position: '${_index + 1}/${widget.steps.length}',
+                        last: last,
+                        onSkip: () => Navigator.of(context).pop(),
+                        onBack: _index == 0 ? null : () => _step(-1),
+                        onNext: () => _step(1),
+                      ),
                     ),
                   ),
                 ),

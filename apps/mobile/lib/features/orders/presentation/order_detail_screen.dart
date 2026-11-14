@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
@@ -8,20 +9,83 @@ import '../../../core/config/theme/app_typography.dart';
 import '../../../core/config/theme/ref_tokens.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/media/open_file.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../data/orders_preview.dart';
+import '../data/orders_store.dart';
+import '../providers/orders_providers.dart';
 import 'widgets/order_ref_ui.dart';
 
-/// One order's escrow as the buyer or seller sees it (web: OrderEscrowDetail).
-class OrderDetailScreen extends StatelessWidget {
+/// One order's escrow as the buyer or seller sees it (web: OrderEscrowDetail),
+/// read from the server each time it opens.
+class OrderDetailScreen extends ConsumerStatefulWidget {
   const OrderDetailScreen({
     super.key,
+    required this.orderId,
+    required this.inbox,
+  });
+  final String orderId;
+  final InboxPreview inbox;
+
+  @override
+  ConsumerState<OrderDetailScreen> createState() => _OrderDetailScreenState();
+}
+
+class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
+  late Future<Order> _loading = ref
+      .read(ordersStoreProvider)
+      .load(widget.orderId);
+
+  @override
+  Widget build(BuildContext context) {
+    final orders = ref.watch(ordersStoreProvider);
+    return ListenableBuilder(
+      listenable: orders,
+      builder: (context, _) {
+        if (orders.find(widget.orderId) case final order?) {
+          return _OrderDetailView(
+            orders: orders,
+            order: order,
+            inbox: widget.inbox,
+          );
+        }
+        return Scaffold(
+          backgroundColor: AppColors.surfaceSecondary,
+          appBar: AppBar(backgroundColor: AppColors.surfaceSecondary),
+          body: FutureBuilder(
+            future: _loading,
+            builder: (context, snap) => snap.hasError
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      children: [
+                        AppText.body(errorText(snap.error!)),
+                        TextButton(
+                          onPressed: () => setState(
+                            () => _loading = orders.load(widget.orderId),
+                          ),
+                          child: const Text('Thử lại'),
+                        ),
+                      ],
+                    ),
+                  )
+                : const Center(child: CircularProgressIndicator()),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _OrderDetailView extends StatelessWidget {
+  const _OrderDetailView({
     required this.orders,
     required this.order,
     required this.inbox,
   });
-  final OrdersPreview orders;
+  final OrdersStore orders;
   final Order order;
   final InboxPreview inbox;
 
@@ -81,7 +145,7 @@ class OrderDetailScreen extends StatelessWidget {
                   SizedBox(height: 11 * scale),
                   _OrderProgress(status),
                   SizedBox(height: 14 * scale),
-                  if (_notice(buyer, ends) case final notice?) ...[
+                  if (_notice(context, buyer, ends) case final notice?) ...[
                     notice,
                     SizedBox(height: 8 * scale),
                   ],
@@ -99,7 +163,7 @@ class OrderDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   _History(order.events.reversed.toList()),
-                  if (canDownload) _DownloadButton(order),
+                  if (canDownload) _DownloadButton(order, orders),
                 ],
               ),
             ),
@@ -110,7 +174,23 @@ class OrderDetailScreen extends StatelessWidget {
     },
   );
 
-  void _openChat(BuildContext context) {
+  Future<void> _openChat(BuildContext context) async {
+    if (inbox.remote) {
+      // The server opens (or reuses) the chat with the other side about this order.
+      try {
+        final id = await inbox.openWith(kind: 'order', id: order.id);
+        if (id != null && context.mounted) {
+          await context.push(RouteNames.chatThreadPath(id));
+        }
+      } on Object catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(errorText(e))));
+        }
+      }
+      return;
+    }
     final thread =
         inbox.conversation(order.chatId) ??
         inbox.openConversation(
@@ -202,7 +282,11 @@ class OrderDetailScreen extends StatelessWidget {
     ),
   );
 
-  Widget? _notice(bool buyer, DateTime? ends) => switch (order.status) {
+  Widget? _notice(
+    BuildContext context,
+    bool buyer,
+    DateTime? ends,
+  ) => switch (order.status) {
     OrderStatus.claimWindow when ends != null => _OrderNotice(
       buyer
           ? 'Tiền đang được giữ trung gian. Hãy kiểm tra sản phẩm và xác nhận đã nhận trước '
@@ -215,10 +299,20 @@ class OrderDetailScreen extends StatelessWidget {
       'Đơn chưa nhận được tiền chuyển khoản.',
       icon: Icons.hourglass_empty_rounded,
     ),
-    OrderStatus.disputed => _OrderNotice(
-      'Khiếu nại ${order.caseNo ?? ''} đang được quản trị viên xem xét. Tiền vẫn được giữ trung gian.',
-      icon: Icons.gavel_rounded,
-      tone: OrderTone.warn,
+    OrderStatus.disputed => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _OrderNotice(
+          'Khiếu nại ${order.caseNo ?? ''} đang được xem xét. Tiền vẫn được giữ trung gian.',
+          icon: Icons.gavel_rounded,
+          tone: OrderTone.warn,
+        ),
+        if (order.caseNo case final no? when no.isNotEmpty)
+          TextButton(
+            onPressed: () => context.push(RouteNames.casePath(no)),
+            child: const Text('Xem khiếu nại'),
+          ),
+      ],
     ),
     OrderStatus.completed => _OrderNotice(
       buyer
@@ -263,10 +357,15 @@ class OrderDetailScreen extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    orders.confirm(order);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Đã xác nhận. Đơn hoàn tất.')));
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await orders.confirm(order);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Đã xác nhận. Đơn hoàn tất.')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    }
   }
 
   Future<void> _dispute(BuildContext context) async {
@@ -278,12 +377,20 @@ class OrderDetailScreen extends StatelessWidget {
       builder: (_) => const _DisputeSheet(),
     );
     if (reason == null || !context.mounted) return;
-    orders.dispute(order, reason);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Đã gửi khiếu nại ${order.caseNo}. Tiền được giữ lại.'),
-      ),
-    );
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await orders.dispute(order, reason);
+      final no = orders.find(order.id)?.caseNo;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Đã gửi khiếu nại${no == null ? '' : ' $no'}. Tiền được giữ lại.',
+          ),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    }
   }
 }
 
@@ -601,18 +708,20 @@ class _OrderFacts extends StatelessWidget {
   }
 }
 
-class _DownloadButton extends StatelessWidget {
-  const _DownloadButton(this.order);
+class _DownloadButton extends ConsumerWidget {
+  const _DownloadButton(this.order, this.orders);
   final Order order;
+  final OrdersStore orders;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context, WidgetRef ref) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _download(context),
+      _download(context, ref),
       if (order.asset.onchain)
         TextButton.icon(
-          onPressed: () => context.push(RouteNames.nftOwnership),
+          onPressed: () =>
+              context.push(RouteNames.nftProofPath(order.asset.id)),
           icon: const Icon(Icons.verified_outlined),
           label: const Text('Xem quyền sở hữu NFT'),
           style: TextButton.styleFrom(
@@ -624,14 +733,30 @@ class _DownloadButton extends StatelessWidget {
     ],
   );
 
-  Widget _download(BuildContext context) => OutlinedButton.icon(
-    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Bản xem trước: gói "${order.asset.title}" sẽ tải khi nối API.',
-        ),
-      ),
-    ),
+  /// A one-off link from asset-service (limited uses), downloaded into the
+  /// app's cache and opened; the demo has no package.
+  Widget _download(BuildContext context, WidgetRef ref) => OutlinedButton.icon(
+    onPressed: () async {
+      final messenger = ScaffoldMessenger.of(context);
+      void say(String m) => messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(m)));
+      try {
+        final link = await orders.downloadLink(order);
+        if (link == null) {
+          say('Bản demo: gói "${order.asset.title}" không có tệp để tải.');
+          return;
+        }
+        say('Đang tải gói…');
+        final opened = await ref.read(openDownloadProvider)(
+          link,
+          '${order.code}.zip',
+        );
+        if (!opened) say('Đã tải gói nhưng máy chưa có ứng dụng mở được tệp.');
+      } catch (e) {
+        say(errorText(e));
+      }
+    },
     icon: const Icon(Icons.download_rounded),
     label: const Text('Tải gói đã mua'),
     style: OutlinedButton.styleFrom(

@@ -175,6 +175,12 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                                 onTap: () =>
                                     context.push(RouteNames.profileTotp),
                               ),
+                              ProvaSettingsRow(
+                                icon: HomeIcons.wallet,
+                                title: 'Ví đã liên kết',
+                                onTap: () =>
+                                    context.push(RouteNames.settingsWallets),
+                              ),
                               MergeSemantics(
                                 child: ProvaSettingsRow(
                                   icon: HomeIcons.fingerprint,

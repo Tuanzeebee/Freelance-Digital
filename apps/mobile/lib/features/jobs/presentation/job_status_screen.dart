@@ -1,122 +1,218 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/router/route_names.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../../inbox/data/inbox_preview.dart';
-import '../data/job_workspace_preview.dart';
+import '../data/job_draft.dart';
+import '../data/job_models.dart';
+import '../providers/jobs_providers.dart';
+import 'manage_jobs_screen.dart' show ProposalCard, cardName;
 import 'widgets/job_workspace_ui.dart';
 import 'widgets/jobs_ui.dart';
 
-class JobStatusScreen extends StatefulWidget {
-  const JobStatusScreen({
-    super.key,
-    required this.workspace,
-    required this.entry,
-    required this.inbox,
-  });
-  final JobWorkspacePreview workspace;
-  final ManagedJob entry;
+/// The date a reopened job starts from (web `reopenDeadline`): its own
+/// deadline while still ahead and within 365 days, else today + its duration.
+String reopenDeadline(Job job, DateTime now) {
+  final today = vnToday(now);
+  final own = DateTime.tryParse(job.deadline);
+  final within = today.add(const Duration(days: JobLimits.maxDays));
+  final due = own != null && own.isAfter(today) && !own.isAfter(within)
+      ? own
+      : today.add(Duration(days: job.durationDays.clamp(1, JobLimits.maxDays)));
+  return '${_two(due.day)}/${_two(due.month)}/${due.year}';
+}
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+/// One of my jobs: overview, proposals, invitations sent (owner decision
+/// 13/11, in place of "Thanh toán"), edit history; edit, close, reopen,
+/// delete (T6).
+class JobStatusScreen extends ConsumerStatefulWidget {
+  const JobStatusScreen({super.key, required this.jobId, required this.inbox});
+  final String jobId;
   final InboxPreview inbox;
 
   @override
-  State<JobStatusScreen> createState() => _JobStatusScreenState();
+  ConsumerState<JobStatusScreen> createState() => _JobStatusScreenState();
 }
 
-class _JobStatusScreenState extends State<JobStatusScreen> {
+class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
   int _tab = 0;
-  ManagedJob get _entry => widget.entry;
-  bool get _closed => _entry.status == ManagedJobStatus.closed;
+  bool _busy = false;
+
+  String get _id => widget.jobId;
+
+  void _say(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  void _refresh() => ref
+    ..invalidate(jobViewProvider(_id))
+    ..invalidate(myJobsProvider)
+    ..invalidate(jobStatsProvider);
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.workspace,
-    builder: (context, _) => JobWorkspaceFrame(
+  Widget build(BuildContext context) {
+    final view = ref.watch(jobViewProvider(_id));
+    final proposals =
+        ref.watch(jobProposalsProvider(_id)).value ?? const <Proposal>[];
+    final invitations =
+        ref.watch(jobInvitationsProvider(_id)).value ?? const <Invitation>[];
+    final ids = {
+      for (final p in proposals) p.freelancerId,
+      for (final i in invitations) i.freelancerId,
+    }.toList()..sort();
+    final cards =
+        ref.watch(profileCardsProvider(ids.join(','))).value ??
+        const <String, ProfileCard>{};
+    return JobWorkspaceFrame(
       inbox: widget.inbox,
       title: 'Quản lý trạng thái Job',
       backFallback: RouteNames.jobManage,
       children: [
-        ManagedJobSummary(_entry),
-        const SizedBox(height: 8),
-        WorkspaceTabs(
-          labels: [
-            'Tổng quan',
-            'Proposal (${_entry.proposals.length})',
-            'Thanh toán',
-            'Lịch sử',
-          ],
-          selected: _tab,
-          onSelected: (index) => setState(() => _tab = index),
-        ),
-        const SizedBox(height: 12),
-        switch (_tab) {
-          1 => JobPanel(
-            child: _entry.proposals.isEmpty
-                ? const Text('Job chưa có proposal.')
-                : Column(
-                    children: [
-                      for (final proposal in _entry.proposals)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: JobAvatar(proposal.avatar, size: 36),
-                          title: Text(proposal.name),
-                          subtitle: Text(
-                            '${proposal.price} · ${switch (_entry.decision(proposal)) {
-                              ProposalStatus.accepted => 'Đã chấp nhận',
-                              ProposalStatus.declined => 'Đã từ chối',
-                              ProposalStatus.pending => 'Chờ phản hồi',
-                            }}',
-                          ),
-                        ),
-                    ],
-                  ),
-          ),
-          2 => const JobPanel(
-            child: Text('Chưa có khoản thanh toán trong bản xem trước.'),
-          ),
-          3 => JobPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        AsyncView(
+          value: view,
+          onRetry: () => ref.invalidate(jobViewProvider(_id)),
+          data: (v) {
+            final job = v.job;
+            final closed = job.status == JobStatus.closed;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                WorkspaceMeta(
-                  Icons.event_outlined,
-                  '${workspaceDate(_entry.postedAt)} · Đăng job',
+                ManagedJobSummary(v),
+                const SizedBox(height: 8),
+                WorkspaceTabs(
+                  labels: [
+                    'Tổng quan',
+                    'Proposal (${proposals.length})',
+                    'Lời mời (${invitations.length})',
+                    'Lịch sử',
+                  ],
+                  selected: _tab,
+                  onSelected: (index) => setState(() => _tab = index),
                 ),
-                if (_entry.closedAt case final date?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: WorkspaceMeta(
-                      Icons.event_available_outlined,
-                      '${workspaceDate(date)} · Đóng job · ${_entry.closeReason}',
-                    ),
+                const SizedBox(height: 12),
+                switch (_tab) {
+                  1 => JobPanel(
+                    child: proposals.isEmpty
+                        ? const Text('Job chưa có proposal.')
+                        : Column(
+                            children: [
+                              for (final p in proposals)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: ProposalCard(
+                                    proposal: p,
+                                    card: cards[p.freelancerId],
+                                  ),
+                                ),
+                            ],
+                          ),
                   ),
+                  2 => JobPanel(
+                    child: invitations.isEmpty
+                        ? const Text('Bạn chưa mời freelancer nào.')
+                        : Column(
+                            children: [
+                              for (final i in invitations)
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(
+                                    cardName(
+                                      cards[i.freelancerId],
+                                      i.freelancerId,
+                                    ),
+                                  ),
+                                  subtitle: i.createdAt == null
+                                      ? null
+                                      : Text(
+                                          'Mời ${workspaceDate(i.createdAt!.toLocal())}',
+                                        ),
+                                  trailing: WorkspaceBadge(
+                                    invitationLabels[i.status] ?? i.status,
+                                    neutral: i.status == 'declined',
+                                  ),
+                                ),
+                            ],
+                          ),
+                  ),
+                  3 => _History(job: job),
+                  _ => _Overview(job: job),
+                },
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
+                  child: Text(
+                    'Quản lý job',
+                    style: workspaceText(14, strong: true),
+                  ),
+                ),
+                if (!closed) ...[
+                  _StatusAction(
+                    icon: Icons.edit_outlined,
+                    title: job.status == JobStatus.draft
+                        ? 'Sửa và đăng job'
+                        : 'Sửa job',
+                    description: job.status == JobStatus.draft
+                        ? 'Hoàn tất thông tin rồi đăng để nhận proposal.'
+                        : 'Người đã ứng tuyển được báo và xác nhận lại khi bạn sửa mục quan trọng.',
+                    tone: JobsStyle.blue,
+                    onTap: () => context.push(RouteNames.jobEditPath(_id)),
+                  ),
+                  const SizedBox(height: 5),
+                ],
+                if (job.status == JobStatus.open) ...[
+                  _StatusAction(
+                    icon: Icons.lock_outline_rounded,
+                    title: 'Đóng job',
+                    description:
+                        'Ngừng nhận proposal mới. Người đã ứng tuyển được báo.',
+                    onTap: _busy ? null : _confirmClose,
+                  ),
+                  const SizedBox(height: 5),
+                ],
+                if (job.hired) ...[
+                  _StatusAction(
+                    icon: Icons.lock_open_rounded,
+                    title: 'Mở lại job',
+                    description:
+                        'Khi hợp đồng của job bị chấm dứt, mở lại để tuyển người khác.',
+                    tone: JobsStyle.blue,
+                    onTap: _busy ? null : () => _confirmReopen(job),
+                  ),
+                  const SizedBox(height: 5),
+                ],
+                _StatusAction(
+                  icon: Icons.delete_outline_rounded,
+                  title: 'Xóa job',
+                  description:
+                      'Gỡ job khỏi danh sách. Bạn sẽ cần xác nhận thao tác này.',
+                  onTap: _busy ? null : () => _confirmDelete(job),
+                ),
               ],
-            ),
-          ),
-          _ => _Overview(entry: _entry),
-        },
-        const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
-          child: Text('Quản lý job', style: workspaceText(14, strong: true)),
-        ),
-        _StatusAction(
-          icon: Icons.lock_outline_rounded,
-          title: 'Đóng job',
-          description: 'Ngừng nhận proposal mới và chuyển job vào archive.',
-          onTap: _closed ? null : _confirmClose,
-        ),
-        const SizedBox(height: 5),
-        _StatusAction(
-          icon: Icons.delete_outline_rounded,
-          title: 'Xóa job',
-          description:
-              'Gỡ job khỏi danh sách. Bạn sẽ cần xác nhận thao tác này.',
-          onTap: _confirmDelete,
+            );
+          },
         ),
       ],
-    ),
-  );
+    );
+  }
+
+  Future<void> _run(Future<void> Function() action, String done) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+      _refresh();
+      if (mounted) _say(done);
+    } catch (e) {
+      if (mounted) _say(errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _confirmClose() async {
     final form = GlobalKey<FormState>();
@@ -156,16 +252,80 @@ class _JobStatusScreenState extends State<JobStatusScreen> {
     );
     if (!mounted || result == null) return;
     setState(() => _tab = 0);
-    widget.workspace.close(_entry, result);
+    await _run(
+      () => ref.read(jobsRepositoryProvider).close(_id, result),
+      'Đã đóng job.',
+    );
   }
 
-  Future<void> _confirmDelete() async {
+  Future<void> _confirmReopen(Job job) async {
+    final controller = TextEditingController(
+      text: reopenDeadline(job, DateTime.now()),
+    );
+    String? error;
+    final due = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (_, update) => AlertDialog(
+          scrollable: true,
+          title: const Text('Mở lại job'),
+          content: TextField(
+            key: const Key('reopen-deadline'),
+            controller: controller,
+            keyboardType: TextInputType.datetime,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9/]')),
+            ],
+            decoration: InputDecoration(
+              labelText: 'Hạn chót mới (dd/mm/yyyy)',
+              errorText: error,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final e = JobDraft(
+                  deadline: controller.text,
+                ).validate(DateTime.now())['deadline'];
+                if (e != null) {
+                  update(() => error = e);
+                  return;
+                }
+                final d = parseDay(controller.text)!;
+                Navigator.pop(
+                  dialogContext,
+                  '${d.year}-${_two(d.month)}-${_two(d.day)}',
+                );
+              },
+              child: const Text('Mở lại'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (!mounted || due == null) return;
+    await _run(
+      () => ref.read(jobsRepositoryProvider).reopen(_id, due),
+      'Đã mở lại job.',
+    );
+  }
+
+  Future<void> _confirmDelete(Job job) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         scrollable: true,
         title: const Text('Xóa job'),
-        content: Text('Xóa “${_entry.job.title}” khỏi danh sách xem trước?'),
+        content: Text(
+          job.status == JobStatus.open
+              ? 'Xóa “${job.title}”? Job sẽ đóng và người đã ứng tuyển được báo.'
+              : 'Xóa “${job.title}” khỏi danh sách?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -180,23 +340,100 @@ class _JobStatusScreenState extends State<JobStatusScreen> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    widget.workspace.delete(_entry);
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(RouteNames.jobManage);
+    setState(() => _busy = true);
+    try {
+      await ref.read(jobsRepositoryProvider).delete(_id);
+      ref
+        ..invalidate(myJobsProvider)
+        ..invalidate(jobStatsProvider);
+      if (!mounted) return;
+      _say('Đã xóa job.');
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(RouteNames.jobManage);
+      }
+    } catch (e) {
+      if (mounted) {
+        _say(errorText(e));
+        setState(() => _busy = false);
+      }
     }
   }
 }
 
+class _History extends ConsumerWidget {
+  const _History({required this.job});
+  final Job job;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final revisions = ref.watch(jobRevisionsProvider(job.id));
+    return JobPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (job.createdAt != null)
+            WorkspaceMeta(
+              Icons.edit_note_rounded,
+              '${workspaceDate(job.createdAt!.toLocal())} · Tạo job',
+            ),
+          if (job.publishedAt != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: WorkspaceMeta(
+                Icons.event_outlined,
+                '${workspaceDate(job.publishedAt!.toLocal())} · Đăng job',
+              ),
+            ),
+          AsyncView(
+            value: revisions,
+            onRetry: () => ref.invalidate(jobRevisionsProvider(job.id)),
+            data: (list) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final r in list)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: WorkspaceMeta(
+                      r.important
+                          ? Icons.priority_high_rounded
+                          : Icons.history_rounded,
+                      '${r.createdAt == null ? '—' : workspaceDate(r.createdAt!.toLocal())} · Lần sửa ${r.revision}: '
+                      '${{for (final f in r.changed.keys) jobFieldLabels[f] ?? f}.join(', ')}',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (job.closedAt case final date?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: WorkspaceMeta(
+                Icons.event_available_outlined,
+                '${workspaceDate(date.toLocal())} · Đóng job · ${_reason(job)}',
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+String _reason(Job job) => job.hired
+    ? 'Đã ký hợp đồng'
+    : job.closeReason.isEmpty
+    ? 'Không có lý do'
+    : job.closeReason;
+
 class _Overview extends StatelessWidget {
-  const _Overview({required this.entry});
-  final ManagedJob entry;
+  const _Overview({required this.job});
+  final Job job;
 
   @override
   Widget build(BuildContext context) {
-    final date = entry.closedAt;
-    final closed = date != null;
+    final date = job.closedAt;
+    final closed = job.status == JobStatus.closed;
     return JobPanel(
       child: Column(
         children: [
@@ -209,7 +446,11 @@ class _Overview extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            closed ? 'Job đã được đóng' : entry.status.label,
+            closed
+                ? (job.hired ? 'Đã tuyển được freelancer' : 'Job đã được đóng')
+                : job.status == JobStatus.draft
+                ? 'Job đang là bản nháp'
+                : 'Đang nhận proposal',
             textAlign: TextAlign.center,
             style: JobsStyle.text(
               16,
@@ -220,7 +461,9 @@ class _Overview extends StatelessWidget {
           const SizedBox(height: 5),
           Text(
             closed
-                ? 'Job đã dừng nhận proposal và được lưu vào archive của bạn.'
+                ? 'Job đã dừng nhận proposal. Bạn vẫn xem được proposal và lịch sử.'
+                : job.status == JobStatus.draft
+                ? 'Freelancer chưa thấy job này cho tới khi bạn đăng.'
                 : 'Bạn có thể quản lý proposal và theo dõi lịch sử của job tại đây.',
             textAlign: TextAlign.center,
             style: workspaceText(12),
@@ -234,50 +477,23 @@ class _Overview extends StatelessWidget {
                   child: _ArchiveTile(
                     icon: Icons.calendar_today_outlined,
                     label: 'Ngày đóng',
-                    value: workspaceDate(date),
+                    value: workspaceDate(date.toLocal()),
                     note: MaterialLocalizations.of(context).formatTimeOfDay(
-                      TimeOfDay.fromDateTime(date),
+                      TimeOfDay.fromDateTime(date.toLocal()),
                       alwaysUse24HourFormat: true,
                     ),
                   ),
                 ),
                 const SizedBox(width: 6),
-                const Expanded(
+                Expanded(
                   child: _ArchiveTile(
                     icon: Icons.description_outlined,
-                    label: 'Đã lưu vào',
-                    value: 'Archive',
-                    note: 'Có thể xem lại bất kỳ lúc nào',
+                    label: 'Lý do',
+                    value: _reason(job),
+                    note: '',
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 8),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: JobsStyle.tint,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(9),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.info_outline_rounded,
-                      color: JobsStyle.blue,
-                      size: 17,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Bạn có thể xem lại danh sách proposal và lý do đóng trong lịch sử của bản xem trước.',
-                        style: workspaceText(11),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ),
           ],
         ],
@@ -310,7 +526,7 @@ class _ArchiveTile extends StatelessWidget {
             children: [
               Text(label, style: workspaceText(10)),
               Text(value, style: workspaceText(12, strong: true)),
-              Text(note, style: workspaceText(9.5)),
+              if (note.isNotEmpty) Text(note, style: workspaceText(9.5)),
             ],
           ),
         ),
@@ -325,10 +541,12 @@ class _StatusAction extends StatelessWidget {
     required this.title,
     required this.description,
     required this.onTap,
+    this.tone = AppColors.error,
   });
   final IconData icon;
   final String title, description;
   final VoidCallback? onTap;
+  final Color tone;
 
   @override
   Widget build(BuildContext context) => JobPanel(
@@ -341,16 +559,14 @@ class _StatusAction extends StatelessWidget {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: AppColors.error.withValues(alpha: .10),
+          color: tone.withValues(alpha: .10),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Icon(icon, color: AppColors.error, size: 21),
+        child: Icon(icon, color: tone, size: 21),
       ),
       title: Text(title, style: workspaceText(13, strong: true)),
       subtitle: Text(description, style: workspaceText(11)),
-      trailing: onTap == null
-          ? const WorkspaceBadge('Đã đóng')
-          : const Icon(Icons.chevron_right_rounded, size: 19),
+      trailing: const Icon(Icons.chevron_right_rounded, size: 19),
     ),
   );
 }

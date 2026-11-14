@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/router/route_names.dart';
 import '../../data/auth_controller.dart';
+import '../../providers/me_provider.dart';
+import 'auth_option_scaffold.dart';
 
 Future<void> completeSignIn(
   BuildContext context,
@@ -42,5 +46,58 @@ Future<void> completeSignIn(
       }
     }
   }
-  if (context.mounted && auth.session != null) context.go(RouteNames.home);
+  if (context.mounted) await enterApp(context, auth);
+}
+
+/// Home once the account has finished onboarding. Answers chosen before
+/// sign-in are saved first; without them the onboarding steps open.
+Future<void> enterApp(BuildContext context, AuthController auth) async {
+  if (auth.session == null) return;
+  var route = RouteNames.home;
+  if (auth.api.configured) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final account = container.read(currentMeProvider.notifier);
+    final pending = container.read(pendingOnboardingProvider.notifier);
+    final me = await account.reload();
+    // An account that did not load keeps the answers for the next sign-in.
+    final draft = me == null ? null : pending.take();
+    if (me != null && me.onboardingCompletedAt == null) {
+      if (draft == null) {
+        route = RouteNames.onboardingRole;
+      } else {
+        try {
+          await container.read(meRepositoryProvider).completeOnboarding(draft);
+          await auth.refresh(); // the access token carries the new roles
+          await account.reload();
+        } on ApiException catch (e) {
+          pending.hold(draft); // retried at the next sign-in
+          if (context.mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(e.message)));
+          }
+        }
+      }
+    }
+  }
+  if (context.mounted && auth.session != null) context.go(route);
+}
+
+/// Runs a one-tap sign-in (Google, wallet). A TOTP account continues on the
+/// code step of the email screen; a closed sheet shows nothing.
+Future<void> runSignIn(
+  BuildContext context,
+  AuthController auth,
+  Future<bool> Function() signIn,
+) async {
+  if (auth.busy) return;
+  final signedIn = await signIn();
+  if (!context.mounted) return;
+  if (signedIn) {
+    await completeSignIn(context, auth);
+  } else if (auth.needsMfa) {
+    context.push(RouteNames.loginMfa);
+  } else if (auth.error != null) {
+    authUnavailable(context, auth.error!);
+  }
 }

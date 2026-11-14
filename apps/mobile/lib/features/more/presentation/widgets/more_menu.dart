@@ -46,6 +46,14 @@ const quickMenu = [
     route: RouteNames.jobApplications,
   ),
   MoreMenuEntry(
+    'contracts',
+    'Hợp đồng',
+    'Ký, tiến độ & bàn giao',
+    HomeIcons.filePenLine,
+    AppColors.primary,
+    route: RouteNames.jobContracts,
+  ),
+  MoreMenuEntry(
     'orders',
     'Đơn hàng của tôi',
     'Quản lý mua & bán',
@@ -78,6 +86,14 @@ const quickMenu = [
     route: RouteNames.nftOwnership,
   ),
   MoreMenuEntry(
+    'my-assets',
+    'Tài sản của tôi',
+    'Giá bán & đăng bán',
+    HomeIcons.box,
+    AppColors.utilityGreen,
+    route: RouteNames.myAssets,
+  ),
+  MoreMenuEntry(
     'portfolio',
     'Portfolio on-chain',
     'Dự án & tài sản on-chain',
@@ -91,6 +107,7 @@ const quickMenu = [
     'Theo dõi đơn khiếu nại',
     HomeIcons.scale,
     AppColors.utilityRose,
+    route: RouteNames.cases,
   ),
 ];
 

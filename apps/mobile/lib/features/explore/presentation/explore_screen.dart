@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
@@ -9,20 +10,39 @@ import '../../../core/utils/responsive.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../home/presentation/widgets/home_icons.dart';
 import '../../inbox/data/inbox_preview.dart';
-import '../../jobs/data/job_preview.dart';
-import '../../jobs/data/job_workspace_preview.dart';
+import '../../jobs/data/job_models.dart';
+import '../../jobs/presentation/widgets/jobs_ui.dart';
+import '../../jobs/providers/jobs_providers.dart';
 import '../../marketplace/data/marketplace_preview.dart';
 import '../../marketplace/presentation/widgets/asset_thumb.dart';
+import '../../marketplace/providers/market_providers.dart';
 import 'widgets/explore_page.dart';
 
-class ExploreScreen extends StatelessWidget {
+class ExploreScreen extends ConsumerWidget {
   const ExploreScreen({super.key, required this.inbox});
   final InboxPreview inbox;
 
   @override
-  Widget build(BuildContext context) {
-    const jobs = JobWorkspacePreview.recommendations;
-    final assets = MarketplacePreview.assets.take(5).toList();
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The newest open jobs; the rail stays empty while loading or offline.
+    final jobs =
+        ref
+            .watch(openJobsProvider((category: null, q: '', skills: '')))
+            .value
+            ?.items
+            .take(6)
+            .toList() ??
+        const <JobView>[];
+    // The newest listings, empty while loading or offline.
+    final assets =
+        ref
+            .watch(
+              marketSearchProvider(const MarketFilter(sort: MarketSort.newest)),
+            )
+            .value
+            ?.take(5)
+            .toList() ??
+        const <MarketAsset>[];
     return ExplorePage(
       inbox: inbox,
       title: 'Khám phá',
@@ -85,8 +105,8 @@ class ExploreScreen extends StatelessWidget {
             tablet: 320.0,
           ),
           children: [
-            for (final (index, entry) in jobs.indexed)
-              _JobCard(key: ValueKey('explore-job-$index'), job: entry.job),
+            for (final (index, view) in jobs.indexed)
+              _JobCard(key: ValueKey('explore-job-$index'), view: view),
           ],
         ),
         const SizedBox(height: 12),
@@ -180,12 +200,13 @@ class _Shelf extends StatelessWidget {
 }
 
 class _JobCard extends StatelessWidget {
-  const _JobCard({super.key, required this.job});
-  final JobPreview job;
+  const _JobCard({super.key, required this.view});
+  final JobView view;
+  Job get job => view.job;
 
   @override
   Widget build(BuildContext context) => ExploreSurface(
-    onTap: () => context.push(RouteNames.jobApply, extra: job),
+    onTap: () => context.push(RouteNames.jobDetailPath(job.id)),
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -202,7 +223,7 @@ class _JobCard extends StatelessWidget {
               const SizedBox(width: 7),
               Expanded(
                 child: AppText.bodySM(
-                  job.company,
+                  jobKind(job),
                   color: AppColors.exploreMuted,
                 ),
               ),
@@ -220,8 +241,8 @@ class _JobCard extends StatelessWidget {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                AppText.price(job.budget, color: AppColors.textPrimary),
-                AppText.bodySM(job.duration, color: AppColors.exploreMuted),
+                AppText.price(jobBudget(job), color: AppColors.textPrimary),
+                AppText.bodySM(jobDuration(job), color: AppColors.exploreMuted),
               ],
             ),
           ),
@@ -254,6 +275,7 @@ class _AssetCard extends StatelessWidget {
             asset.kind,
             scale: 1,
             coverAsset: asset.coverAsset,
+            imageUrl: asset.imageUrls.firstOrNull,
             fit: BoxFit.cover,
           ),
         ),

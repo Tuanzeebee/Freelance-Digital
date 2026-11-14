@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -34,15 +35,17 @@ Future<GoRouter> _pumpApp(
   final router = createAppRouter(initialLocation: initialLocation);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(
-      theme: AppTheme.light(),
-      routerConfig: router,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: const TextScaler.linear(1.5),
-          padding: const EdgeInsets.only(top: 24, bottom: 24),
+    ProviderScope(
+      child: MaterialApp.router(
+        theme: AppTheme.light(),
+        routerConfig: router,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(1.5),
+            padding: const EdgeInsets.only(top: 24, bottom: 24),
+          ),
+          child: child!,
         ),
-        child: child!,
       ),
     ),
   );
@@ -128,7 +131,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'không có kết quả');
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Không tìm thấy hội thoại'),
+      find.text('Không tìm thấy hội thoại').hitTestable(),
       100,
       scrollable: _inboxScroll,
     );

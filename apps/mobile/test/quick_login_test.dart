@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
+import 'package:freelance_digital_mobile/core/providers/core_providers.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/auth/data/auth_controller.dart';
 import 'package:freelance_digital_mobile/features/auth/presentation/quick_login_screen.dart';
+import 'package:freelance_digital_mobile/features/auth/providers/me_provider.dart';
 import 'package:go_router/go_router.dart';
 
 import 'support/auth_fakes.dart';
+import 'support/me_fakes.dart';
 
 Future<void> seedRemembered(MemoryCredentials device) async {
   final first = controllerFor(
@@ -37,7 +41,15 @@ Future<GoRouter> openQuick(
   final router = createAppRouter(initialLocation: path, auth: auth);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ProviderScope(
+      overrides: [
+        authControllerProvider.overrideWithValue(auth),
+        meRepositoryProvider.overrideWithValue(
+          FakeMeRepository(fakeMe(onboardedAt: DateTime.utc(2026, 11))),
+        ),
+      ],
+      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ),
   );
   await tester.pumpAndSettle();
   return router;

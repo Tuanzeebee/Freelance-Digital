@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
+import 'package:freelance_digital_mobile/features/marketplace/data/marketplace_preview.dart';
 import 'package:freelance_digital_mobile/features/project/presentation/project_detail_screen.dart';
 import 'package:freelance_digital_mobile/features/project/presentation/widgets/product_media.dart';
 
@@ -56,7 +57,6 @@ void main() {
         '2.000.000đ',
         '−26%',
         'DevStudio',
-        'Theo dõi',
         '1 / 6',
         'Laravel',
         'Vue.js',
@@ -78,9 +78,7 @@ void main() {
     },
   );
 
-  testWidgets('Product gallery, favourite, following and description respond', (
-    tester,
-  ) async {
+  testWidgets('Product gallery and description respond', (tester) async {
     await _pump(tester, _router());
     await tester.tap(find.bySemanticsLabel('Xem ảnh 3'));
     await tester.pumpAndSettle();
@@ -92,13 +90,6 @@ void main() {
       tester.widget<ProductMedia>(find.byType(ProductMedia).first).name,
       'dashboard',
     );
-    await tester.tap(find.byTooltip('Yêu thích'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Bỏ yêu thích'), findsOneWidget);
-    await tester.ensureVisible(find.text('Theo dõi'));
-    await tester.tap(find.text('Theo dõi'));
-    await tester.pumpAndSettle();
-    expect(find.text('Đang theo dõi'), findsOneWidget);
     await tester.ensureVisible(find.text('Xem thêm'));
     await tester.tap(find.text('Xem thêm'));
     await tester.pumpAndSettle();
@@ -160,4 +151,41 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('package_preview_shows_files_languages_and_readme', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: ProjectDetailScreen(
+          asset: MarketAsset(
+            id: 'x1',
+            title: 'Template React',
+            kind: AssetKind.templateWeb,
+            license: AssetLicense.commercial,
+            priceVnd: 890000,
+            tags: const ['React'],
+            seller: 'DevStudio',
+            listedAt: DateTime(2026, 11, 1),
+            fileCount: 12,
+            sizeBytes: 3 << 20,
+            version: 2,
+            files: const [(path: 'src/App.tsx', size: 120)],
+            readme: '# Template React',
+            languages: const {'TypeScript': 900, 'CSS': 100},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Xem trước gói'), findsOneWidget);
+    expect(find.text('12 tệp · 3.0 MB · phiên bản 2'), findsOneWidget);
+    expect(find.text('TypeScript 90%'), findsOneWidget);
+    expect(find.text('src/App.tsx'), findsOneWidget);
+    expect(find.text('# Template React'), findsOneWidget);
+  });
 }

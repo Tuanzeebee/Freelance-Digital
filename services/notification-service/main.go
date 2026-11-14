@@ -17,7 +17,9 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/consumer"
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/handler"
+	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/push"
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/repository"
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/storage"
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/usecase"
@@ -52,11 +54,29 @@ func main() {
 	defer rdb.Close()
 	store := repository.NewStore(pool)
 	cache := repository.NewPresenceCache(rdb)
-	publisher := consumer.NewFanoutPublisher(cfg.RabbitURL)
+	var fcm usecase.DeviceSender
+	switch {
+	case cfg.FCMServiceAccountJSON != "":
+		f, err := push.New([]byte(cfg.FCMServiceAccountJSON))
+		if err != nil {
+			log.Fatalf("fcm: %v", err)
+		}
+		fcm = f
+	case cfg.FCMServiceAccountFile != "":
+		f, err := push.Load(cfg.FCMServiceAccountFile)
+		if err != nil {
+			log.Fatalf("fcm: %v", err)
+		}
+		fcm = f
+	default:
+		log.Println("phone push off: FCM_SERVICE_ACCOUNT_JSON / _FILE not set")
+	}
+	devices := usecase.NewDeviceUsecase(store, fcm)
+	publisher := alsoToPhones{consumer.NewFanoutPublisher(cfg.RabbitURL), devices}
 	presence := usecase.NewPresenceUsecase(cache, store, publisher)
 	// Stored notifications go out as notification.created; every pod's RunFanout pushes them to the
 	// sockets it holds (spec D9).
-	uc := usecase.NewNotificationUsecase(repository.NewStore(pool), consumer.NewFanoutPublisher(cfg.RabbitURL))
+	uc := usecase.NewNotificationUsecase(repository.NewStore(pool), alsoToPhones{consumer.NewFanoutPublisher(cfg.RabbitURL), devices})
 	ingestDone := make(chan struct{})
 	go func() {
 		defer close(ingestDone)
@@ -72,7 +92,7 @@ func main() {
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "notification-service"})
 	})
-	handler.New(uc, hub).WithPresence(presence).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
+	handler.New(uc, hub).WithPresence(presence).WithDevices(devices).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
 	chat := usecase.NewChatUsecase(store, publisher).WithPresence(cache).WithNotifications(publisher).WithSignals(publisher)
 	if cfg.MinioEndpoint != "" && cfg.ClamdAddr != "" {
 		blob, err := storage.New(storage.Config{Endpoint: cfg.MinioEndpoint, PublicEndpoint: cfg.MinioPublicEndpoint, AccessKey: cfg.MinioAccessKey, SecretKey: cfg.MinioSecretKey, UseSSL: cfg.MinioUseSSL})
@@ -108,4 +128,16 @@ func main() {
 	case <-time.After(10 * time.Second):
 		log.Println("event consumer did not stop in time")
 	}
+}
+
+// alsoToPhones sends every stored notification to the recipient's phones too (ADR-046), on top of
+// the live socket fan-out; both paths that store notifications (Ingest, chat) push through it.
+type alsoToPhones struct {
+	*consumer.FanoutPublisher
+	devices *usecase.DeviceUsecase
+}
+
+func (p alsoToPhones) Push(ctx context.Context, n entity.Notification) {
+	p.FanoutPublisher.Push(ctx, n)
+	p.devices.Notify(n)
 }

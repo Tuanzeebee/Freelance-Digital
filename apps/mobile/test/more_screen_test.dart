@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +7,7 @@ import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/home/presentation/widgets/bottom_nav_bar.dart';
 import 'package:freelance_digital_mobile/features/orders/data/orders_preview.dart';
+import 'package:freelance_digital_mobile/features/orders/providers/orders_providers.dart';
 
 Future<GoRouter> _open(
   WidgetTester tester, {
@@ -20,10 +22,15 @@ Future<GoRouter> _open(
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  final router = createAppRouter(initialLocation: path, orders: orders);
+  final router = createAppRouter(initialLocation: path);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ProviderScope(
+      overrides: [
+        if (orders != null) ordersStoreProvider.overrideWithValue(orders),
+      ],
+      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    ),
   );
   await tester.pumpAndSettle();
   return router;
@@ -76,6 +83,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(router.state.uri.path, RouteNames.more);
       }
+      // T7: contracts are one tap away.
+      await tester.enterText(
+        find.byKey(const Key('more-header-search')),
+        'Hợp đồng',
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, _entry('contracts'));
+      expect(router.state.uri.path, RouteNames.jobContracts);
+      router.go(RouteNames.more);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('more-header-search')),
+        'AI Matching',
+      );
+      await tester.pumpAndSettle();
       await _tap(tester, find.byTooltip('Menu Trang chủ'));
       expect(find.byType(Drawer), findsOneWidget);
       await _tap(tester, find.byTooltip('Đóng menu'));
@@ -202,14 +224,9 @@ void main() {
   testWidgets('More shows shared disputes, language and support actions', (
     tester,
   ) async {
-    final orders = OrdersPreview();
-    final router = await _open(tester, orders: orders);
-    final disputed = orders
-        .mine(OrderRole.buyer)
-        .firstWhere((order) => order.status == OrderStatus.disputed);
+    final router = await _open(tester);
     await _tap(tester, _entry('disputes'));
-    await _tap(tester, find.text(disputed.code));
-    expect(router.state.uri.path, RouteNames.orderDetailPath(disputed.id));
+    expect(router.state.uri.path, RouteNames.cases);
     router.pop();
     await tester.pumpAndSettle();
     await _tap(tester, _entry('language'));

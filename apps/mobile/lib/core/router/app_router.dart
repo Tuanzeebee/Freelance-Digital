@@ -1,18 +1,30 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../network/api_client.dart';
+import '../providers/core_providers.dart';
 import '../../features/account_settings/data/account_settings_preview.dart';
 import '../../features/account_settings/presentation/kyc_settings_screen.dart';
+import '../../features/account_settings/presentation/payout_account_screen.dart';
+import '../../features/account_settings/presentation/linked_wallets_screen.dart';
 import '../../features/account_settings/presentation/prova_settings.dart';
 import '../../features/account_settings/presentation/rating_review_screen.dart';
 import '../../features/account_settings/presentation/skill_tags_screen.dart';
 import '../../features/account_settings/presentation/totp_settings_screen.dart';
 import '../../features/auth/data/auth_controller.dart';
 import '../../features/auth/presentation/login_entry_screen.dart';
+import '../../features/auth/presentation/widgets/complete_sign_in.dart';
+import '../../features/auth/providers/me_provider.dart';
 import '../../features/auth/presentation/email_login_screen.dart';
 import '../../features/auth/presentation/wallet_login_screen.dart';
 import '../../features/auth/presentation/social_login_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/cases/presentation/cases_screens.dart';
+import '../../features/contracts/presentation/contract_board_screen.dart';
+import '../../features/contracts/presentation/contract_detail_screen.dart';
+import '../../features/contracts/presentation/contract_terms_screen.dart';
+import '../../features/contracts/presentation/contracts_screen.dart';
 import '../../features/explore/presentation/explore_screen.dart';
 import '../../features/explore/presentation/explore_hub_screen.dart';
 import '../../features/home/presentation/main_shell.dart';
@@ -20,9 +32,7 @@ import '../../features/inbox/data/inbox_preview.dart';
 import '../../features/inbox/presentation/conversation_screen.dart';
 import '../../features/inbox/presentation/inbox_screen.dart';
 import '../../features/inbox/presentation/notifications_screen.dart';
-import '../../features/jobs/data/job_preview.dart';
-import '../../features/jobs/data/job_applications_preview.dart';
-import '../../features/jobs/data/job_workspace_preview.dart';
+import '../../features/jobs/data/job_models.dart' show JobBudget;
 import '../../features/jobs/presentation/ai_matching_screen.dart';
 import '../../features/jobs/presentation/create_job_screen.dart';
 import '../../features/jobs/presentation/job_application_screen.dart';
@@ -33,15 +43,15 @@ import '../../features/jobs/presentation/job_recommendations_screen.dart';
 import '../../features/jobs/presentation/job_status_screen.dart';
 import '../../features/jobs/presentation/manage_jobs_screen.dart';
 import '../../features/marketplace/data/marketplace_preview.dart';
+import '../../features/marketplace/presentation/asset_loader.dart';
 import '../../features/marketplace/presentation/marketplace_screen.dart';
 import '../../features/more/presentation/more_screen.dart';
+import '../../features/marketplace/presentation/my_assets_screen.dart';
 import '../../features/nft/presentation/nft_ownership_screen.dart';
-import '../../features/orders/data/orders_preview.dart';
 import '../../features/orders/presentation/checkout_screen.dart';
 import '../../features/orders/presentation/my_orders_screen.dart';
 import '../../features/orders/presentation/order_detail_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
-import '../../features/profile/data/profile_preview.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
 import '../../features/profile/presentation/onchain_portfolio_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
@@ -66,29 +76,61 @@ final GoRouter appRouter = createAppRouter();
 
 GoRouter createAppRouter({
   String initialLocation = RouteNames.onboarding,
-  OrdersPreview? orders,
   AuthController? auth,
-}) => GoRouter(
-  initialLocation: initialLocation,
-  routes: _routes(
-    InboxPreview(),
-    ProfilePreview(),
-    AccountSettingsPreview(),
-    JobWorkspacePreview(),
-    orders ?? OrdersPreview(),
-    auth ?? mobileAuth,
-  ),
-);
+}) {
+  final session = auth ?? mobileAuth;
+  return GoRouter(
+    initialLocation: initialLocation,
+    refreshListenable: _SessionEnded(session),
+    redirect: (_, state) => authRedirect(session, state.uri.path),
+    routes: _routes(
+      session.api.configured
+          ? ApiInbox(ApiClient(origin: session.api.baseUrl, tokens: session))
+          : InboxPreview(),
+      AccountSettingsPreview(),
+      session,
+    ),
+  );
+}
+
+/// With a backend, only onboarding and sign-in are open without a session,
+/// and a signed-in user skips the login screens. The demo (no backend) is
+/// never gated.
+String? authRedirect(AuthController auth, String path) {
+  if (!auth.api.configured) return null;
+  final open =
+      path == RouteNames.onboarding ||
+      path.startsWith('/onboarding/') ||
+      path == RouteNames.login ||
+      path.startsWith('${RouteNames.login}/');
+  final signedIn = auth.session != null;
+  if (!signedIn && !open) return RouteNames.login;
+  if (signedIn && path.startsWith(RouteNames.login)) return RouteNames.home;
+  return null;
+}
+
+/// Re-runs [authRedirect] when the session ends. Not on sign-in: the login
+/// screens finish their own flow (biometric offer, onboarding) first.
+class _SessionEnded extends ChangeNotifier {
+  _SessionEnded(this._auth) : _signedIn = _auth.session != null {
+    _auth.addListener(_check);
+  }
+
+  final AuthController _auth;
+  bool _signedIn;
+
+  void _check() {
+    final signedIn = _auth.session != null;
+    if (_signedIn && !signedIn) notifyListeners();
+    _signedIn = signedIn;
+  }
+}
 
 List<RouteBase> _routes(
   InboxPreview inbox,
-  ProfilePreview profile,
   AccountSettingsPreview settings,
-  JobWorkspacePreview jobs,
-  OrdersPreview orders,
   AuthController auth,
 ) {
-  final applications = JobApplicationsPreview();
   return <RouteBase>[
     GoRoute(
       path: RouteNames.onboarding,
@@ -180,8 +222,19 @@ List<RouteBase> _routes(
               );
             }
           },
-          onConfirm: () =>
-              context.push(_onboardingUri(RouteNames.login, draft)),
+          onConfirm: () {
+            if (auth.api.configured) {
+              ProviderScope.containerOf(
+                context,
+                listen: false,
+              ).read(pendingOnboardingProvider.notifier).hold(draft.apiBody);
+              if (auth.session != null) {
+                enterApp(context, auth);
+                return;
+              }
+            }
+            context.push(_onboardingUri(RouteNames.login, draft));
+          },
           onEdit: (section) => context.push(
             Uri(
               path: switch (section) {
@@ -237,7 +290,29 @@ List<RouteBase> _routes(
                 ),
                 GoRoute(
                   path: RouteNames.jobContractsSegment,
-                  builder: (_, __) => ExploreContractsScreen(inbox: inbox),
+                  builder: (_, __) => const ContractsScreen(),
+                  routes: [
+                    GoRoute(
+                      path: RouteNames.contractSegment,
+                      builder: (_, state) => ContractDetailScreen(
+                        contractId: state.pathParameters['contractId']!,
+                      ),
+                      routes: [
+                        GoRoute(
+                          path: RouteNames.contractTermsSegment,
+                          builder: (_, state) => ContractTermsScreen(
+                            contractId: state.pathParameters['contractId']!,
+                          ),
+                        ),
+                        GoRoute(
+                          path: RouteNames.contractBoardSegment,
+                          builder: (_, state) => ContractBoardScreen(
+                            contractId: state.pathParameters['contractId']!,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -255,7 +330,7 @@ List<RouteBase> _routes(
           routes: [
             GoRoute(
               path: RouteNames.profile,
-              builder: (_, __) => ProfileScreen(profile: profile, inbox: inbox),
+              builder: (_, __) => ProfileScreen(inbox: inbox),
             ),
           ],
         ),
@@ -264,7 +339,7 @@ List<RouteBase> _routes(
           routes: [
             GoRoute(
               path: RouteNames.more,
-              builder: (_, __) => MoreScreen(inbox: inbox, orders: orders),
+              builder: (_, __) => MoreScreen(inbox: inbox),
             ),
             GoRoute(
               path: RouteNames.wallet,
@@ -274,7 +349,7 @@ List<RouteBase> _routes(
                   path: RouteNames.walletHistorySegment,
                   builder: (_, state) {
                     final type = state.uri.queryParameters['type'];
-                    final filter = WalletActivityType.values
+                    final filter = WalletFlow.values
                         .where((value) => value.name == type)
                         .firstOrNull;
                     return WalletHistoryScreen(
@@ -302,20 +377,17 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.chatThread,
+      // A server thread may not be loaded yet (opened from a notification).
       redirect: (_, state) =>
-          inbox.conversation(state.pathParameters['conversationId']) == null
+          !inbox.remote &&
+              inbox.conversation(state.pathParameters['conversationId']) == null
           ? RouteNames.home
           : null,
-      builder: (_, state) {
-        final conversation = inbox.conversation(
-          state.pathParameters['conversationId'],
-        )!;
-        return ConversationScreen(
-          key: ValueKey(conversation.id),
-          inbox: inbox,
-          conversation: conversation,
-        );
-      },
+      builder: (_, state) => ConversationLoader(
+        key: ValueKey(state.pathParameters['conversationId']),
+        inbox: inbox,
+        id: state.pathParameters['conversationId']!,
+      ),
     ),
     GoRoute(
       path: RouteNames.notifications,
@@ -323,7 +395,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.profileEdit,
-      builder: (_, __) => EditProfileScreen(profile: profile, inbox: inbox),
+      builder: (_, __) => EditProfileScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.settings,
@@ -333,34 +405,46 @@ List<RouteBase> _routes(
       ),
     ),
     GoRoute(
+      path: RouteNames.settingsWallets,
+      builder: (_, __) => LinkedWalletsScreen(inbox: inbox),
+    ),
+    GoRoute(
       path: RouteNames.profileTotp,
-      builder: (_, __) => TotpSettingsScreen(preview: settings, inbox: inbox),
+      builder: (_, __) => TotpSettingsScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.profileSkills,
-      builder: (_, __) => SkillTagsScreen(profile: profile, inbox: inbox),
+      builder: (_, __) => SkillTagsScreen(inbox: inbox),
+    ),
+    GoRoute(
+      path: RouteNames.profilePayout,
+      builder: (_, __) => PayoutAccountScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.profileKyc,
-      builder: (_, __) => KycSettingsScreen(preview: settings, inbox: inbox),
+      builder: (_, __) => KycSettingsScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.profileReviews,
-      builder: (_, __) => RatingReviewScreen(preview: settings, inbox: inbox),
+      builder: (_, __) => RatingReviewScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.portfolio,
-      builder: (_, __) =>
-          OnchainPortfolioScreen(owner: ProfileSample.minh, inbox: inbox),
+      builder: (_, __) => OnchainPortfolioScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.publicProfile,
-      builder: (_, __) => PublicProfileScreen(profile: profile, inbox: inbox),
+      builder: (_, state) => PublicProfileScreen(
+        username: state.pathParameters['username']!,
+        inbox: inbox,
+      ),
     ),
     GoRoute(
       path: RouteNames.publicPortfolio,
-      builder: (_, __) =>
-          OnchainPortfolioScreen(owner: ProfileSample.linh, inbox: inbox),
+      builder: (_, state) => OnchainPortfolioScreen(
+        username: state.pathParameters['username']!,
+        inbox: inbox,
+      ),
     ),
     GoRoute(
       path: RouteNames.login,
@@ -372,19 +456,23 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.loginEmail,
-      builder: (_, __) =>
-          EmailLoginScreen(auth: auth.api.configured ? auth : null),
+      builder: (_, state) => EmailLoginScreen(
+        auth: auth.api.configured ? auth : null,
+        mfaOnly: state.uri.queryParameters['step'] == 'mfa' && auth.needsMfa,
+      ),
     ),
     GoRoute(
       path: RouteNames.loginWallet,
       builder: (_, state) => WalletLoginScreen(
         initialProvider: state.uri.queryParameters['provider'],
+        auth: auth,
       ),
     ),
     GoRoute(
       path: RouteNames.loginSocial,
       builder: (_, state) => SocialLoginScreen(
         initialProvider: state.uri.queryParameters['provider'],
+        auth: auth,
       ),
     ),
     GoRoute(
@@ -393,16 +481,14 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.projectAssetDetail,
-      redirect: (_, state) =>
-          _asset(state) == null ? RouteNames.marketplace : null,
-      builder: (_, state) {
-        final asset = _asset(state)!;
-        return ProjectDetailScreen(
+      builder: (_, state) => AssetLoader(
+        assetId: state.pathParameters['assetId']!,
+        builder: (asset) => ProjectDetailScreen(
           key: ValueKey(asset.id),
           asset: asset,
           inbox: inbox,
-        );
-      },
+        ),
+      ),
     ),
     GoRoute(
       path: RouteNames.marketplace,
@@ -414,35 +500,49 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.checkout,
-      redirect: (_, state) =>
-          _asset(state) == null ? RouteNames.marketplace : null,
-      builder: (_, state) =>
-          CheckoutScreen(orders: orders, asset: _asset(state)!),
+      builder: (_, state) => AssetLoader(
+        assetId: state.pathParameters['assetId']!,
+        builder: (asset) => CheckoutScreen(asset: asset),
+      ),
     ),
     GoRoute(
       path: RouteNames.orders,
-      builder: (_, __) => MyOrdersScreen(orders: orders),
+      builder: (_, __) => const MyOrdersScreen(),
+    ),
+    GoRoute(path: RouteNames.cases, builder: (_, __) => const CasesScreen()),
+    GoRoute(
+      path: RouteNames.caseDetail,
+      builder: (_, state) =>
+          CaseDetailScreen(caseNo: state.pathParameters['caseNo']!),
     ),
     GoRoute(
       path: RouteNames.orderDetail,
-      redirect: (_, state) =>
-          orders.find(state.pathParameters['orderId']) == null
-          ? RouteNames.orders
-          : null,
       builder: (_, state) => OrderDetailScreen(
-        orders: orders,
-        order: orders.find(state.pathParameters['orderId'])!,
+        orderId: state.pathParameters['orderId']!,
         inbox: inbox,
       ),
     ),
     GoRoute(
       path: RouteNames.nftOwnership,
-      builder: (_, __) => const NftOwnershipScreen(),
+      // The static page is the demo; signed in, NFTs live per asset.
+      builder: (_, __) => Consumer(
+        builder: (_, ref, __) => ref.watch(appConfigProvider).apiConfigured
+            ? const MyAssetsScreen()
+            : const NftOwnershipScreen(),
+      ),
+    ),
+    GoRoute(
+      path: RouteNames.nftProof,
+      builder: (_, state) =>
+          NftProofScreen(assetId: state.pathParameters['assetId']!),
+    ),
+    GoRoute(
+      path: RouteNames.myAssets,
+      builder: (_, __) => const MyAssetsScreen(),
     ),
     GoRoute(
       path: RouteNames.jobCreate,
       builder: (_, state) => CreateJobScreen(
-        workspace: jobs,
         initialBudget: switch (state.extra) {
           JobBudget budget => budget,
           _ => null,
@@ -450,52 +550,55 @@ List<RouteBase> _routes(
       ),
     ),
     GoRoute(
+      path: RouteNames.jobEdit,
+      builder: (_, state) => CreateJobScreen(
+        key: ValueKey(state.pathParameters['jobId']),
+        jobId: state.pathParameters['jobId'],
+      ),
+    ),
+    GoRoute(
       path: RouteNames.jobManage,
-      builder: (_, __) => ManageJobsScreen(workspace: jobs, inbox: inbox),
+      builder: (_, __) => const ManageJobsScreen(),
     ),
     GoRoute(
       path: RouteNames.jobPricing,
       builder: (_, state) => JobPricingScreen(
         inbox: inbox,
         returnToDraft: state.uri.queryParameters['draft'] == '1',
+        seed: switch (state.extra) {
+          JobPricingSeed seed => seed,
+          _ => null,
+        },
       ),
     ),
     GoRoute(
       path: RouteNames.jobRecommendations,
-      builder: (_, __) => JobRecommendationsScreen(inbox: inbox),
+      builder: (_, __) => const JobRecommendationsScreen(),
     ),
     GoRoute(
       path: RouteNames.jobStatus,
-      redirect: (_, state) => jobs.find(state.pathParameters['jobId']) == null
-          ? RouteNames.jobManage
-          : null,
       builder: (_, state) => JobStatusScreen(
-        workspace: jobs,
-        entry: jobs.find(state.pathParameters['jobId'])!,
+        key: ValueKey(state.pathParameters['jobId']),
+        jobId: state.pathParameters['jobId']!,
         inbox: inbox,
       ),
     ),
     GoRoute(
       path: RouteNames.jobMatching,
-      builder: (_, state) => state.extra is JobPreview
-          ? AiMatchingScreen(
-              job: state.extra! as JobPreview,
-              showManagement: true,
-            )
-          : const AiMatchingScreen(),
+      builder: (_, state) => AiMatchingScreen(
+        key: ValueKey(state.uri.queryParameters['job']),
+        jobId: state.uri.queryParameters['job'],
+      ),
     ),
     GoRoute(
       path: RouteNames.jobApplications,
-      builder: (_, __) =>
-          JobApplicationsScreen(applications: applications, inbox: inbox),
+      builder: (_, __) => const JobApplicationsScreen(),
     ),
     GoRoute(
-      path: RouteNames.jobApply,
+      path: RouteNames.jobDetail,
       builder: (_, state) => JobApplicationScreen(
-        applications: applications,
-        job: state.extra is JobPreview
-            ? state.extra! as JobPreview
-            : JobPreview.samples.first,
+        key: ValueKey(state.pathParameters['jobId']),
+        jobId: state.pathParameters['jobId']!,
       ),
     ),
   ];
@@ -555,6 +658,3 @@ void _nextOnboarding(
 }
 
 /// Listed asset named by `:assetId`, null when unknown.
-MarketAsset? _asset(GoRouterState state) => MarketplacePreview.assets
-    .where((a) => a.id == state.pathParameters['assetId'])
-    .firstOrNull;
