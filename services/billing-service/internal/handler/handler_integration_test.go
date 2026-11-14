@@ -40,6 +40,7 @@ func newTestApp(t *testing.T, rails []string) (*fiber.App, *pgxpool.Pool) {
 	store := repository.NewStore(pool)
 	h := New(usecase.NewAccountUsecase(store, time.Now), rails)
 	h.Subs = usecase.NewSubscriptionUsecase(store, time.Now, usecase.QRConfig{BankBIN: "970422", AccountNo: "0000000000", AccountName: "FDASMART SANDBOX"})
+	h.Credits = usecase.NewCreditUsecase(store, time.Now)
 	app := fiber.New()
 	h.Register(app, goauth.InternalAuth(testSecret))
 	return app, pool

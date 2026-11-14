@@ -51,20 +51,29 @@ func main() {
 	wallets := usecase.NewWalletUsecase(store)
 	subs := usecase.NewSubscriptionUsecase(store, time.Now, usecase.QRConfig{BankBIN: cfg.VietQRBankBIN,
 		AccountNo: cfg.VietQRAccountNo, AccountName: cfg.VietQRAccountName})
+	subs.Stripe = provider.NewStripe(provider.StripeConfig{SecretKey: cfg.StripeSecretKey,
+		WebhookSecret: cfg.StripeWebhookSecret, SuccessURL: cfg.StripeSuccessURL, CancelURL: cfg.StripeCancelURL})
+	credits := usecase.NewCreditUsecase(store, time.Now)
 	go queue.RunConsumer(ctx, cfg.RabbitURL, map[string]queue.Handler{
 		queue.TopicPaymentReceived:     subs.HandlePaymentReceived,
+		usecase.TopicAICompleted:       credits.HandleCompleted,
 		queue.TopicAccountRegistered:   accounts.HandleRegistered,
 		queue.TopicKYCReviewed:         accounts.HandleKYCReviewed,
 		queue.TopicProfileCompleteness: accounts.HandleProfileCompleteness,
 	})
 	// Lifecycle sweep, safe on many pods (SKIP LOCKED): invoice expiry, renewal reminders, grace and
-	// expiry, then the monthly Free credit rollover.
+	// expiry, refunds of AI generations with no result, then the monthly Free credit rollover.
 	sweepDone := make(chan struct{})
 	go func() {
 		defer close(sweepDone)
 		for {
 			if err := subs.Sweep(ctx, time.Now().UTC()); err != nil {
 				log.Printf("subscription sweep: %v", err)
+			}
+			if n, err := credits.ReleaseStale(ctx, time.Now().UTC()); err != nil {
+				log.Printf("ai generation sweep: %v", err)
+			} else if n > 0 {
+				log.Printf("ai generation sweep: refunded %d", n)
 			}
 			if n, err := wallets.Rollover(ctx, time.Now().UTC()); err != nil {
 				log.Printf("credit rollover: %v", err)
@@ -83,10 +92,8 @@ func main() {
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "billing-service"})
 	})
-	subs.Stripe = provider.NewStripe(provider.StripeConfig{SecretKey: cfg.StripeSecretKey,
-		WebhookSecret: cfg.StripeWebhookSecret, SuccessURL: cfg.StripeSuccessURL, CancelURL: cfg.StripeCancelURL})
 	h := handler.New(accounts, cfg.Rails())
-	h.Subs = subs
+	h.Subs, h.Credits = subs, credits
 	h.Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
 
 	go func() {

@@ -145,3 +145,24 @@ type SubscriptionTx struct {
 	Note           string     `json:"note"`
 	CreatedAt      time.Time  `json:"created_at"`
 }
+
+// Generation statuses.
+const (
+	GenPending   = "pending"
+	GenSucceeded = "succeeded"
+	GenFailed    = "failed"
+)
+
+// Generation is one paid AI run (ADR-048 §6). Output is kept 24 hours.
+type Generation struct {
+	ID         uuid.UUID  `json:"id"`
+	AccountID  uuid.UUID  `json:"-"`
+	Action     string     `json:"action"`
+	Cost       int        `json:"cost"`
+	Status     string     `json:"status"`
+	Output     string     `json:"output,omitempty"`
+	ErrorCode  string     `json:"error_code,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+	FinishedAt *time.Time `json:"finished_at"`
+	InputHash  []byte     `json:"-"`
+}
