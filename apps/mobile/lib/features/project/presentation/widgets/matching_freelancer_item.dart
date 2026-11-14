@@ -48,10 +48,10 @@ class MatchingFreelancerItem extends StatelessWidget {
               child: Text(
                 '$rank',
                 textAlign: TextAlign.center,
-                style: AppTypography.sized(14, base: AppTypography.headingSM)
-                    .copyWith(
-                  color: AppColors.textSecondary,
-                ),
+                style: AppTypography.sized(
+                  14,
+                  base: AppTypography.headingSM,
+                ).copyWith(color: AppColors.textSecondary),
               ),
             ),
             SizedBox(width: context.sx(7)),
@@ -70,8 +70,10 @@ class MatchingFreelancerItem extends StatelessWidget {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.sized(12.5,
-                        base: AppTypography.headingSM),
+                    style: AppTypography.sized(
+                      12.5,
+                      base: AppTypography.headingSM,
+                    ),
                   ),
                   SizedBox(height: context.sy(2)),
                   Wrap(
@@ -114,12 +116,14 @@ class MatchingFreelancerItem extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(priceLabel,
-                    style: AppTypography.sized(12, base: AppTypography.labelMD)
-                        .copyWith(
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    )),
+                Text(
+                  priceLabel,
+                  style: AppTypography.sized(12, base: AppTypography.labelMD)
+                      .copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                ),
               ],
             ),
             const Icon(

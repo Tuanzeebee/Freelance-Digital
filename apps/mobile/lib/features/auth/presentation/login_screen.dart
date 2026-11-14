@@ -15,340 +15,472 @@ import 'widgets/login_reference_icon.dart';
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 
-  TextStyle _text(double size,
-          {Color color = const Color(0xFF07172F),
-          FontWeight weight = FontWeight.w400,
-          double height = 1.3}) =>
-      AppTypography.sized(size)
-          .copyWith(color: color, fontWeight: weight, height: height);
+  TextStyle _text(
+    double size, {
+    Color color = const Color(0xFF07172F),
+    FontWeight weight = FontWeight.w400,
+    double height = 1.3,
+  }) => AppTypography.sized(
+    size,
+  ).copyWith(color: color, fontWeight: weight, height: height);
 
   void _openWallet(BuildContext context, [String? provider]) {
-    context.push(Uri(
-            path: RouteNames.loginWallet,
-            queryParameters: provider == null ? null : {'provider': provider})
-        .toString());
+    context.push(
+      Uri(
+        path: RouteNames.loginWallet,
+        queryParameters: provider == null ? null : {'provider': provider},
+      ).toString(),
+    );
   }
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light.copyWith(
-          statusBarColor: Colors.transparent,
-          systemNavigationBarColor: const Color(0xFFFAFCFF),
-          systemNavigationBarIconBrightness: Brightness.dark,
-        ),
-        child: Scaffold(
-          backgroundColor: const Color(0xFF001126),
-          body: LayoutBuilder(builder: (context, constraints) {
-            final insets = MediaQuery.paddingOf(context);
-            final width =
-                math.min(430.0, constraints.maxWidth - insets.horizontal);
-            final scale = width / 384;
-            final textScale =
-                math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
-            final topInset = math.max(0.0, insets.top - 46 * scale);
-            final headerHeight =
-                (277 + 70 * (textScale - 1)) * scale + topInset;
-            final panelHeight =
-                math.max(0.0, constraints.maxHeight - headerHeight);
-            return Stack(fit: StackFit.expand, children: [
+    value: SystemUiOverlayStyle.light.copyWith(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: const Color(0xFFFAFCFF),
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
+    child: Scaffold(
+      backgroundColor: const Color(0xFF001126),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final insets = MediaQuery.paddingOf(context);
+          final width = math.min(
+            430.0,
+            constraints.maxWidth - insets.horizontal,
+          );
+          final scale = width / 384;
+          final textScale = math.max(
+            1.0,
+            MediaQuery.textScalerOf(context).scale(1),
+          );
+          final topInset = math.max(0.0, insets.top - 46 * scale);
+          final headerHeight = (277 + 70 * (textScale - 1)) * scale + topInset;
+          final panelHeight = math.max(
+            0.0,
+            constraints.maxHeight - headerHeight,
+          );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
               Positioned(
                 top: 15 * scale,
                 left: 0,
                 right: 0,
-                child: Image.asset('assets/images/backgroundlogin.png',
-                    fit: BoxFit.fitWidth, excludeFromSemantics: true),
+                child: Image.asset(
+                  'assets/images/backgroundlogin.png',
+                  fit: BoxFit.fitWidth,
+                  excludeFromSemantics: true,
+                ),
               ),
               SingleChildScrollView(
-                padding:
-                    EdgeInsets.only(left: insets.left, right: insets.right),
+                padding: EdgeInsets.only(
+                  left: insets.left,
+                  right: insets.right,
+                ),
                 child: Align(
                   alignment: Alignment.topCenter,
                   child: SizedBox(
                     width: width,
-                    child: Column(children: [
-                      SizedBox(
-                        height: headerHeight,
-                        child: Stack(children: [
-                          Positioned(
-                            top: 75.5 * scale + topInset,
-                            left: 20 * scale,
-                            right: 20 * scale,
-                            child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  LoginReferenceIcon(
-                                      region:
-                                          const Rect.fromLTWH(128, 201, 74, 91),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: headerHeight,
+                          child: Stack(
+                            children: [
+                              Positioned(
+                                top: 75.5 * scale + topInset,
+                                left: 20 * scale,
+                                right: 20 * scale,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    LoginReferenceIcon(
+                                      region: const Rect.fromLTWH(
+                                        128,
+                                        201,
+                                        74,
+                                        91,
+                                      ),
                                       width: 37 * scale,
-                                      height: 45.5 * scale),
-                                  SizedBox(width: 14 * scale),
-                                  Expanded(
+                                      height: 45.5 * scale,
+                                    ),
+                                    SizedBox(width: 14 * scale),
+                                    Expanded(
                                       child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                        Text('Prova',
-                                            style: _text(29,
-                                                color: Colors.white,
-                                                weight: FontWeight.w700,
-                                                height: 1.2)),
-                                        SizedBox(height: 6 * scale),
-                                        Text(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Prova',
+                                            style: _text(
+                                              29,
+                                              color: Colors.white,
+                                              weight: FontWeight.w700,
+                                              height: 1.2,
+                                            ),
+                                          ),
+                                          SizedBox(height: 6 * scale),
+                                          Text(
                                             'Freelance Digital Assets\non Blockchain',
-                                            style: _text(13,
-                                                color: const Color(0xFFC4CEE0),
-                                                height: 1.22)),
-                                      ])),
-                                ]),
-                          ),
-                          Positioned(
-                            left: 20 * scale,
-                            right: 20 * scale,
-                            bottom: 18 * scale,
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('Chọn cách đăng nhập',
-                                      style: _text(23,
-                                          color: Colors.white,
-                                          weight: FontWeight.w700,
-                                          height: 1.25)),
-                                  SizedBox(height: 5 * scale),
-                                  Text(
+                                            style: _text(
+                                              13,
+                                              color: const Color(0xFFC4CEE0),
+                                              height: 1.22,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Positioned(
+                                left: 20 * scale,
+                                right: 20 * scale,
+                                bottom: 18 * scale,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Chọn cách đăng nhập',
+                                      style: _text(
+                                        23,
+                                        color: Colors.white,
+                                        weight: FontWeight.w700,
+                                        height: 1.25,
+                                      ),
+                                    ),
+                                    SizedBox(height: 5 * scale),
+                                    Text(
                                       'Tiếp tục với phương thức phù hợp cho bạn',
-                                      style: _text(13.5,
-                                          color: const Color(0xFFC4CEE0),
-                                          height: 1.35)),
-                                ]),
+                                      style: _text(
+                                        13.5,
+                                        color: const Color(0xFFC4CEE0),
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                        ]),
-                      ),
-                      Container(
-                        key: const Key('login-methods-panel'),
-                        constraints: BoxConstraints(minHeight: panelHeight),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFAFCFF),
-                          borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(28 * scale)),
                         ),
-                        padding: EdgeInsets.fromLTRB(
+                        Container(
+                          key: const Key('login-methods-panel'),
+                          constraints: BoxConstraints(minHeight: panelHeight),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFAFCFF),
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(28 * scale),
+                            ),
+                          ),
+                          padding: EdgeInsets.fromLTRB(
                             16 * scale,
                             25 * scale,
                             16 * scale,
-                            math.max(24 * scale, insets.bottom + 8 * scale)),
-                        child: Column(children: [
-                          _card(
-                            context,
-                            scale,
-                            key: const Key('login-email-card'),
-                            title: 'Đăng nhập bằng Email',
-                            subtitle: 'Nhận mã OTP qua email',
-                            leading: LoginReferenceIcon(
-                                region: const Rect.fromLTWH(151, 688, 106, 106),
-                                width: 53 * scale,
-                                height: 53 * scale),
-                            onTap: () => context.push(RouteNames.loginEmail),
+                            math.max(24 * scale, insets.bottom + 8 * scale),
                           ),
-                          SizedBox(height: 14 * scale),
-                          _card(
-                            context,
-                            scale,
-                            title: 'Đăng nhập bằng Ví',
-                            subtitle: 'Core.app, MetaMask, OKX Wallet',
-                            leading: LoginReferenceIcon(
-                                region: const Rect.fromLTWH(151, 885, 106, 106),
-                                width: 53 * scale,
-                                height: 53 * scale),
-                            onTap: () => _openWallet(context),
-                            providers: [
-                              _walletProvider(
-                                  context,
-                                  scale,
-                                  'Core.app',
-                                  'core',
-                                  const Rect.fromLTWH(180, 1025, 49, 48)),
-                              _walletProvider(
-                                  context,
-                                  scale,
-                                  'MetaMask',
-                                  'metamask',
-                                  const Rect.fromLTWH(404, 1027, 47, 45)),
-                              _walletProvider(context, scale, 'OKX', 'okx',
-                                  const Rect.fromLTWH(633, 1025, 51, 48)),
-                            ],
-                          ),
-                          SizedBox(height: 14 * scale),
-                          Row(
+                          child: Column(
                             children: [
-                              Expanded(
-                                child: _socialButton(context, scale, 'Google',
-                                    const Rect.fromLTWH(180, 1320, 49, 47)),
+                              _card(
+                                context,
+                                scale,
+                                key: const Key('login-email-card'),
+                                title: 'Đăng nhập bằng Email',
+                                subtitle: 'Nhận mã OTP qua email',
+                                leading: LoginReferenceIcon(
+                                  region: const Rect.fromLTWH(
+                                    151,
+                                    688,
+                                    106,
+                                    106,
+                                  ),
+                                  width: 53 * scale,
+                                  height: 53 * scale,
+                                ),
+                                onTap: () =>
+                                    context.push(RouteNames.loginEmail),
                               ),
-                              SizedBox(width: 10 * scale),
-                              Expanded(
-                                child: _socialButton(context, scale, 'GitHub',
-                                    const Rect.fromLTWH(387, 1318, 48, 49)),
+                              SizedBox(height: 14 * scale),
+                              _card(
+                                context,
+                                scale,
+                                title: 'Đăng nhập bằng Ví',
+                                subtitle: 'Core.app, MetaMask, OKX Wallet',
+                                leading: LoginReferenceIcon(
+                                  region: const Rect.fromLTWH(
+                                    151,
+                                    885,
+                                    106,
+                                    106,
+                                  ),
+                                  width: 53 * scale,
+                                  height: 53 * scale,
+                                ),
+                                onTap: () => _openWallet(context),
+                                providers: [
+                                  _walletProvider(
+                                    context,
+                                    scale,
+                                    'Core.app',
+                                    'core',
+                                    const Rect.fromLTWH(180, 1025, 49, 48),
+                                  ),
+                                  _walletProvider(
+                                    context,
+                                    scale,
+                                    'MetaMask',
+                                    'metamask',
+                                    const Rect.fromLTWH(404, 1027, 47, 45),
+                                  ),
+                                  _walletProvider(
+                                    context,
+                                    scale,
+                                    'OKX',
+                                    'okx',
+                                    const Rect.fromLTWH(633, 1025, 51, 48),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: 14 * scale),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _socialButton(
+                                      context,
+                                      scale,
+                                      'Google',
+                                      const Rect.fromLTWH(180, 1320, 49, 47),
+                                    ),
+                                  ),
+                                  SizedBox(width: 10 * scale),
+                                  Expanded(
+                                    child: _socialButton(
+                                      context,
+                                      scale,
+                                      'GitHub',
+                                      const Rect.fromLTWH(387, 1318, 48, 49),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: 8 * scale),
+                              TextButton(
+                                onPressed: () => context.go(RouteNames.home),
+                                child: const Text('Xem trước Prova'),
+                              ),
+                              SizedBox(height: 8 * scale),
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 35 * scale,
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Expanded(
+                                      child: Divider(color: Color(0xFFDDE6F4)),
+                                    ),
+                                    Container(
+                                      margin: EdgeInsets.symmetric(
+                                        horizontal: 10 * scale,
+                                      ),
+                                      width: 30 * scale,
+                                      height: 30 * scale,
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFFEDF4FF),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        Icons.shield_outlined,
+                                        color: const Color(0xFF0067FF),
+                                        size: 18 * scale,
+                                      ),
+                                    ),
+                                    const Expanded(
+                                      child: Divider(color: Color(0xFFDDE6F4)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(height: 5 * scale),
+                              Text.rich(
+                                key: const Key('login-legal'),
+                                const TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text:
+                                          'Bằng việc tiếp tục, bạn đồng ý với\n',
+                                    ),
+                                    TextSpan(
+                                      text: 'Điều khoản',
+                                      style: TextStyle(
+                                        color: Color(0xFF0067FF),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    TextSpan(text: ' và '),
+                                    TextSpan(
+                                      text: 'Chính sách bảo mật',
+                                      style: TextStyle(
+                                        color: Color(0xFF0067FF),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    TextSpan(text: ' của Prova.'),
+                                  ],
+                                ),
+                                textAlign: TextAlign.center,
+                                style: _text(
+                                  11,
+                                  color: const Color(0xFF7889A9),
+                                  height: 1.35,
+                                ),
                               ),
                             ],
                           ),
-                          SizedBox(height: 8 * scale),
-                          TextButton(
-                            onPressed: () => context.go(RouteNames.home),
-                            child: const Text('Xem trước Prova'),
-                          ),
-                          SizedBox(height: 8 * scale),
-                          Padding(
-                            padding:
-                                EdgeInsets.symmetric(horizontal: 35 * scale),
-                            child: Row(children: [
-                              const Expanded(
-                                  child: Divider(color: Color(0xFFDDE6F4))),
-                              Container(
-                                margin: EdgeInsets.symmetric(
-                                    horizontal: 10 * scale),
-                                width: 30 * scale,
-                                height: 30 * scale,
-                                decoration: const BoxDecoration(
-                                    color: Color(0xFFEDF4FF),
-                                    shape: BoxShape.circle),
-                                child: Icon(Icons.shield_outlined,
-                                    color: const Color(0xFF0067FF),
-                                    size: 18 * scale),
-                              ),
-                              const Expanded(
-                                  child: Divider(color: Color(0xFFDDE6F4))),
-                            ]),
-                          ),
-                          SizedBox(height: 5 * scale),
-                          Text.rich(
-                            key: const Key('login-legal'),
-                            const TextSpan(children: [
-                              TextSpan(
-                                  text: 'Bằng việc tiếp tục, bạn đồng ý với\n'),
-                              TextSpan(
-                                  text: 'Điều khoản',
-                                  style: TextStyle(
-                                      color: Color(0xFF0067FF),
-                                      fontWeight: FontWeight.w600)),
-                              TextSpan(text: ' và '),
-                              TextSpan(
-                                  text: 'Chính sách bảo mật',
-                                  style: TextStyle(
-                                      color: Color(0xFF0067FF),
-                                      fontWeight: FontWeight.w600)),
-                              TextSpan(text: ' của Prova.'),
-                            ]),
-                            textAlign: TextAlign.center,
-                            style: _text(11,
-                                color: const Color(0xFF7889A9), height: 1.35),
-                          ),
-                        ]),
-                      ),
-                    ]),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ]);
-          }),
-        ),
-      );
+            ],
+          );
+        },
+      ),
+    ),
+  );
 
-  Widget _card(BuildContext context, double scale,
-          {Key? key,
-          required String title,
-          required String subtitle,
-          required Widget leading,
-          required VoidCallback onTap,
-          List<Widget> providers = const []}) =>
-      Material(
-        key: key,
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14 * scale),
-          side: const BorderSide(color: Color(0xFFE1E8F4)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: EdgeInsets.all(16 * scale),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
+  Widget _card(
+    BuildContext context,
+    double scale, {
+    Key? key,
+    required String title,
+    required String subtitle,
+    required Widget leading,
+    required VoidCallback onTap,
+    List<Widget> providers = const [],
+  }) => Material(
+    key: key,
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14 * scale),
+      side: const BorderSide(color: Color(0xFFE1E8F4)),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.all(16 * scale),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
                 leading,
                 SizedBox(width: 17 * scale),
                 Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(title,
-                          style: _text(17.5,
-                              weight: FontWeight.w700, height: 1.22)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: _text(
+                          17.5,
+                          weight: FontWeight.w700,
+                          height: 1.22,
+                        ),
+                      ),
                       SizedBox(height: 5 * scale),
-                      Text(subtitle,
-                          style: _text(13,
-                              color: const Color(0xFF7B8AA8), height: 1.3)),
-                    ])),
+                      Text(
+                        subtitle,
+                        style: _text(
+                          13,
+                          color: const Color(0xFF7B8AA8),
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 SizedBox(width: 7 * scale),
-                Icon(Icons.chevron_right_rounded,
-                    color: const Color(0xFF6B7C9B), size: 22 * scale),
-              ]),
-              if (providers.isNotEmpty) ...[
-                SizedBox(height: 12 * scale),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 5 * scale),
-                  child: Wrap(
-                      spacing: 8 * scale,
-                      runSpacing: 8 * scale,
-                      children: providers),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: const Color(0xFF6B7C9B),
+                  size: 22 * scale,
                 ),
               ],
-            ]),
-          ),
+            ),
+            if (providers.isNotEmpty) ...[
+              SizedBox(height: 12 * scale),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 5 * scale),
+                child: Wrap(
+                  spacing: 8 * scale,
+                  runSpacing: 8 * scale,
+                  children: providers,
+                ),
+              ),
+            ],
+          ],
         ),
-      );
+      ),
+    ),
+  );
 
-  Widget _walletProvider(BuildContext context, double scale, String label,
-          String provider, Rect icon) =>
-      OutlinedButton(
-        onPressed: () => _openWallet(context, provider),
-        style: OutlinedButton.styleFrom(
-          minimumSize: Size(0, 35 * scale),
-          padding:
-              EdgeInsets.symmetric(horizontal: 9 * scale, vertical: 5 * scale),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          backgroundColor: const Color(0xFFF9FBFF),
-          side: const BorderSide(color: Color(0xFFE1E8F4)),
-          shape: const StadiumBorder(),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          LoginReferenceIcon(
-              region: icon, width: 24 * scale, height: 24 * scale),
-          SizedBox(width: 8 * scale),
-          Text(label, style: _text(11.5, color: const Color(0xFF1B365F))),
-        ]),
-      );
+  Widget _walletProvider(
+    BuildContext context,
+    double scale,
+    String label,
+    String provider,
+    Rect icon,
+  ) => OutlinedButton(
+    onPressed: () => _openWallet(context, provider),
+    style: OutlinedButton.styleFrom(
+      minimumSize: Size(0, 35 * scale),
+      padding: EdgeInsets.symmetric(horizontal: 9 * scale, vertical: 5 * scale),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      backgroundColor: const Color(0xFFF9FBFF),
+      side: const BorderSide(color: Color(0xFFE1E8F4)),
+      shape: const StadiumBorder(),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        LoginReferenceIcon(region: icon, width: 24 * scale, height: 24 * scale),
+        SizedBox(width: 8 * scale),
+        Text(label, style: _text(11.5, color: const Color(0xFF1B365F))),
+      ],
+    ),
+  );
 
   Widget _socialButton(
-          BuildContext context, double scale, String label, Rect icon) =>
-      OutlinedButton(
-        onPressed: () =>
-            authUnavailable(context, 'Đăng nhập với $label sẽ sớm khả dụng.'),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 48),
-          padding: EdgeInsets.symmetric(
-              horizontal: 10 * scale, vertical: 10 * scale),
-          backgroundColor: AppColors.surface,
-          foregroundColor: AppColors.textPrimary,
-          side: const BorderSide(color: AppColors.border),
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
-          textStyle: AppTypography.labelLG,
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          LoginReferenceIcon(
-              region: icon, width: 23 * scale, height: 23 * scale),
-          SizedBox(width: 8 * scale),
-          Flexible(child: Text(label)),
-        ]),
-      );
+    BuildContext context,
+    double scale,
+    String label,
+    Rect icon,
+  ) => OutlinedButton(
+    onPressed: () =>
+        authUnavailable(context, 'Đăng nhập với $label sẽ sớm khả dụng.'),
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 48),
+      padding: EdgeInsets.symmetric(
+        horizontal: 10 * scale,
+        vertical: 10 * scale,
+      ),
+      backgroundColor: AppColors.surface,
+      foregroundColor: AppColors.textPrimary,
+      side: const BorderSide(color: AppColors.border),
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
+      textStyle: AppTypography.labelLG,
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        LoginReferenceIcon(region: icon, width: 23 * scale, height: 23 * scale),
+        SizedBox(width: 8 * scale),
+        Flexible(child: Text(label)),
+      ],
+    ),
+  );
 }

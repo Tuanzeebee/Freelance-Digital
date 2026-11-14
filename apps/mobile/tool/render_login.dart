@@ -18,35 +18,42 @@ void main() {
   testWidgets('Render reference screens for visual inspection', (tester) async {
     await loadAppFonts(tester);
     debugPrint('Preview font loaded');
-    final artworkBytes = await tester
-        .runAsync(() => rootBundle.load('assets/images/login_reference.png'));
-    final backgroundBytes = await tester
-        .runAsync(() => rootBundle.load('assets/images/backgroundlogin.png'));
+    final artworkBytes = await tester.runAsync(
+      () => rootBundle.load('assets/images/login_reference.png'),
+    );
+    final backgroundBytes = await tester.runAsync(
+      () => rootBundle.load('assets/images/backgroundlogin.png'),
+    );
     final optionsBytes = await tester.runAsync(
-        () => rootBundle.load('assets/images/auth_options_reference.png'));
-    final iconBytes = await tester
-        .runAsync(() => rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-    final manifestBytes =
-        await tester.runAsync(() => rootBundle.load('AssetManifest.bin'));
+      () => rootBundle.load('assets/images/auth_options_reference.png'),
+    );
+    final iconBytes = await tester.runAsync(
+      () => rootBundle.load('fonts/MaterialIcons-Regular.otf'),
+    );
+    final manifestBytes = await tester.runAsync(
+      () => rootBundle.load('AssetManifest.bin'),
+    );
     debugPrint('Preview assets loaded');
-    tester.binding.defaultBinaryMessenger
-        .setMockMessageHandler('flutter/assets', (message) {
-      final asset = utf8.decode(message!.buffer.asUint8List());
-      if (asset == 'assets/images/backgroundlogin.png') {
-        return Future.value(backgroundBytes);
-      }
-      if (asset == 'assets/images/login_reference.png') {
-        return Future.value(artworkBytes);
-      }
-      if (asset == 'assets/images/auth_options_reference.png') {
-        return Future.value(optionsBytes);
-      }
-      if (asset == 'fonts/MaterialIcons-Regular.otf') {
-        return Future.value(iconBytes);
-      }
-      if (asset == 'AssetManifest.bin') return Future.value(manifestBytes);
-      return Future.value(null);
-    });
+    tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+      'flutter/assets',
+      (message) {
+        final asset = utf8.decode(message!.buffer.asUint8List());
+        if (asset == 'assets/images/backgroundlogin.png') {
+          return Future.value(backgroundBytes);
+        }
+        if (asset == 'assets/images/login_reference.png') {
+          return Future.value(artworkBytes);
+        }
+        if (asset == 'assets/images/auth_options_reference.png') {
+          return Future.value(optionsBytes);
+        }
+        if (asset == 'fonts/MaterialIcons-Regular.otf') {
+          return Future.value(iconBytes);
+        }
+        if (asset == 'AssetManifest.bin') return Future.value(manifestBytes);
+        return Future.value(null);
+      },
+    );
     await tester.runAsync(() async {
       // Material glyphs are not automatically loaded by Flutter widget tests.
       final icons = FontLoader('MaterialIcons');
@@ -67,32 +74,48 @@ void main() {
     for (final (name, screen) in screens) {
       tester.view.physicalSize = Size(384, name == 'login' ? 784 : 748);
       final key = GlobalKey();
-      await tester.pumpWidget(RepaintBoundary(
+      await tester.pumpWidget(
+        RepaintBoundary(
           key: key,
           child: MaterialApp(
-              key: ValueKey(name),
-              debugShowCheckedModeBanner: false,
-              theme: ThemeData(
-                  colorScheme: ColorScheme.fromSeed(
-                      seedColor: const Color(0xFF005BFF),
-                      primary: const Color(0xFF005BFF)),
-                  useMaterial3: true,
-                  fontFamily: AppTypography.sans),
-              home: screen)));
+            key: ValueKey(name),
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xFF005BFF),
+                primary: const Color(0xFF005BFF),
+              ),
+              useMaterial3: true,
+              fontFamily: AppTypography.sans,
+            ),
+            home: screen,
+          ),
+        ),
+      );
       debugPrint('Preview mounted: $name');
-      await tester.runAsync(() => precacheImage(
+      await tester.runAsync(
+        () => precacheImage(
           const AssetImage('assets/images/login_reference.png'),
-          key.currentContext!));
-      await tester.runAsync(() => precacheImage(
+          key.currentContext!,
+        ),
+      );
+      await tester.runAsync(
+        () => precacheImage(
           const AssetImage('assets/images/backgroundlogin.png'),
-          key.currentContext!));
-      await tester.runAsync(() => precacheImage(
+          key.currentContext!,
+        ),
+      );
+      await tester.runAsync(
+        () => precacheImage(
           const AssetImage('assets/images/auth_options_reference.png'),
-          key.currentContext!));
+          key.currentContext!,
+        ),
+      );
       await tester.pumpAndSettle();
       debugPrint('Preview settled: $name');
       debugPrint(
-          'Panel: ${tester.getRect(find.byKey(Key(name == 'login' ? 'login-methods-panel' : 'auth-option-panel')))}');
+        'Panel: ${tester.getRect(find.byKey(Key(name == 'login' ? 'login-methods-panel' : 'auth-option-panel')))}',
+      );
       expect(tester.takeException(), isNull);
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;

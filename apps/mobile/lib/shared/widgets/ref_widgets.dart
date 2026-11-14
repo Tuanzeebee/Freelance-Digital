@@ -9,12 +9,13 @@ import '../../core/config/theme/ref_tokens.dart';
 
 /// Round 34 × 34 header button of Product detail.
 class RefRoundButton extends StatelessWidget {
-  const RefRoundButton(
-      {super.key,
-      required this.icon,
-      required this.tooltip,
-      required this.onPressed,
-      required this.scale});
+  const RefRoundButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    required this.scale,
+  });
   final IconData icon;
   final String tooltip;
   final VoidCallback onPressed;
@@ -22,28 +23,30 @@ class RefRoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 34 * scale,
-        height: 34 * scale,
-        child: IconButton.filled(
-          onPressed: onPressed,
-          tooltip: tooltip,
-          padding: EdgeInsets.zero,
-          style: IconButton.styleFrom(
-              backgroundColor: RefTokens.headerButtonBg,
-              foregroundColor: RefTokens.ink),
-          icon: Icon(icon),
-        ),
-      );
+    width: 34 * scale,
+    height: 34 * scale,
+    child: IconButton.filled(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      padding: EdgeInsets.zero,
+      style: IconButton.styleFrom(
+        backgroundColor: RefTokens.headerButtonBg,
+        foregroundColor: RefTokens.ink,
+      ),
+      icon: Icon(icon),
+    ),
+  );
 }
 
 /// Back button plus optional context title; Back pops or goes to [fallback].
 class RefHeader extends StatelessWidget {
-  const RefHeader(
-      {super.key,
-      required this.scale,
-      required this.fallback,
-      this.title,
-      this.actions = const []});
+  const RefHeader({
+    super.key,
+    required this.scale,
+    required this.fallback,
+    this.title,
+    this.actions = const [],
+  });
   final double scale;
   final String fallback;
   final String? title;
@@ -51,32 +54,35 @@ class RefHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
-        constraints: BoxConstraints(minHeight: 34 * scale),
-        child: Row(children: [
-          RefRoundButton(
-            icon: Icons.arrow_back_rounded,
-            tooltip: 'Quay lại',
-            scale: scale,
-            onPressed: () =>
-                context.canPop() ? context.pop() : context.go(fallback),
-          ),
-          if (title != null) ...[
-            SizedBox(width: 12 * scale),
-            Expanded(
-              child: Text(title!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: RefTokens.text(16,
-                      weight: FontWeight.w700, height: 1.375)),
+    constraints: BoxConstraints(minHeight: 34 * scale),
+    child: Row(
+      children: [
+        RefRoundButton(
+          icon: Icons.arrow_back_rounded,
+          tooltip: 'Quay lại',
+          scale: scale,
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go(fallback),
+        ),
+        if (title != null) ...[
+          SizedBox(width: 12 * scale),
+          Expanded(
+            child: Text(
+              title!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: RefTokens.text(16, weight: FontWeight.w700, height: 1.375),
             ),
-          ] else
-            const Spacer(),
-          for (final (i, action) in actions.indexed) ...[
-            if (i > 0) SizedBox(width: 6 * scale),
-            action,
-          ],
-        ]),
-      );
+          ),
+        ] else
+          const Spacer(),
+        for (final (i, action) in actions.indexed) ...[
+          if (i > 0) SizedBox(width: 6 * scale),
+          action,
+        ],
+      ],
+    ),
+  );
 }
 
 /// Home's search field: 42 high, radius 16, search icon and a trailing action.
@@ -100,8 +106,9 @@ class RefSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     OutlineInputBorder border(Color color) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16 * scale),
-        borderSide: BorderSide(color: color));
+      borderRadius: BorderRadius.circular(16 * scale),
+      borderSide: BorderSide(color: color),
+    );
     return SizedBox(
       height: 42 * scale * RefTokens.textGrow(context),
       child: TextField(
@@ -112,13 +119,18 @@ class RefSearchField extends StatelessWidget {
         style: AppTypography.sized(12, base: AppTypography.bodyLG),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: AppTypography.sized(12, base: AppTypography.bodyLG)
-              .copyWith(color: RefTokens.hint),
+          hintStyle: AppTypography.sized(
+            12,
+            base: AppTypography.bodyLG,
+          ).copyWith(color: RefTokens.hint),
           filled: true,
           fillColor: RefTokens.searchFill,
           contentPadding: EdgeInsets.zero,
-          prefixIcon: Icon(Icons.search_rounded,
-              size: 21 * scale, color: RefTokens.iconMuted),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 21 * scale,
+            color: RefTokens.iconMuted,
+          ),
           suffixIcon: suffix,
           enabledBorder: border(RefTokens.searchBorder),
           focusedBorder: border(RefTokens.blue),
@@ -146,36 +158,44 @@ class RefChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        selected: selected,
-        child: SizedBox(
-          width: width == null ? null : width! * scale,
-          height: 35 * scale * RefTokens.textGrow(context),
-          child: TextButton(
-            onPressed: onTap,
-            style: TextButton.styleFrom(
-              backgroundColor: selected ? RefTokens.blue : RefTokens.chipBg,
-              foregroundColor: selected ? Colors.white : RefTokens.chipText,
-              padding: width == null
-                  ? EdgeInsets.symmetric(horizontal: 14 * scale)
-                  : EdgeInsets.zero,
-              side: BorderSide(
-                  color: selected ? RefTokens.blue : RefTokens.chipBorder),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15 * scale)),
-              textStyle: AppTypography.sized(12, base: AppTypography.bodyLG)
-                  .copyWith(
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400),
-            ),
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    selected: selected,
+    child: SizedBox(
+      width: width == null ? null : width! * scale,
+      height: 35 * scale * RefTokens.textGrow(context),
+      child: TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          backgroundColor: selected ? RefTokens.blue : RefTokens.chipBg,
+          foregroundColor: selected ? Colors.white : RefTokens.chipText,
+          padding: width == null
+              ? EdgeInsets.symmetric(horizontal: 14 * scale)
+              : EdgeInsets.zero,
+          side: BorderSide(
+            color: selected ? RefTokens.blue : RefTokens.chipBorder,
           ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15 * scale),
+          ),
+          textStyle: AppTypography.sized(
+            12,
+            base: AppTypography.bodyLG,
+          ).copyWith(fontWeight: selected ? FontWeight.w600 : FontWeight.w400),
         ),
-      );
+        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    ),
+  );
 }
 
 /// Product detail's technology tag; [onRemove] adds a close icon.
 class RefTag extends StatelessWidget {
-  const RefTag(this.label,
-      {super.key, required this.scale, this.onRemove, this.removeTooltip});
+  const RefTag(
+    this.label, {
+    super.key,
+    required this.scale,
+    this.onRemove,
+    this.removeTooltip,
+  });
   final String label;
   final double scale;
   final VoidCallback? onRemove;
@@ -184,21 +204,33 @@ class RefTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tag = Container(
-      padding:
-          EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 4 * scale),
+      padding: EdgeInsets.symmetric(
+        horizontal: 10 * scale,
+        vertical: 4 * scale,
+      ),
       decoration: BoxDecoration(
-          color: RefTokens.tagBg,
-          borderRadius: BorderRadius.circular(12 * scale)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Flexible(
-          child: Text(label,
-              style: RefTokens.text(10.5, color: RefTokens.tagText)),
-        ),
-        if (onRemove != null) ...[
-          SizedBox(width: 4 * scale),
-          Icon(Icons.close_rounded, size: 14 * scale, color: RefTokens.tagText),
+        color: RefTokens.tagBg,
+        borderRadius: BorderRadius.circular(12 * scale),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              style: RefTokens.text(10.5, color: RefTokens.tagText),
+            ),
+          ),
+          if (onRemove != null) ...[
+            SizedBox(width: 4 * scale),
+            Icon(
+              Icons.close_rounded,
+              size: 14 * scale,
+              color: RefTokens.tagText,
+            ),
+          ],
         ],
-      ]),
+      ),
     );
     if (onRemove == null) return tag;
     return Tooltip(
@@ -238,24 +270,29 @@ class RefCtaButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = FilledButton.styleFrom(
-        backgroundColor: RefTokens.ctaBlue,
-        foregroundColor: Colors.white,
-        minimumSize: Size.fromHeight(52 * scale),
-        padding: EdgeInsets.symmetric(vertical: 14 * scale),
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13 * scale)),
-        textStyle: RefTokens.text(14, weight: FontWeight.w600));
+      backgroundColor: RefTokens.ctaBlue,
+      foregroundColor: Colors.white,
+      minimumSize: Size.fromHeight(52 * scale),
+      padding: EdgeInsets.symmetric(vertical: 14 * scale),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(13 * scale),
+      ),
+      textStyle: RefTokens.text(14, weight: FontWeight.w600),
+    );
     final text = Text(label, textAlign: TextAlign.center);
     return FilledButton(
       onPressed: onPressed,
       style: style,
       child: icon == null
           ? text
-          : Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 21 * scale),
-              SizedBox(width: 8 * scale),
-              Flexible(child: text),
-            ]),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 21 * scale),
+                SizedBox(width: 8 * scale),
+                Flexible(child: text),
+              ],
+            ),
     );
   }
 }
@@ -278,8 +315,9 @@ class RefTonalButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape =
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(13 * scale));
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(13 * scale),
+    );
     if (label == null) {
       return SizedBox(
         width: 50 * scale,
@@ -289,9 +327,10 @@ class RefTonalButton extends StatelessWidget {
           tooltip: tooltip,
           icon: Icon(icon, size: 22 * scale, color: RefTokens.blue),
           style: IconButton.styleFrom(
-              backgroundColor: RefTokens.tonalBg,
-              disabledBackgroundColor: RefTokens.tonalBg,
-              shape: shape),
+            backgroundColor: RefTokens.tonalBg,
+            disabledBackgroundColor: RefTokens.tonalBg,
+            shape: shape,
+          ),
         ),
       );
     }
@@ -313,29 +352,32 @@ class RefTonalButton extends StatelessWidget {
 
 /// Product detail's "Theo dõi": 1px #8FBDFF border, radius 8, 11 / w600.
 class RefOutlinedButton extends StatelessWidget {
-  const RefOutlinedButton(
-      {super.key,
-      required this.label,
-      required this.onPressed,
-      required this.scale});
+  const RefOutlinedButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    required this.scale,
+  });
   final String label;
   final VoidCallback onPressed;
   final double scale;
 
   @override
   Widget build(BuildContext context) => OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-            foregroundColor: RefTokens.blue,
-            padding: EdgeInsets.symmetric(horizontal: 12 * scale),
-            minimumSize: Size(78 * scale, 30 * scale),
-            tapTargetSize: MaterialTapTargetSize.padded,
-            side: const BorderSide(color: RefTokens.outlineBorder),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8 * scale)),
-            textStyle: RefTokens.text(11, weight: FontWeight.w600)),
-        child: Text(label),
-      );
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      foregroundColor: RefTokens.blue,
+      padding: EdgeInsets.symmetric(horizontal: 12 * scale),
+      minimumSize: Size(78 * scale, 30 * scale),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      side: const BorderSide(color: RefTokens.outlineBorder),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8 * scale),
+      ),
+      textStyle: RefTokens.text(11, weight: FontWeight.w600),
+    ),
+    child: Text(label),
+  );
 }
 
 /// Product detail's bottom bar: white, 1px top border, safe area below.
@@ -346,24 +388,27 @@ class RefBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: RefTokens.barBorder))),
-        child: SafeArea(
-          top: false,
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: RefTokens.maxWidth),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                    horizontal: 20 * scale, vertical: 8 * scale),
-                child: child,
-              ),
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      border: Border(top: BorderSide(color: RefTokens.barBorder)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: RefTokens.maxWidth),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: 20 * scale,
+              vertical: 8 * scale,
             ),
+            child: child,
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// Product detail's trust panel: #EBF3FF, radius 13, rows 7 apart.
@@ -374,18 +419,20 @@ class RefPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding:
-            EdgeInsets.symmetric(vertical: 14 * scale, horizontal: 13 * scale),
-        decoration: BoxDecoration(
-            color: RefTokens.panelBg,
-            borderRadius: BorderRadius.circular(13 * scale)),
-        child: Column(children: [
-          for (final (i, child) in children.indexed) ...[
-            if (i > 0) SizedBox(height: 7 * scale),
-            child,
-          ],
-        ]),
-      );
+    padding: EdgeInsets.symmetric(vertical: 14 * scale, horizontal: 13 * scale),
+    decoration: BoxDecoration(
+      color: RefTokens.panelBg,
+      borderRadius: BorderRadius.circular(13 * scale),
+    ),
+    child: Column(
+      children: [
+        for (final (i, child) in children.indexed) ...[
+          if (i > 0) SizedBox(height: 7 * scale),
+          child,
+        ],
+      ],
+    ),
+  );
 }
 
 /// A trust-panel row: 34 circle icon, title 11.5 / w700, subtitle 9.5.
@@ -407,32 +454,42 @@ class RefPanelRow extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Row(children: [
-        Container(
-            width: 34 * scale,
-            height: 34 * scale,
-            decoration: const BoxDecoration(
-                color: RefTokens.panelIconBg, shape: BoxShape.circle),
-            child: Icon(icon, size: 23 * scale, color: RefTokens.blue)),
-        SizedBox(width: 9 * scale),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: RefTokens.text(11.5, weight: FontWeight.w700)),
-              if (subtitle != null) ...[
-                SizedBox(height: 3 * scale),
-                Text(subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: RefTokens.text(9.5, color: RefTokens.muted)),
-              ],
-            ],
-          ),
+  Widget build(BuildContext context) => Row(
+    children: [
+      Container(
+        width: 34 * scale,
+        height: 34 * scale,
+        decoration: const BoxDecoration(
+          color: RefTokens.panelIconBg,
+          shape: BoxShape.circle,
         ),
-        SizedBox(width: 4 * scale),
-        trailing ??
-            Icon(Icons.chevron_right_rounded,
-                size: 17 * scale, color: RefTokens.muted),
-      ]);
+        child: Icon(icon, size: 23 * scale, color: RefTokens.blue),
+      ),
+      SizedBox(width: 9 * scale),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: RefTokens.text(11.5, weight: FontWeight.w700)),
+            if (subtitle != null) ...[
+              SizedBox(height: 3 * scale),
+              Text(
+                subtitle!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: RefTokens.text(9.5, color: RefTokens.muted),
+              ),
+            ],
+          ],
+        ),
+      ),
+      SizedBox(width: 4 * scale),
+      trailing ??
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 17 * scale,
+            color: RefTokens.muted,
+          ),
+    ],
+  );
 }

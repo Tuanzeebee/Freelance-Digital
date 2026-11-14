@@ -23,7 +23,8 @@ Future<GoRouter> _open(
   final router = createAppRouter(initialLocation: location);
   addTearDown(router.dispose);
   await tester.pumpWidget(
-      MaterialApp.router(theme: AppTheme.light(), routerConfig: router));
+    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+  );
   await tester.pumpAndSettle();
   return router;
 }
@@ -36,40 +37,44 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 }
 
 void main() {
-  testWidgets('Explore opens the application list and filters by actual counts',
-      (tester) async {
-    final router = await _open(tester, location: RouteNames.jobs);
-    await _tap(tester, find.text('Job đang ứng tuyển'));
-    expect(router.state.uri.path, RouteNames.jobApplications);
-    expect(find.byType(ProvaWordmark), findsOneWidget);
-    expect(find.text('Tất cả (3)'), findsOneWidget);
-    expect(find.byType(JobApplicationCard), findsNWidgets(3));
+  testWidgets(
+    'Explore opens the application list and filters by actual counts',
+    (tester) async {
+      final router = await _open(tester, location: RouteNames.jobs);
+      await _tap(tester, find.byKey(const Key('explore-work')));
+      await _tap(tester, find.byKey(const Key('explore-applications')));
+      expect(router.state.uri.path, RouteNames.jobApplications);
+      expect(find.byType(ProvaWordmark), findsOneWidget);
+      expect(find.text('Tất cả (3)'), findsOneWidget);
+      expect(find.byType(JobApplicationCard), findsNWidgets(3));
 
-    await _tap(tester, find.text('Phỏng vấn (1)'));
-    expect(find.byType(JobApplicationCard), findsOneWidget);
-    expect(find.text('MetaPlay'), findsOneWidget);
-    await _tap(tester, find.text('Xem chi tiết'));
-    final sheet = find.byType(BottomSheet);
-    expect(
-      find.descendant(
-        of: sheet,
-        matching: find.textContaining('Xây dựng NFT marketplace'),
-      ),
-      findsOneWidget,
-    );
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+      await _tap(tester, find.text('Phỏng vấn (1)'));
+      expect(find.byType(JobApplicationCard), findsOneWidget);
+      expect(find.text('MetaPlay'), findsOneWidget);
+      await _tap(tester, find.text('Xem chi tiết'));
+      final sheet = find.byType(BottomSheet);
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.textContaining('Xây dựng NFT marketplace'),
+        ),
+        findsOneWidget,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
 
-    await _tap(tester, find.text('Đề nghị (0)'));
-    expect(find.text('Chưa có job ở trạng thái này.'), findsOneWidget);
-    await _tap(tester, find.text('Đã từ chối (1)'));
-    expect(find.text('DeFiHub'), findsOneWidget);
-    expect(find.text('Hủy ứng tuyển'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      await _tap(tester, find.text('Đề nghị (0)'));
+      expect(find.text('Chưa có job ở trạng thái này.'), findsOneWidget);
+      await _tap(tester, find.text('Đã từ chối (1)'));
+      expect(find.text('DeFiHub'), findsOneWidget);
+      expect(find.text('Hủy ứng tuyển'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('Withdrawal requires confirmation and updates the active list',
-      (tester) async {
+  testWidgets('Withdrawal requires confirmation and updates the active list', (
+    tester,
+  ) async {
     await _open(tester);
     final withdraw = find.text('Hủy ứng tuyển').first;
     await _tap(tester, withdraw);
@@ -86,12 +91,14 @@ void main() {
     expect(find.byType(JobApplicationCard), findsNothing);
   });
 
-  testWidgets('All actions remain reachable on a narrow phone with large text',
-      (tester) async {
-    await _open(tester, size: const Size(320, 568), textScale: 1.5);
-    final detail = find.text('Xem chi tiết').last;
-    await _tap(tester, detail);
-    expect(find.byType(BottomSheet), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'All actions remain reachable on a narrow phone with large text',
+    (tester) async {
+      await _open(tester, size: const Size(320, 568), textScale: 1.5);
+      final detail = find.text('Xem chi tiết').last;
+      await _tap(tester, detail);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

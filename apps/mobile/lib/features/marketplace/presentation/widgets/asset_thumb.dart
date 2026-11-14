@@ -5,11 +5,13 @@ import '../../data/marketplace_preview.dart';
 
 /// Preview artwork with a category placeholder for listings without media.
 class AssetThumb extends StatelessWidget {
-  const AssetThumb(this.kind,
-      {super.key,
-      required this.scale,
-      this.coverAsset,
-      this.fit = BoxFit.fill});
+  const AssetThumb(
+    this.kind, {
+    super.key,
+    required this.scale,
+    this.coverAsset,
+    this.fit = BoxFit.fill,
+  });
   final AssetKind kind;
   final double scale;
   final String? coverAsset;
@@ -26,9 +28,11 @@ class AssetThumb extends StatelessWidget {
     final cover = coverAsset;
     return cover == null
         ? placeholder
-        : Image.asset(cover,
+        : Image.asset(
+            cover,
             fit: fit,
             excludeFromSemantics: true,
-            errorBuilder: (_, __, ___) => placeholder);
+            errorBuilder: (_, __, ___) => placeholder,
+          );
   }
 }

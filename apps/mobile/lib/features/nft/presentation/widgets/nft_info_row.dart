@@ -9,20 +9,13 @@ import '../../../../core/config/theme/app_typography.dart';
 /// widget on the right. Use the small factory constructors for common
 /// label/value combinations (text, mono+copy, polygon badge).
 class NftInfoRow extends StatelessWidget {
-  const NftInfoRow({
-    super.key,
-    required this.label,
-    required this.value,
-  });
+  const NftInfoRow({super.key, required this.label, required this.value});
 
   final String label;
   final Widget value;
 
   /// Plain text value (default styling).
-  factory NftInfoRow.text({
-    required String label,
-    required String value,
-  }) {
+  factory NftInfoRow.text({required String label, required String value}) {
     return NftInfoRow(
       label: label,
       value: Text(
@@ -36,10 +29,7 @@ class NftInfoRow extends StatelessWidget {
   }
 
   /// Monospaced value with a trailing copy icon (token id, tx hash, …).
-  factory NftInfoRow.mono({
-    required String label,
-    required String value,
-  }) {
+  factory NftInfoRow.mono({required String label, required String value}) {
     return NftInfoRow(
       label: label,
       value: Row(
@@ -54,11 +44,7 @@ class NftInfoRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          const Icon(
-            Icons.copy_outlined,
-            size: 14,
-            color: AppColors.textHint,
-          ),
+          const Icon(Icons.copy_outlined, size: 14, color: AppColors.textHint),
         ],
       ),
     );
@@ -91,10 +77,10 @@ class NftInfoRow extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             chain,
-            style:
-                AppTypography.sized(13, base: AppTypography.labelLG).copyWith(
-              color: AppColors.primary,
-            ),
+            style: AppTypography.sized(
+              13,
+              base: AppTypography.labelLG,
+            ).copyWith(color: AppColors.primary),
           ),
         ],
       ),
@@ -108,10 +94,7 @@ class NftInfoRow extends StatelessWidget {
       children: <Widget>[
         SizedBox(
           width: 120,
-          child: Text(
-            label,
-            style: AppTypography.sized(13),
-          ),
+          child: Text(label, style: AppTypography.sized(13)),
         ),
         const SizedBox(width: 8),
         Expanded(child: value),

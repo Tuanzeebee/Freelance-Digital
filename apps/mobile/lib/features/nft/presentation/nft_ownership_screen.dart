@@ -61,20 +61,28 @@ class NftOwnershipScreen extends StatelessWidget {
                       onTap: () => context.canPop()
                           ? context.pop()
                           : context.go(RouteNames.home),
-                      child: Icon(Icons.arrow_back_ios_new_rounded,
-                          size: context.ss(22)),
+                      child: Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: context.ss(22),
+                      ),
                     ),
                   ),
                   Center(
-                    child: Text('NFT Ownership',
-                        style: AppTypography.sized(18,
-                            base: AppTypography.headingLG)),
+                    child: Text(
+                      'NFT Ownership',
+                      style: AppTypography.sized(
+                        18,
+                        base: AppTypography.headingLG,
+                      ),
+                    ),
                   ),
                   Positioned(
                     right: context.sx(20),
                     top: context.sy(12),
-                    child:
-                        Icon(Icons.help_outline_rounded, size: context.ss(24)),
+                    child: Icon(
+                      Icons.help_outline_rounded,
+                      size: context.ss(24),
+                    ),
                   ),
                 ],
               ),
@@ -131,25 +139,13 @@ class _InfoBlock extends StatelessWidget {
           value: 'E-commerce Website Design',
         ),
         SizedBox(height: context.sy(12)),
-        NftInfoRow.mono(
-          label: 'Token ID',
-          value: '#FDAS-240521-001',
-        ),
+        NftInfoRow.mono(label: 'Token ID', value: '#FDAS-240521-001'),
         SizedBox(height: context.sy(12)),
-        NftInfoRow.blockchain(
-          label: 'Blockchain',
-          chain: 'Avalanche',
-        ),
+        NftInfoRow.blockchain(label: 'Blockchain', chain: 'Avalanche'),
         SizedBox(height: context.sy(12)),
-        NftInfoRow.mono(
-          label: 'Chuỗi khối',
-          value: '0x7a3...9f2b',
-        ),
+        NftInfoRow.mono(label: 'Chuỗi khối', value: '0x7a3...9f2b'),
         SizedBox(height: context.sy(12)),
-        NftInfoRow.text(
-          label: 'Ngày mint',
-          value: '21/05/2024 14:32',
-        ),
+        NftInfoRow.text(label: 'Ngày mint', value: '21/05/2024 14:32'),
         SizedBox(height: context.sy(12)),
         const _OwnerRow(),
       ],
@@ -165,10 +161,7 @@ class _OwnerRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          'Chủ sở hữu hiện tại',
-          style: AppTypography.sized(13),
-        ),
+        Text('Chủ sở hữu hiện tại', style: AppTypography.sized(13)),
         const SizedBox(height: 8),
         Row(
           children: <Widget>[
@@ -190,8 +183,10 @@ class _OwnerRow extends StatelessWidget {
                           'Tran Hoang',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTypography.sized(13,
-                              base: AppTypography.labelLG),
+                          style: AppTypography.sized(
+                            13,
+                            base: AppTypography.labelLG,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -203,10 +198,10 @@ class _OwnerRow extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         '0x8f2...3ab9',
-                        style: AppTypography.sized(12, base: AppTypography.mono)
-                            .copyWith(
-                          color: AppColors.textSecondary,
-                        ),
+                        style: AppTypography.sized(
+                          12,
+                          base: AppTypography.mono,
+                        ).copyWith(color: AppColors.textSecondary),
                       ),
                       const SizedBox(width: 6),
                       const Icon(
@@ -234,10 +229,7 @@ class _TimelineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: context.sx(16),
-        vertical: 14,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: context.sx(16), vertical: 14),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),

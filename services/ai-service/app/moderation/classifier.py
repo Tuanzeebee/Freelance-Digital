@@ -15,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
+from app.model_load import MODEL_LOAD_LOCK
+
 MODEL_REPO = "Falconsai/nsfw_image_detection"
 MODEL_REVISION = "96cb0d0342c7afb80cab76ecc58b265fa44da256"
 DEFAULT_MODEL_DIR = "/opt/ai-artifacts/moderation/nsfw"
@@ -30,7 +32,9 @@ class NsfwClassifier:
 
     def load(self) -> None:
         """Load once; raises when the weights are missing (caller fails closed)."""
-        with self._lock:
+        if self._model is not None:  # score() calls this per image: skip the shared lock
+            return
+        with self._lock, MODEL_LOAD_LOCK:
             if self._model is not None:
                 return
             import torch

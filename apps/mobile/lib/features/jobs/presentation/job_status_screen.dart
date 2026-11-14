@@ -30,86 +30,93 @@ class _JobStatusScreenState extends State<JobStatusScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: widget.workspace,
-        builder: (context, _) => JobWorkspaceFrame(
-          inbox: widget.inbox,
-          title: 'Quản lý trạng thái Job',
-          backFallback: RouteNames.jobManage,
-          children: [
-            ManagedJobSummary(_entry),
-            const SizedBox(height: 8),
-            WorkspaceTabs(
-              labels: [
-                'Tổng quan',
-                'Proposal (${_entry.proposals.length})',
-                'Thanh toán',
-                'Lịch sử',
-              ],
-              selected: _tab,
-              onSelected: (index) => setState(() => _tab = index),
-            ),
-            const SizedBox(height: 12),
-            switch (_tab) {
-              1 => JobPanel(
-                  child: _entry.proposals.isEmpty
-                      ? const Text('Job chưa có proposal.')
-                      : Column(children: [
-                          for (final proposal in _entry.proposals)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: JobAvatar(proposal.avatar, size: 36),
-                              title: Text(proposal.name),
-                              subtitle: Text(
-                                  '${proposal.price} · ${switch (_entry.decision(proposal)) {
-                                ProposalStatus.accepted => 'Đã chấp nhận',
-                                ProposalStatus.declined => 'Đã từ chối',
-                                ProposalStatus.pending => 'Chờ phản hồi',
-                              }}'),
-                            ),
-                        ]),
-                ),
-              2 => const JobPanel(
-                  child: Text('Chưa có khoản thanh toán trong bản xem trước.')),
-              3 => JobPanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    listenable: widget.workspace,
+    builder: (context, _) => JobWorkspaceFrame(
+      inbox: widget.inbox,
+      title: 'Quản lý trạng thái Job',
+      backFallback: RouteNames.jobManage,
+      children: [
+        ManagedJobSummary(_entry),
+        const SizedBox(height: 8),
+        WorkspaceTabs(
+          labels: [
+            'Tổng quan',
+            'Proposal (${_entry.proposals.length})',
+            'Thanh toán',
+            'Lịch sử',
+          ],
+          selected: _tab,
+          onSelected: (index) => setState(() => _tab = index),
+        ),
+        const SizedBox(height: 12),
+        switch (_tab) {
+          1 => JobPanel(
+            child: _entry.proposals.isEmpty
+                ? const Text('Job chưa có proposal.')
+                : Column(
                     children: [
-                      WorkspaceMeta(Icons.event_outlined,
-                          '${workspaceDate(_entry.postedAt)} · Đăng job'),
-                      if (_entry.closedAt case final date?)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: WorkspaceMeta(Icons.event_available_outlined,
-                              '${workspaceDate(date)} · Đóng job · ${_entry.closeReason}'),
+                      for (final proposal in _entry.proposals)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: JobAvatar(proposal.avatar, size: 36),
+                          title: Text(proposal.name),
+                          subtitle: Text(
+                            '${proposal.price} · ${switch (_entry.decision(proposal)) {
+                              ProposalStatus.accepted => 'Đã chấp nhận',
+                              ProposalStatus.declined => 'Đã từ chối',
+                              ProposalStatus.pending => 'Chờ phản hồi',
+                            }}',
+                          ),
                         ),
                     ],
                   ),
+          ),
+          2 => const JobPanel(
+            child: Text('Chưa có khoản thanh toán trong bản xem trước.'),
+          ),
+          3 => JobPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                WorkspaceMeta(
+                  Icons.event_outlined,
+                  '${workspaceDate(_entry.postedAt)} · Đăng job',
                 ),
-              _ => _Overview(entry: _entry),
-            },
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
-              child:
-                  Text('Quản lý job', style: workspaceText(14, strong: true)),
+                if (_entry.closedAt case final date?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: WorkspaceMeta(
+                      Icons.event_available_outlined,
+                      '${workspaceDate(date)} · Đóng job · ${_entry.closeReason}',
+                    ),
+                  ),
+              ],
             ),
-            _StatusAction(
-              icon: Icons.lock_outline_rounded,
-              title: 'Đóng job',
-              description: 'Ngừng nhận proposal mới và chuyển job vào archive.',
-              onTap: _closed ? null : _confirmClose,
-            ),
-            const SizedBox(height: 5),
-            _StatusAction(
-              icon: Icons.delete_outline_rounded,
-              title: 'Xóa job',
-              description:
-                  'Gỡ job khỏi danh sách. Bạn sẽ cần xác nhận thao tác này.',
-              onTap: _confirmDelete,
-            ),
-          ],
+          ),
+          _ => _Overview(entry: _entry),
+        },
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
+          child: Text('Quản lý job', style: workspaceText(14, strong: true)),
         ),
-      );
+        _StatusAction(
+          icon: Icons.lock_outline_rounded,
+          title: 'Đóng job',
+          description: 'Ngừng nhận proposal mới và chuyển job vào archive.',
+          onTap: _closed ? null : _confirmClose,
+        ),
+        const SizedBox(height: 5),
+        _StatusAction(
+          icon: Icons.delete_outline_rounded,
+          title: 'Xóa job',
+          description:
+              'Gỡ job khỏi danh sách. Bạn sẽ cần xác nhận thao tác này.',
+          onTap: _confirmDelete,
+        ),
+      ],
+    ),
+  );
 
   Future<void> _confirmClose() async {
     final form = GlobalKey<FormState>();
@@ -201,11 +208,15 @@ class _Overview extends StatelessWidget {
             child: Icon(closed ? Icons.check : Icons.work_outline, size: 20),
           ),
           const SizedBox(height: 10),
-          Text(closed ? 'Job đã được đóng' : entry.status.label,
-              textAlign: TextAlign.center,
-              style: JobsStyle.text(16,
-                  color: closed ? const Color(0xFF08734B) : JobsStyle.ink,
-                  weight: FontWeight.w800)),
+          Text(
+            closed ? 'Job đã được đóng' : entry.status.label,
+            textAlign: TextAlign.center,
+            style: JobsStyle.text(
+              16,
+              color: closed ? const Color(0xFF08734B) : JobsStyle.ink,
+              weight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 5),
           Text(
             closed
@@ -216,25 +227,31 @@ class _Overview extends StatelessWidget {
           ),
           if (date != null) ...[
             const SizedBox(height: 12),
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
                   child: _ArchiveTile(
-                icon: Icons.calendar_today_outlined,
-                label: 'Ngày đóng',
-                value: workspaceDate(date),
-                note: MaterialLocalizations.of(context).formatTimeOfDay(
-                    TimeOfDay.fromDateTime(date),
-                    alwaysUse24HourFormat: true),
-              )),
-              const SizedBox(width: 6),
-              const Expanded(
+                    icon: Icons.calendar_today_outlined,
+                    label: 'Ngày đóng',
+                    value: workspaceDate(date),
+                    note: MaterialLocalizations.of(context).formatTimeOfDay(
+                      TimeOfDay.fromDateTime(date),
+                      alwaysUse24HourFormat: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Expanded(
                   child: _ArchiveTile(
-                icon: Icons.description_outlined,
-                label: 'Đã lưu vào',
-                value: 'Archive',
-                note: 'Có thể xem lại bất kỳ lúc nào',
-              )),
-            ]),
+                    icon: Icons.description_outlined,
+                    label: 'Đã lưu vào',
+                    value: 'Archive',
+                    note: 'Có thể xem lại bất kỳ lúc nào',
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
             DecoratedBox(
               decoration: BoxDecoration(
@@ -244,18 +261,22 @@ class _Overview extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(9),
                 child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.info_outline_rounded,
-                          color: JobsStyle.blue, size: 17),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Bạn có thể xem lại danh sách proposal và lý do đóng trong lịch sử của bản xem trước.',
-                          style: workspaceText(11),
-                        ),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.info_outline_rounded,
+                      color: JobsStyle.blue,
+                      size: 17,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Bạn có thể xem lại danh sách proposal và lý do đóng trong lịch sử của bản xem trước.',
+                        style: workspaceText(11),
                       ),
-                    ]),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -266,67 +287,70 @@ class _Overview extends StatelessWidget {
 }
 
 class _ArchiveTile extends StatelessWidget {
-  const _ArchiveTile(
-      {required this.icon,
-      required this.label,
-      required this.value,
-      required this.note});
+  const _ArchiveTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.note,
+  });
   final IconData icon;
   final String label, value, note;
 
   @override
   Widget build(BuildContext context) => JobPanel(
-        padding: 7,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: JobsStyle.blue, size: 18),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: workspaceText(10)),
-                Text(value, style: workspaceText(12, strong: true)),
-                Text(note, style: workspaceText(9.5)),
-              ],
-            ),
+    padding: 7,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: JobsStyle.blue, size: 18),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: workspaceText(10)),
+              Text(value, style: workspaceText(12, strong: true)),
+              Text(note, style: workspaceText(9.5)),
+            ],
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 }
 
 class _StatusAction extends StatelessWidget {
-  const _StatusAction(
-      {required this.icon,
-      required this.title,
-      required this.description,
-      required this.onTap});
+  const _StatusAction({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.onTap,
+  });
   final IconData icon;
   final String title, description;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => JobPanel(
-        padding: 0,
-        child: ListTile(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          onTap: onTap,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-          leading: Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: AppColors.error.withValues(alpha: .10),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: AppColors.error, size: 21),
-          ),
-          title: Text(title, style: workspaceText(13, strong: true)),
-          subtitle: Text(description, style: workspaceText(11)),
-          trailing: onTap == null
-              ? const WorkspaceBadge('Đã đóng')
-              : const Icon(Icons.chevron_right_rounded, size: 19),
+    padding: 0,
+    child: ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      leading: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: AppColors.error.withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(12),
         ),
-      );
+        child: Icon(icon, color: AppColors.error, size: 21),
+      ),
+      title: Text(title, style: workspaceText(13, strong: true)),
+      subtitle: Text(description, style: workspaceText(11)),
+      trailing: onTap == null
+          ? const WorkspaceBadge('Đã đóng')
+          : const Icon(Icons.chevron_right_rounded, size: 19),
+    ),
+  );
 }

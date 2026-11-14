@@ -32,12 +32,12 @@ enum OnboardingGlyph {
   String get asset => 'assets/images/onboarding/icon-$name.png';
 
   Widget image(double size, Color color) => Image.asset(
-        asset,
-        width: size,
-        height: size,
-        color: color,
-        excludeFromSemantics: true,
-      );
+    asset,
+    width: size,
+    height: size,
+    color: color,
+    excludeFromSemantics: true,
+  );
 }
 
 bool _precached = false;
@@ -73,16 +73,16 @@ class OnboardingIconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: selected ? 0.12 : 0.065),
-            borderRadius: AppRadius.cardSM,
-          ),
-          child: child,
-        ),
-      );
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: selected ? 0.12 : 0.065),
+        borderRadius: AppRadius.cardSM,
+      ),
+      child: child,
+    ),
+  );
 }

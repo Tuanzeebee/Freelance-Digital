@@ -1,0 +1,101 @@
+{
+  "version": {
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU (0x000025A2) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "canvas": [
+      2160,
+      1167
+    ],
+    "previewFont": "12px",
+    "previewBorder": "0px"
+  },
+  "inputProbe": {
+    "draws": 3042,
+    "triggers": null
+  },
+  "phases": [
+    {
+      "name": "rotate",
+      "frames": 118,
+      "frameMedianMs": 7,
+      "frameP95Ms": 7.1,
+      "over33Ms": 0,
+      "drawCalls": 3042,
+      "drawsPerRenderedFrame": 78,
+      "framebufferBinds": 546,
+      "longTasks": 0,
+      "maxLongTaskMs": 0,
+      "shaderCalls": 0,
+      "slowGL": [],
+      "metrics": {
+        "LayoutDuration": 0,
+        "RecalcStyleDuration": 0.0001,
+        "ScriptDuration": 0.0441,
+        "TaskDuration": 0.0672
+      },
+      "scrollY": 3
+    },
+    {
+      "name": "hero",
+      "frames": 556,
+      "frameMedianMs": 6.9,
+      "frameP95Ms": 7.1,
+      "over33Ms": 1,
+      "drawCalls": 16127,
+      "drawsPerRenderedFrame": 88,
+      "framebufferBinds": 3384,
+      "longTasks": 1,
+      "maxLongTaskMs": 135,
+      "shaderCalls": 3,
+      "slowGL": [],
+      "metrics": {
+        "LayoutDuration": 0,
+        "RecalcStyleDuration": 0.0329,
+        "ScriptDuration": 0.5149,
+        "TaskDuration": 0.978
+      },
+      "scrollY": 950
+    },
+    {
+      "name": "content",
+      "frames": 577,
+      "frameMedianMs": 6.9,
+      "frameP95Ms": 7.1,
+      "over33Ms": 0,
+      "drawCalls": 0,
+      "drawsPerRenderedFrame": 0,
+      "framebufferBinds": 0,
+      "longTasks": 0,
+      "maxLongTaskMs": 0,
+      "shaderCalls": 0,
+      "slowGL": [],
+      "metrics": {
+        "LayoutDuration": 0.0002,
+        "RecalcStyleDuration": 0.0291,
+        "ScriptDuration": 0.0997,
+        "TaskDuration": 0.4855
+      },
+      "scrollY": 2900
+    },
+    {
+      "name": "reverse",
+      "frames": 505,
+      "frameMedianMs": 6.9,
+      "frameP95Ms": 7.1,
+      "over33Ms": 0,
+      "drawCalls": 17769,
+      "drawsPerRenderedFrame": 88,
+      "framebufferBinds": 3688,
+      "longTasks": 0,
+      "maxLongTaskMs": 0,
+      "shaderCalls": 0,
+      "slowGL": [],
+      "metrics": {
+        "LayoutDuration": 0,
+        "RecalcStyleDuration": 0.0244,
+        "ScriptDuration": 0.2954,
+        "TaskDuration": 0.6399
+      },
+      "scrollY": 100
+    }
+  ]
+}

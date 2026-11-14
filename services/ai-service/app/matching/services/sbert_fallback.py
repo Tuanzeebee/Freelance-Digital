@@ -31,6 +31,7 @@ from pathlib import Path
 import numpy as np
 
 from app.matching.services.bm25_index import create_profile_text
+from app.model_load import MODEL_LOAD_LOCK
 
 _MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"  # 384-dim output
 _ENCODE_BATCH_SIZE = 256
@@ -96,9 +97,11 @@ class SBERTFallbackIndex:
 
     def _get_model(self):
         if self._model is None:
-            from sentence_transformers import SentenceTransformer  # heavy, lazy
+            with MODEL_LOAD_LOCK:
+                if self._model is None:
+                    from sentence_transformers import SentenceTransformer  # heavy, lazy
 
-            self._model = SentenceTransformer(model_source())
+                    self._model = SentenceTransformer(model_source())
         return self._model
 
     def _encode(self, texts: list[str]) -> np.ndarray:

@@ -9,13 +9,16 @@ import 'auth_session.dart';
 import 'device_credentials.dart';
 
 final mobileAuth = AuthController(
-    api: AuthApi(baseUrl: const String.fromEnvironment('PROVA_API_BASE_URL')),
-    device: SecureDeviceCredentials());
+  api: AuthApi(baseUrl: const String.fromEnvironment('PROVA_API_BASE_URL')),
+  device: SecureDeviceCredentials(),
+);
 
 class AuthController extends ChangeNotifier {
-  AuthController(
-      {required this.api, required this.device, DateTime Function()? now})
-      : _now = now ?? DateTime.now;
+  AuthController({
+    required this.api,
+    required this.device,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
   final AuthApi api;
   final DeviceCredentials device;
   final DateTime Function() _now;
@@ -38,8 +41,9 @@ class AuthController extends ChangeNotifier {
       try {
         final raw = await device.readAccount();
         if (raw != null) {
-          final account =
-              SavedAccount.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+          final account = SavedAccount.fromJson(
+            jsonDecode(raw) as Map<String, dynamic>,
+          );
           if (account.endpoint == api.baseUrl &&
               account.refreshExpiresAt.isAfter(_now())) {
             remembered = account;
@@ -64,97 +68,99 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<bool> sendCode(String email) => _run(() async {
-        await api.requestCode(email);
-        _mfaToken = null;
-        return true;
-      });
+    await api.requestCode(email);
+    _mfaToken = null;
+    return true;
+  });
 
   Future<bool> verifyCode(String email, String code) => _run(() async {
-        session = null;
-        final output = _mfaToken == null
-            ? await api.verifyEmail(email, code)
-            : await api.verifyMfa(_mfaToken!, code);
-        if (output['mfa_required'] == true) {
-          final challenge = output['mfa_token'];
-          if (challenge is! String || challenge.isEmpty) {
-            throw const FormatException('Missing MFA challenge');
-          }
-          _mfaToken = challenge;
-          return false;
-        }
-        final verified = _parseSession(output);
-        // Switching accounts or completing a fresh OTP login invalidates old quick credentials.
-        if (remembered != null || quickLoginEnabled) await device.clear();
-        remembered = null;
-        quickLoginEnabled = false;
-        session = verified;
-        _mfaToken = null;
-        return true;
-      });
+    session = null;
+    final output = _mfaToken == null
+        ? await api.verifyEmail(email, code)
+        : await api.verifyMfa(_mfaToken!, code);
+    if (output['mfa_required'] == true) {
+      final challenge = output['mfa_token'];
+      if (challenge is! String || challenge.isEmpty) {
+        throw const FormatException('Missing MFA challenge');
+      }
+      _mfaToken = challenge;
+      return false;
+    }
+    final verified = _parseSession(output);
+    // Switching accounts or completing a fresh OTP login invalidates old quick credentials.
+    if (remembered != null || quickLoginEnabled) await device.clear();
+    remembered = null;
+    quickLoginEnabled = false;
+    session = verified;
+    _mfaToken = null;
+    return true;
+  });
 
   Future<bool> enableBiometrics() => _run(() async {
-        final verified = session;
-        if (verified == null ||
-            !verified.account.refreshExpiresAt.isAfter(_now())) {
-          throw const AuthFailure(
-              'Vui lòng đăng nhập bằng OTP trước khi bật vân tay.');
-        }
-        if (!await device.canUseBiometrics()) {
-          throw const AuthFailure(
-              'Thiết bị chưa có sinh trắc học phù hợp. Hãy thiết lập vân tay trong cài đặt thiết bị.');
-        }
-        try {
-          await device.saveRefreshToken(verified.refreshToken);
-          await device.writeAccount(jsonEncode(verified.account.toJson()));
-        } on Object {
-          await device.clear();
-          rethrow;
-        }
-        remembered = verified.account;
-        quickLoginEnabled = true;
-        biometricAvailable = true;
-        return true;
-      });
+    final verified = session;
+    if (verified == null ||
+        !verified.account.refreshExpiresAt.isAfter(_now())) {
+      throw const AuthFailure(
+        'Vui lòng đăng nhập bằng OTP trước khi bật vân tay.',
+      );
+    }
+    if (!await device.canUseBiometrics()) {
+      throw const AuthFailure(
+        'Thiết bị chưa có sinh trắc học phù hợp. Hãy thiết lập vân tay trong cài đặt thiết bị.',
+      );
+    }
+    try {
+      await device.saveRefreshToken(verified.refreshToken);
+      await device.writeAccount(jsonEncode(verified.account.toJson()));
+    } on Object {
+      await device.clear();
+      rethrow;
+    }
+    remembered = verified.account;
+    quickLoginEnabled = true;
+    biometricAvailable = true;
+    return true;
+  });
 
   Future<bool> disableBiometrics() => _run(() async {
-        await device.clear();
-        remembered = null;
-        quickLoginEnabled = false;
-        return true;
-      });
+    await device.clear();
+    remembered = null;
+    quickLoginEnabled = false;
+    return true;
+  });
 
   Future<bool> quickSignIn() => _run(() async {
-        final account = remembered;
-        if (account == null || !quickLoginEnabled) return false;
-        session = null;
-        if (!account.refreshExpiresAt.isAfter(_now())) {
-          await _invalidateQuickLogin();
-          throw const AuthFailure(
-              'Phiên đã hết hạn. Vui lòng đăng nhập bằng OTP.');
-        }
-        // Native biometric cancellation happens before any network request.
-        final token = await device.unlockRefreshToken();
-        if (token == null || token.isEmpty) {
-          await _invalidateQuickLogin();
-          throw const AuthFailure(
-              'Phiên đã lưu không còn khả dụng. Vui lòng dùng OTP.');
-        }
-        try {
-          final renewed = _parseSession(await api.refresh(token));
-          if (renewed.account.id != account.id) {
-            throw const FormatException('Account mismatch');
-          }
-          // Never reuse the consumed token, including after an interrupted write.
-          await device.saveRefreshToken(renewed.refreshToken);
-          await device.writeAccount(jsonEncode(renewed.account.toJson()));
-          remembered = renewed.account;
-          session = renewed;
-          return true;
-        } on Object {
-          await _invalidateQuickLogin();
-          rethrow;
-        }
-      });
+    final account = remembered;
+    if (account == null || !quickLoginEnabled) return false;
+    session = null;
+    if (!account.refreshExpiresAt.isAfter(_now())) {
+      await _invalidateQuickLogin();
+      throw const AuthFailure('Phiên đã hết hạn. Vui lòng đăng nhập bằng OTP.');
+    }
+    // Native biometric cancellation happens before any network request.
+    final token = await device.unlockRefreshToken();
+    if (token == null || token.isEmpty) {
+      await _invalidateQuickLogin();
+      throw const AuthFailure(
+        'Phiên đã lưu không còn khả dụng. Vui lòng dùng OTP.',
+      );
+    }
+    try {
+      final renewed = _parseSession(await api.refresh(token));
+      if (renewed.account.id != account.id) {
+        throw const FormatException('Account mismatch');
+      }
+      // Never reuse the consumed token, including after an interrupted write.
+      await device.saveRefreshToken(renewed.refreshToken);
+      await device.writeAccount(jsonEncode(renewed.account.toJson()));
+      remembered = renewed.account;
+      session = renewed;
+      return true;
+    } on Object {
+      await _invalidateQuickLogin();
+      rethrow;
+    }
+  });
 
   Future<void> _invalidateQuickLogin() async {
     session = null;

@@ -21,32 +21,36 @@ void main() {
     (const Size(393, 852), 1.0),
     (const Size(430, 932), 1.0),
   ]) {
-    testWidgets('Bottom navigation stays the same across all tabs at $size',
-        (tester) async {
+    testWidgets('Bottom navigation stays the same across all tabs at $size', (
+      tester,
+    ) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
       addTearDown(tester.view.reset);
       final router = createAppRouter(initialLocation: RouteNames.home);
       addTearDown(router.dispose);
-      await tester.pumpWidget(MaterialApp.router(
-        theme: AppTheme.light(),
-        routerConfig: router,
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
+      await tester.pumpWidget(
+        MaterialApp.router(
+          theme: AppTheme.light(),
+          routerConfig: router,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
       final bar = tester.getRect(_nav);
       final icons = [for (var i = 0; i < 5; i++) tester.getRect(_icons.at(i))];
       final labels = [
-        for (final label in _labels) tester.getRect(_label(label))
+        for (final label in _labels) tester.getRect(_label(label)),
       ];
       final buttons = [
-        for (var i = 0; i < 5; i++) tester.getRect(_buttons.at(i))
+        for (var i = 0; i < 5; i++) tester.getRect(_buttons.at(i)),
       ];
 
       void expectGeometry(int selected) {
@@ -62,8 +66,10 @@ void main() {
           expect(icons[i].height, closeTo(23, 0.001));
           expect(buttons[i].width, greaterThanOrEqualTo(44));
           expect(buttons[i].height, greaterThanOrEqualTo(44));
-          expect(tester.widget<Icon>(_icons.at(i)).color,
-              i == selected ? AppColors.primary : AppColors.textSecondary);
+          expect(
+            tester.widget<Icon>(_icons.at(i)).color,
+            i == selected ? AppColors.primary : AppColors.textSecondary,
+          );
         }
         expect(tester.takeException(), isNull);
       }
@@ -95,15 +101,17 @@ void main() {
     });
   }
 
-  testWidgets('Unread message count updates on every navigation bar',
-      (tester) async {
+  testWidgets('Unread message count updates on every navigation bar', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final router = createAppRouter(initialLocation: RouteNames.inbox);
     addTearDown(router.dispose);
     await tester.pumpWidget(
-        MaterialApp.router(theme: AppTheme.light(), routerConfig: router));
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('DevStudio'));
     await tester.pumpAndSettle();
@@ -116,7 +124,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<HomeBottomNav>(_nav).unreadMessages, 1);
       final badge = tester.widget<Badge>(
-          find.descendant(of: _nav, matching: find.byType(Badge)).at(2));
+        find.descendant(of: _nav, matching: find.byType(Badge)).at(2),
+      );
       expect(badge.isLabelVisible, isTrue);
     }
     router.push(RouteNames.marketplace);

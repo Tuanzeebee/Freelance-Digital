@@ -23,7 +23,7 @@ final _shots = <(String, String, Finder?)>[
   (
     'checkout-qr',
     RouteNames.checkoutPath('a1'),
-    find.text('Tạo mã thanh toán')
+    find.text('Tạo mã thanh toán'),
   ),
   ('orders', RouteNames.orders, null),
   ('order-claim-window', RouteNames.orderDetailPath('o1'), null),
@@ -46,15 +46,17 @@ void main() {
     for (final (name, location, tap) in _shots) {
       final key = GlobalKey();
       final router = createAppRouter(initialLocation: location);
-      await tester.pumpWidget(RepaintBoundary(
-        key: key,
-        child: MaterialApp.router(
-          key: ValueKey(name),
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          routerConfig: router,
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: MaterialApp.router(
+            key: ValueKey(name),
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            routerConfig: router,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       final images = tester.widgetList<Image>(find.byType(Image)).toList();
       await tester.runAsync(() async {

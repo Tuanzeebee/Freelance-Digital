@@ -73,7 +73,11 @@ class _JobApplicationsScreenState extends State<JobApplicationsScreen> {
         top: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH, 0, AppSpacing.screenH, AppSpacing.xxl),
+            AppSpacing.screenH,
+            0,
+            AppSpacing.screenH,
+            AppSpacing.xxl,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,136 +100,139 @@ class _JobApplicationsScreenState extends State<JobApplicationsScreen> {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
-        child: Scaffold(
-          backgroundColor: AppColors.surfaceSecondary,
-          body: Container(
-            constraints: const BoxConstraints.expand(),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  AppColors.surface,
-                  Color.alphaBlend(AppColors.primary.withValues(alpha: .045),
-                      AppColors.surface),
-                ],
+    value: SystemUiOverlayStyle.dark,
+    child: Scaffold(
+      backgroundColor: AppColors.surfaceSecondary,
+      body: Container(
+        constraints: const BoxConstraints.expand(),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AppColors.surface,
+              Color.alphaBlend(
+                AppColors.primary.withValues(alpha: .045),
+                AppColors.surface,
               ),
-            ),
-            child: SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(2, 2, 2, AppSpacing.lg),
-                child: ResponsiveCenter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        child: _Header(inbox: widget.inbox),
-                      ),
-                      const SizedBox(height: 7),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: const AppText.headingLG(
-                                'Job đang ứng tuyển',
-                                weight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const AppText.bodySM(
-                              'Quản lý các job bạn đã ứng tuyển và theo dõi trạng thái.',
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      ListenableBuilder(
-                        listenable: widget.applications,
-                        builder: (context, _) {
-                          final entries = widget.applications.entries;
-                          final counts = {
-                            for (final status in JobApplicationStatus.values)
-                              status: entries
-                                  .where((entry) => entry.status == status)
-                                  .length,
-                          };
-                          final matches = entries.where((entry) =>
-                              _filter == null || entry.status == _filter);
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _Overview(counts: counts),
-                              const SizedBox(height: 3),
-                              SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: [
-                                    _Filter(
-                                      label: 'Tất cả (${entries.length})',
-                                      selected: _filter == null,
-                                      onTap: () =>
-                                          setState(() => _filter = null),
-                                    ),
-                                    for (final status
-                                        in JobApplicationStatus.values) ...[
-                                      const SizedBox(width: 5),
-                                      _Filter(
-                                        label:
-                                            '${status.label} (${counts[status]})',
-                                        icon: status ==
-                                                JobApplicationStatus.interview
-                                            ? HomeIcons.calendar
-                                            : status.icon,
-                                        selected: _filter == status,
-                                        onTap: () =>
-                                            setState(() => _filter = status),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              if (matches.isEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.all(AppSpacing.xl),
-                                  child: AppText.body(
-                                    _filter == null
-                                        ? 'Bạn chưa ứng tuyển job nào.'
-                                        : 'Chưa có job ở trạng thái này.',
-                                    align: TextAlign.center,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              for (final entry in matches)
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                      bottom: AppSpacing.sm),
-                                  child: JobApplicationCard(
-                                    key: ObjectKey(entry),
-                                    application: entry,
-                                    onView: () => _viewDetails(entry),
-                                    onWithdraw: entry.status.canWithdraw
-                                        ? () => _withdraw(entry)
-                                        : null,
-                                  ),
-                                ),
-                            ],
-                          );
-                        },
-                      ),
-                    ],
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(2, 2, 2, AppSpacing.lg),
+            child: ResponsiveCenter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    child: _Header(inbox: widget.inbox),
                   ),
-                ),
+                  const SizedBox(height: 7),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: const AppText.headingLG(
+                            'Job đang ứng tuyển',
+                            weight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const AppText.bodySM(
+                          'Quản lý các job bạn đã ứng tuyển và theo dõi trạng thái.',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ListenableBuilder(
+                    listenable: widget.applications,
+                    builder: (context, _) {
+                      final entries = widget.applications.entries;
+                      final counts = {
+                        for (final status in JobApplicationStatus.values)
+                          status: entries
+                              .where((entry) => entry.status == status)
+                              .length,
+                      };
+                      final matches = entries.where(
+                        (entry) => _filter == null || entry.status == _filter,
+                      );
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _Overview(counts: counts),
+                          const SizedBox(height: 3),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                _Filter(
+                                  label: 'Tất cả (${entries.length})',
+                                  selected: _filter == null,
+                                  onTap: () => setState(() => _filter = null),
+                                ),
+                                for (final status
+                                    in JobApplicationStatus.values) ...[
+                                  const SizedBox(width: 5),
+                                  _Filter(
+                                    label:
+                                        '${status.label} (${counts[status]})',
+                                    icon:
+                                        status == JobApplicationStatus.interview
+                                        ? HomeIcons.calendar
+                                        : status.icon,
+                                    selected: _filter == status,
+                                    onTap: () =>
+                                        setState(() => _filter = status),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          if (matches.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.all(AppSpacing.xl),
+                              child: AppText.body(
+                                _filter == null
+                                    ? 'Bạn chưa ứng tuyển job nào.'
+                                    : 'Chưa có job ở trạng thái này.',
+                                align: TextAlign.center,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          for (final entry in matches)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.sm,
+                              ),
+                              child: JobApplicationCard(
+                                key: ObjectKey(entry),
+                                application: entry,
+                                onView: () => _viewDetails(entry),
+                                onWithdraw: entry.status.canWithdraw
+                                    ? () => _withdraw(entry)
+                                    : null,
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _Header extends StatelessWidget {
@@ -235,38 +242,38 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        children: [
-          const Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: ProvaWordmark(
-                markSize: 27,
-                textStyle: AppTypography.headingLG,
-                vaColor: AppColors.textPrimary,
-              ),
-            ),
+    children: [
+      const Expanded(
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ProvaWordmark(
+            markSize: 27,
+            textStyle: AppTypography.headingLG,
+            vaColor: AppColors.textPrimary,
           ),
-          ListenableBuilder(
-            listenable: inbox,
-            builder: (_, __) => Badge(
-              isLabelVisible: inbox.unreadNotifications > 0,
-              alignment: const Alignment(.75, -.8),
-              backgroundColor: AppColors.error,
-              child: _HeaderButton(
-                tooltip: 'Thông báo',
-                icon: HomeIcons.bell,
-                onPressed: () => context.push(RouteNames.notifications),
-              ),
-            ),
+        ),
+      ),
+      ListenableBuilder(
+        listenable: inbox,
+        builder: (_, __) => Badge(
+          isLabelVisible: inbox.unreadNotifications > 0,
+          alignment: const Alignment(.75, -.8),
+          backgroundColor: AppColors.error,
+          child: _HeaderButton(
+            tooltip: 'Thông báo',
+            icon: HomeIcons.bell,
+            onPressed: () => context.push(RouteNames.notifications),
           ),
-          const SizedBox(width: 8),
-          _HeaderButton(
-            tooltip: 'Hồ sơ cá nhân',
-            icon: HomeIcons.user,
-            onPressed: () => context.go(RouteNames.profile),
-          ),
-        ],
-      );
+        ),
+      ),
+      const SizedBox(width: 8),
+      _HeaderButton(
+        tooltip: 'Hồ sơ cá nhân',
+        icon: HomeIcons.user,
+        onPressed: () => context.go(RouteNames.profile),
+      ),
+    ],
+  );
 }
 
 class _HeaderButton extends StatelessWidget {
@@ -282,18 +289,18 @@ class _HeaderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        style: IconButton.styleFrom(
-          fixedSize: const Size.square(44),
-          alignment: Alignment.center,
-          padding: EdgeInsets.zero,
-          backgroundColor: AppColors.primary.withValues(alpha: .035),
-          side: BorderSide(color: AppColors.primary.withValues(alpha: .08)),
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
-        ),
-        icon: Icon(icon, color: AppColors.textPrimary, size: 21),
-      );
+    tooltip: tooltip,
+    onPressed: onPressed,
+    style: IconButton.styleFrom(
+      fixedSize: const Size.square(44),
+      alignment: Alignment.center,
+      padding: EdgeInsets.zero,
+      backgroundColor: AppColors.primary.withValues(alpha: .035),
+      side: BorderSide(color: AppColors.primary.withValues(alpha: .08)),
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
+    ),
+    icon: Icon(icon, color: AppColors.textPrimary, size: 21),
+  );
 }
 
 class _Overview extends StatelessWidget {
@@ -311,12 +318,12 @@ class _Overview extends StatelessWidget {
       (
         'Đề nghị',
         counts[JobApplicationStatus.offer]!,
-        JobApplicationStatus.offer.ink
+        JobApplicationStatus.offer.ink,
       ),
       (
         'Đã từ chối',
         counts[JobApplicationStatus.rejected]!,
-        JobApplicationStatus.rejected.ink
+        JobApplicationStatus.rejected.ink,
       ),
     ];
     return Container(
@@ -324,10 +331,12 @@ class _Overview extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: AppRadius.cardSM,
         border: Border.all(color: AppColors.primary.withValues(alpha: .14)),
-        gradient: LinearGradient(colors: [
-          AppColors.surface.withValues(alpha: .58),
-          AppColors.secondary.withValues(alpha: .18),
-        ]),
+        gradient: LinearGradient(
+          colors: [
+            AppColors.surface.withValues(alpha: .58),
+            AppColors.secondary.withValues(alpha: .18),
+          ],
+        ),
       ),
       child: Stack(
         children: [
@@ -337,8 +346,11 @@ class _Overview extends StatelessWidget {
             child: ExcludeSemantics(
               child: Transform.rotate(
                 angle: -.22,
-                child: Icon(HomeIcons.folderOpen,
-                    size: 62, color: AppColors.primary.withValues(alpha: .065)),
+                child: Icon(
+                  HomeIcons.folderOpen,
+                  size: 62,
+                  color: AppColors.primary.withValues(alpha: .065),
+                ),
               ),
             ),
           ),
@@ -354,8 +366,11 @@ class _Overview extends StatelessWidget {
                   child: const SizedBox.square(
                     dimension: 38,
                     child: Center(
-                      child: Icon(HomeIcons.briefcase,
-                          size: 19, color: AppColors.primary),
+                      child: Icon(
+                        HomeIcons.briefcase,
+                        size: 19,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                 ),
@@ -364,12 +379,15 @@ class _Overview extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const AppText.label('Tổng quan ứng tuyển',
-                          color: AppColors.textPrimary),
+                      const AppText.label(
+                        'Tổng quan ứng tuyển',
+                        color: AppColors.textPrimary,
+                      ),
                       const SizedBox(height: 4),
                       LayoutBuilder(
                         builder: (context, constraints) {
-                          final compact = constraints.maxWidth < 252 ||
+                          final compact =
+                              constraints.maxWidth < 252 ||
                               MediaQuery.textScalerOf(context).scale(1) > 1.25;
                           final width =
                               constraints.maxWidth / (compact ? 2 : 4);
@@ -386,20 +404,24 @@ class _Overview extends StatelessWidget {
                                           ? null
                                           : BorderDirectional(
                                               start: BorderSide(
-                                                  color: AppColors.primary
-                                                      .withValues(alpha: .16)),
+                                                color: AppColors.primary
+                                                    .withValues(alpha: .16),
+                                              ),
                                             ),
                                     ),
                                     child: Padding(
                                       padding: const EdgeInsetsDirectional.only(
-                                          start: 4),
+                                        start: 4,
+                                      ),
                                       child: Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          AppText.headingMD('$value',
-                                              color: color,
-                                              weight: FontWeight.w800),
+                                          AppText.headingMD(
+                                            '$value',
+                                            color: color,
+                                            weight: FontWeight.w800,
+                                          ),
                                           AppText.labelSM(label),
                                         ],
                                       ),
@@ -437,33 +459,31 @@ class _Filter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        selected: selected,
-        child: TextButton(
-          onPressed: onTap,
-          style: TextButton.styleFrom(
-            backgroundColor: selected
-                ? AppColors.primary
-                : AppColors.primary.withValues(alpha: .065),
-            foregroundColor:
-                selected ? AppColors.textOnDark : AppColors.textPrimary,
-            minimumSize: const Size(44, 27),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            textStyle: AppTypography.labelSM.copyWith(
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-              letterSpacing: 0,
-            ),
-            shape: const StadiumBorder(),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 12),
-                const SizedBox(width: 3),
-              ],
-              Text(label),
-            ],
-          ),
+    selected: selected,
+    child: TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        backgroundColor: selected
+            ? AppColors.primary
+            : AppColors.primary.withValues(alpha: .065),
+        foregroundColor: selected
+            ? AppColors.textOnDark
+            : AppColors.textPrimary,
+        minimumSize: const Size(44, 27),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        textStyle: AppTypography.labelSM.copyWith(
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          letterSpacing: 0,
         ),
-      );
+        shape: const StadiumBorder(),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 12), const SizedBox(width: 3)],
+          Text(label),
+        ],
+      ),
+    ),
+  );
 }
