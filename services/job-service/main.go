@@ -92,6 +92,9 @@ func main() {
 			}
 		}
 	}()
+	// Plan limits (ADR-048 §7, D12): publish and reopen check the client's limit; open jobs stay open.
+	limits := usecase.NewLimitUsecase(store)
+	jobs.Limits = limits
 	// Reminder round (plan 2026-10-22-dot3-phan-c, Q10): every ReminderInterval, safe on many pods.
 	reminders := usecase.NewReminderUsecase(store, usecase.ReminderTimings{PlanAfter: cfg.ReminderPlanAfter,
 		OverdueAfter: cfg.ReminderOverdueAfter, FinalAfter: cfg.ReminderFinalAfter, MilestoneBefore: cfg.ReminderMilestoneBefore,
@@ -157,9 +160,10 @@ func main() {
 		}
 	}()
 	go queue.RunConsumer(ctx, cfg.RabbitURL, map[string]queue.Handler{
-		queue.TopicAnchorConfirmed:   chain.ApplyConfirmed,
-		queue.TopicAnchorFailed:      chain.ApplyFailed,
-		queue.TopicImageModeratedJob: files.HandleModerated,
+		queue.TopicAnchorConfirmed:      chain.ApplyConfirmed,
+		queue.TopicAnchorFailed:         chain.ApplyFailed,
+		queue.TopicImageModeratedJob:    files.HandleModerated,
+		usecase.TopicEntitlementChanged: limits.OnEntitlement,
 	})
 
 	app := fiber.New(fiber.Config{
@@ -177,6 +181,7 @@ func main() {
 	})
 	h := handler.New(jobs, files, proposals, invitations, redisx.NewRateLimiter(rdb))
 	h.Contracts, h.Chain, h.Boards = usecase.NewContractUsecase(store), chain, usecase.NewBoardUsecase(store)
+	h.Limits = limits
 	h.Register(app, goauth.InternalAuth(cfg.InternalHMACSecret),
 		goauth.InternalAuth(cfg.InternalHMACSecret, goauth.InternalAuthOptions{Optional: true}))
 

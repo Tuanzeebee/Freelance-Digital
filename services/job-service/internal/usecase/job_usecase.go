@@ -69,6 +69,8 @@ type JobUsecase struct {
 	store *repository.Store
 	cfg   JobSettings
 	now   func() time.Time
+	// Limits enforces the plan limit on publish and reopen (ADR-048 §7); nil = no limit.
+	Limits *LimitUsecase
 }
 
 // NewJobUsecase returns a JobUsecase. Timestamps are UTC at Postgres precision.
@@ -208,6 +210,9 @@ func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID, confir
 			return err
 		}
 		if err = ValidatePublish(inputOf(j), now); err != nil {
+			return err
+		}
+		if err = u.Limits.checkSlot(ctx, tx, v.AccountID); err != nil {
 			return err
 		}
 		pending, err := tx.PendingAttachmentIDs(ctx, j.ID)
@@ -356,6 +361,9 @@ func (u *JobUsecase) Reopen(ctx context.Context, v Viewer, id uuid.UUID, deadlin
 		ch := &checker{f: map[string]string{}, publish: true}
 		if ch.deadline(deadline, now); len(ch.f) > 0 {
 			return &ValidationError{Fields: ch.f}
+		}
+		if err = u.Limits.checkSlot(ctx, tx, v.AccountID); err != nil {
+			return err
 		}
 		before := *j
 		j.Status, j.CloseReason, j.ClosedAt, j.Deadline, j.UpdatedAt = statusOpen, "", nil, deadline, now
