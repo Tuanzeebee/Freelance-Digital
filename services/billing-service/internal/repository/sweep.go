@@ -32,7 +32,7 @@ var dueWhere = map[Due]string{
 // pods sweep at once; a row another sweep already moved no longer matches.
 func (t *Tx) DueSubscriptions(ctx context.Context, due Due, now time.Time, limit int) ([]entity.Subscription, error) {
 	rows, err := t.tx.Query(ctx, `SELECT `+subCols+` FROM billing.subscriptions WHERE `+dueWhere[due]+`
-		ORDER BY current_period_end LIMIT $2 FOR UPDATE SKIP LOCKED`, now, limit)
+		ORDER BY current_period_end LIMIT $2 FOR NO KEY UPDATE SKIP LOCKED`, now, limit)
 	if err != nil {
 		return nil, fmt.Errorf("Tx.DueSubscriptions: %w", err)
 	}
@@ -121,10 +121,10 @@ func (s *Store) UnresolvedMismatches(ctx context.Context, limit int) ([]entity.S
 	return collectSubTx(rows, "Store.UnresolvedMismatches")
 }
 
-// LockMismatch reads a payment_mismatch row FOR UPDATE and reports whether it is still unresolved.
+// LockMismatch reads a payment_mismatch row FOR NO KEY UPDATE and reports whether it is still unresolved.
 func (t *Tx) LockMismatch(ctx context.Context, id int64) (*entity.SubscriptionTx, bool, error) {
 	m, err := scanSubTx(t.tx.QueryRow(ctx, `SELECT `+subTxCols+` FROM billing.subscription_transactions
-		WHERE id = $1 AND kind = 'payment_mismatch' FOR UPDATE`, id))
+		WHERE id = $1 AND kind = 'payment_mismatch' FOR NO KEY UPDATE`, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, fmt.Errorf("Tx.LockMismatch: %w", ErrNotFound)
 	}

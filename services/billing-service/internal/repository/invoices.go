@@ -41,10 +41,10 @@ func (t *Tx) InvoiceByKey(ctx context.Context, account uuid.UUID, key string) (*
 		WHERE account_id = $1 AND idempotency_key = $2`, account, key), "Tx.InvoiceByKey")
 }
 
-// LockInvoice reads one of the account's invoices FOR UPDATE.
+// LockInvoice reads one of the account's invoices FOR NO KEY UPDATE.
 func (t *Tx) LockInvoice(ctx context.Context, account, id uuid.UUID) (*entity.Invoice, error) {
 	return oneInvoice(t.tx.QueryRow(ctx, `SELECT `+invoiceCols+` FROM billing.invoices
-		WHERE id = $1 AND account_id = $2 FOR UPDATE`, id, account), "Tx.LockInvoice")
+		WHERE id = $1 AND account_id = $2 FOR NO KEY UPDATE`, id, account), "Tx.LockInvoice")
 }
 
 // VoidOpenInvoices voids the account's open invoice, if any (one open invoice per account).
@@ -105,10 +105,10 @@ func (s *Store) Invoices(ctx context.Context, account uuid.UUID, limit int) ([]e
 	return is, nil
 }
 
-// LockInvoiceByCode reads the invoice with a VietQR payment code FOR UPDATE, any account.
+// LockInvoiceByCode reads the invoice with a VietQR payment code FOR NO KEY UPDATE, any account.
 func (t *Tx) LockInvoiceByCode(ctx context.Context, code string) (*entity.Invoice, error) {
 	return oneInvoice(t.tx.QueryRow(ctx, `SELECT `+invoiceCols+` FROM billing.invoices
-		WHERE payment_code = $1 FOR UPDATE`, code), "Tx.LockInvoiceByCode")
+		WHERE payment_code = $1 FOR NO KEY UPDATE`, code), "Tx.LockInvoiceByCode")
 }
 
 // MarkInvoicePaid sets an invoice paid and links it to its subscription.
@@ -120,16 +120,16 @@ func (t *Tx) MarkInvoicePaid(ctx context.Context, id, subscription uuid.UUID, at
 	return nil
 }
 
-// LockInvoiceByID reads an invoice FOR UPDATE, any account (provider webhooks).
+// LockInvoiceByID reads an invoice FOR NO KEY UPDATE, any account (provider webhooks).
 func (t *Tx) LockInvoiceByID(ctx context.Context, id uuid.UUID) (*entity.Invoice, error) {
-	return oneInvoice(t.tx.QueryRow(ctx, `SELECT `+invoiceCols+` FROM billing.invoices WHERE id = $1 FOR UPDATE`, id),
+	return oneInvoice(t.tx.QueryRow(ctx, `SELECT `+invoiceCols+` FROM billing.invoices WHERE id = $1 FOR NO KEY UPDATE`, id),
 		"Tx.LockInvoiceByID")
 }
 
-// LockInvoiceByStripeInvoice reads the invoice paid by a Stripe invoice FOR UPDATE.
+// LockInvoiceByStripeInvoice reads the invoice paid by a Stripe invoice FOR NO KEY UPDATE.
 func (t *Tx) LockInvoiceByStripeInvoice(ctx context.Context, stripeInvoice string) (*entity.Invoice, error) {
 	return oneInvoice(t.tx.QueryRow(ctx, `SELECT `+invoiceCols+` FROM billing.invoices
-		WHERE stripe_invoice_id = $1 FOR UPDATE`, stripeInvoice), "Tx.LockInvoiceByStripeInvoice")
+		WHERE stripe_invoice_id = $1 FOR NO KEY UPDATE`, stripeInvoice), "Tx.LockInvoiceByStripeInvoice")
 }
 
 // SetStripeInvoice links an invoice to the Stripe invoice that pays it.

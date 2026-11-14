@@ -47,12 +47,14 @@ func (t *Tx) InsertAccount(ctx context.Context, id uuid.UUID, at time.Time) (boo
 	return tag.RowsAffected() == 1, nil
 }
 
-// LockAccount reads an account FOR UPDATE, serialising every change of its plan, limits and wallet.
+// LockAccount reads an account FOR NO KEY UPDATE, serialising every change of its plan, limits and
+// wallet. NO KEY: rows referencing the account (credit_transactions, …) still pass their FK check,
+// so a rollover holding the wallet cannot deadlock with a payment holding the account.
 func (t *Tx) LockAccount(ctx context.Context, id uuid.UUID) (entity.Account, error) {
 	a := entity.Account{ID: id}
 	var stripe *string
 	err := t.tx.QueryRow(ctx, `SELECT kyc_verified, profile_complete, intro_used_at, stripe_customer_id
-		FROM billing.accounts WHERE account_id = $1 FOR UPDATE`, id).Scan(&a.KYCVerified, &a.ProfileComplete, &a.IntroUsedAt, &stripe)
+		FROM billing.accounts WHERE account_id = $1 FOR NO KEY UPDATE`, id).Scan(&a.KYCVerified, &a.ProfileComplete, &a.IntroUsedAt, &stripe)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, fmt.Errorf("Tx.LockAccount: %w", ErrNotFound)
 	}

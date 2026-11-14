@@ -22,10 +22,10 @@ func scanSub(r pgx.Row) (entity.Subscription, error) {
 	return s, err
 }
 
-// LockLiveSubscription reads the account's active or grace subscription FOR UPDATE, or nil.
+// LockLiveSubscription reads the account's active or grace subscription FOR NO KEY UPDATE, or nil.
 func (t *Tx) LockLiveSubscription(ctx context.Context, account uuid.UUID) (*entity.Subscription, error) {
 	s, err := scanSub(t.tx.QueryRow(ctx, `SELECT `+subCols+` FROM billing.subscriptions
-		WHERE account_id = $1 AND status IN ('active','grace') FOR UPDATE`, account))
+		WHERE account_id = $1 AND status IN ('active','grace') FOR NO KEY UPDATE`, account))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -106,10 +106,10 @@ func (t *Tx) AddCredits(ctx context.Context, account uuid.UUID, n int, start, en
 	return nil
 }
 
-// LockSubByStripeID reads the subscription linked to a Stripe subscription FOR UPDATE, or nil.
+// LockSubByStripeID reads the subscription linked to a Stripe subscription FOR NO KEY UPDATE, or nil.
 func (t *Tx) LockSubByStripeID(ctx context.Context, stripeSub string) (*entity.Subscription, error) {
 	s, err := scanSub(t.tx.QueryRow(ctx, `SELECT `+subCols+` FROM billing.subscriptions
-		WHERE stripe_subscription_id = $1 FOR UPDATE`, stripeSub))
+		WHERE stripe_subscription_id = $1 FOR NO KEY UPDATE`, stripeSub))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
