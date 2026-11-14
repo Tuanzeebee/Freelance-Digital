@@ -1434,9 +1434,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/main.py": {
-    "mtime": 1794636795.1606574,
-    "seen": 1794641509.9970727,
-    "ast_hash": "725b42a74be807b8089466cba537c793",
+    "mtime": 1794646826.9233594,
+    "seen": 1794647241.5817585,
+    "ast_hash": "e82919fadee46383b2949ed62dc189cf",
     "semantic_hash": ""
   },
   "services/ai-service/scripts/build_index.py": {
@@ -2508,9 +2508,9 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1794644203.836455,
-    "seen": 1794645340.3333309,
-    "ast_hash": "abded06c6379ffe5c45b90623d76059f",
+    "mtime": 1794646781.214808,
+    "seen": 1794647241.5647662,
+    "ast_hash": "49d2dce2c4808922b525ea3df68abe0a",
     "semantic_hash": ""
   },
   "docs/FLOWCHART.md": {
@@ -2952,9 +2952,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/requirements.txt": {
-    "mtime": 1794636795.1606574,
-    "seen": 1794641509.9980688,
-    "ast_hash": "35fbab8eec5ea4a22ab317202c98a4b0",
+    "mtime": 1794646781.2137978,
+    "seen": 1794647241.6793869,
+    "ast_hash": "88d5635157ae1cf948181d1bfae4ea07",
     "semantic_hash": ""
   },
   "services/api-gateway/README.md": {
@@ -7458,9 +7458,9 @@
     "semantic_hash": ""
   },
   "services/ai-service/constraints.txt": {
-    "mtime": 1794636795.1606574,
-    "seen": 1794641509.9980688,
-    "ast_hash": "d9a966c6953774709220a7cf7cddaed5",
+    "mtime": 1794646797.4495897,
+    "seen": 1794647241.6793869,
+    "ast_hash": "cdeca567afd0e99c401b5fbf96803cbf",
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/UploadRegistration.tsx": {
@@ -24108,21 +24108,21 @@
     "semantic_hash": ""
   },
   "services/billing-service/internal/entity/entity.go": {
-    "mtime": 1794644499.1674027,
-    "seen": 1794645340.3648274,
-    "ast_hash": "2e645d7ddcc9706c19501bda7244aef2",
+    "mtime": 1794646376.6037202,
+    "seen": 1794647241.5917642,
+    "ast_hash": "508b4beb95929528f4f68d65c2b3263c",
     "semantic_hash": ""
   },
   "services/billing-service/internal/handler/handler.go": {
-    "mtime": 1794644804.947757,
-    "seen": 1794645340.3648274,
-    "ast_hash": "cc60adbf0e7f76a553f8ab9a83c7ccee",
+    "mtime": 1794646491.2211905,
+    "seen": 1794647241.5917642,
+    "ast_hash": "ebf644c2be05e8137705d7205b70cfc3",
     "semantic_hash": ""
   },
   "services/billing-service/internal/handler/handler_integration_test.go": {
-    "mtime": 1794643279.5928667,
-    "seen": 1794643654.7809658,
-    "ast_hash": "6f2673569988eb221c9daf3181ba84da",
+    "mtime": 1794646495.5658882,
+    "seen": 1794647241.5917642,
+    "ast_hash": "5a8d55f5e9da8a4b42c86b92d2e6306b",
     "semantic_hash": ""
   },
   "services/billing-service/internal/handler/response.go": {
@@ -24222,9 +24222,9 @@
     "semantic_hash": ""
   },
   "services/billing-service/main.go": {
-    "mtime": 1794644804.9487574,
-    "seen": 1794645340.3658311,
-    "ast_hash": "2de10d6fa099e1825a889e3f1a6503d8",
+    "mtime": 1794646491.1803634,
+    "seen": 1794647241.5948718,
+    "ast_hash": "16c5340386fd1c0505977bd38fbfd9bc",
     "semantic_hash": ""
   },
   "services/billing-service/migrations/0001_billing.down.sql": {
@@ -24441,6 +24441,72 @@
     "mtime": 1794644203.905452,
     "seen": 1794645340.366832,
     "ast_hash": "dd56346738fcae7f72ffafa8bf2606b7",
+    "semantic_hash": ""
+  },
+  "services/ai-service/app/assist/__init__.py": {
+    "mtime": 1794646722.320425,
+    "seen": 1794647241.5717685,
+    "ast_hash": "9777911c1774f3cc35bf4e672a441696",
+    "semantic_hash": ""
+  },
+  "services/ai-service/app/assist/consumer.py": {
+    "mtime": 1794646721.056788,
+    "seen": 1794647241.5717685,
+    "ast_hash": "f01bb910997405d7d5a980609d9d1588",
+    "semantic_hash": ""
+  },
+  "services/ai-service/app/assist/generator.py": {
+    "mtime": 1794646719.8769057,
+    "seen": 1794647241.5717685,
+    "ast_hash": "746b973af5315911dafbc89493a6d480",
+    "semantic_hash": ""
+  },
+  "services/ai-service/app/assist/prompts.py": {
+    "mtime": 1794646718.764759,
+    "seen": 1794647241.5717685,
+    "ast_hash": "e11b52243a3e4419e52b48117c17b65c",
+    "semantic_hash": ""
+  },
+  "services/ai-service/app/assist/tests/__init__.py": {
+    "mtime": 1794646676.2966695,
+    "seen": 1794647241.5717685,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  "services/ai-service/app/assist/tests/test_assist.py": {
+    "mtime": 1794646754.999665,
+    "seen": 1794647241.5717685,
+    "ast_hash": "b69f872ae4c146908a5bfce65b87af21",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/handler/ai_handler.go": {
+    "mtime": 1794646489.9304826,
+    "seen": 1794647241.5917642,
+    "ast_hash": "5415617155e098394354140d1ac09dec",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/handler/ai_handler_integration_test.go": {
+    "mtime": 1794646509.7903488,
+    "seen": 1794647241.5917642,
+    "ast_hash": "866f151ef13cd332dbce95c20608fd59",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/repository/generations.go": {
+    "mtime": 1794646376.6235976,
+    "seen": 1794647241.5927665,
+    "ast_hash": "ff0898ff275bdc6b9c3bd6d1c7eb248c",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/usecase/credit_integration_test.go": {
+    "mtime": 1794646319.6567662,
+    "seen": 1794647241.593898,
+    "ast_hash": "d80d331438d49e7a1d373157eba1788a",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/usecase/credit_usecase.go": {
+    "mtime": 1794646437.8188038,
+    "seen": 1794647241.593898,
+    "ast_hash": "6db1388bf4bb6db5d6876159580fdd77",
     "semantic_hash": ""
   },
   "package-lock.json": {
