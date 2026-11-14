@@ -37,6 +37,11 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	me.Get("/invoices", h.invoices)
 	me.Get("/invoices/:id", h.invoice)
 	me.Post("/invoices/:id/refresh", h.refreshInvoice)
+	me.Post("/subscription/renew", h.setRenew)
+	me.Get("/history", h.history)
+	admin := me.Group("/admin", requireAdmin)
+	admin.Get("/mismatches", h.mismatches)
+	admin.Post("/mismatches/:id/resolve", h.resolveMismatch)
 }
 
 func (h *Handler) plans(c *fiber.Ctx) error {

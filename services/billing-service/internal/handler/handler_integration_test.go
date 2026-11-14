@@ -212,3 +212,55 @@ func TestInvoice_BadID_400(t *testing.T) {
 		t.Fatalf("status %d, want 400", st)
 	}
 }
+
+func signedRoles(account, roles string) map[string]string {
+	s, ts := goauth.NewHeaderSigner(testSecret), time.Now()
+	return map[string]string{goauth.HeaderUserID: account, goauth.HeaderUserRoles: roles,
+		goauth.HeaderInternalTimestamp: strconv.FormatInt(ts.Unix(), 10),
+		goauth.HeaderInternalSignature: s.Sign(account, "", roles, "", ts)}
+}
+
+func TestAdminMismatches_NonAdmin_403(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	acct := uuid.NewString()
+	if st, env := call(t, app, "/billing/admin/mismatches", signedRoles(acct, "USER")); st != 403 || errCode(env) != "FORBIDDEN" {
+		t.Fatalf("status %d env %v", st, env)
+	}
+	if st, _ := send(t, app, "POST", "/billing/admin/mismatches/1/resolve", `{"note":"x"}`, signed(acct)); st != 403 {
+		t.Fatalf("resolve status %d", st)
+	}
+	if st, env := call(t, app, "/billing/admin/mismatches", signedRoles(acct, "USER,ADMIN")); st != 200 {
+		t.Fatalf("admin status %d env %v", st, env)
+	}
+}
+
+func TestAdminResolve_UnknownID_404(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	if st, _ := send(t, app, "POST", "/billing/admin/mismatches/999999999/resolve", `{"note":"x"}`,
+		signedRoles(uuid.NewString(), "ADMIN")); st != 404 {
+		t.Fatalf("status %d", st)
+	}
+}
+
+func TestRenew_FreeAccount_409_MissingBody_400(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	h := signed(uuid.NewString())
+	if st, env := send(t, app, "POST", "/billing/subscription/renew", `{"renew":false}`, h); st != 409 || errCode(env) != "NO_LIVE_PLAN" {
+		t.Fatalf("status %d env %v", st, env)
+	}
+	if st, _ := send(t, app, "POST", "/billing/subscription/renew", `{}`, h); st != 400 {
+		t.Fatalf("missing renew status %d", st)
+	}
+}
+
+func TestHistory_NewAccount_EmptyAndBadCursor(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	h := signed(uuid.NewString())
+	st, env := call(t, app, "/billing/history", h)
+	if items, _ := data(env)["items"].([]any); st != 200 || len(items) != 0 || data(env)["next_cursor"] != nil {
+		t.Fatalf("status %d env %v", st, env)
+	}
+	if st, _ := call(t, app, "/billing/history?cursor=abc", h); st != 400 {
+		t.Fatalf("bad cursor status %d", st)
+	}
+}

@@ -56,11 +56,15 @@ func main() {
 		queue.TopicKYCReviewed:         accounts.HandleKYCReviewed,
 		queue.TopicProfileCompleteness: accounts.HandleProfileCompleteness,
 	})
-	// Lifecycle sweep, safe on many pods (SKIP LOCKED). Part A: the monthly Free credit rollover.
+	// Lifecycle sweep, safe on many pods (SKIP LOCKED): invoice expiry, renewal reminders, grace and
+	// expiry, then the monthly Free credit rollover.
 	sweepDone := make(chan struct{})
 	go func() {
 		defer close(sweepDone)
 		for {
+			if err := subs.Sweep(ctx, time.Now().UTC()); err != nil {
+				log.Printf("subscription sweep: %v", err)
+			}
 			if n, err := wallets.Rollover(ctx, time.Now().UTC()); err != nil {
 				log.Printf("credit rollover: %v", err)
 			} else if n > 0 {

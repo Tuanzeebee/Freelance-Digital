@@ -124,3 +124,20 @@ type Invoice struct {
 	BuyerAddress   string     `json:"buyer_address,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
 }
+
+// SubscriptionTx is one row of the payment and plan-change history.
+type SubscriptionTx struct {
+	ID             int64      `json:"id"`
+	AccountID      *uuid.UUID `json:"account_id"`
+	SubscriptionID *uuid.UUID `json:"subscription_id"`
+	InvoiceID      *uuid.UUID `json:"invoice_id"`
+	Kind           string     `json:"kind"`
+	Provider       string     `json:"provider"`
+	ProviderTxnID  string     `json:"provider_txn_id"`
+	AmountVND      *int64     `json:"amount_vnd"`
+	PlanFrom       string     `json:"plan_from"`
+	PlanTo         string     `json:"plan_to"`
+	Actor          string     `json:"actor"`
+	Note           string     `json:"note"`
+	CreatedAt      time.Time  `json:"created_at"`
+}

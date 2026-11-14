@@ -80,6 +80,8 @@ func failSub(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusBadRequest, "RAIL_UNAVAILABLE", "this payment method is not available")
 	case errors.Is(err, usecase.ErrKindNotAllowed):
 		return Fail(c, fiber.StatusConflict, "KIND_NOT_ALLOWED", "this purchase does not match your current plan")
+	case errors.Is(err, usecase.ErrNoLivePlan):
+		return Fail(c, fiber.StatusConflict, "NO_LIVE_PLAN", "you have no active plan")
 	case errors.Is(err, usecase.ErrInvoiceNotExpired):
 		return Fail(c, fiber.StatusConflict, "INVOICE_NOT_EXPIRED", "this invoice can still be paid")
 	case errors.Is(err, repository.ErrNotFound):
