@@ -1,0 +1,299 @@
+{
+  "viewports": [
+    {
+      "width": 1440,
+      "contentWidth": 1440,
+      "headings": 1,
+      "mode": "webgl"
+    },
+    {
+      "width": 1024,
+      "contentWidth": 1024,
+      "headings": 1,
+      "mode": "webgl"
+    },
+    {
+      "width": 768,
+      "contentWidth": 768,
+      "headings": 1,
+      "mode": "webgl"
+    },
+    {
+      "width": 390,
+      "contentWidth": 390,
+      "headings": 1,
+      "mode": "webgl"
+    },
+    {
+      "width": 320,
+      "contentWidth": 320,
+      "headings": 1,
+      "mode": "webgl"
+    }
+  ],
+  "interactions": {
+    "technologyAfterHero": true,
+    "drag": true,
+    "redundantControlsRemoved": true,
+    "reset": true,
+    "keyboard": true,
+    "scrollAndReverse": true,
+    "contextRecovery": true,
+    "languageThemeAndMenu": true,
+    "nativeTouch": true,
+    "reducedMotion": true,
+    "webglFallback": true
+  },
+  "contrast": {
+    "light": {
+      "checked": 169,
+      "failures": []
+    },
+    "dark": {
+      "checked": 169,
+      "failures": [
+        {
+          "text": "Login",
+          "ratio": 3.68,
+          "minimum": 4.5,
+          "color": "rgb(255, 255, 255)",
+          "background": [
+            59,
+            130,
+            246
+          ],
+          "selector": "button.text-sm.sm:text-[15px].font-bold.px-5.py-2.rounded-full.transition-all.shadow-xs.cursor-pointer.active:scale-95.tracking-[-0.01em].bg-brand-cobalt.hover:bg-[#0042D0].text-white.shadow-brand-cobalt/20"
+        },
+        {
+          "text": "01",
+          "ratio": 3.71,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            24,
+            45,
+            85
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "02",
+          "ratio": 3.71,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            24,
+            45,
+            85
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "03",
+          "ratio": 3.71,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            24,
+            45,
+            85
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "All assets",
+          "ratio": 4.45,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            17,
+            31,
+            59
+          ],
+          "selector": "span.landing-content_selectedCategory__TXFl1"
+        },
+        {
+          "text": "Find a freelancer",
+          "ratio": 3.98,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            30,
+            41,
+            59
+          ],
+          "selector": "a.landing-content_textAction__fZlnw"
+        },
+        {
+          "text": "Solidity",
+          "ratio": 3.29,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            34,
+            54,
+            87
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "UI/UX",
+          "ratio": 3.29,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            34,
+            54,
+            87
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "React",
+          "ratio": 3.29,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            34,
+            54,
+            87
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "Look up a record",
+          "ratio": 3.98,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            30,
+            41,
+            59
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "1",
+          "ratio": 3.98,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            30,
+            41,
+            59
+          ],
+          "selector": "i."
+        },
+        {
+          "text": "2",
+          "ratio": 3.98,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            30,
+            41,
+            59
+          ],
+          "selector": "i."
+        },
+        {
+          "text": "3",
+          "ratio": 3.98,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            30,
+            41,
+            59
+          ],
+          "selector": "i."
+        },
+        {
+          "text": "Accept work",
+          "ratio": 3.29,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            34,
+            54,
+            87
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "Solidity",
+          "ratio": 3.71,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            24,
+            45,
+            85
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "UI/UX",
+          "ratio": 3.71,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            24,
+            45,
+            85
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "React",
+          "ratio": 3.71,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            24,
+            45,
+            85
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "01",
+          "ratio": 3.71,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            24,
+            45,
+            85
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "02",
+          "ratio": 3.71,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            24,
+            45,
+            85
+          ],
+          "selector": "span."
+        },
+        {
+          "text": "03",
+          "ratio": 3.71,
+          "minimum": 4.5,
+          "color": "rgb(59, 130, 246)",
+          "background": [
+            24,
+            45,
+            85
+          ],
+          "selector": "span."
+        }
+      ]
+    }
+  },
+  "errors": []
+}

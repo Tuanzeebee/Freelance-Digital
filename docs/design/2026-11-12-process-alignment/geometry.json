@@ -1,0 +1,126 @@
+[
+  {
+    "width": 1440,
+    "overflow": false,
+    "titleAlign": "center",
+    "steps": [
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": 0,
+        "textAlign": "center"
+      },
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": 0,
+        "textAlign": "center"
+      },
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": -0.01,
+        "textAlign": "center"
+      },
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": -0.01,
+        "textAlign": "center"
+      }
+    ]
+  },
+  {
+    "width": 768,
+    "overflow": false,
+    "titleAlign": "center",
+    "steps": [
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": 0,
+        "textAlign": "center"
+      },
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": 0,
+        "textAlign": "center"
+      },
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": 0,
+        "textAlign": "center"
+      },
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": 0,
+        "textAlign": "center"
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "overflow": false,
+    "titleAlign": "center",
+    "steps": [
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": 0,
+        "textAlign": "center"
+      },
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": 0,
+        "textAlign": "center"
+      },
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": -0.01,
+        "textAlign": "center"
+      },
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": -0.01,
+        "textAlign": "center"
+      }
+    ]
+  },
+  {
+    "width": 320,
+    "overflow": false,
+    "titleAlign": "center",
+    "steps": [
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": 0,
+        "textAlign": "center"
+      },
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": 0,
+        "textAlign": "center"
+      },
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": -0.01,
+        "textAlign": "center"
+      },
+      {
+        "numberDelta": 0,
+        "titleDelta": 0,
+        "descriptionDelta": -0.01,
+        "textAlign": "center"
+      }
+    ]
+  }
+]

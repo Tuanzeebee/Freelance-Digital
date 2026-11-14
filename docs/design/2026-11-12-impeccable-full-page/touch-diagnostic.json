@@ -1,0 +1,78 @@
+{
+  "bounds": {
+    "x": 0,
+    "y": 439.546875,
+    "width": 390,
+    "height": 335
+  },
+  "afterScreenshotBounds": {
+    "x": 0,
+    "y": 439.546875,
+    "width": 390,
+    "height": 335
+  },
+  "changed": true,
+  "events": [
+    {
+      "type": "pointerdown",
+      "x": 100,
+      "y": 607.046875,
+      "target": "hero_canvas__QLoh6"
+    },
+    {
+      "type": "pointermove",
+      "x": 115,
+      "y": 607.046875,
+      "target": "hero_canvas__QLoh6"
+    },
+    {
+      "type": "pointermove",
+      "x": 130,
+      "y": 607.046875,
+      "target": "hero_stageInput__kJ4vd"
+    },
+    {
+      "type": "pointermove",
+      "x": 145,
+      "y": 607.046875,
+      "target": "hero_stageInput__kJ4vd"
+    },
+    {
+      "type": "pointermove",
+      "x": 160,
+      "y": 607.046875,
+      "target": "hero_stageInput__kJ4vd"
+    },
+    {
+      "type": "pointermove",
+      "x": 175,
+      "y": 607.046875,
+      "target": "hero_stageInput__kJ4vd"
+    },
+    {
+      "type": "pointermove",
+      "x": 190,
+      "y": 607.046875,
+      "target": "hero_stageInput__kJ4vd"
+    },
+    {
+      "type": "pointermove",
+      "x": 205,
+      "y": 607.046875,
+      "target": "hero_stageInput__kJ4vd"
+    },
+    {
+      "type": "pointermove",
+      "x": 220,
+      "y": 607.046875,
+      "target": "hero_stageInput__kJ4vd"
+    },
+    {
+      "type": "pointerup",
+      "x": 220,
+      "y": 607.046875,
+      "target": "hero_stageInput__kJ4vd"
+    }
+  ],
+  "mode": "webgl"
+}
