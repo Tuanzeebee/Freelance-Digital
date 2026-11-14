@@ -31,6 +31,7 @@ type Usecases struct {
 	Commerce     *usecase.CommerceUsecase
 	Moderation   *usecase.ModerationUsecase
 	Images       *usecase.ImageUsecase
+	Cart         *usecase.CartUsecase
 }
 
 // NewAssetHandler constructs an AssetHandler.
@@ -50,6 +51,11 @@ func (h *AssetHandler) Register(app *fiber.App, requireIdentity, optionalIdentit
 	app.Get("/api/v1/categories", optionalIdentity, read, h.categories)
 	app.Get("/api/v1/me/assets", requireIdentity, read, h.mine)
 	app.Get("/api/v1/me/assets/analytics", requireIdentity, read, h.analytics)
+	cartWrite := h.rateLimit("cart", 60, time.Minute)
+	app.Get("/api/v1/me/cart", requireIdentity, read, h.cartList)
+	app.Post("/api/v1/me/cart", requireIdentity, cartWrite, h.cartAdd)
+	app.Delete("/api/v1/me/cart", requireIdentity, cartWrite, h.cartClear)
+	app.Delete("/api/v1/me/cart/:id", requireIdentity, cartWrite, h.cartRemove)
 	app.Get("/api/v1/downloads/:token", read, h.download)
 	app.Get("/api/v1/moderation/assets", requireIdentity, read, h.moderationQueue)
 	app.Post("/api/v1/moderation/assets/:id/decision", requireIdentity, write, h.moderationDecision)
@@ -112,6 +118,14 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return FailWithDetails(c, fiber.StatusBadRequest, "VALIDATION_ERROR", ve.Msg, fiber.Map{"field": ve.Field})
 	case errors.Is(err, usecase.ErrWalletRequired):
 		return Fail(c, fiber.StatusBadRequest, "WALLET_REQUIRED", "link and verify a wallet (SIWE) before uploading")
+	case errors.Is(err, usecase.ErrNotForSale):
+		return Fail(c, fiber.StatusBadRequest, "ASSET_NOT_FOR_SALE", "this asset is not for sale")
+	case errors.Is(err, usecase.ErrOwnAsset):
+		return Fail(c, fiber.StatusBadRequest, "OWN_ASSET", "you cannot buy your own asset")
+	case errors.Is(err, usecase.ErrAlreadyOwned):
+		return Fail(c, fiber.StatusBadRequest, "ALREADY_OWNED", "you already own this asset")
+	case errors.Is(err, repository.ErrCartFull):
+		return Fail(c, fiber.StatusBadRequest, "CART_FULL", "a cart holds at most 50 items")
 	case errors.Is(err, repository.ErrNotFound):
 		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "asset not found")
 	case errors.Is(err, usecase.ErrUploadIncomplete):

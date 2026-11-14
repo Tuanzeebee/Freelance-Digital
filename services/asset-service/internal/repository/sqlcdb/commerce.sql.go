@@ -201,6 +201,21 @@ func (q *Queries) RefreshPopularity(ctx context.Context) ([]uuid.UUID, error) {
 	return items, nil
 }
 
+const removeCartItemByGrant = `-- name: RemoveCartItemByGrant :exec
+DELETE FROM cart_items WHERE buyer_id = $1 AND asset_id = $2
+`
+
+type RemoveCartItemByGrantParams struct {
+	AccountID uuid.UUID
+	AssetID   uuid.UUID
+}
+
+// A paid asset leaves the buyer's cart (ADR-047).
+func (q *Queries) RemoveCartItemByGrant(ctx context.Context, arg RemoveCartItemByGrantParams) error {
+	_, err := q.db.Exec(ctx, removeCartItemByGrant, arg.AccountID, arg.AssetID)
+	return err
+}
+
 const revokeEntitlement = `-- name: RevokeEntitlement :execrows
 UPDATE entitlements SET revoked_at = NOW() WHERE order_id = $1 AND revoked_at IS NULL
 `

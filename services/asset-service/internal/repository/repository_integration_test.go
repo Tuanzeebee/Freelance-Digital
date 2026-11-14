@@ -239,7 +239,8 @@ func TestMarketQueries_SaleStatusETagAndKeysetPages(t *testing.T) {
 	pool := testPool(t)
 	repo := NewAssetRepository(pool)
 	ctx := context.Background()
-	if _, err := pool.Exec(ctx, `DELETE FROM asset_status_history; DELETE FROM asset_outbox; DELETE FROM assets`); err != nil {
+	if _, err := pool.Exec(ctx, `DELETE FROM cart_items; DELETE FROM entitlements; DELETE FROM asset_stats_daily;
+		DELETE FROM asset_status_history; DELETE FROM asset_outbox; DELETE FROM assets`); err != nil {
 		t.Fatal(err)
 	}
 

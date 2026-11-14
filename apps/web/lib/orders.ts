@@ -188,10 +188,17 @@ export function useMyOrders(role: 'buyer' | 'seller', assetId?: string, enabled 
 
 /** Order detail; polls while payment is in flight (no faster than every 2 s). */
 export function useOrder(id: string | undefined) {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: orderKeys.detail(id ?? ''),
     enabled: !!id,
-    queryFn: () => api<Order>(`/orders/${id}`),
+    queryFn: async () => {
+      const o = await api<Order>(`/orders/${id}`);
+      // A paid asset has left the cart on the server (ADR-047).
+      // ['cart'] = cartKeys.all, spelled out: importing ./cart pulls ./session into every orders user.
+      if (orderStep(o.status) >= 1) void qc.invalidateQueries({ queryKey: ['cart'] });
+      return o;
+    },
     refetchInterval: (q) => pollInterval(q.state.data),
   });
 }

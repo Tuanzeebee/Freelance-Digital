@@ -9,10 +9,12 @@ import {
 import { isFull, shownImages, track, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
 import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 import { formatBytes, formatDate, shortAddress } from '@/lib/format';
+import { currentOrder, orderStep, useMyOrders } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
 import { AssetImageGrid } from './AssetImages';
+import AddToCartButton from './AddToCartButton';
 import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
 import { OwnershipCard } from './VerifyNFTOwnershipView';
 import styles from './AssetDetailsView.module.css';
@@ -96,6 +98,7 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
   const q = useAsset(assetId);
   const categories = useCategories();
   const { list, unlist } = useAssetMutations();
+  const myOrders = useMyOrders('buyer', assetId, !!useSession());
 
   useEffect(() => {
     track(assetId, 'view'); // server ignores owners and dedupes per viewer
@@ -106,6 +109,9 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
 
   const a = q.data.asset;
   const owner = isFull(a) ? a : null;
+  // Same query as CheckoutPanel's (shared cache): a paid buyer is not offered the cart.
+  const myOrder = currentOrder(myOrders.data);
+  const bought = !!myOrder && orderStep(myOrder.status) >= 1;
   const category = categories.data?.find((c) => c.slug === a.category);
   const saleErr = list.error ?? unlist.error;
   const explorer = CHAIN.blockExplorers?.default.url;
@@ -198,7 +204,10 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
             {owner ? (
               owner.status === 'REGISTERED' && <DownloadButton lang={lang} assetId={a.id} />
             ) : (
-              <CheckoutPanel lang={lang} assetId={a.id} priceVnd={a.price_vnd} priceWei={a.price_avax_wei} />
+              <>
+                <CheckoutPanel lang={lang} assetId={a.id} priceVnd={a.price_vnd} priceWei={a.price_avax_wei} />
+                {!bought && <AddToCartButton lang={lang} assetId={a.id} />}
+              </>
             )}
             {a.preview && (
               <Button variant="secondary" className="w-full" onClick={() => document.getElementById('asset-preview')?.scrollIntoView({ behavior: 'smooth' })}>

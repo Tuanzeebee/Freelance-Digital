@@ -53,6 +53,8 @@
 .selects option { background: var(--bg-card); color: var(--market-ink); }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; }
 .assetCard { display: flex; flex-direction: column; min-width: 0; width: 100%; height: 100%; overflow: hidden; text-align: left; background: var(--market-surface); border: 1px solid var(--market-line); border-radius: .95rem; box-shadow: 0 4px 15px rgb(49 110 208 / 5%); cursor: pointer; transition: border-color .2s, box-shadow .2s; }
+.cardWrap { position: relative; min-width: 0; height: 100%; }
+.cartSlot { position: absolute; top: .6rem; right: .6rem; }
 .assetCard:hover { border-color: #8bb4ff; box-shadow: 0 8px 24px rgb(49 110 208 / 12%); }
 .cover { width: 100%; aspect-ratio: 1.9; background: var(--market-soft); border-bottom: 1px solid var(--market-line); overflow: hidden; }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }

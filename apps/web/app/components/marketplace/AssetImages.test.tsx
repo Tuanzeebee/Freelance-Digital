@@ -20,6 +20,7 @@ const ownerAsset = (images: AssetImage[]) => ({
   ...base, images, owner_id: 'o1', status: 'REGISTERED', sale_status: 'DRAFT', created_at: '', updated_at: '',
 }) as unknown as Asset;
 
+vi.mock('./AddToCartButton', () => ({ default: () => null })); // has its own tests
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const ok = (data: unknown, status = 200) => json(status, { success: true, data, error: null });
 const failure = (status: number, code: string) => json(status, { success: false, data: null, error: { code, message: code } });
