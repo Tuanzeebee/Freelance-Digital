@@ -48,7 +48,10 @@ func main() {
 
 	accounts := usecase.NewAccountUsecase(store, time.Now)
 	wallets := usecase.NewWalletUsecase(store)
+	subs := usecase.NewSubscriptionUsecase(store, time.Now, usecase.QRConfig{BankBIN: cfg.VietQRBankBIN,
+		AccountNo: cfg.VietQRAccountNo, AccountName: cfg.VietQRAccountName})
 	go queue.RunConsumer(ctx, cfg.RabbitURL, map[string]queue.Handler{
+		queue.TopicPaymentReceived:     subs.HandlePaymentReceived,
 		queue.TopicAccountRegistered:   accounts.HandleRegistered,
 		queue.TopicKYCReviewed:         accounts.HandleKYCReviewed,
 		queue.TopicProfileCompleteness: accounts.HandleProfileCompleteness,
@@ -76,8 +79,7 @@ func main() {
 		return c.JSON(fiber.Map{"status": "ok", "service": "billing-service"})
 	})
 	h := handler.New(accounts, cfg.Rails())
-	h.Subs = usecase.NewSubscriptionUsecase(store, time.Now, usecase.QRConfig{BankBIN: cfg.VietQRBankBIN,
-		AccountNo: cfg.VietQRAccountNo, AccountName: cfg.VietQRAccountName})
+	h.Subs = subs
 	h.Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
 
 	go func() {

@@ -18,6 +18,8 @@ const (
 	TopicAccountRegistered   = "auth.account.registered"
 	TopicKYCReviewed         = "profile.kyc_reviewed"
 	TopicProfileCompleteness = "profile.completeness"
+	// TopicPaymentReceived: escrow-service hands over a bank transfer with a PVS code (ADR-048 §3).
+	TopicPaymentReceived = "billing.payment.received"
 )
 
 // ErrPermanent marks a message no retry can process (bad payload): it is acknowledged and dropped.

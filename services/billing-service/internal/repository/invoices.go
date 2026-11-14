@@ -104,3 +104,18 @@ func (s *Store) Invoices(ctx context.Context, account uuid.UUID, limit int) ([]e
 	}
 	return is, nil
 }
+
+// LockInvoiceByCode reads the invoice with a VietQR payment code FOR UPDATE, any account.
+func (t *Tx) LockInvoiceByCode(ctx context.Context, code string) (*entity.Invoice, error) {
+	return oneInvoice(t.tx.QueryRow(ctx, `SELECT `+invoiceCols+` FROM billing.invoices
+		WHERE payment_code = $1 FOR UPDATE`, code), "Tx.LockInvoiceByCode")
+}
+
+// MarkInvoicePaid sets an invoice paid and links it to its subscription.
+func (t *Tx) MarkInvoicePaid(ctx context.Context, id, subscription uuid.UUID, at time.Time) error {
+	if _, err := t.tx.Exec(ctx, `UPDATE billing.invoices SET status = 'paid', paid_at = $2, subscription_id = $3
+		WHERE id = $1`, id, at, subscription); err != nil {
+		return fmt.Errorf("Tx.MarkInvoicePaid: %w", err)
+	}
+	return nil
+}
