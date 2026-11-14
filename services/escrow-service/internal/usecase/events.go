@@ -20,7 +20,9 @@ const (
 	TopicEscrowCancelled  = "escrow.cancelled"
 	TopicEscrowExpired    = "escrow.expired"
 	TopicPaymentCompleted = "payment.completed"
-	TopicChainSubmitted   = "payment.chain_submitted"
+	// TopicBillingPaymentReceived hands a plan invoice transfer to billing-service (ADR-048 §3).
+	TopicBillingPaymentReceived = "billing.payment.received"
+	TopicChainSubmitted         = "payment.chain_submitted"
 	// consumed from blockchain-service
 	TopicChainConfirmed = "payment.chain_confirmed"
 	TopicChainRejected  = "payment.chain_rejected"
@@ -123,3 +125,13 @@ type chainSubmitted struct {
 }
 
 func refHex(ref []byte) string { return "0x" + hex.EncodeToString(ref) }
+
+// billingPayment is the payload of billing.payment.received: the authenticated bank transfer only,
+// never the payer's account or name (they stay sealed in escrow.payments).
+type billingPayment struct {
+	Provider    string    `json:"provider"`
+	TxnID       string    `json:"txn_id"`
+	PaymentCode string    `json:"payment_code"`
+	AmountVND   int64     `json:"amount_vnd"`
+	ReceivedAt  time.Time `json:"received_at"`
+}

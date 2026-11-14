@@ -126,6 +126,9 @@ const (
 	AccountBuyerRefundable   = "buyer_refundable"
 	AccountReserveFund       = "reserve_fund"
 	AccountUnmatchedFunds    = "unmatched_funds"
+	// AccountSubscriptionRevenue holds bank money paid for plan invoices (ADR-048), owed to the
+	// platform rather than to a buyer or seller.
+	AccountSubscriptionRevenue = "subscription_revenue"
 )
 
 // LedgerEntry is one posting; Amount > 0 is a debit, < 0 a credit.
@@ -148,6 +151,8 @@ const (
 	MatchLateAfterExpiry MatchStatus = "late_after_expiry"
 	MatchDuplicate       MatchStatus = "duplicate_for_order"
 	MatchUnmatched       MatchStatus = "unmatched"
+	// MatchBilling: no order code but a valid plan invoice code (ADR-048 §3); billing-service owns it.
+	MatchBilling MatchStatus = "billing"
 )
 
 // IncomingPayment is money received on either rail, already authenticated
