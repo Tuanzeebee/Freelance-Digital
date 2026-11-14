@@ -78,6 +78,9 @@ func ETag(a *entity.Asset) string {
 
 func parseETag(v string) (time.Time, bool) {
 	v = strings.Trim(strings.TrimPrefix(strings.TrimSpace(v), "W/"), `"`)
+	// Caddy's encode appends "-zstd"/"-gzip" to the ETag it compresses and does not strip it
+	// from If-Match; the value we issue is digits only, so drop any such suffix.
+	v, _, _ = strings.Cut(v, "-")
 	us, err := strconv.ParseInt(v, 10, 64)
 	if err != nil {
 		return time.Time{}, false

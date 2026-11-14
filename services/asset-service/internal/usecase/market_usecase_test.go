@@ -85,6 +85,19 @@ func TestUpdate_ETagRules(t *testing.T) {
 	}
 }
 
+// Caddy's encode appends "-zstd"/"-gzip" to strong ETags and only strips it from If-None-Match,
+// so browsers behind it send If-Match: "<micros>-zstd".
+func TestUpdate_ProxyEncodedETag_Applies(t *testing.T) {
+	for _, enc := range []string{"zstd", "gzip", "br"} {
+		m, repo, _ := marketFixture(t)
+		a := registered(repo, uuid.New())
+		etag := strings.TrimSuffix(ETag(a), `"`) + "-" + enc + `"`
+		if _, err := m.Update(context.Background(), a.OwnerID, a.ID, etag, Patch{Title: ptr("New title ok")}); err != nil {
+			t.Fatalf("%s: If-Match %s must match, got %v", enc, etag, err)
+		}
+	}
+}
+
 func TestUpdate_InvalidValues_ValidationError(t *testing.T) {
 	for name, p := range map[string]Patch{
 		"empty":       {},
