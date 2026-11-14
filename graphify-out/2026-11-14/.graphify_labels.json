@@ -104,7 +104,6 @@
   "310": "contracts/README.md",
   "311": "terraform/README.md",
   "312": "api-gateway/README.md",
-  "313": "app_router.dart",
   "315": "notification-service/internal/email/sender.go",
   "317": "app/build.gradle",
   "318": "android/build.gradle",
