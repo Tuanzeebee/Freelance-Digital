@@ -1,16 +1,19 @@
 'use client';
 // Seller-assist widgets for the upload form (AI description, category + tag
-// comboboxes, price recommendation). Data comes from lib/assist.ts (mock today).
+// comboboxes, price recommendation). The description goes through paid AI (ADR-048);
+// tags and price still come from lib/assist.ts (mock today).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, ChevronDown, Plus, RotateCcw, Search, Sparkles, Tag, Undo2, Wand2, X } from 'lucide-react';
 
 import {
-  ASSIST_IS_MOCK, AssistInput, PriceRecommendation, PriceTier, TAG_GROUPS, draftDescription, recommendPrice, suggestTags,
+  ASSIST_IS_MOCK, AssistInput, PriceRecommendation, PriceTier, TAG_GROUPS, recommendPrice, suggestTags,
 } from '@/lib/assist';
 import type { Category } from '@/lib/assets';
 import { formatVND, vndToAvaxInput } from '@/lib/format';
 import { useAvaxVndRate } from '@/lib/rate';
+
+import AiOptimizeButton from '../billing/AiConfirmDialog';
 
 import { Button, Lang, card, heading, input, t } from './ui';
 
@@ -39,102 +42,51 @@ function MockChip({ lang }: { lang: Lang }) {
 /* ---------- AI description ---------- */
 
 /**
- * Description textarea that drafts itself once the title is filled in (and the
- * seller hasn't typed anything), streams the draft in, and keeps an undo.
+ * Description textarea. AI never writes by itself (ADR-048): the seller writes, then may ask AI to
+ * polish it after confirming the Credit cost; Undo brings their own text back.
  */
 export function AIDescriptionField({
-  lang, assist, value, onChange,
-}: { lang: Lang; assist: AssistInput; value: string; onChange: (v: string) => void }) {
-  const [state, setState] = useState<'idle' | 'thinking' | 'streaming'>('idle');
-  const [aiDraft, setAiDraft] = useState<string | null>(null); // last text the AI produced
+  lang, value, onChange,
+}: { lang: Lang; assist?: AssistInput; value: string; onChange: (v: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [aiText, setAiText] = useState<string | null>(null); // last text the AI produced
   const [undo, setUndo] = useState<string | null>(null);
-  const touched = useRef(false);
-  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-  const titleOk = assist.title.trim().length >= 5;
-  const busy = state !== 'idle';
-
-  async function generate(auto: boolean) {
-    if (!titleOk || busy) return;
-    setUndo(value || null);
-    setState('thinking');
-    const text = await draftDescription({ ...assist, description: undefined });
-    setState('streaming');
-    let i = 0;
-    clearInterval(timer.current);
-    timer.current = setInterval(() => {
-      i = Math.min(text.length, i + 14);
-      onChange(text.slice(0, i));
-      if (i >= text.length) {
-        clearInterval(timer.current);
-        setAiDraft(text);
-        setState('idle');
-        if (auto) touched.current = false;
-      }
-    }, 16);
-  }
-
-  // Auto-draft: title settled for a moment, description still empty and untouched.
-  useEffect(() => {
-    if (!titleOk || value.trim() || touched.current) return;
-    const id = setTimeout(() => generate(true), 900);
-    return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-arm only when the title/description change
-  }, [assist.title, titleOk, value]);
-  useEffect(() => () => clearInterval(timer.current), []);
-
-  const isAiText = aiDraft !== null && value === aiDraft;
+  const isAiText = aiText !== null && value === aiText;
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-3">
-        <label htmlFor="asset-desc" className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">{t(lang, 'Mô tả', 'Description')}</label>
-        <div className="flex items-center gap-2">
-          <MockChip lang={lang} />
-          <button
-            type="button"
-            onClick={() => generate(false)}
-            disabled={!titleOk || busy}
-            title={titleOk ? undefined : t(lang, 'Nhập tiêu đề (≥ 5 ký tự) trước', 'Enter a title (≥ 5 chars) first')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-cobalt hover:underline cursor-pointer disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed"
-          >
-            <Sparkles className={`w-3.5 h-3.5 ${busy ? 'animate-pulse' : ''}`} strokeWidth={2} />
-            {state === 'thinking' ? t(lang, 'AI đang viết…', 'AI is writing…') : value.trim() ? t(lang, 'Viết lại bằng AI', 'Rewrite with AI') : t(lang, 'Viết bằng AI', 'Write with AI')}
-          </button>
-        </div>
+      <div className="flex items-start justify-between gap-3">
+        <label htmlFor="asset-desc" className="text-[13px] font-semibold text-slate-700 dark:text-slate-300 pt-1.5">{t(lang, 'Mô tả', 'Description')}</label>
+        <AiOptimizeButton
+          lang={lang}
+          action="asset_description_optimize"
+          text={value}
+          onBusy={setBusy}
+          onApply={(out) => { setUndo(value); setAiText(out); onChange(out); }}
+        />
       </div>
 
-      <div className="relative">
-        <textarea
-          id="asset-desc"
-          className={`${input} min-h-44 leading-relaxed ${busy ? 'text-slate-500' : ''}`}
-          value={value}
-          readOnly={busy}
-          maxLength={5000}
-          placeholder={titleOk
-            ? t(lang, 'AI sẽ viết nháp từ tiêu đề — hoặc tự viết tại đây.', 'AI will draft from the title — or write your own here.')
-            : t(lang, 'Nhập tiêu đề ở trên, AI sẽ viết nháp mô tả giúp bạn.', 'Enter a title above and AI will draft the description.')}
-          onChange={(e) => {
-            touched.current = true;
-            onChange(e.target.value);
-          }}
-        />
-        {state === 'thinking' && (
-          <div className="absolute inset-0 rounded-xl overflow-hidden pointer-events-none">
-            <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-gradient-to-r from-transparent via-brand-cobalt/[0.08] to-transparent" />
-          </div>
-        )}
-      </div>
+      <textarea
+        id="asset-desc"
+        className={`${input} min-h-44 leading-relaxed ${busy ? 'text-slate-500' : ''}`}
+        value={value}
+        readOnly={busy}
+        aria-busy={busy}
+        maxLength={5000}
+        placeholder={t(lang, 'Nêu sản phẩm là gì, công nghệ, tính năng chính và cách cài đặt. Viết xong có thể nhờ AI tối ưu.', 'Say what it is, the stack, key features and setup. Then you can ask AI to polish it.')}
+        onChange={(e) => onChange(e.target.value)}
+      />
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         {isAiText ? (
           <span className="inline-flex items-center gap-1.5 text-brand-cobalt">
-            <Wand2 className="w-3.5 h-3.5" strokeWidth={2} /> {t(lang, 'Bản nháp do AI viết — hãy kiểm tra và sửa cho đúng sản phẩm của bạn.', 'AI draft — review and adjust it to match your product.')}
+            <Wand2 className="w-3.5 h-3.5" strokeWidth={2} /> {t(lang, 'AI đã viết lại, hãy kiểm tra cho đúng sản phẩm của bạn.', 'Rewritten by AI; check it matches your product.')}
           </span>
         ) : (
           <span className="text-slate-500">{t(lang, 'Nêu công nghệ, tính năng chính và yêu cầu cài đặt.', 'Mention the stack, key features and setup requirements.')}</span>
         )}
         {undo !== null && !busy && value !== undo && (
-          <button type="button" onClick={() => { onChange(undo); setUndo(null); touched.current = true; }} className="inline-flex items-center gap-1 font-semibold text-slate-500 hover:text-[#0A2540] dark:hover:text-white cursor-pointer">
+          <button type="button" onClick={() => { onChange(undo); setUndo(null); }} className="inline-flex items-center gap-1 font-semibold text-slate-500 hover:text-[#0A2540] dark:hover:text-white cursor-pointer">
             <Undo2 className="w-3.5 h-3.5" strokeWidth={2} /> {t(lang, 'Hoàn tác', 'Undo')}
           </button>
         )}

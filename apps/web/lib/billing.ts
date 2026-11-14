@@ -269,15 +269,6 @@ export function useSetRenew() {
   });
 }
 
-export function useAiQuote(action: AiActionCode, chars: number, enabled = true) {
-  const id = useAccountId();
-  return useQuery({
-    queryKey: ['billing', 'quote', id, action, chars],
-    enabled: !!id && enabled,
-    queryFn: () => api<{ cost: number; balance: number }>(`/billing/ai/quote?action=${action}&chars=${chars}`),
-  });
-}
-
 export interface GenerateInput {
   action: AiActionCode;
   input: string;

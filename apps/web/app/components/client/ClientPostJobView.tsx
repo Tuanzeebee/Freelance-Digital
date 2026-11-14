@@ -44,6 +44,7 @@ import EditJobConfirmDialog from './EditJobConfirmDialog';
 import JobLogoField from './JobLogoField';
 import { AttachmentThumb } from '../shared/AttachmentImages';
 import HelpTip from '../shared/HelpTip';
+import AiOptimizeButton from '../billing/AiConfirmDialog';
 import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
 import { useSession } from '../../../lib/session';
 import {
@@ -56,7 +57,6 @@ import {
   addDays,
   aiPriceTiers,
   demoPriceTiers,
-  draftDescription,
   LEVEL_OPTIONS,
   isAllowedAttachment,
   jobChanges,
@@ -617,8 +617,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       step2Desc: "Mô tả cụ thể mục tiêu, phạm vi và các tiêu chuẩn đầu ra của dự án.",
       descLabel: "Mô tả chi tiết công việc",
       descPlaceholder: "Nêu chi tiết bối cảnh dự án, các luồng chức năng, đối tượng mục tiêu...",
-      aiOptimizeBtn: "Tối ưu bằng AI (demo)",
-      aiDraftDone: "Đã tạo mô tả nháp từ thông tin bạn nhập, hãy bổ sung chi tiết.",
+            aiDraftDone: "AI đã viết lại mô tả, hãy kiểm tra trước khi đăng.",
       deliverablesLabel: "Danh sách sản phẩm bàn giao (Deliverables)",
       deliverablesComboboxPlaceholder: "Tìm hoặc nhập sản phẩm bàn giao...",
       deliverablesCount: "Đã thêm",
@@ -802,8 +801,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       step2Desc: "Describe project scope, specifications, and exact expected deliverables.",
       descLabel: "Detailed Description",
       descPlaceholder: "Detail the project background, user flows, objectives...",
-      aiOptimizeBtn: "AI optimize (demo)",
-      aiDraftDone: "Drafted a description from your inputs. Add the details.",
+            aiDraftDone: "AI rewrote the description; check it before posting.",
       deliverablesLabel: "Expected Deliverables",
       deliverablesComboboxPlaceholder: "Search or add expected deliverable...",
       deliverablesCount: "Items",
@@ -1244,11 +1242,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
     item => item.name.toLowerCase() === newDeliverable.toLowerCase().trim()
   );
 
-  // Builds a starting description only from what the client typed (no generated claims).
-  const handleAIOptimize = () => {
-    setDescription(draftDescription(wizard, lang));
-    triggerToast(t.aiDraftDone);
-  };
+  // AI only rewrites what the client wrote, after they confirm the Credit cost (ADR-048).
+  const [aiBusy, setAiBusy] = useState(false);
 
   // Step 4 tiers: the AI's market quantiles when ai-service answered; otherwise demo tiers from
   // the client's own budget (fixed = one amount, "recommended" = that budget, unrounded).
@@ -2279,17 +2274,13 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                     {t.descLabel} <span className="text-rose-500">*</span>
                   </label>
-                  <button
-                    type="button"
-                    onClick={handleAIOptimize}
-                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer disabled:opacity-50"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{t.aiOptimizeBtn}</span>
-                  </button>
+                  <AiOptimizeButton lang={lang} action="job_brief_optimize" text={description} onBusy={setAiBusy}
+                    onApply={(out) => { setDescription(out); triggerToast(t.aiDraftDone); }} />
                 </div>
                 <textarea 
                   value={description}
+                  readOnly={aiBusy}
+                  aria-busy={aiBusy}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={t.descPlaceholder}
                   rows={3}

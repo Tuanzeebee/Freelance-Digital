@@ -86,61 +86,6 @@ export async function suggestTags(input: AssistInput): Promise<string[]> {
   return [...out].filter((t) => !input.tags.includes(t)).slice(0, 8);
 }
 
-/* ---------- description ---------- */
-
-const TYPE_NOUN = {
-  VN: { source_code: 'bộ mã nguồn', template_web: 'template web', mobile_app: 'ứng dụng di động', workflow: 'workflow tự động hoá' },
-  EN: { source_code: 'source code package', template_web: 'web template', mobile_app: 'mobile app', workflow: 'automation workflow' },
-} as const;
-
-/** A structured first draft the seller is expected to edit. */
-export async function draftDescription(input: AssistInput): Promise<string> {
-  await sleep(700);
-  const vn = input.lang === 'VN';
-  const noun = TYPE_NOUN[input.lang][input.asset_type];
-  const title = input.title.trim();
-  const tags = input.tags.length ? input.tags : TYPE_DEFAULTS[input.asset_type];
-  const stack = tags.slice(0, 6).join(', ');
-  const cat = input.categoryName ? (vn ? ` thuộc nhóm ${input.categoryName}` : ` in the ${input.categoryName} category`) : '';
-
-  if (vn) {
-    return [
-      `${title} là ${noun}${cat}, được đóng gói sẵn để bạn chạy thử và tuỳ biến ngay.`,
-      '',
-      'Điểm nổi bật',
-      `• Cấu trúc thư mục rõ ràng, đặt tên nhất quán, dễ mở rộng.`,
-      `• Công nghệ chính: ${stack}.`,
-      input.asset_type === 'template_web' ? '• Giao diện responsive trên mobile, tablet và desktop.' : '• Tách lớp xử lý rõ ràng, dễ viết test và bảo trì.',
-      '• Có README hướng dẫn cài đặt và cấu hình biến môi trường.',
-      '',
-      'Bạn nhận được',
-      '• Toàn bộ mã nguồn trong gói .zip.',
-      '• Tài liệu cài đặt và chạy dự án.',
-      '• Quyền sử dụng theo giấy phép đã chọn.',
-      '',
-      'Yêu cầu',
-      '• Điền phiên bản runtime/SDK cần có và các bước cài đặt tại đây.',
-    ].join('\n');
-  }
-  return [
-    `${title} is a ready-to-run ${noun}${cat}, packaged so you can try it and customise it right away.`,
-    '',
-    'Highlights',
-    '• Clear folder structure and consistent naming, easy to extend.',
-    `• Core stack: ${stack}.`,
-    input.asset_type === 'template_web' ? '• Responsive layout for mobile, tablet and desktop.' : '• Clean separation of layers, easy to test and maintain.',
-    '• README with setup and environment configuration.',
-    '',
-    'What you get',
-    '• The complete source in a .zip bundle.',
-    '• Setup and run documentation.',
-    '• Usage rights under the selected license.',
-    '',
-    'Requirements',
-    '• List the runtime/SDK versions and setup steps here.',
-  ].join('\n');
-}
-
 /* ---------- price ---------- */
 
 export interface PriceTier {
