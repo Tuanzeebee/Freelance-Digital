@@ -124,6 +124,7 @@ func main() {
 	handler.NewAssetHandler(handler.Usecases{
 		Uploads: uploadUC, Registration: registrationUC, Market: marketUC,
 		Commerce: commerceUC, Moderation: usecase.NewModerationUsecase(assetRepo), Images: imageUC,
+		Cart: usecase.NewCartUsecase(assetRepo, repository.NewCartRepository(pool)),
 	}, redisx.NewRateLimiter(rdb)).Register(app, requireIdentity, optionalIdentity)
 
 	// --- Run with graceful shutdown

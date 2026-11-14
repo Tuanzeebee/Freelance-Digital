@@ -35,7 +35,7 @@ type Config struct {
 //   - /skills, /username-available     public catalog/lookup
 //   - GET /profiles/:username[/...]    optional (public view, guest ok)
 //   - GET /assets*, /categories        optional (marketplace browse, guest ok)
-//   - other /assets*, /me/assets*,
+//   - other /assets*, /me/assets*, /me/cart*,
 //     /downloads/*                     asset-service; auth decided below
 //   - /orders*, /me/orders*, /admin/{payments,refunds,payouts,orders,provider-commands}/*,
 //     /dev/*                           escrow-service, require access token
@@ -143,6 +143,8 @@ func Register(app *fiber.App, cfg Config) {
 	api.All("/assets/*", cfg.RequireAuth, asset)
 	api.All("/me/assets", cfg.RequireAuth, asset)
 	api.All("/me/assets/*", cfg.RequireAuth, asset)
+	api.All("/me/cart", cfg.RequireAuth, asset) // marketplace cart (ADR-047)
+	api.All("/me/cart/*", cfg.RequireAuth, asset)
 	api.Get("/downloads/:token", asset)
 	api.All("/moderation/assets/*", cfg.RequireAuth, asset)
 

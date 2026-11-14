@@ -5,6 +5,7 @@ import { ShieldCheck } from 'lucide-react';
 import { assetImageUrl, shownImages, type PublicAsset } from '@/lib/assets';
 import { shortAddress } from '@/lib/format';
 import { Price, WalletAvatar, assetTypeLabel, t, type Lang } from './ui';
+import AddToCartButton from './AddToCartButton';
 import styles from './marketplace.module.css';
 
 export default function MarketplaceAssetCard({ lang, asset, onOpen }: {
@@ -12,6 +13,7 @@ export default function MarketplaceAssetCard({ lang, asset, onOpen }: {
 }) {
   const cover = shownImages(asset)[0]; // approved images only, the first is the cover
   return (
+    <div className={styles.cardWrap}>
     <button type="button" className={styles.assetCard} onClick={() => onOpen(asset.id)}>
       <div className={styles.cover} aria-hidden="true">
         {cover && <img src={assetImageUrl(asset.id, cover.id, 'thumb')} alt="" loading="lazy" />}
@@ -35,5 +37,8 @@ export default function MarketplaceAssetCard({ lang, asset, onOpen }: {
         <span className={styles.buyCta}>{t(lang, 'Xem & mua', 'View & buy')}</span>
       </div>
     </button>
+      {/* A sibling, not inside the card button: buttons cannot nest. */}
+      <span className={styles.cartSlot}><AddToCartButton lang={lang} assetId={asset.id} variant="icon" /></span>
+    </div>
   );
 }

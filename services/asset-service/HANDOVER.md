@@ -61,6 +61,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | PATCH/ETag, list/unlist, browse, search, categories, search-sync, reindex | `internal/usecase/market_usecase.go` |
 | Ownership, entitlement, download token, track, analytics, rollup, moderation | `internal/usecase/commerce_usecase.go` |
 | Ảnh preview (ADR-035): upload, re-encode, kiểm duyệt NSFW, ảnh bìa, xoá, phục vụ bytes, sweeper | `internal/usecase/image_usecase.go`, `internal/handler/image_handler.go`, `packages/go-imaging` (re-encode dùng chung) |
+| Giỏ hàng (ADR-047): `/me/cart`, lý do không mua được, giới hạn 50 | `internal/usecase/cart_usecase.go`, `internal/handler/cart_handler.go`, `internal/repository/cart_repository.go`, `queries/cart.sql`, `entity/cart.go` |
 | Bảng cạnh trạng thái | `internal/usecase/state.go` |
 | SQL (sqlc) | `internal/repository/queries/*.sql` → regen `internal/repository/sqlcdb` (xem README "Code generation") |
 | Repository | `internal/repository/{asset,market,commerce,outbox}_repository.go` |
@@ -69,13 +70,13 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | Mã hoá envelope | `internal/crypto/envelope.go` |
 | Metrics Prometheus (stdlib) | `internal/metrics/metrics.go`, `internal/handler/metrics.go` |
 | Env/config (fail-closed ở production) | `internal/config/config.go` |
-| Migrations | `migrations/0001…0008` (golang-migrate, bảng version `asset_service_schema_migrations`; 0006 = `entitlements.revoked_at`, Module 05; 0008 = `assets.images` JSONB + view `asset_rows`, ADR-035) |
+| Migrations | `migrations/0001…0008` (golang-migrate, bảng version `asset_service_schema_migrations`; 0006 = `entitlements.revoked_at`, Module 05; 0008 = `assets.images` JSONB + view `asset_rows`, ADR-035; 0010 = `cart_items`, ADR-047) |
 
 ### Service khác đã sửa vì module này
 | Service | Thay đổi |
 |---|---|
 | `services/blockchain-service` | Viết lại: chỉ **ký** attestation (`internal/registrar`, `internal/wallet`), verify receipt, `ConsumeForever` reconnect; test trên simulated chain với bytecode thật `internal/contract/testdata/AssetRegistry.bin` |
-| `services/api-gateway` | Route `/api/v1/assets*`, `/me/assets*`, `/categories`, `/downloads/*`, `/moderation/*` → asset-service (`internal/proxy/proxy.go`); ghi đè `X-Forwarded-For`; không chạy ở production nếu thiếu `INTERNAL_HMAC_SECRET` |
+| `services/api-gateway` | Route `/api/v1/assets*`, `/me/assets*`, `/me/cart*`, `/categories`, `/downloads/*`, `/moderation/*` → asset-service (`internal/proxy/proxy.go`); ghi đè `X-Forwarded-For`; không chạy ở production nếu thiếu `INTERNAL_HMAC_SECRET` |
 | `services/ai-service` | `app/similarity/detection/consumer.py` dùng `bundle_url` trong event; `app/moderation/` chấm NSFW cho ảnh preview (ADR-035) |
 | `services/user-service` | `PUT /api/v1/me/role` — user tự chọn persona `CLIENT/FREELANCER/BOTH` (atomic CTE, 10/giờ); ADMIN/MODERATOR chỉ admin gán |
 | `contracts/` | **Không đổi** — dùng đường `register(..., attestation)` EIP-712 sẵn có |
@@ -93,6 +94,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | Màn hình | `marketplace/{AssetMarketplace,AssetSearch,AssetDetails,UploadAsset,AssetUpdate,AssetUnlist(=Tài sản của tôi),VerifyNFTOwnership,AssetAnalytics,AssetDuplicateFork(=Phiên bản mới)}View.tsx`, `presentation/AssetPreviewWatermarkView.tsx` |
 | Auth thật / ví | `auth/AuthView.tsx`, `wallet/MultiWalletView.tsx`, `shared/ClientLayout.tsx` (restoreSession, logout, onboarding → persona) |
 | Điều hướng Asset Hub | `workspace/DashboardView.tsx` (mục seller chỉ hiện khi FREELANCER/BOTH) |
+| Giỏ hàng (ADR-047) | `lib/cart.ts`, `marketplace/{AddToCartButton,CartDropdown,CartView}.tsx`; tab `cart` trong `DashboardView.tsx`, mở bằng `requestOpen({ tab: 'cart', assetId? })` |
 
 ### Hạ tầng
 `docker-compose.yml` (minio, minio-init, meilisearch, clamav, asset-worker — profile `worker`; blockchain-service — profile `chain`), `infrastructure/docker/clamav/clamd.conf` (giới hạn 600M + cờ fail-closed, xem §6), `infrastructure/k8s/{deployments/asset-service,asset-worker,asset-infra}.yaml`, `configmaps/asset-config.yaml`, `secrets/app-secrets.example.yaml` (`asset-secrets`), `monitoring/prometheus/prometheus.yml` (asset-worker :9090, RabbitMQ :15692).
@@ -101,7 +103,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 
 ## 4. API & sự kiện (tóm tắt — nguồn chuẩn là openapi.yaml)
 
-**HTTP** (qua gateway `/api/v1`): `GET /assets` (browse, cursor) · `GET /assets/search` · `GET /categories` · `POST /assets` · `GET|PATCH|DELETE /assets/:id` · `POST /assets/:id/upload-complete` · `GET /assets/:id/register-params` · `POST /assets/:id/register-tx` · `POST /assets/:id/{list,unlist}` · `GET /assets/:id/ownership` · `POST /assets/:id/download` · `GET /downloads/:token` · `POST /assets/:id/track` · `GET /me/assets` · `GET /me/assets/analytics` · `GET /moderation/assets` · `POST /moderation/assets/:id/decision` · (user-service) `PUT /me/role`.
+**HTTP** (qua gateway `/api/v1`): `GET /assets` (browse, cursor) · `GET /assets/search` · `GET /categories` · `POST /assets` · `GET|PATCH|DELETE /assets/:id` · `POST /assets/:id/upload-complete` · `GET /assets/:id/register-params` · `POST /assets/:id/register-tx` · `POST /assets/:id/{list,unlist}` · `GET /assets/:id/ownership` · `POST /assets/:id/download` · `GET /downloads/:token` · `POST /assets/:id/track` · `GET /me/assets` · `GET /me/assets/analytics` · `GET|POST|DELETE /me/cart`, `DELETE /me/cart/:id` (ADR-047) · `GET /moderation/assets` · `POST /moderation/assets/:id/decision` · (user-service) `PUT /me/role`.
 
 **RabbitMQ**
 | Exchange | Routing key | Producer → Consumer |
@@ -112,7 +114,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | `asset.events` | `registry.attestation_requested`, `registry.tx_submitted` | asset-service → blockchain-service (`blockchain-service.registrar`) |
 | `asset.events` | `registry.attestation_issued`, `registry.confirmed` | blockchain-service → asset-service |
 | `fdasmart.events` | `asset.listed/delisted/price_changed/updated` | asset-service (outbox) → user-service, search-sync (`asset-worker.search`), payment-service (tương lai) |
-| `fdasmart.events` | `payment.completed` | escrow-service (Module 05) → asset-service (entitlements) |
+| `fdasmart.events` | `payment.completed` | escrow-service (Module 05) → asset-service (entitlements; cùng transaction xoá asset khỏi giỏ của người mua, ADR-047) |
 | `fdasmart.events` | `image.moderate` → `image.moderated.asset` | asset-service (outbox, `image_url` presigned 1h tới thumb) → ai-service (queue `ai-service.moderation`) → asset-service (`asset-service.status`, `ImageUsecase.HandleModerated`). `safe` ⇒ `approved` (+ `asset.updated` nếu LISTED), `nsfw` ⇒ `rejected` + xoá bytes, `error` ⇒ giữ `pending`; sweeper gửi lại sau `MODERATION_RETRY_AFTER` (ADR-035) |
 | `fdasmart.events` | `escrow.refunded` | escrow-service → asset-service: `revokes_purchase=true` ⇒ `entitlements.revoked_at` (migration 0006), download 403 |
 | `fdasmart.events` | `violation.frozen`, `violation.unfrozen` | dispute-service (Module 06) → asset-service (`asset-service.status`, `freeze_usecase.go`): freeze = PAUSED + `asset.delisted` nếu đang LISTED; seller không relist được (409 `ASSET_FROZEN`); gỡ freeze relist nếu freeze đã gỡ nó (bảng `asset_freezes`, migration 0007, ADR-006 Phase 5) |
@@ -171,6 +173,8 @@ Sau khi sửa code: `graphify update .`; cập nhật `openapi.yaml` nếu đổ
 | `Heuristics.*` có phải malware không? | **Không.** Đó là "không quét được / đáng ngờ", không phải chữ ký malware đã biết (`Result.Heuristic()`). Upload: `UPLOAD_FAILED` lý do `HEURISTIC: <sig>` (malware thật vẫn là `MALWARE: <sig>`). Re-check cho M06 (`integrity_usecase.go`): `scan_ok=true`, `malware=false`, giữ `signature` cho staff đọc ⇒ R3 và freeze `malware_confirmed` không tự kích hoạt. Chữ ký thật đã thấy trên ClamAV 1.4 (E2E `e2e_p3.py`, 2026-10-13): zip bật bit mã hoá ⇒ `Heuristics.Encrypted.Zip`; EICAR ⇒ `Eicar-Test-Signature` |
 | Gói source có file Office chứa macro bị từ chối | `AlertOLE2Macros` báo **mọi** macro VBA (`Heuristics.OLE2.ContainsMacros` theo tài liệu ClamAV, chưa quan sát trong E2E), kể cả `.xlsm/.docm` vô hại trong source bundle. Đánh đổi đã chấp nhận (ADR-008 K3, plan Task 3): seller gỡ macro hoặc bỏ file đó. Asset niêm yết trước 2026-10-13 có macro sẽ ra `Heuristics.*` khi re-check (không bị coi là malware) |
 | Tên file trong preview hiện sai thứ tự / đổi đuôi | Ký tự bidi/zero-width (U+202E…) trong tên member: `zip.go` cho `PreviewEntry.Path` và `PreviewReadme.Path` qua `filescan.StripFormat`. Canonical hash vẫn dùng tên gốc (không đổi hash của asset cũ) |
+| Món đã mua vẫn nằm trong giỏ | Giỏ chỉ rời món khi asset-service nhận `payment.completed` (`GrantEntitlement` xoá dòng `cart_items`). Relay outbox của escrow nằm ở **escrow-worker**: thiếu nó thì đơn đã `CLAIM_WINDOW` mà sự kiện vẫn nằm trong `escrow.outbox`. Hoàn tiền không đưa món trở lại giỏ |
+| Test xoá `assets` bị FK chặn | `cart_items` và `entitlements` tham chiếu `assets` không cascade (asset không bao giờ bị xoá cứng). Test dọn bảng phải xoá các bảng con trước |
 | Thêm ảnh làm form sửa báo 412 | Không xảy ra: sửa ảnh **không** đổi `updated_at` (là ETag của PATCH). Đừng "sửa" query `SetAssetImages` cho nó bump `updated_at` |
 | Ảnh tải lên mãi "Đang kiểm duyệt" | ai-service không chạy hoặc model không nạp được (`NSFW model unavailable — moderation consumer disabled` trong log) ⇒ fail-closed, ảnh nằm `pending`. Khi ai-service lên lại, message trong queue durable được xử lý tiếp và sweeper (`MODERATION_RETRY_AFTER`, mặc định 5m) gửi lại yêu cầu |
 | `e2e_p3.py` đỏ 3 check "AI ERROR → FAILED" khi ai-service đang chạy | ai-service thật (có index similarity) cũng trả `detection.completed`, tranh với verdict giả của script. Chạy `e2e_p3.py` khi `p3e2e-ai-service-1` dừng; `e2e_images.py` cần nó chạy (script tự start) |
@@ -204,6 +208,7 @@ Quirk máy dev Windows: `export GOPATH="$USERPROFILE/go"` trước lệnh `go`; 
 
 | Phase | Nội dung | Kết quả |
 |---|---|---|
+| Giỏ hàng | ADR-047: `cart_items`, `/me/cart`, web giỏ + trả lần lượt từng món (13/11/2026); `e2e_cart.py` 23/23 | xong, chờ duyệt |
 | 0 | Spec v2 + ADR-003 (EIP-712 non-custodial, giá VND+AVAX, chỉ ZIP, MinIO/Meili/ClamAV/sqlc) | duyệt |
 | 1 | go-auth InternalAuth, gateway route, bảng migration riêng, compose infra | duyệt |
 | 2 | Migration 0003, sqlc, state machine CAS + history, outbox, DLQ | duyệt |

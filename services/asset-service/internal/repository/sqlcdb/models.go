@@ -12,6 +12,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AdminReadAsset struct {
+	ID               uuid.UUID
+	OwnerID          uuid.UUID
+	Title            *string
+	Category         *string
+	AssetType        *string
+	Status           string
+	SaleStatus       string
+	PriceVnd         *int64
+	License          string
+	DetectionVerdict *string
+	SizeBytes        int64
+	Popularity       int64
+	ListedAt         *time.Time
+	CreatedAt        time.Time
+	DeletedAt        *time.Time
+}
+
 type Asset struct {
 	ID               uuid.UUID
 	OwnerID          uuid.UUID
@@ -148,6 +166,12 @@ type AssetStatusHistory struct {
 	Cause      string
 	Detail     *string
 	CreatedAt  time.Time
+}
+
+type CartItem struct {
+	BuyerID uuid.UUID
+	AssetID uuid.UUID
+	AddedAt time.Time
 }
 
 type Entitlement struct {
