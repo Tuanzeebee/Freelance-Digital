@@ -64,6 +64,8 @@ type MarketUsecase struct {
 	search Searcher
 	cache  PageCache // nil = no cache
 	now    func() time.Time
+	// Limits enforces the plan limit on listing (ADR-048 §7); nil = no limit (unit tests).
+	Limits *LimitUsecase
 }
 
 // NewMarketUsecase constructs a MarketUsecase; cache may be nil.
@@ -264,8 +266,12 @@ func (u *MarketUsecase) List(ctx context.Context, ownerID, id uuid.UUID) (*entit
 	case a.PriceVND == nil || a.PriceAVAXWei == nil:
 		return nil, fmt.Errorf("MarketUsecase.List: %w", ErrPriceRequired)
 	}
-	err = u.assets.SetSaleStatus(ctx, id, ownerID, a.SaleStatus, entity.SaleListed,
-		platformEvent(TopicAssetListed, u.listedPayload(a)))
+	listed := platformEvent(TopicAssetListed, u.listedPayload(a))
+	if u.Limits != nil {
+		err = u.Limits.List(ctx, a, listed)
+	} else {
+		err = u.assets.SetSaleStatus(ctx, id, ownerID, a.SaleStatus, entity.SaleListed, listed)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("MarketUsecase.List: %w", err)
 	}

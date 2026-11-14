@@ -183,6 +183,14 @@ type Entitlement struct {
 	RevokedAt    *time.Time
 }
 
+type PlanLimit struct {
+	AccountID    uuid.UUID
+	Plan         string
+	ProjectLimit *int32
+	Version      int64
+	UpdatedAt    time.Time
+}
+
 type ProcessedEvent struct {
 	Consumer    string
 	EventID     string

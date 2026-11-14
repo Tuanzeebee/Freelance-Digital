@@ -66,6 +66,8 @@ func main() {
 	defer rdb.Close()
 	marketUC := usecase.NewMarketUsecase(assetRepo, search.New(cfg.MeiliURL, cfg.MeiliKey),
 		redisx.NewListCache(rdb, 60*time.Second))
+	limitUC := usecase.NewLimitUsecase(repository.NewLimitRepository(pool))
+	marketUC.Limits = limitUC
 	buckets := usecase.Buckets{Staging: cfg.BucketStaging, Originals: cfg.BucketOriginals}
 	commerceUC := usecase.NewCommerceUsecase(assetRepo, store, buckets, cfg.KEK,
 		redisx.NewDownloadTokens(rdb), redisx.NewTracker(rdb), cfg.ExplorerBase)
@@ -81,6 +83,8 @@ func main() {
 		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAttestationIssued, Handle: registrationUC.ApplyAttestation},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicPaymentCompleted, Handle: commerceUC.GrantFromPayment},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicEscrowRefunded, Handle: commerceUC.RevokeFromRefund},
+		// ADR-048 §7: plan limits for listing.
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicEntitlementChanged, Handle: limitUC.OnEntitlement},
 		// Module 06 (ADR-006 Q8): violation review freezes.
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationFrozen, Handle: marketUC.ApplyViolationFrozen},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationUnfrozen, Handle: marketUC.ApplyViolationUnfrozen},
@@ -124,7 +128,8 @@ func main() {
 	handler.NewAssetHandler(handler.Usecases{
 		Uploads: uploadUC, Registration: registrationUC, Market: marketUC,
 		Commerce: commerceUC, Moderation: usecase.NewModerationUsecase(assetRepo), Images: imageUC,
-		Cart: usecase.NewCartUsecase(assetRepo, repository.NewCartRepository(pool)),
+		Cart:   usecase.NewCartUsecase(assetRepo, repository.NewCartRepository(pool)),
+		Limits: limitUC,
 	}, redisx.NewRateLimiter(rdb)).Register(app, requireIdentity, optionalIdentity)
 
 	// --- Run with graceful shutdown
