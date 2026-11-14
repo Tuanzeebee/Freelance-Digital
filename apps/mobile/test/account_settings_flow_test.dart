@@ -12,17 +12,19 @@ Future<void> _open(WidgetTester tester, String path) async {
   addTearDown(tester.view.reset);
   final router = createAppRouter(initialLocation: path);
   addTearDown(router.dispose);
-  await tester.pumpWidget(MaterialApp.router(
-    routerConfig: router,
-    theme: AppTheme.light(),
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: const TextScaler.linear(1.5),
-        padding: const EdgeInsets.only(top: 24, bottom: 24),
+  await tester.pumpWidget(
+    MaterialApp.router(
+      routerConfig: router,
+      theme: AppTheme.light(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: const TextScaler.linear(1.5),
+          padding: const EdgeInsets.only(top: 24, bottom: 24),
+        ),
+        child: child!,
       ),
-      child: child!,
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }
 
@@ -34,8 +36,9 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 }
 
 void main() {
-  testWidgets('Profile opens TOTP and confirms only the demo code',
-      (tester) async {
+  testWidgets('Profile opens TOTP and confirms only the demo code', (
+    tester,
+  ) async {
     await _open(tester, RouteNames.profile);
     expect(find.byTooltip('Quay lại'), findsNothing);
     await _tap(tester, find.text('Xác thực 2 lớp'));
@@ -55,13 +58,16 @@ void main() {
     expect(find.text('Đã hoàn tất 2FA mẫu'), findsOneWidget);
   });
 
-  testWidgets('Skill tags search and update the Freelancer profile',
-      (tester) async {
+  testWidgets('Skill tags search and update the Freelancer profile', (
+    tester,
+  ) async {
     await _open(tester, '/profile/skills');
     expect(find.text('Thiết lập skill tags'), findsOneWidget);
     await _tap(tester, find.text('Xóa tất cả'));
     await tester.enterText(
-        find.byKey(const Key('account-skill-search')), 'python');
+      find.byKey(const Key('account-skill-search')),
+      'python',
+    );
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Python'));
     await _tap(tester, find.text('Lưu kỹ năng'));
@@ -69,26 +75,29 @@ void main() {
     expect(find.text('Python'), findsOneWidget);
   });
 
-  testWidgets('Passport KYC requires front image and selfie before demo review',
-      (tester) async {
-    await _open(tester, '/profile/kyc');
-    expect(find.text('Xác minh danh tính (KYC)'), findsOneWidget);
-    await _tap(tester, find.text('Hộ chiếu'));
-    expect(find.text('Mặt sau'), findsNothing);
-    await _tap(tester, find.text('Gửi xác minh'));
-    expect(find.text('Vui lòng chọn đủ ảnh mẫu.'), findsOneWidget);
-    for (final label in ['Trang thông tin', 'Chụp ảnh selfie']) {
-      await _tap(tester, find.text(label));
-      await _tap(tester, find.text('Dùng ảnh mẫu'));
-    }
-    await _tap(tester, find.text('Gửi xác minh'));
-    await _tap(tester, find.text('Đồng ý gửi mẫu'));
-    expect(find.text('Hồ sơ mẫu đang chờ duyệt'), findsOneWidget);
-    expect(find.text('Đã xác minh'), findsNothing);
-  });
+  testWidgets(
+    'Passport KYC requires front image and selfie before demo review',
+    (tester) async {
+      await _open(tester, '/profile/kyc');
+      expect(find.text('Xác minh danh tính (KYC)'), findsOneWidget);
+      await _tap(tester, find.text('Hộ chiếu'));
+      expect(find.text('Mặt sau'), findsNothing);
+      await _tap(tester, find.text('Gửi xác minh'));
+      expect(find.text('Vui lòng chọn đủ ảnh mẫu.'), findsOneWidget);
+      for (final label in ['Trang thông tin', 'Chụp ảnh selfie']) {
+        await _tap(tester, find.text(label));
+        await _tap(tester, find.text('Dùng ảnh mẫu'));
+      }
+      await _tap(tester, find.text('Gửi xác minh'));
+      await _tap(tester, find.text('Đồng ý gửi mẫu'));
+      expect(find.text('Hồ sơ mẫu đang chờ duyệt'), findsOneWidget);
+      expect(find.text('Đã xác minh'), findsNothing);
+    },
+  );
 
-  testWidgets('Client and Freelancer can each leave one preview review',
-      (tester) async {
+  testWidgets('Client and Freelancer can each leave one preview review', (
+    tester,
+  ) async {
     await _open(tester, '/profile/reviews');
     expect(find.text('Đánh giá & nhận xét'), findsOneWidget);
     await _tap(tester, find.byKey(const Key('account-review-role-freelancer')));
@@ -96,7 +105,9 @@ void main() {
     await _tap(tester, find.byTooltip('5 sao'));
     expect(find.text('5 / 5 sao'), findsOneWidget);
     await tester.enterText(
-        find.byKey(const Key('account-review-comment')), 'Giao tiếp rõ ràng.');
+      find.byKey(const Key('account-review-comment')),
+      'Giao tiếp rõ ràng.',
+    );
     await _tap(tester, find.text('Gửi đánh giá'));
     expect(find.text('Đã gửi đánh giá mẫu'), findsOneWidget);
     expect(find.text('Giao tiếp rõ ràng.'), findsOneWidget);

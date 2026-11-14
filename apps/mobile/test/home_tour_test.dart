@@ -72,4 +72,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('9/10'), findsNothing);
   });
+
+  testWidgets('Step 1 spotlights Search after the page transition into Home', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = createAppRouter(initialLocation: RouteNames.login);
+    addTearDown(router.dispose);
+    addTearDown(() => HomeTour.autoStart = false);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    );
+    await tester.pumpAndSettle();
+
+    // First launch: the tour opens while Home is still sliding in.
+    HomeTour.autoStart = true;
+    final preview = find.text('Xem trước Prova');
+    await tester.ensureVisible(preview);
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+
+    expect(find.text('1/10'), findsOneWidget);
+    final painter = tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((p) => p.painter)
+        .firstWhere((p) => p.runtimeType.toString() == '_SpotlightPainter');
+    final hole = (painter as dynamic).hole as Rect;
+    final search = tester.getRect(find.byKey(HomeTour.search));
+    expect(hole.center.dx, closeTo(search.center.dx, 0.5));
+    expect(hole.center.dy, closeTo(search.center.dy, 0.5));
+  });
 }

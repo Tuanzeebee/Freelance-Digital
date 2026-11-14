@@ -4,17 +4,42 @@ import '../../../core/config/theme/app_colors.dart';
 
 /// Asset types of asset-service (`PublicAsset.asset_type`).
 enum AssetKind {
-  sourceCode('source_code', 'Mã nguồn', 'Mã nguồn', Icons.code_rounded,
-      AppColors.primary),
-  templateWeb('template_web', 'Template web', 'Template', Icons.web_rounded,
-      AppColors.sky),
-  mobileApp('mobile_app', 'Ứng dụng di động', 'Ứng dụng',
-      Icons.smartphone_rounded, AppColors.aiAccent),
-  workflow('workflow', 'Workflow', 'Workflow', Icons.account_tree_rounded,
-      AppColors.success);
+  sourceCode(
+    'source_code',
+    'Mã nguồn',
+    'Mã nguồn',
+    Icons.code_rounded,
+    AppColors.primary,
+  ),
+  templateWeb(
+    'template_web',
+    'Template web',
+    'Template',
+    Icons.web_rounded,
+    AppColors.sky,
+  ),
+  mobileApp(
+    'mobile_app',
+    'Ứng dụng di động',
+    'Ứng dụng',
+    Icons.smartphone_rounded,
+    AppColors.aiAccent,
+  ),
+  workflow(
+    'workflow',
+    'Workflow',
+    'Workflow',
+    Icons.account_tree_rounded,
+    AppColors.success,
+  );
 
   const AssetKind(
-      this.api, this.label, this.shortLabel, this.icon, this.accent);
+    this.api,
+    this.label,
+    this.shortLabel,
+    this.icon,
+    this.accent,
+  );
   final String api;
   final String label;
 
@@ -128,15 +153,14 @@ class MarketFilter {
     Set<AssetLicense>? licenses,
     bool? onchainOnly,
     MarketSort? sort,
-  }) =>
-      MarketFilter(
-        query: query ?? this.query,
-        kind: kind == null ? this.kind : kind(),
-        band: band == null ? this.band : band(),
-        licenses: licenses ?? this.licenses,
-        onchainOnly: onchainOnly ?? this.onchainOnly,
-        sort: sort ?? this.sort,
-      );
+  }) => MarketFilter(
+    query: query ?? this.query,
+    kind: kind == null ? this.kind : kind(),
+    band: band == null ? this.band : band(),
+    licenses: licenses ?? this.licenses,
+    onchainOnly: onchainOnly ?? this.onchainOnly,
+    sort: sort ?? this.sort,
+  );
 
   /// Same filter without the sheet's choices.
   MarketFilter clearSheet() =>
@@ -161,9 +185,9 @@ class MarketFilter {
         q.isNotEmpty && a.title.toLowerCase().contains(q) ? 0 : 1;
     hits.sort(switch (sort) {
       MarketSort.relevance => (a, b) {
-          final byTitle = titleFirst(a).compareTo(titleFirst(b));
-          return byTitle != 0 ? byTitle : b.sales.compareTo(a.sales);
-        },
+        final byTitle = titleFirst(a).compareTo(titleFirst(b));
+        return byTitle != 0 ? byTitle : b.sales.compareTo(a.sales);
+      },
       MarketSort.newest => (a, b) => b.listedAt.compareTo(a.listedAt),
       MarketSort.popular => (a, b) => b.sales.compareTo(a.sales),
       MarketSort.priceAsc => (a, b) => a.priceVnd.compareTo(b.priceVnd),

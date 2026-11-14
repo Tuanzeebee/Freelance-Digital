@@ -19,8 +19,11 @@ enum _DocumentType {
 enum _ImageSlot { front, back, selfie }
 
 class KycSettingsScreen extends StatefulWidget {
-  const KycSettingsScreen(
-      {super.key, required this.preview, required this.inbox});
+  const KycSettingsScreen({
+    super.key,
+    required this.preview,
+    required this.inbox,
+  });
 
   final AccountSettingsPreview preview;
   final InboxPreview inbox;
@@ -47,13 +50,18 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
             children: [
               Text(title, style: AppTypography.headingMD),
               const SizedBox(height: 12),
-              Image.asset('$accountMedia$art.png',
-                  height: 76, excludeFromSemantics: true),
+              Image.asset(
+                '$accountMedia$art.png',
+                height: 76,
+                excludeFromSemantics: true,
+              ),
               const SizedBox(height: 10),
               const Text('Dùng ảnh minh họa để thử giao diện.'),
               const SizedBox(height: 10),
-              AccountAction('Dùng ảnh mẫu',
-                  onPressed: () => Navigator.pop(context, true)),
+              AccountAction(
+                'Dùng ảnh mẫu',
+                onPressed: () => Navigator.pop(context, true),
+              ),
             ],
           ),
         ),
@@ -78,14 +86,17 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Gửi xác minh mẫu'),
         content: const Text(
-            'Bạn đang thử luồng xác minh với ảnh minh họa. Hồ sơ mẫu sẽ chuyển sang trạng thái chờ duyệt.'),
+          'Bạn đang thử luồng xác minh với ảnh minh họa. Hồ sơ mẫu sẽ chuyển sang trạng thái chờ duyệt.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Hủy')),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Hủy'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Đồng ý gửi mẫu')),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Đồng ý gửi mẫu'),
+          ),
         ],
       ),
     );
@@ -103,8 +114,10 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
       title: 'Xác minh danh tính (KYC)',
       description:
           'Hoàn tất xác minh danh tính để tăng độ tin cậy và mở khóa các tính năng trên Prova.',
-      footer: AccountAction(submitted ? 'Đang chờ duyệt mẫu' : 'Gửi xác minh',
-          onPressed: submitted ? null : _submit),
+      footer: AccountAction(
+        submitted ? 'Đang chờ duyệt mẫu' : 'Gửi xác minh',
+        onPressed: submitted ? null : _submit,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -124,12 +137,15 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Hồ sơ mẫu đang chờ duyệt',
-                      style: AppTypography.headingMD),
+                  Text(
+                    'Hồ sơ mẫu đang chờ duyệt',
+                    style: AppTypography.headingMD,
+                  ),
                   SizedBox(height: 6),
                   Text(
-                      'Người duyệt kiểm tra giấy tờ và selfie trước khi cấp huy hiệu.',
-                      style: AppTypography.bodySM),
+                    'Người duyệt kiểm tra giấy tờ và selfie trước khi cấp huy hiệu.',
+                    style: AppTypography.bodySM,
+                  ),
                 ],
               ),
             )
@@ -156,17 +172,21 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                                type == _document
-                                    ? Icons.radio_button_checked
-                                    : Icons.radio_button_off,
-                                color: type == _document
-                                    ? AppColors.primary
-                                    : AppColors.textHint,
-                                size: 19),
+                              type == _document
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_off,
+                              color: type == _document
+                                  ? AppColors.primary
+                                  : AppColors.textHint,
+                              size: 19,
+                            ),
                             const SizedBox(width: 5),
                             Flexible(
-                                child: Text(type.label,
-                                    style: AppTypography.bodySM)),
+                              child: Text(
+                                type.label,
+                                style: AppTypography.bodySM,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -175,8 +195,10 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
               ],
             ),
             const SizedBox(height: 7),
-            const Text('Tải lên hình ảnh giấy tờ',
-                style: AppTypography.headingSM),
+            const Text(
+              'Tải lên hình ảnh giấy tờ',
+              style: AppTypography.headingSM,
+            ),
             const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,8 +240,10 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
             ),
             if (_showError) ...[
               const SizedBox(height: 6),
-              Text('Vui lòng chọn đủ ảnh mẫu.',
-                  style: AppTypography.bodySM.copyWith(color: AppColors.error)),
+              Text(
+                'Vui lòng chọn đủ ảnh mẫu.',
+                style: AppTypography.bodySM.copyWith(color: AppColors.error),
+              ),
             ],
           ],
           const SizedBox(height: 12),
@@ -227,18 +251,26 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
             tint: AppColors.verifiedBg,
             child: Row(
               children: [
-                const Icon(Icons.verified_user_rounded,
-                    color: AppColors.verified, size: 25),
+                const Icon(
+                  Icons.verified_user_rounded,
+                  color: AppColors.verified,
+                  size: 25,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Sau khi được duyệt',
-                          style: AppTypography.labelMD
-                              .copyWith(color: AppColors.textPrimary)),
-                      const Text('Hồ sơ sẽ hiển thị huy hiệu Verified.',
-                          style: AppTypography.bodySM),
+                      Text(
+                        'Sau khi được duyệt',
+                        style: AppTypography.labelMD.copyWith(
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const Text(
+                        'Hồ sơ sẽ hiển thị huy hiệu Verified.',
+                        style: AppTypography.bodySM,
+                      ),
                     ],
                   ),
                 ),
@@ -247,19 +279,29 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
                   label: 'Huy hiệu được cấp sau khi duyệt',
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                        color: AppColors.surface, borderRadius: AppRadius.chip),
+                      color: AppColors.surface,
+                      borderRadius: AppRadius.chip,
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 4),
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.check_circle_rounded,
-                              size: 14, color: AppColors.verified),
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            size: 14,
+                            color: AppColors.verified,
+                          ),
                           const SizedBox(width: 3),
-                          Text('Verified',
-                              style: AppTypography.labelSM
-                                  .copyWith(color: AppColors.textPrimary)),
+                          Text(
+                            'Verified',
+                            style: AppTypography.labelSM.copyWith(
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -275,12 +317,13 @@ class _KycSettingsScreenState extends State<KycSettingsScreen> {
 }
 
 class _UploadTile extends StatelessWidget {
-  const _UploadTile(
-      {required this.art,
-      required this.title,
-      required this.detail,
-      required this.picked,
-      required this.onTap});
+  const _UploadTile({
+    required this.art,
+    required this.title,
+    required this.detail,
+    required this.picked,
+    required this.onTap,
+  });
 
   final String art, title, detail;
   final bool picked;
@@ -288,60 +331,65 @@ class _UploadTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-        foregroundPainter:
-            _DashedOutline(picked ? AppColors.primary : AppColors.border),
-        child: Material(
-          color: AppColors.surfaceSecondary.withValues(alpha: .55),
-          borderRadius: AppRadius.cardSM,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: AppRadius.cardSM,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 102),
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final photo = Image.asset(
-                      '$accountMedia$art.png',
-                      width: art == 'selfie' ? 88 : 48,
-                      height: art == 'selfie' ? 82 : 38,
-                      fit: BoxFit.contain,
-                      excludeFromSemantics: true,
-                    );
-                    final copy = Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(title, style: AppTypography.labelLG),
-                        Text(detail, style: AppTypography.bodySM),
-                        const SizedBox(height: 4),
-                        Text(
-                            picked ? 'Đã chọn ảnh mẫu' : 'Nhấn để chọn ảnh mẫu',
-                            style: AppTypography.labelSM
-                                .copyWith(color: AppColors.primary)),
-                      ],
-                    );
-                    if (constraints.maxWidth /
-                            MediaQuery.textScalerOf(context).scale(1) <
-                        127) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [photo, const SizedBox(height: 4), copy],
-                      );
-                    }
-                    return Row(children: [
-                      photo,
-                      const SizedBox(width: 8),
-                      Expanded(child: copy)
-                    ]);
-                  },
-                ),
-              ),
+    foregroundPainter: _DashedOutline(
+      picked ? AppColors.primary : AppColors.border,
+    ),
+    child: Material(
+      color: AppColors.surfaceSecondary.withValues(alpha: .55),
+      borderRadius: AppRadius.cardSM,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.cardSM,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 102),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final photo = Image.asset(
+                  '$accountMedia$art.png',
+                  width: art == 'selfie' ? 88 : 48,
+                  height: art == 'selfie' ? 82 : 38,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                );
+                final copy = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(title, style: AppTypography.labelLG),
+                    Text(detail, style: AppTypography.bodySM),
+                    const SizedBox(height: 4),
+                    Text(
+                      picked ? 'Đã chọn ảnh mẫu' : 'Nhấn để chọn ảnh mẫu',
+                      style: AppTypography.labelSM.copyWith(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                );
+                if (constraints.maxWidth /
+                        MediaQuery.textScalerOf(context).scale(1) <
+                    127) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [photo, const SizedBox(height: 4), copy],
+                  );
+                }
+                return Row(
+                  children: [
+                    photo,
+                    const SizedBox(width: 8),
+                    Expanded(child: copy),
+                  ],
+                );
+              },
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _DashedOutline extends CustomPainter {

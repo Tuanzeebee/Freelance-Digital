@@ -83,12 +83,30 @@ class _GuidedTourState extends State<_GuidedTour> {
       curve: _curve,
     );
     if (!mounted || !target.mounted) return;
-    final box = target.findRenderObject()! as RenderBox;
+    final rect = await _settledRect(target);
+    if (!mounted || rect == null) return;
     setState(() {
       _index = index;
-      _hole = (box.localToGlobal(Offset.zero) & box.size).inflate(6);
+      _hole = rect.inflate(6);
       _moving = false;
     });
+  }
+
+  /// The target's on-screen rect once it stops moving. On first launch the
+  /// tour opens while Home is still in its page transition, so a rect taken
+  /// right away points beside the target.
+  Future<Rect?> _settledRect(BuildContext target) async {
+    Rect? last;
+    // ponytail: ~1 s cap at 60 fps for targets that never settle.
+    for (var i = 0; i < 60; i++) {
+      if (!mounted || !target.mounted) return null;
+      final box = target.findRenderObject()! as RenderBox;
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      if (rect == last) return rect;
+      last = rect;
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    return last;
   }
 
   void _step(int delta) {

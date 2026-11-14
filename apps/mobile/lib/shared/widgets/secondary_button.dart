@@ -51,12 +51,10 @@ class SecondaryButton extends StatelessWidget {
                 Flexible(
                   child: Text(
                     label,
-                    style: AppTypography.sized(fontSize,
-                            base: AppTypography.labelLG)
-                        .copyWith(
-                      color: labelColor,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: AppTypography.sized(
+                      fontSize,
+                      base: AppTypography.labelLG,
+                    ).copyWith(color: labelColor, fontWeight: FontWeight.w700),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

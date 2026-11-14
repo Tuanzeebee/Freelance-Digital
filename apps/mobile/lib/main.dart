@@ -10,11 +10,13 @@ void main() {
   // Show the bundled text and icon font licences on Flutter's licences page.
   LicenseRegistry.addLicense(() async* {
     for (final font in ['inter', 'plusjakartasans', 'jetbrainsmono']) {
-      yield LicenseEntryWithLineBreaks(
-          [font], await rootBundle.loadString('assets/fonts/OFL-$font.txt'));
+      yield LicenseEntryWithLineBreaks([
+        font,
+      ], await rootBundle.loadString('assets/fonts/OFL-$font.txt'));
     }
-    yield LicenseEntryWithLineBreaks(['lucide-static'],
-        await rootBundle.loadString('assets/fonts/LICENSE-lucide.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'lucide-static',
+    ], await rootBundle.loadString('assets/fonts/LICENSE-lucide.txt'));
   });
   HomeTour.autoStart = true;
   runApp(const ProvaApp());

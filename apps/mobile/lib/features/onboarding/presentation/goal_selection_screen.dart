@@ -9,9 +9,15 @@ import 'widgets/onboarding_scaffold.dart';
 enum OnboardingGoal {
   smartEscrow('smart_escrow', 'Ký quỹ\nSmart Escrow', OnboardingGlyph.shield),
   aiMatching(
-      'ai_matching', 'AI Matching\nghép cặp nhanh', OnboardingGlyph.brain),
+    'ai_matching',
+    'AI Matching\nghép cặp nhanh',
+    OnboardingGlyph.brain,
+  ),
   nftCopyright(
-      'nft_copyright', 'Bảo vệ quyền\nsở hữu on-chain', OnboardingGlyph.layers),
+    'nft_copyright',
+    'Bảo vệ quyền\nsở hữu on-chain',
+    OnboardingGlyph.layers,
+  ),
   instantPayout('instant_payout', 'Thanh toán\ntức thì', OnboardingGlyph.coins);
 
   const OnboardingGoal(this.apiValue, this.label, this.icon);
@@ -23,10 +29,11 @@ enum OnboardingGoal {
 }
 
 class GoalSelectionScreen extends StatefulWidget {
-  const GoalSelectionScreen(
-      {super.key,
-      required this.onComplete,
-      this.initialGoal = OnboardingGoal.smartEscrow});
+  const GoalSelectionScreen({
+    super.key,
+    required this.onComplete,
+    this.initialGoal = OnboardingGoal.smartEscrow,
+  });
 
   final ValueChanged<OnboardingGoal> onComplete;
   final OnboardingGoal initialGoal;
@@ -48,27 +55,28 @@ class _GoalSelectionScreenState extends State<GoalSelectionScreen> {
 
   @override
   Widget build(BuildContext context) => OnboardingScaffold(
-        step: 4,
-        title: 'Bạn hứng thú điều gì ở Prova?',
-        description:
-            'Chọn mục tiêu chính để Prova đề xuất trải nghiệm phù hợp.',
-        buttonLabel: 'Hoàn tất',
-        onContinue: () => widget.onComplete(_goal),
-        content: (context, scale) => OnboardingChoiceGrid(
-          scale: scale,
-          children: [
-            for (final goal in OnboardingGoal.values)
-              OnboardingGridCard(
-                label: goal.label,
-                icon: goal.icon.image(
-                    34 * scale, OnboardingIconTile.foreground(goal == _goal)),
-                selected: goal == _goal,
-                onTap: () => setState(() => _goal = goal),
-                scale: scale,
-                horizontal: false,
-                minHeight: 123,
-              ),
-          ],
-        ),
-      );
+    step: 4,
+    title: 'Bạn hứng thú điều gì ở Prova?',
+    description: 'Chọn mục tiêu chính để Prova đề xuất trải nghiệm phù hợp.',
+    buttonLabel: 'Hoàn tất',
+    onContinue: () => widget.onComplete(_goal),
+    content: (context, scale) => OnboardingChoiceGrid(
+      scale: scale,
+      children: [
+        for (final goal in OnboardingGoal.values)
+          OnboardingGridCard(
+            label: goal.label,
+            icon: goal.icon.image(
+              34 * scale,
+              OnboardingIconTile.foreground(goal == _goal),
+            ),
+            selected: goal == _goal,
+            onTap: () => setState(() => _goal = goal),
+            scale: scale,
+            horizontal: false,
+            minHeight: 123,
+          ),
+      ],
+    ),
+  );
 }

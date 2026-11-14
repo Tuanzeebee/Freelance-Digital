@@ -33,24 +33,27 @@ Future<GoRouter> _pumpApp(
 
   final router = createAppRouter(initialLocation: initialLocation);
   addTearDown(router.dispose);
-  await tester.pumpWidget(MaterialApp.router(
-    theme: AppTheme.light(),
-    routerConfig: router,
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: const TextScaler.linear(1.5),
-        padding: const EdgeInsets.only(top: 24, bottom: 24),
+  await tester.pumpWidget(
+    MaterialApp.router(
+      theme: AppTheme.light(),
+      routerConfig: router,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: const TextScaler.linear(1.5),
+          padding: const EdgeInsets.only(top: 24, bottom: 24),
+        ),
+        child: child!,
       ),
-      child: child!,
     ),
-  ));
+  );
   await tester.pumpAndSettle();
   return router;
 }
 
 void main() {
-  testWidgets('Inbox filters unread threads and updates the active tab badge',
-      (tester) async {
+  testWidgets('Inbox filters unread threads and updates the active tab badge', (
+    tester,
+  ) async {
     await _pumpApp(tester, initialLocation: RouteNames.inbox);
 
     expect(find.byType(ProvaWordmark), findsOneWidget);
@@ -77,8 +80,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Emoji picker inserts into the draft and can send it',
-      (tester) async {
+  testWidgets('Emoji picker inserts into the draft and can send it', (
+    tester,
+  ) async {
     await _pumpApp(
       tester,
       initialLocation: RouteNames.chatThreadPath('devstudio'),
@@ -100,8 +104,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Inbox opens a thread and keeps the sent preview on return',
-      (tester) async {
+  testWidgets('Inbox opens a thread and keeps the sent preview on return', (
+    tester,
+  ) async {
     final router = await _pumpApp(tester, initialLocation: RouteNames.login);
 
     final preview = find.text('Xem trước Prova');
@@ -159,37 +164,43 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Tìm kiếm'));
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
-        'dashboard');
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Bell opens the linked conversation and clears its unread badge',
-      (tester) async {
-    await _pumpApp(tester);
-
-    await tester.tap(find.byTooltip('Thông báo'));
-    await tester.pumpAndSettle();
-    expect(find.text('Thông báo'), findsOneWidget);
-    expect(find.text('3 thông báo chưa đọc'), findsOneWidget);
-
-    final notification = find.text('Tin nhắn từ DevStudio');
-    await _tapVisible(tester, notification);
-    expect(find.text('DevStudio'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Quay lại'));
-    await tester.pumpAndSettle();
-    expect(find.text('2 thông báo chưa đọc'), findsOneWidget);
-    await _tapVisible(tester, find.text('Chưa đọc'));
-    expect(find.text('Tin nhắn từ DevStudio'), findsNothing);
-    expect(find.text('Tin nhắn từ Linh Nguyễn'), findsOneWidget);
-
-    await _tapVisible(tester, find.text('Đọc tất cả'));
-    expect(find.text('Bạn đã đọc tất cả thông báo.'), findsOneWidget);
-
-    await _tapVisible(tester, find.byTooltip('Quay lại'));
     expect(
-        find.bySemanticsLabel('Không có thông báo chưa đọc'), findsOneWidget);
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'dashboard',
+    );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Bell opens the linked conversation and clears its unread badge',
+    (tester) async {
+      await _pumpApp(tester);
+
+      await tester.tap(find.byTooltip('Thông báo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Thông báo'), findsOneWidget);
+      expect(find.text('3 thông báo chưa đọc'), findsOneWidget);
+
+      final notification = find.text('Tin nhắn từ DevStudio');
+      await _tapVisible(tester, notification);
+      expect(find.text('DevStudio'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Quay lại'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 thông báo chưa đọc'), findsOneWidget);
+      await _tapVisible(tester, find.text('Chưa đọc'));
+      expect(find.text('Tin nhắn từ DevStudio'), findsNothing);
+      expect(find.text('Tin nhắn từ Linh Nguyễn'), findsOneWidget);
+
+      await _tapVisible(tester, find.text('Đọc tất cả'));
+      expect(find.text('Bạn đã đọc tất cả thông báo.'), findsOneWidget);
+
+      await _tapVisible(tester, find.byTooltip('Quay lại'));
+      expect(
+        find.bySemanticsLabel('Không có thông báo chưa đọc'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

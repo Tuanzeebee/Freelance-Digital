@@ -23,135 +23,133 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: DecoratedBox(
-          decoration: BoxDecoration(gradient: InboxUi.background),
-          child: SafeArea(
-            child: ListenableBuilder(
-              listenable: widget.inbox,
-              builder: (context, _) {
-                final unread = widget.inbox.unreadNotifications;
-                final notifications = widget.inbox.notifications
-                    .where((item) => !_unreadOnly || !widget.inbox.isRead(item))
-                    .toList();
+    body: DecoratedBox(
+      decoration: BoxDecoration(gradient: InboxUi.background),
+      child: SafeArea(
+        child: ListenableBuilder(
+          listenable: widget.inbox,
+          builder: (context, _) {
+            final unread = widget.inbox.unreadNotifications;
+            final notifications = widget.inbox.notifications
+                .where((item) => !_unreadOnly || !widget.inbox.isRead(item))
+                .toList();
 
-                return CustomScrollView(
-                  slivers: [
-                    const SliverToBoxAdapter(child: _NotificationsHeader()),
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(AppRadius.xxl),
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.sm,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text.rich(
-                                        TextSpan(
-                                          children: [
-                                            TextSpan(
-                                              text: '$unread',
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                            const TextSpan(
-                                              text: ' thông báo chưa đọc',
-                                            ),
-                                          ],
-                                        ),
-                                        style: AppTypography.bodyLG,
-                                      ),
-                                    ),
-                                    const SizedBox(width: AppSpacing.sm),
-                                    TextButton(
-                                      onPressed: unread == 0
-                                          ? null
-                                          : widget
-                                              .inbox.markAllNotificationsRead,
-                                      style: TextButton.styleFrom(
-                                        backgroundColor: InboxUi.tint(0.045),
-                                        minimumSize: const Size(0, 44),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.md,
-                                        ),
-                                        textStyle: AppTypography.labelLG,
-                                      ),
-                                      child: const Text('Đọc tất cả'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  AppSpacing.sm,
-                                  AppSpacing.md,
-                                  AppSpacing.sm,
-                                  AppSpacing.xxl,
-                                ),
-                                child: InboxFilters(
-                                  unreadOnly: _unreadOnly,
-                                  onChanged: (value) =>
-                                      setState(() => _unreadOnly = value),
-                                ),
-                              ),
-                              if (notifications.isEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: AppSpacing.x3l,
-                                  ),
-                                  child: Text(
-                                    _unreadOnly
-                                        ? 'Bạn đã đọc tất cả thông báo.'
-                                        : 'Chưa có thông báo.',
-                                    style: AppTypography.bodyMD,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                              for (final item in notifications)
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    bottom: AppSpacing.sm,
-                                  ),
-                                  child: _NotificationTile(
-                                    item: item,
-                                    isRead: widget.inbox.isRead(item),
-                                    onTap: () {
-                                      widget.inbox.markNotificationRead(item);
-                                      final conversationId =
-                                          item.conversationId;
-                                      if (conversationId != null) {
-                                        context.push(RouteNames.chatThreadPath(
-                                          conversationId,
-                                        ));
-                                      }
-                                    },
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
+            return CustomScrollView(
+              slivers: [
+                const SliverToBoxAdapter(child: _NotificationsHeader()),
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(AppRadius.xxl),
                       ),
                     ),
-                  ],
-                );
-              },
-            ),
-          ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text.rich(
+                                    TextSpan(
+                                      children: [
+                                        TextSpan(
+                                          text: '$unread',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const TextSpan(
+                                          text: ' thông báo chưa đọc',
+                                        ),
+                                      ],
+                                    ),
+                                    style: AppTypography.bodyLG,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                TextButton(
+                                  onPressed: unread == 0
+                                      ? null
+                                      : widget.inbox.markAllNotificationsRead,
+                                  style: TextButton.styleFrom(
+                                    backgroundColor: InboxUi.tint(0.045),
+                                    minimumSize: const Size(0, 44),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.md,
+                                    ),
+                                    textStyle: AppTypography.labelLG,
+                                  ),
+                                  child: const Text('Đọc tất cả'),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.sm,
+                              AppSpacing.md,
+                              AppSpacing.sm,
+                              AppSpacing.xxl,
+                            ),
+                            child: InboxFilters(
+                              unreadOnly: _unreadOnly,
+                              onChanged: (value) =>
+                                  setState(() => _unreadOnly = value),
+                            ),
+                          ),
+                          if (notifications.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.x3l,
+                              ),
+                              child: Text(
+                                _unreadOnly
+                                    ? 'Bạn đã đọc tất cả thông báo.'
+                                    : 'Chưa có thông báo.',
+                                style: AppTypography.bodyMD,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          for (final item in notifications)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.sm,
+                              ),
+                              child: _NotificationTile(
+                                item: item,
+                                isRead: widget.inbox.isRead(item),
+                                onTap: () {
+                                  widget.inbox.markNotificationRead(item);
+                                  final conversationId = item.conversationId;
+                                  if (conversationId != null) {
+                                    context.push(
+                                      RouteNames.chatThreadPath(conversationId),
+                                    );
+                                  }
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _NotificationsHeader extends StatelessWidget {
@@ -159,43 +157,43 @@ class _NotificationsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Stack(
-        children: [
-          PositionedDirectional(
-            end: 0,
-            top: 0,
-            bottom: 0,
-            width: 192,
-            child: Image.asset(
-              'assets/images/inbox/bell.png',
-              fit: BoxFit.contain,
-              alignment: AlignmentDirectional.bottomEnd,
-              excludeFromSemantics: true,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.sm,
-              AppSpacing.xs,
-              AppSpacing.md,
-              76,
-            ),
-            child: Row(
-              children: [
-                const InboxBackButton(),
-                const SizedBox(width: AppSpacing.sm),
-                Flexible(
-                  child: Text(
-                    'Thông báo',
-                    style: AppTypography.headingXL.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+    children: [
+      PositionedDirectional(
+        end: 0,
+        top: 0,
+        bottom: 0,
+        width: 192,
+        child: Image.asset(
+          'assets/images/inbox/bell.png',
+          fit: BoxFit.contain,
+          alignment: AlignmentDirectional.bottomEnd,
+          excludeFromSemantics: true,
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpacing.sm,
+          AppSpacing.xs,
+          AppSpacing.md,
+          76,
+        ),
+        child: Row(
+          children: [
+            const InboxBackButton(),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: Text(
+                'Thông báo',
+                style: AppTypography.headingXL.copyWith(
+                  fontWeight: FontWeight.w800,
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
-      );
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 class _NotificationTile extends StatelessWidget {
@@ -251,9 +249,9 @@ class _NotificationTile extends StatelessWidget {
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         item.detail,
-                        style: AppTypography.sized(13).copyWith(
-                          color: AppColors.darkBgMid,
-                        ),
+                        style: AppTypography.sized(
+                          13,
+                        ).copyWith(color: AppColors.darkBgMid),
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(item.time, style: AppTypography.bodySM),
@@ -267,7 +265,9 @@ class _NotificationTile extends StatelessWidget {
                       top: AppSpacing.sm,
                     ),
                     child: Badge(
-                        smallSize: 12, backgroundColor: AppColors.primary),
+                      smallSize: 12,
+                      backgroundColor: AppColors.primary,
+                    ),
                   ),
               ],
             ),

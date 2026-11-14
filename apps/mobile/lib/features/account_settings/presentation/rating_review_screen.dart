@@ -8,8 +8,11 @@ import '../data/account_settings_preview.dart';
 import 'widgets/account_settings_ui.dart';
 
 class RatingReviewScreen extends StatefulWidget {
-  const RatingReviewScreen(
-      {super.key, required this.preview, required this.inbox});
+  const RatingReviewScreen({
+    super.key,
+    required this.preview,
+    required this.inbox,
+  });
 
   final AccountSettingsPreview preview;
   final InboxPreview inbox;
@@ -70,33 +73,47 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
           AccountPanel(
             child: Row(
               children: [
-                const Icon(Icons.receipt_long_outlined,
-                    color: AppColors.primary, size: 27),
+                const Icon(
+                  Icons.receipt_long_outlined,
+                  color: AppColors.primary,
+                  size: 27,
+                ),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Phát triển Smart Contract cho DeFi',
-                          style: AppTypography.labelSM
-                              .copyWith(color: AppColors.textPrimary)),
+                      Text(
+                        'Phát triển Smart Contract cho DeFi',
+                        style: AppTypography.labelSM.copyWith(
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
                       const SizedBox(height: 4),
-                      const Text('#PRJ-2024-0012  •  15/06/2024',
-                          style: AppTypography.bodySM),
+                      const Text(
+                        '#PRJ-2024-0012  •  15/06/2024',
+                        style: AppTypography.bodySM,
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 6),
                 DecoratedBox(
                   decoration: BoxDecoration(
-                      color: AppColors.verifiedBg,
-                      borderRadius: AppRadius.chip),
+                    color: AppColors.verifiedBg,
+                    borderRadius: AppRadius.chip,
+                  ),
                   child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                    child: Text('Hoàn thành',
-                        style: AppTypography.labelSM
-                            .copyWith(color: AppColors.textPrimary)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 5,
+                    ),
+                    child: Text(
+                      'Hoàn thành',
+                      style: AppTypography.labelSM.copyWith(
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -110,11 +127,13 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
                 Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(
-                        left: role == ReviewRole.client ? 5 : 0),
+                      left: role == ReviewRole.client ? 5 : 0,
+                    ),
                     child: _RoleCard(
-                        role: role,
-                        selected: _role == role,
-                        onTap: () => _selectRole(role)),
+                      role: role,
+                      selected: _role == role,
+                      onTap: () => _selectRole(role),
+                    ),
                   ),
                 ),
             ],
@@ -132,17 +151,21 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
                           tooltip: '$i sao',
                           onPressed: () => setState(() => _stars = i),
                           padding: EdgeInsets.zero,
-                          icon: Icon(Icons.star_rounded,
-                              size: 31,
-                              color: i <= _stars
-                                  ? AppColors.primary
-                                  : AppColors.textHint),
+                          icon: Icon(
+                            Icons.star_rounded,
+                            size: 31,
+                            color: i <= _stars
+                                ? AppColors.primary
+                                : AppColors.textHint,
+                          ),
                         ),
                       ),
                   ],
                 );
-                final score =
-                    Text('$_stars / 5 sao', style: AppTypography.labelMD);
+                final score = Text(
+                  '$_stars / 5 sao',
+                  style: AppTypography.labelMD,
+                );
                 if (constraints.maxWidth /
                         MediaQuery.textScalerOf(context).scale(1) <
                     280) {
@@ -151,11 +174,13 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
                     children: [stars, score],
                   );
                 }
-                return Row(children: [
-                  Expanded(child: stars),
-                  const SizedBox(width: 8),
-                  score
-                ]);
+                return Row(
+                  children: [
+                    Expanded(child: stars),
+                    const SizedBox(width: 8),
+                    score,
+                  ],
+                );
               },
             ),
             const SizedBox(height: 8),
@@ -167,8 +192,9 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
               minLines: 3,
               maxLines: 5,
               maxLength: 500,
-              style:
-                  AppTypography.bodySM.copyWith(color: AppColors.textPrimary),
+              style: AppTypography.bodySM.copyWith(
+                color: AppColors.textPrimary,
+              ),
               decoration: accountField().copyWith(
                 errorText: _missingComment ? 'Nhập nhận xét của bạn.' : null,
               ),
@@ -183,12 +209,15 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Đã gửi đánh giá mẫu',
-                      style: AppTypography.headingSM),
+                  const Text(
+                    'Đã gửi đánh giá mẫu',
+                    style: AppTypography.headingSM,
+                  ),
                   const SizedBox(height: 4),
                   Text(
-                      '${saved.stars} / 5 sao cho ${_role.partner.displayName}',
-                      style: AppTypography.labelLG),
+                    '${saved.stars} / 5 sao cho ${_role.partner.displayName}',
+                    style: AppTypography.labelLG,
+                  ),
                   Text(saved.comment, style: AppTypography.bodyMD),
                 ],
               ),
@@ -197,8 +226,11 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
           Row(
             children: [
               const Expanded(
-                  child: Text('Đánh giá trên hồ sơ',
-                      style: AppTypography.headingSM)),
+                child: Text(
+                  'Đánh giá trên hồ sơ',
+                  style: AppTypography.headingSM,
+                ),
+              ),
               TextButton(
                 onPressed: () => showModalBottomSheet<void>(
                   context: context,
@@ -231,8 +263,11 @@ class _RatingReviewScreenState extends State<RatingReviewScreen> {
 }
 
 class _RoleCard extends StatelessWidget {
-  const _RoleCard(
-      {required this.role, required this.selected, required this.onTap});
+  const _RoleCard({
+    required this.role,
+    required this.selected,
+    required this.onTap,
+  });
 
   final ReviewRole role;
   final bool selected;
@@ -240,43 +275,50 @@ class _RoleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true,
-        selected: selected,
-        child: Material(
-          color: selected
-              ? AppColors.primary.withValues(alpha: .05)
-              : AppColors.surfaceSecondary,
-          borderRadius: AppRadius.cardSM,
-          child: InkWell(
-            key: ValueKey('account-review-role-${role.name}'),
-            onTap: onTap,
-            borderRadius: AppRadius.cardSM,
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Row(
-                children: [
-                  AccountAvatar(role.avatar, size: 39),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(role.label, style: AppTypography.labelSM),
-                        Text(role.displayName,
-                            style: AppTypography.labelMD
-                                .copyWith(color: AppColors.textPrimary)),
-                        Text(selected ? 'Vai của bạn' : 'Bạn đang đánh giá',
-                            style: AppTypography.sized(10.5,
-                                base: AppTypography.bodySM)),
-                      ],
+    button: true,
+    selected: selected,
+    child: Material(
+      color: selected
+          ? AppColors.primary.withValues(alpha: .05)
+          : AppColors.surfaceSecondary,
+      borderRadius: AppRadius.cardSM,
+      child: InkWell(
+        key: ValueKey('account-review-role-${role.name}'),
+        onTap: onTap,
+        borderRadius: AppRadius.cardSM,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              AccountAvatar(role.avatar, size: 39),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(role.label, style: AppTypography.labelSM),
+                    Text(
+                      role.displayName,
+                      style: AppTypography.labelMD.copyWith(
+                        color: AppColors.textPrimary,
+                      ),
                     ),
-                  ),
-                ],
+                    Text(
+                      selected ? 'Vai của bạn' : 'Bạn đang đánh giá',
+                      style: AppTypography.sized(
+                        10.5,
+                        base: AppTypography.bodySM,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _ReviewSummary extends StatelessWidget {
@@ -284,41 +326,55 @@ class _ReviewSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final stack =
-              constraints.maxWidth / MediaQuery.textScalerOf(context).scale(1) <
-                  255;
-          final score = Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text.rich(TextSpan(children: [
+    builder: (context, constraints) {
+      final stack =
+          constraints.maxWidth / MediaQuery.textScalerOf(context).scale(1) <
+          255;
+      final score = Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text.rich(
+              TextSpan(
+                children: [
                   TextSpan(
-                      text: '4.9',
-                      style: AppTypography.sized(36,
-                          base: AppTypography.displayLarge)),
+                    text: '4.9',
+                    style: AppTypography.sized(
+                      36,
+                      base: AppTypography.displayLarge,
+                    ),
+                  ),
                   TextSpan(
-                      text: ' / 5',
-                      style: AppTypography.headingLG
-                          .copyWith(color: AppColors.textHint)),
-                ])),
-                const _SmallStars(),
-                const SizedBox(height: 3),
-                const Text('Từ 128 đánh giá', style: AppTypography.bodySM),
-              ],
+                    text: ' / 5',
+                    style: AppTypography.headingLG.copyWith(
+                      color: AppColors.textHint,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          );
-          const distribution = _Distribution();
-          if (stack) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [score, const SizedBox(height: 10), distribution],
-            );
-          }
-          return Row(children: [score, const Expanded(child: distribution)]);
-        },
+            const _SmallStars(),
+            const SizedBox(height: 3),
+            const Text('Từ 128 đánh giá', style: AppTypography.bodySM),
+          ],
+        ),
       );
+      const distribution = _Distribution();
+      if (stack) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [score, const SizedBox(height: 10), distribution],
+        );
+      }
+      return Row(
+        children: [
+          score,
+          const Expanded(child: distribution),
+        ],
+      );
+    },
+  );
 }
 
 class _Distribution extends StatelessWidget {
@@ -328,39 +384,45 @@ class _Distribution extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        children: [
-          for (final (index, value) in _percent.indexed)
-            Row(
-              children: [
-                SizedBox(
-                  width: MediaQuery.textScalerOf(context).scale(12) + 16,
-                  child: Row(
-                    children: [
-                      Text('${5 - index}', style: AppTypography.labelSM),
-                      const SizedBox(width: 3),
-                      const Icon(Icons.star_rounded,
-                          size: 11, color: AppColors.textHint),
-                    ],
+    children: [
+      for (final (index, value) in _percent.indexed)
+        Row(
+          children: [
+            SizedBox(
+              width: MediaQuery.textScalerOf(context).scale(12) + 16,
+              child: Row(
+                children: [
+                  Text('${5 - index}', style: AppTypography.labelSM),
+                  const SizedBox(width: 3),
+                  const Icon(
+                    Icons.star_rounded,
+                    size: 11,
+                    color: AppColors.textHint,
                   ),
-                ),
-                Expanded(
-                  child: LinearProgressIndicator(
-                    value: value / 100,
-                    minHeight: 5,
-                    borderRadius: AppRadius.chip,
-                    backgroundColor: AppColors.border,
-                    color: AppColors.primary,
-                  ),
-                ),
-                SizedBox(
-                  width: MediaQuery.textScalerOf(context).scale(11) * 3 + 5,
-                  child: Text('$value%',
-                      textAlign: TextAlign.end, style: AppTypography.labelSM),
-                ),
-              ],
+                ],
+              ),
             ),
-        ],
-      );
+            Expanded(
+              child: LinearProgressIndicator(
+                value: value / 100,
+                minHeight: 5,
+                borderRadius: AppRadius.chip,
+                backgroundColor: AppColors.border,
+                color: AppColors.primary,
+              ),
+            ),
+            SizedBox(
+              width: MediaQuery.textScalerOf(context).scale(11) * 3 + 5,
+              child: Text(
+                '$value%',
+                textAlign: TextAlign.end,
+                style: AppTypography.labelSM,
+              ),
+            ),
+          ],
+        ),
+    ],
+  );
 }
 
 class _SmallStars extends StatelessWidget {
@@ -368,12 +430,12 @@ class _SmallStars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < 5; i++)
-            const Icon(Icons.star_rounded, size: 16, color: AppColors.warning),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < 5; i++)
+        const Icon(Icons.star_rounded, size: 16, color: AppColors.warning),
+    ],
+  );
 }
 
 class _SampleReview extends StatelessWidget {
@@ -381,31 +443,32 @@ class _SampleReview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const AccountPanel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                AccountAvatar('avatar-client', size: 33),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text('Lê Hoàng Nam', style: AppTypography.labelLG),
-                      _SmallStars(),
-                      Text('12/06/2024', style: AppTypography.labelSM),
-                    ],
-                  ),
-                ),
-              ],
+            AccountAvatar('avatar-client', size: 33),
+            SizedBox(width: 8),
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('Lê Hoàng Nam', style: AppTypography.labelLG),
+                  _SmallStars(),
+                  Text('12/06/2024', style: AppTypography.labelSM),
+                ],
+              ),
             ),
-            SizedBox(height: 5),
-            Text(
-                'Làm việc rất chuyên nghiệp, hiểu rõ yêu cầu và chủ động đề xuất giải pháp tốt. Sẽ tiếp tục hợp tác trong các dự án sau!',
-                style: AppTypography.bodySM),
           ],
         ),
-      );
+        SizedBox(height: 5),
+        Text(
+          'Làm việc rất chuyên nghiệp, hiểu rõ yêu cầu và chủ động đề xuất giải pháp tốt. Sẽ tiếp tục hợp tác trong các dự án sau!',
+          style: AppTypography.bodySM,
+        ),
+      ],
+    ),
+  );
 }

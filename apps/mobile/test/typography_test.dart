@@ -20,8 +20,10 @@ void main() {
     expect(AppTypography.sized(14).fontFamily, AppTypography.sans);
     expect(AppTypography.sized(20).fontFamily, AppTypography.display);
     expect(AppTypography.sized(20).letterSpacing, lessThan(0));
-    expect(AppTypography.sized(12, base: AppTypography.mono).fontFamily,
-        AppTypography.monoFamily);
+    expect(
+      AppTypography.sized(12, base: AppTypography.mono).fontFamily,
+      AppTypography.monoFamily,
+    );
     final price = AppTypography.sized(13, base: AppTypography.price);
     expect(price.color, AppTypography.price.color);
     expect(price.fontWeight, FontWeight.w700);
@@ -55,15 +57,24 @@ void main() {
     }
   });
 
-  testWidgets('AppText applies its role, colour, weight and ellipsis',
-      (tester) async {
-    await tester.pumpWidget(MaterialApp(
+  testWidgets('AppText applies its role, colour, weight and ellipsis', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
         theme: AppTheme.light(),
-        home: const Column(children: [
-          AppText.headingLG('Tiêu đề', color: Colors.red),
-          AppText.body('Nội dung rất dài',
-              maxLines: 1, weight: FontWeight.w600),
-        ])));
+        home: const Column(
+          children: [
+            AppText.headingLG('Tiêu đề', color: Colors.red),
+            AppText.body(
+              'Nội dung rất dài',
+              maxLines: 1,
+              weight: FontWeight.w600,
+            ),
+          ],
+        ),
+      ),
+    );
     final heading = tester.widget<Text>(find.text('Tiêu đề'));
     expect(heading.style!.fontFamily, AppTypography.display);
     expect(heading.style!.fontSize, 20);

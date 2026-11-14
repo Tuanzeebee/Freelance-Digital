@@ -10,10 +10,10 @@ import 'widgets/onboarding_role_card.dart';
 /// This draft grants no account role and creates no authenticated session.
 class OnboardingDraft extends ChangeNotifier {
   OnboardingDraft.fromQuery(Map<String, String> query)
-      : role = _readRole(query['role']) ?? OnboardingRole.freelancer,
-        source = _read(DiscoverySource.values, query['source']),
-        _interests = _readInterests(query['interest']),
-        goal = _read(OnboardingGoal.values, query['goal']);
+    : role = _readRole(query['role']) ?? OnboardingRole.freelancer,
+      source = _read(DiscoverySource.values, query['source']),
+      _interests = _readInterests(query['interest']),
+      goal = _read(OnboardingGoal.values, query['goal']);
 
   OnboardingRole role;
   DiscoverySource source;
@@ -31,45 +31,52 @@ class OnboardingDraft extends ChangeNotifier {
 
   static Set<OnboardingInterest> _readInterests(String? raw) {
     final names = raw?.split(',').toSet() ?? const <String>{};
-    final valid =
-        OnboardingInterest.values.where((value) => names.contains(value.name));
+    final valid = OnboardingInterest.values.where(
+      (value) => names.contains(value.name),
+    );
     return Set.unmodifiable(
-        valid.isEmpty ? const [OnboardingInterest.sourceCode] : valid);
+      valid.isEmpty ? const [OnboardingInterest.sourceCode] : valid,
+    );
   }
 
   static bool isComplete(Map<String, String> query) =>
       _readRole(query['role']) != null &&
       DiscoverySource.values.any((v) => v.name == query['source']) &&
-      query['interest']?.split(',').every(
-              (name) => OnboardingInterest.values.any((v) => v.name == name)) ==
+      query['interest']
+              ?.split(',')
+              .every(
+                (name) => OnboardingInterest.values.any((v) => v.name == name),
+              ) ==
           true &&
       OnboardingGoal.values.any((v) => v.name == query['goal']);
 
   Map<String, String> get query => {
-        'role': role.name,
-        'source': source.name,
-        'interest': interests.map((value) => value.name).join(','),
-        'goal': goal.name,
-      };
+    'role': role.name,
+    'source': source.name,
+    'interest': interests.map((value) => value.name).join(','),
+    'goal': goal.name,
+  };
 
   /// Body of `PUT /api/v1/me/onboarding`, sent once after sign-in.
   Map<String, Object> get apiBody => {
-        'persona': role.apiValue,
-        'source': source.apiValue,
-        'domains': [for (final interest in interests) interest.apiValue],
-        'primary_goal': goal.apiValue,
-      };
+    'persona': role.apiValue,
+    'source': source.apiValue,
+    'domains': [for (final interest in interests) interest.apiValue],
+    'primary_goal': goal.apiValue,
+  };
 
-  void update(
-      {OnboardingRole? role,
-      DiscoverySource? source,
-      Set<OnboardingInterest>? interests,
-      OnboardingGoal? goal}) {
+  void update({
+    OnboardingRole? role,
+    DiscoverySource? source,
+    Set<OnboardingInterest>? interests,
+    OnboardingGoal? goal,
+  }) {
     this.role = role ?? this.role;
     this.source = source ?? this.source;
     if (interests != null && interests.isNotEmpty) {
-      _interests =
-          Set.unmodifiable(OnboardingInterest.values.where(interests.contains));
+      _interests = Set.unmodifiable(
+        OnboardingInterest.values.where(interests.contains),
+      );
     }
     this.goal = goal ?? this.goal;
     notifyListeners();
@@ -78,11 +85,12 @@ class OnboardingDraft extends ChangeNotifier {
 
 /// Own the draft at the entry route; child routes borrow the same instance.
 class OnboardingDraftView extends StatefulWidget {
-  const OnboardingDraftView(
-      {super.key,
-      this.draft,
-      required this.initialQuery,
-      required this.builder});
+  const OnboardingDraftView({
+    super.key,
+    this.draft,
+    required this.initialQuery,
+    required this.builder,
+  });
 
   final OnboardingDraft? draft;
   final Map<String, String> initialQuery;
@@ -119,7 +127,7 @@ class _OnboardingDraftViewState extends State<OnboardingDraftView> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: _draft,
-        builder: (context, _) => widget.builder(context, _draft),
-      );
+    listenable: _draft,
+    builder: (context, _) => widget.builder(context, _draft),
+  );
 }

@@ -10,11 +10,12 @@ import '../../data/wallet_preview.dart';
 import 'wallet_ui.dart';
 
 class WalletChart extends StatefulWidget {
-  const WalletChart(
-      {super.key,
-      required this.title,
-      required this.points,
-      this.bars = false});
+  const WalletChart({
+    super.key,
+    required this.title,
+    required this.points,
+    this.bars = false,
+  });
   final String title;
   final List<FinancePoint> points;
   final bool bars;
@@ -33,8 +34,9 @@ class _WalletChartState extends State<WalletChart> {
     final step = math.max(1, (peak / 4000000).ceil());
     final selected = _selected ?? (widget.bars ? null : values.indexOf(peak));
     final previous = selected != null && selected > 0 ? selected - 1 : null;
-    final next =
-        (selected ?? -1) + 1 < values.length ? (selected ?? -1) + 1 : null;
+    final next = (selected ?? -1) + 1 < values.length
+        ? (selected ?? -1) + 1
+        : null;
     final summary = selected == null ? null : _describe(selected);
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final compact = textScale > 1.25 || MediaQuery.sizeOf(context).width < 345;
@@ -43,16 +45,15 @@ class _WalletChartState extends State<WalletChart> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Expanded(child: AppText.headingMD(widget.title)),
-            const WalletTag('Triệu đồng'),
-          ]),
+          Row(
+            children: [
+              Expanded(child: AppText.headingMD(widget.title)),
+              const WalletTag('Triệu đồng'),
+            ],
+          ),
           const SizedBox(height: 6),
           if (summary != null)
-            Align(
-              alignment: Alignment.centerRight,
-              child: WalletTag(summary),
-            ),
+            Align(alignment: Alignment.centerRight, child: WalletTag(summary)),
           const SizedBox(height: 7),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -65,8 +66,11 @@ class _WalletChartState extends State<WalletChart> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     for (var tick = 4; tick >= 0; tick -= compact ? 2 : 1)
-                      AppText.labelSM('${tick * step}',
-                          color: RefTokens.cardMeta, maxLines: 1),
+                      AppText.labelSM(
+                        '${tick * step}',
+                        color: RefTokens.cardMeta,
+                        maxLines: 1,
+                      ),
                   ],
                 ),
               ),
@@ -80,8 +84,9 @@ class _WalletChartState extends State<WalletChart> {
                           : 'Biểu đồ đường thu nhập',
                       value: summary ?? 'Chưa chọn mốc',
                       increasedValue: next == null ? null : _describe(next),
-                      decreasedValue:
-                          previous == null ? null : _describe(previous),
+                      decreasedValue: previous == null
+                          ? null
+                          : _describe(previous),
                       onIncrease: next == null
                           ? null
                           : () => setState(() => _selected = next),
@@ -98,8 +103,10 @@ class _WalletChartState extends State<WalletChart> {
                           final index = widget.bars
                               ? (position * values.length).floor()
                               : (position * (values.length - 1)).round();
-                          setState(() =>
-                              _selected = math.min(index, values.length - 1));
+                          setState(
+                            () =>
+                                _selected = math.min(index, values.length - 1),
+                          );
                         },
                         child: CustomPaint(
                           key: const Key('wallet-chart-plot'),
@@ -174,15 +181,21 @@ class _FinancePainter extends CustomPainter {
     final stride = size.width / (bars ? values.length : values.length - 1);
     final points = [
       for (final (index, value) in values.indexed)
-        Offset(stride * (index + (bars ? .5 : 0)),
-            size.height * (1 - value / ceiling)),
+        Offset(
+          stride * (index + (bars ? .5 : 0)),
+          size.height * (1 - value / ceiling),
+        ),
     ];
 
     if (bars) {
       for (final (index, point) in points.indexed) {
         canvas.drawRect(
-          Rect.fromLTWH(point.dx - stride * .31, point.dy, stride * .62,
-              size.height - point.dy),
+          Rect.fromLTWH(
+            point.dx - stride * .31,
+            point.dy,
+            stride * .62,
+            size.height - point.dy,
+          ),
           Paint()
             ..color = selected == index || index.isEven
                 ? RefTokens.blue
@@ -203,17 +216,18 @@ class _FinancePainter extends CustomPainter {
             end: Alignment.bottomCenter,
             colors: [
               RefTokens.blue.withValues(alpha: .30),
-              RefTokens.blue.withValues(alpha: .03)
+              RefTokens.blue.withValues(alpha: .03),
             ],
           ).createShader(Offset.zero & size),
       );
       canvas.drawPath(
-          line,
-          Paint()
-            ..color = RefTokens.blue
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..strokeJoin = StrokeJoin.round);
+        line,
+        Paint()
+          ..color = RefTokens.blue
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round,
+      );
       for (final point in points) {
         canvas.drawCircle(point, 3.4, Paint()..color = Colors.white);
         canvas.drawCircle(point, 2.7, Paint()..color = RefTokens.blue);
@@ -222,8 +236,11 @@ class _FinancePainter extends CustomPainter {
 
     if (selected case final index?) {
       final marker = points[index];
-      canvas.drawLine(Offset(marker.dx, 0), Offset(marker.dx, size.height),
-          Paint()..color = AppColors.brandCobalt.withValues(alpha: .20));
+      canvas.drawLine(
+        Offset(marker.dx, 0),
+        Offset(marker.dx, size.height),
+        Paint()..color = AppColors.brandCobalt.withValues(alpha: .20),
+      );
       canvas.drawCircle(marker, 5.5, Paint()..color = Colors.white);
       canvas.drawCircle(marker, 4.2, Paint()..color = RefTokens.blue);
     }

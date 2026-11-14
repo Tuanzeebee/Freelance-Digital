@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -30,18 +31,47 @@ class MoreScreen extends StatefulWidget {
 
 class _MoreScreenState extends State<MoreScreen> {
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
   final _quickIds = quickMenu.map((entry) => entry.id).toSet();
   String _query = '';
+  bool _showSearch = false;
 
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
   void _clearSearch() {
     _search.clear();
     setState(() => _query = '');
+  }
+
+  void _closeSearch() {
+    _searchFocus.unfocus();
+    _search.clear();
+    setState(() {
+      _query = '';
+      _showSearch = false;
+    });
+  }
+
+  bool _onScroll(UserScrollNotification notification) {
+    if (notification.depth != 0 ||
+        notification.metrics.axis != Axis.vertical ||
+        notification.direction == ScrollDirection.idle) {
+      return false;
+    }
+    final show = notification.direction == ScrollDirection.reverse;
+    if (_showSearch != show) {
+      if (show) {
+        setState(() => _showSearch = true);
+      } else {
+        _closeSearch();
+      }
+    }
+    return false;
   }
 
   Future<void> _customize() async {
@@ -54,7 +84,8 @@ class _MoreScreenState extends State<MoreScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const AppText.bodySM(
-                'Chọn các mục muốn hiển thị. Lựa chọn áp dụng trong phiên này.'),
+              'Chọn các mục muốn hiển thị. Lựa chọn áp dụng trong phiên này.',
+            ),
             const SizedBox(height: AppSpacing.sm),
             for (final entry in quickMenu)
               CheckboxListTile(
@@ -86,9 +117,11 @@ class _MoreScreenState extends State<MoreScreen> {
       ),
     );
     if (mounted && selected != null) {
-      setState(() => _quickIds
-        ..clear()
-        ..addAll(selected));
+      setState(
+        () => _quickIds
+          ..clear()
+          ..addAll(selected),
+      );
     }
   }
 
@@ -109,73 +142,78 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 
   void _showHelp() => showProvaSettingsSheet<void>(
-        context,
-        title: 'Trung tâm trợ giúp',
-        content: (sheetContext) => Column(children: [
-          for (final (label, description, path) in [
-            (
-              'Hướng dẫn mua tài sản số',
-              'Xem sản phẩm, tạo đơn và thanh toán.',
-              RouteNames.marketplace
-            ),
-            (
-              'Thuê Freelancer',
-              'Đăng Job và nhận đề xuất phù hợp.',
-              RouteNames.jobCreate
-            ),
-            (
-              'Bảo mật tài khoản',
-              'Xem các lựa chọn bảo vệ tài khoản.',
-              RouteNames.settings
-            ),
-          ])
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: AppText.body(label, color: AppColors.textPrimary),
-              subtitle: AppText.bodySM(description),
-              trailing: const Icon(HomeIcons.chevronRight, size: 18),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.push(path);
-              },
-            ),
-        ]),
-      );
+    context,
+    title: 'Trung tâm trợ giúp',
+    content: (sheetContext) => Column(
+      children: [
+        for (final (label, description, path) in [
+          (
+            'Hướng dẫn mua tài sản số',
+            'Xem sản phẩm, tạo đơn và thanh toán.',
+            RouteNames.marketplace,
+          ),
+          (
+            'Thuê Freelancer',
+            'Đăng Job và nhận đề xuất phù hợp.',
+            RouteNames.jobCreate,
+          ),
+          (
+            'Bảo mật tài khoản',
+            'Xem các lựa chọn bảo vệ tài khoản.',
+            RouteNames.settings,
+          ),
+        ])
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: AppText.body(label, color: AppColors.textPrimary),
+            subtitle: AppText.bodySM(description),
+            trailing: const Icon(HomeIcons.chevronRight, size: 18),
+            onTap: () {
+              Navigator.pop(sheetContext);
+              context.push(path);
+            },
+          ),
+      ],
+    ),
+  );
 
   void _showDisputes() => showProvaSettingsSheet<void>(
-        context,
-        title: 'Tranh chấp',
-        content: (sheetContext) => ListenableBuilder(
-          listenable: widget.orders,
-          builder: (_, __) {
-            final disputes = [
-              for (final role in OrderRole.values)
-                ...widget.orders
-                    .mine(role)
-                    .where((order) => order.status == OrderStatus.disputed),
-            ];
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (disputes.isEmpty)
-                  const AppText.body('Bạn chưa có đơn hàng đang khiếu nại.'),
-                for (final order in disputes)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: AppText.body(order.code,
-                        color: AppColors.textPrimary, weight: FontWeight.w600),
-                    subtitle: AppText.bodySM(order.asset.title),
-                    trailing: const Icon(HomeIcons.chevronRight, size: 18),
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      context.push(RouteNames.orderDetailPath(order.id));
-                    },
-                  ),
-              ],
-            );
-          },
-        ),
-      );
+    context,
+    title: 'Tranh chấp',
+    content: (sheetContext) => ListenableBuilder(
+      listenable: widget.orders,
+      builder: (_, __) {
+        final disputes = [
+          for (final role in OrderRole.values)
+            ...widget.orders
+                .mine(role)
+                .where((order) => order.status == OrderStatus.disputed),
+        ];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (disputes.isEmpty)
+              const AppText.body('Bạn chưa có đơn hàng đang khiếu nại.'),
+            for (final order in disputes)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: AppText.body(
+                  order.code,
+                  color: AppColors.textPrimary,
+                  weight: FontWeight.w600,
+                ),
+                subtitle: AppText.bodySM(order.asset.title),
+                trailing: const Icon(HomeIcons.chevronRight, size: 18),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  context.push(RouteNames.orderDetailPath(order.id));
+                },
+              ),
+          ],
+        );
+      },
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -183,131 +221,209 @@ class _MoreScreenState extends State<MoreScreen> {
     bool matches(MoreMenuEntry entry) =>
         _searchable('${entry.title} ${entry.subtitle}').contains(query);
     final quick = quickMenu
-        .where((entry) =>
-            query.isEmpty ? _quickIds.contains(entry.id) : matches(entry))
+        .where(
+          (entry) =>
+              query.isEmpty ? _quickIds.contains(entry.id) : matches(entry),
+        )
         .toList();
     final utilities = utilityMenu.where(matches).toList();
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
-          systemNavigationBarColor: AppColors.surface),
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+        systemNavigationBarColor: AppColors.surface,
+      ),
       child: Scaffold(
-        appBar: ProvaTabAppBar(inbox: widget.inbox),
+        appBar: ProvaTabAppBar.plain(
+          inbox: widget.inbox,
+          onSearch: () {
+            setState(() => _showSearch = true);
+            _searchFocus.requestFocus();
+          },
+          inlineSearch: _showSearch
+              ? _MoreHeaderSearch(
+                  controller: _search,
+                  focusNode: _searchFocus,
+                  onChanged: (value) => setState(() => _query = value),
+                  onClear: _query.isEmpty ? _closeSearch : _clearSearch,
+                  hasQuery: _query.isNotEmpty,
+                )
+              : null,
+        ),
         backgroundColor: AppColors.surfaceSecondary,
-        body: Stack(fit: StackFit.expand, children: [
-          Opacity(
-            opacity: 0.12,
-            child: Image.asset('assets/images/home/background.png',
-                fit: BoxFit.cover, excludeFromSemantics: true),
-          ),
-          SafeArea(
-            top: false,
-            bottom: false,
-            child: SingleChildScrollView(
-              key: const PageStorageKey('more-scroll'),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.only(
-                  top: AppSpacing.md, bottom: AppSpacing.xxl),
-              child: ResponsiveCenter(
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextField(
-                        controller: _search,
-                        style: AppTypography.bodyMD
-                            .copyWith(color: AppColors.textPrimary),
-                        onChanged: (value) => setState(() => _query = value),
-                        decoration: InputDecoration(
-                          hintText: 'Tìm chức năng, dịch vụ trên Prova',
-                          hintStyle: AppTypography.bodyMD,
-                          filled: true,
-                          fillColor: AppColors.surface.withValues(alpha: 0.92),
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.lg,
-                              vertical: AppSpacing.md),
-                          enabledBorder: OutlineInputBorder(
-                              borderRadius: AppRadius.cardMD,
-                              borderSide: BorderSide(
-                                  color: AppColors.primary
-                                      .withValues(alpha: 0.12))),
-                          focusedBorder: OutlineInputBorder(
-                              borderRadius: AppRadius.cardMD,
-                              borderSide:
-                                  const BorderSide(color: AppColors.primary)),
-                          prefixIcon: const Icon(HomeIcons.search, size: 21),
-                          suffixIcon: _query.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: 'Xóa tìm kiếm',
-                                  onPressed: _clearSearch,
-                                  icon: const Icon(HomeIcons.x, size: 18),
-                                ),
-                        ),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Opacity(
+              opacity: 0.12,
+              child: Image.asset(
+                'assets/images/home/background.png',
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+              ),
+            ),
+            SafeArea(
+              top: false,
+              bottom: false,
+              child: NotificationListener<UserScrollNotification>(
+                onNotification: _onScroll,
+                child: SingleChildScrollView(
+                  key: const PageStorageKey('more-scroll'),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.only(
+                    top: AppSpacing.md,
+                    bottom:
+                        AppSpacing.xxl +
+                        MediaQuery.viewPaddingOf(context).bottom,
+                  ),
+                  child: ResponsiveCenter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
                       ),
-                      const SizedBox(height: AppSpacing.xl),
-                      if (query.isNotEmpty &&
-                          quick.isEmpty &&
-                          utilities.isEmpty)
-                        const Padding(
-                          padding:
-                              EdgeInsets.symmetric(vertical: AppSpacing.x3l),
-                          child: Column(children: [
-                            Icon(HomeIcons.search,
-                                color: AppColors.textSecondary, size: 32),
-                            SizedBox(height: AppSpacing.md),
-                            AppText.headingMD('Không tìm thấy chức năng'),
-                            SizedBox(height: AppSpacing.sm),
-                            AppText.body('Thử tên chức năng hoặc từ khóa khác.',
-                                align: TextAlign.center),
-                          ]),
-                        ),
-                      if (query.isEmpty || quick.isNotEmpty)
-                        _MenuGroup(
-                          title: 'Truy cập nhanh',
-                          entries: quick,
-                          onOpen: _open,
-                          action: TextButton(
-                            onPressed: _customize,
-                            child: const Row(
-                                mainAxisSize: MainAxisSize.min,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (query.isNotEmpty &&
+                              quick.isEmpty &&
+                              utilities.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: AppSpacing.x3l,
+                              ),
+                              child: Column(
                                 children: [
-                                  Text('Tùy chỉnh'),
-                                  SizedBox(width: AppSpacing.xs),
-                                  Icon(HomeIcons.settings, size: 17),
-                                ]),
-                          ),
-                        ),
-                      if (utilities.isNotEmpty) ...[
-                        if (query.isEmpty || quick.isNotEmpty)
-                          const SizedBox(height: AppSpacing.lg),
-                        _MenuGroup(
-                            title: 'Quản lý & tiện ích',
-                            entries: utilities,
-                            onOpen: _open),
-                      ],
-                    ],
+                                  Icon(
+                                    HomeIcons.search,
+                                    color: AppColors.textSecondary,
+                                    size: 32,
+                                  ),
+                                  SizedBox(height: AppSpacing.md),
+                                  AppText.headingMD('Không tìm thấy chức năng'),
+                                  SizedBox(height: AppSpacing.sm),
+                                  AppText.body(
+                                    'Thử tên chức năng hoặc từ khóa khác.',
+                                    align: TextAlign.center,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (query.isEmpty || quick.isNotEmpty)
+                            _MenuGroup(
+                              title: 'Truy cập nhanh',
+                              entries: quick,
+                              onOpen: _open,
+                              action: TextButton(
+                                onPressed: _customize,
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text('Tùy chỉnh'),
+                                    SizedBox(width: AppSpacing.xs),
+                                    Icon(HomeIcons.settings, size: 17),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          if (utilities.isNotEmpty) ...[
+                            if (query.isEmpty || quick.isNotEmpty)
+                              const SizedBox(height: AppSpacing.lg),
+                            _MenuGroup(
+                              title: 'Quản lý & tiện ích',
+                              entries: utilities,
+                              onOpen: _open,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
 }
 
+class _MoreHeaderSearch extends StatelessWidget {
+  const _MoreHeaderSearch({
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+    required this.onClear,
+    required this.hasQuery,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+  final bool hasQuery;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Tìm chức năng, dịch vụ trên Prova',
+    child: LayoutBuilder(
+      builder: (context, constraints) => TextField(
+        key: const Key('more-header-search'),
+        controller: controller,
+        focusNode: focusNode,
+        textInputAction: TextInputAction.search,
+        style: AppTypography.bodyMD.copyWith(color: AppColors.textPrimary),
+        onChanged: onChanged,
+        onSubmitted: (_) => focusNode.unfocus(),
+        onTapOutside: (_) => focusNode.unfocus(),
+        decoration: InputDecoration(
+          hintText: constraints.maxWidth < 190 ? 'Tìm…' : 'Tìm chức năng',
+          hintStyle: AppTypography.bodyMD,
+          filled: true,
+          fillColor: AppColors.surfaceSecondary,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.sm,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: AppRadius.input,
+            borderSide: const BorderSide(color: AppColors.borderSoft),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: AppRadius.input,
+            borderSide: const BorderSide(color: AppColors.primary),
+          ),
+          prefixIcon: constraints.maxWidth < 190
+              ? null
+              : const Icon(HomeIcons.search, size: 18),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 32,
+            minHeight: 44,
+          ),
+          suffixIconConstraints: const BoxConstraints(
+            minWidth: 44,
+            minHeight: 44,
+          ),
+          suffixIcon: IconButton(
+            tooltip: hasQuery ? 'Xóa tìm kiếm' : 'Đóng tìm kiếm',
+            onPressed: onClear,
+            icon: const Icon(HomeIcons.x, size: 18),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class _MenuGroup extends StatelessWidget {
-  const _MenuGroup(
-      {required this.title,
-      required this.entries,
-      required this.onOpen,
-      this.action});
+  const _MenuGroup({
+    required this.title,
+    required this.entries,
+    required this.onOpen,
+    this.action,
+  });
 
   final String title;
   final List<MoreMenuEntry> entries;
@@ -316,67 +432,79 @@ class _MenuGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-            borderRadius: AppRadius.cardLG, boxShadow: AppShadows.card),
-        child: Material(
-          color: AppColors.surface.withValues(alpha: 0.94),
-          borderRadius: AppRadius.cardLG,
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Padding(
-                            padding: const EdgeInsets.symmetric(
-                                vertical: AppSpacing.sm),
-                            child: Semantics(
-                                header: true,
-                                child: AppText.headingMD(title,
-                                    weight: FontWeight.w700))),
-                        if (action != null) action!,
-                      ]),
-                  const SizedBox(height: AppSpacing.sm),
-                  if (entries.isEmpty)
-                    const Padding(
-                        padding: EdgeInsets.all(AppSpacing.sm),
-                        child: AppText.body(
-                            'Chọn Tùy chỉnh để thêm mục truy cập nhanh.'))
-                  else
-                    LayoutBuilder(builder: (context, constraints) {
-                      final scale = MediaQuery.textScalerOf(context).scale(1);
-                      final columns = ((constraints.maxWidth + AppSpacing.sm) /
+    decoration: BoxDecoration(
+      borderRadius: AppRadius.cardLG,
+      boxShadow: AppShadows.card,
+    ),
+    child: Material(
+      color: AppColors.surface.withValues(alpha: 0.94),
+      borderRadius: AppRadius.cardLG,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                  child: Semantics(
+                    header: true,
+                    child: AppText.headingMD(title, weight: FontWeight.w700),
+                  ),
+                ),
+                if (action != null) action!,
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            if (entries.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(AppSpacing.sm),
+                child: AppText.body(
+                  'Chọn Tùy chỉnh để thêm mục truy cập nhanh.',
+                ),
+              )
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final scale = MediaQuery.textScalerOf(context).scale(1);
+                  final columns =
+                      ((constraints.maxWidth + AppSpacing.sm) /
                               (80 * scale + AppSpacing.sm))
                           .floor()
                           .clamp(1, 3);
-                      return Table(
-                        defaultVerticalAlignment:
-                            TableCellVerticalAlignment.top,
-                        children: [
-                          for (var start = 0;
-                              start < entries.length;
-                              start += columns)
-                            TableRow(children: [
-                              for (var column = 0; column < columns; column++)
-                                if (start + column < entries.length)
-                                  _MenuTile(
-                                      entry: entries[start + column],
-                                      onTap: () =>
-                                          onOpen(entries[start + column]))
-                                else
-                                  const SizedBox.shrink(),
-                            ]),
-                        ],
-                      );
-                    }),
-                ]),
-          ),
+                  return Table(
+                    defaultVerticalAlignment: TableCellVerticalAlignment.top,
+                    children: [
+                      for (
+                        var start = 0;
+                        start < entries.length;
+                        start += columns
+                      )
+                        TableRow(
+                          children: [
+                            for (var column = 0; column < columns; column++)
+                              if (start + column < entries.length)
+                                _MenuTile(
+                                  entry: entries[start + column],
+                                  onTap: () => onOpen(entries[start + column]),
+                                )
+                              else
+                                const SizedBox.shrink(),
+                          ],
+                        ),
+                    ],
+                  );
+                },
+              ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _MenuTile extends StatelessWidget {
@@ -386,33 +514,41 @@ class _MenuTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        key: ValueKey('more-${entry.id}'),
-        onTap: onTap,
-        borderRadius: AppRadius.cardSM,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 104),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xs, vertical: AppSpacing.sm),
-            child: Column(children: [
-              Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                      color: entry.color.withValues(alpha: 0.09),
-                      borderRadius: AppRadius.cardMD),
-                  child: Icon(entry.icon, size: 25, color: entry.color)),
-              const SizedBox(height: AppSpacing.sm),
-              AppText.bodySM(entry.title,
-                  color: AppColors.textPrimary,
-                  weight: FontWeight.w600,
-                  align: TextAlign.center),
-              const SizedBox(height: AppSpacing.xs),
-              AppText.bodySM(entry.subtitle, align: TextAlign.center),
-            ]),
-          ),
+    key: ValueKey('more-${entry.id}'),
+    onTap: onTap,
+    borderRadius: AppRadius.cardSM,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 104),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.sm,
         ),
-      );
+        child: Column(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: entry.color.withValues(alpha: 0.09),
+                borderRadius: AppRadius.cardMD,
+              ),
+              child: Icon(entry.icon, size: 25, color: entry.color),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppText.bodySM(
+              entry.title,
+              color: AppColors.textPrimary,
+              weight: FontWeight.w600,
+              align: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            AppText.bodySM(entry.subtitle, align: TextAlign.center),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 String _searchable(String text) {
@@ -424,7 +560,7 @@ String _searchable(String text) {
     'òóỏõọôồốổỗộơờớởỡợ',
     'ùúủũụưừứửữự',
     'ỳýỷỹỵ',
-    'đ'
+    'đ',
   ];
   const letters = ['a', 'e', 'i', 'o', 'u', 'y', 'd'];
   for (var i = 0; i < accents.length; i++) {

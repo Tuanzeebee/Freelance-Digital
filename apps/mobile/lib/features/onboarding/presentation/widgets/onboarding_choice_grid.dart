@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 
 /// Two equal columns, with a full-width final item when the count is odd.
 class OnboardingChoiceGrid extends StatelessWidget {
-  const OnboardingChoiceGrid(
-      {super.key, required this.children, this.scale = 1});
+  const OnboardingChoiceGrid({
+    super.key,
+    required this.children,
+    this.scale = 1,
+  });
 
   final List<Widget> children;
   final double scale;

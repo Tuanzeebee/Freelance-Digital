@@ -21,7 +21,8 @@ class NftPedestalIllustration extends StatelessWidget {
         alignment: Alignment.center,
         children: <Widget>[
           Positioned.fill(
-              child: CustomPaint(painter: _BlockchainLinesPainter())),
+            child: CustomPaint(painter: _BlockchainLinesPainter()),
+          ),
           // Floor glow.
           Positioned(
             bottom: size * 0.04,
@@ -61,10 +62,7 @@ class NftPedestalIllustration extends StatelessWidget {
           Positioned(
             right: size * 0.06,
             top: size * 0.27,
-            child: _SatelliteIcon(
-              icon: Icons.code_rounded,
-              size: size * 0.18,
-            ),
+            child: _SatelliteIcon(icon: Icons.code_rounded, size: size * 0.18),
           ),
 
           // Cube satellite (bottom-right).
@@ -241,8 +239,9 @@ class _Pedestal extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
-            borderRadius:
-                BorderRadius.all(Radius.elliptical(size, size * 0.22)),
+            borderRadius: BorderRadius.all(
+              Radius.elliptical(size, size * 0.22),
+            ),
           ),
         ),
         Transform.translate(
@@ -252,8 +251,9 @@ class _Pedestal extends StatelessWidget {
             height: size * 0.10,
             decoration: BoxDecoration(
               gradient: AppGradients.primary,
-              borderRadius:
-                  BorderRadius.all(Radius.elliptical(size, size * 0.05)),
+              borderRadius: BorderRadius.all(
+                Radius.elliptical(size, size * 0.05),
+              ),
               boxShadow: <BoxShadow>[
                 BoxShadow(
                   color: AppColors.primary.withValues(alpha: 0.5),

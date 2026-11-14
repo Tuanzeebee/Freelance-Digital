@@ -46,6 +46,15 @@ class AppColors {
   static const Color surface = Color(0xFFFFFFFF);
   static const Color surfaceSecondary = Color(0xFFF6F7FB);
 
+  // Quiet Explore ground; separate from the original header artwork.
+  static const Color exploreCanvas = Color(0xFFF5F8FD);
+  static const Color exploreAmbientTop = Color(0xFFE7F0FF);
+  static const Color exploreAmbientBottom = Color(0xFFEDF7FC);
+  static const Color exploreRibbon = Color(0xFFB4CEF5);
+  static const Color exploreMuted = Color(0xFF5D687A);
+  static const Color exploreBorder = Color(0xFFE0E5ED);
+  static const Color exploreSelected = Color(0xFFE9F0FF);
+
   // ── Semantic ───────────────────────────────────────
   static const Color success = Color(0xFF19C37D);
   static const Color warning = Color(0xFFFFB020);

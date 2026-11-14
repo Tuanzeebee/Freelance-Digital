@@ -11,15 +11,14 @@ class AssetCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AspectRatio(
-        aspectRatio: 4 / 3,
-        child: ExcludeSemantics(
-          child: DecoratedBox(
-            decoration:
-                BoxDecoration(color: kind.accent.withValues(alpha: .09)),
-            child: CustomPaint(painter: _CoverPainter(kind)),
-          ),
-        ),
-      );
+    aspectRatio: 4 / 3,
+    child: ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: kind.accent.withValues(alpha: .09)),
+        child: CustomPaint(painter: _CoverPainter(kind)),
+      ),
+    ),
+  );
 }
 
 class _CoverPainter extends CustomPainter {
@@ -39,9 +38,13 @@ class _CoverPainter extends CustomPainter {
 
     RRect box(double l, double t, double r, double b, double radius) =>
         RRect.fromLTRBR(w * l, h * t, w * r, h * b, Radius.circular(radius));
-    void bar(double l, double t, double width, Paint paint,
-            {double height = .045}) =>
-        canvas.drawRRect(box(l, t, l + width, t + height, 3), paint);
+    void bar(
+      double l,
+      double t,
+      double width,
+      Paint paint, {
+      double height = .045,
+    }) => canvas.drawRRect(box(l, t, l + width, t + height, 3), paint);
     void panel(RRect r) {
       canvas.drawRRect(r.shift(const Offset(0, 4)), shadow);
       canvas.drawRRect(r, card);
@@ -51,8 +54,11 @@ class _CoverPainter extends CustomPainter {
       case AssetKind.sourceCode:
         panel(box(.14, .2, .86, .84, 10));
         for (final (i, c) in [0xFFFF6B6B, 0xFFFFB020, 0xFF19C37D].indexed) {
-          canvas.drawCircle(Offset(w * (.2 + i * .05), h * .28), w * .014,
-              Paint()..color = Color(c));
+          canvas.drawCircle(
+            Offset(w * (.2 + i * .05), h * .28),
+            w * .014,
+            Paint()..color = Color(c),
+          );
         }
         const rows = [
           (.2, .3, true),
@@ -76,7 +82,9 @@ class _CoverPainter extends CustomPainter {
         bar(.22, .5, .18, card, height: .03);
         for (var i = 0; i < 3; i++) {
           canvas.drawRRect(
-              box(.17 + i * .225, .64, .36 + i * .225, .8, 5), line);
+            box(.17 + i * .225, .64, .36 + i * .225, .8, 5),
+            line,
+          );
         }
       case AssetKind.mobileApp:
         final phone = box(.36, .1, .64, .92, 14);
@@ -99,16 +107,20 @@ class _CoverPainter extends CustomPainter {
           final from = centre(nodes[a]), to = centre(nodes[b]);
           final mid = (from.dx + to.dx) / 2;
           canvas.drawPath(
-              Path()
-                ..moveTo(from.dx, from.dy)
-                ..cubicTo(mid, from.dy, mid, to.dy, to.dx, to.dy),
-              link);
+            Path()
+              ..moveTo(from.dx, from.dy)
+              ..cubicTo(mid, from.dy, mid, to.dy, to.dx, to.dy),
+            link,
+          );
         }
         for (final (i, n) in nodes.indexed) {
           final r = box(n.$1, n.$2, n.$1 + .16, n.$2 + .16, 8);
           panel(r);
           canvas.drawCircle(
-              r.center, w * .022, i == 0 || i == 3 ? accent : soft);
+            r.center,
+            w * .022,
+            i == 0 || i == 3 ? accent : soft,
+          );
         }
     }
   }

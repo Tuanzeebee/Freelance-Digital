@@ -24,6 +24,8 @@ class HomeAppBar extends StatelessWidget {
     this.onOpenOrders,
     this.onOpenMenu,
     this.tourTargets = true,
+    this.plain = false,
+    this.inlineSearch,
   });
 
   final double scale;
@@ -35,46 +37,75 @@ class HomeAppBar extends StatelessWidget {
   final VoidCallback? onOpenOrders;
   final VoidCallback? onOpenMenu;
   final bool tourTargets;
+  final bool plain;
+  final Widget? inlineSearch;
 
   @override
   Widget build(BuildContext context) {
     if (onSearch != null) {
+      final logo = Align(
+        key: const ValueKey('header-logo'),
+        alignment: Alignment.centerLeft,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ProvaWordmark(
+            markSize: 35,
+            textStyle: AppTypography.headingLG,
+            proColor: plain ? AppColors.textPrimary : Colors.white,
+            vaColor: plain ? AppColors.textPrimary : Colors.white,
+          ),
+        ),
+      );
       return BackdropGroup(
         child: Padding(
           padding: const EdgeInsets.only(left: 9),
           child: Row(
             children: [
-              const Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: ProvaWordmark(
-                      markSize: 35,
-                      textStyle: AppTypography.headingLG,
-                      proColor: Colors.white,
-                      vaColor: Colors.white,
-                    ),
-                  ),
-                ),
+              Expanded(
+                child: plain
+                    ? AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.12),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        ),
+                        child: inlineSearch != null
+                            ? KeyedSubtree(
+                                key: const ValueKey('header-inline-search'),
+                                child: inlineSearch!,
+                              )
+                            : logo,
+                      )
+                    : logo,
               ),
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.sm),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  spacing: AppSpacing.sm,
+                  spacing: plain ? AppSpacing.xs : AppSpacing.sm,
                   children: [
-                    _HomeHeaderAction(
-                      key: tourTargets ? HomeTour.search : null,
-                      icon: HomeIcons.search,
-                      label: 'Tìm kiếm',
-                      onTap: onSearch,
-                    ),
+                    if (inlineSearch == null)
+                      _HomeHeaderAction(
+                        key: tourTargets ? HomeTour.search : null,
+                        icon: HomeIcons.search,
+                        label: 'Tìm kiếm',
+                        onTap: onSearch,
+                        plain: plain,
+                      ),
                     _HomeHeaderAction(
                       key: tourTargets ? HomeTour.orders : null,
                       icon: HomeIcons.shoppingCart,
                       label: 'Đơn hàng của tôi',
                       onTap: onOpenOrders,
+                      plain: plain,
                     ),
                     _HomeHeaderAction(
                       key: tourTargets ? HomeTour.bell : null,
@@ -82,12 +113,14 @@ class HomeAppBar extends StatelessWidget {
                       label: 'Thông báo',
                       hasUnread: hasUnreadNotifications,
                       onTap: onOpenNotifications,
+                      plain: plain,
                     ),
                     _HomeHeaderAction(
                       key: tourTargets ? HomeTour.menu : null,
                       icon: HomeIcons.menu,
                       label: 'Menu Trang chủ',
                       onTap: onOpenMenu,
+                      plain: plain,
                     ),
                   ],
                 ),
@@ -180,12 +213,14 @@ class _HomeHeaderAction extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.hasUnread,
+    this.plain = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
   final bool? hasUnread;
+  final bool plain;
 
   static const _tileSize = 44.0;
   static final _blur = ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12);
@@ -210,28 +245,17 @@ class _HomeHeaderAction extends StatelessWidget {
       padding: EdgeInsets.zero,
       alignment: Alignment.center,
       style: _buttonStyle,
-      icon: ClipRRect(
-        borderRadius: AppRadius.cardSM,
-        child: BackdropFilter.grouped(
-          filter: _blur,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.textOnDark.withValues(alpha: 0.12),
-              borderRadius: AppRadius.cardSM,
-              border: Border.all(
-                color: AppColors.textOnDark.withValues(alpha: 0.32),
-              ),
-            ),
-            child: SizedBox.square(
+      icon: plain
+          ? SizedBox.square(
               dimension: _tileSize,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  Icon(icon, color: AppColors.textOnDark, size: 22),
+                  Icon(icon, color: AppColors.textPrimary, size: 24),
                   if (hasUnread == true)
                     const Positioned(
-                      top: 6,
-                      right: 6,
+                      top: 7,
+                      right: 7,
                       child: Badge(
                         smallSize: 7,
                         backgroundColor: AppColors.error,
@@ -239,10 +263,40 @@ class _HomeHeaderAction extends StatelessWidget {
                     ),
                 ],
               ),
+            )
+          : ClipRRect(
+              borderRadius: AppRadius.cardSM,
+              child: BackdropFilter.grouped(
+                filter: _blur,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.textOnDark.withValues(alpha: 0.12),
+                    borderRadius: AppRadius.cardSM,
+                    border: Border.all(
+                      color: AppColors.textOnDark.withValues(alpha: 0.32),
+                    ),
+                  ),
+                  child: SizedBox.square(
+                    dimension: _tileSize,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Icon(icon, color: AppColors.textOnDark, size: 22),
+                        if (hasUnread == true)
+                          const Positioned(
+                            top: 6,
+                            right: 6,
+                            child: Badge(
+                              smallSize: 7,
+                              backgroundColor: AppColors.error,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
     ),
   );
 }

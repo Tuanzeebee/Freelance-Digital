@@ -1,0 +1,74 @@
+{
+  "viewports": [
+    {
+      "width": 1440,
+      "contentWidth": 1440,
+      "headings": 1,
+      "mode": "webgl"
+    },
+    {
+      "width": 1024,
+      "contentWidth": 1024,
+      "headings": 1,
+      "mode": "webgl"
+    },
+    {
+      "width": 768,
+      "contentWidth": 768,
+      "headings": 1,
+      "mode": "webgl"
+    },
+    {
+      "width": 390,
+      "contentWidth": 390,
+      "headings": 1,
+      "mode": "webgl"
+    },
+    {
+      "width": 320,
+      "contentWidth": 320,
+      "headings": 1,
+      "mode": "webgl"
+    }
+  ],
+  "interactions": {
+    "technologyAfterHero": true,
+    "drag": true,
+    "redundantControlsRemoved": true,
+    "reset": true,
+    "keyboard": true,
+    "scrollAndReverse": true,
+    "contextRecovery": true,
+    "languageThemeAndMenu": true,
+    "nativeTouch": true,
+    "reducedMotion": true,
+    "webglFallback": true
+  },
+  "contrast": {
+    "light": {
+      "checked": 169,
+      "failures": []
+    },
+    "lightLanguageMenu": {
+      "checked": 171,
+      "failures": []
+    },
+    "lightMobileMenu": {
+      "checked": 161,
+      "failures": []
+    },
+    "dark": {
+      "checked": 169,
+      "failures": []
+    },
+    "darkLanguageMenu": {
+      "checked": 171,
+      "failures": []
+    },
+    "darkMobileMenu": {
+      "checked": 162,
+      "failures": []
+    }
+  },
+  "errors": []
+}

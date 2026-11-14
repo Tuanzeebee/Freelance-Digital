@@ -21,12 +21,13 @@ enum DiscoverySource {
 }
 
 class DiscoverySourceCard extends StatelessWidget {
-  const DiscoverySourceCard(
-      {super.key,
-      required this.source,
-      required this.selected,
-      required this.onTap,
-      this.scale = 1});
+  const DiscoverySourceCard({
+    super.key,
+    required this.source,
+    required this.selected,
+    required this.onTap,
+    this.scale = 1,
+  });
   final DiscoverySource source;
   final bool selected;
   final VoidCallback onTap;
@@ -34,15 +35,15 @@ class DiscoverySourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => OnboardingGridCard(
-        label: source.label,
-        icon: DiscoverySourceIcon(
-          source: source,
-          size: 32 * scale,
-          selected: selected,
-        ),
-        minHeight: source == DiscoverySource.other ? 76 : 92,
-        selected: selected,
-        onTap: onTap,
-        scale: scale,
-      );
+    label: source.label,
+    icon: DiscoverySourceIcon(
+      source: source,
+      size: 32 * scale,
+      selected: selected,
+    ),
+    minHeight: source == DiscoverySource.other ? 76 : 92,
+    selected: selected,
+    onTap: onTap,
+    scale: scale,
+  );
 }

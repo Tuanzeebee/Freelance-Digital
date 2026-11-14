@@ -14,27 +14,111 @@ vi.mock('motion/react',async original=>{
  const motion=await original<typeof import('motion/react')>();
  return {...motion,useScroll:()=>({scrollYProgress:motion.motionValue(0)}),useSpring:(value:unknown)=>value};
 });
-vi.mock('./Header',()=>({default:()=>null}));
+vi.mock('./Header',()=>({default:(p:{onAuthClick?: (mode:'login')=>void;onLogout?:()=>void})=><><button onClick={()=>p.onAuthClick?.('login')}>Open test sign-in</button><button onClick={p.onLogout}>Test sign out</button></>}));
 vi.mock('../workspace/DashboardHeader',()=>({default:()=>null}));
-vi.mock('../auth/AuthView',()=>({default:()=> <div role="dialog" aria-label="Đăng nhập"/>,toAuthUserData:vi.fn()}));
+vi.mock('../auth/AuthView',()=>({default:(p:{onBack:()=>void;onAuthSuccess:(data:unknown)=>void})=> <div role="dialog" aria-label="Đăng nhập"><button onClick={p.onBack}>Cancel test sign-in</button><button onClick={()=>p.onAuthSuccess({email:'',fullName:'Real User',role:'client'})}>Complete test sign-in</button></div>,toAuthUserData:vi.fn()}));
 vi.mock('../workspace/DashboardView',()=>({default:(p:{initialUserRole:string;initialActiveSidebar:string})=><div data-testid="dashboard">{p.initialUserRole}:{p.initialActiveSidebar}</div>}));
 vi.mock('../admin/AdminWorkspaceView',()=>({default:(p:{initialTab?:string})=><div data-testid="dashboard">admin:{p.initialTab}</div>}));
 vi.mock('../landing/StatTicker',()=>({default:()=>null}));
-vi.mock('../landing/PartnersSection',()=>({default:()=>null}));
+vi.mock('../landing/PartnersSection',()=>({default:()=> <section data-testid="technology">Công nghệ nền tảng</section>}));
 vi.mock('../landing/HowItWorksSection',()=>({default:()=>null}));
 vi.mock('../landing/ShowcaseSection',()=>({default:()=>null}));
 vi.mock('../landing/TrustSection',()=>({default:()=>null}));
 vi.mock('../landing/Footer',()=>({default:()=>null}));
+vi.mock('../landing/HeroGallery',()=>({default:()=>null}));
 
 // A returning account by default; fresh() is one the server has not seen finish the survey.
 const session=(role:string):Session=>({accountId:'self',email:'',displayName:'Real User',roles:[role],wallets:[],createdAt:Date.now(),onboardingCompletedAt:Date.now()});
 const fresh=(role:string):Session=>({...session(role),onboardingCompletedAt:undefined});
+// Pending workspace intents from older links/OAuth returns remain supported
+// after the redundant landing CTA is removed.
+const resumeWorkspaceEntry=()=>{
+ window.history.replaceState(null,'','/?v=dashboard');
+ sessionStorage.setItem('prova_landing_action','get-started');
+ return render(<ClientLayout/>);
+};
 beforeEach(()=>{
  m.session=null;m.restore.mockReset().mockImplementation(async()=>m.session);m.complete.mockReset();
- window.history.replaceState(null,'','/');localStorage.clear();vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
+ window.history.replaceState(null,'','/');localStorage.clear();sessionStorage.clear();vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
 });
-afterEach(()=>{cleanup();vi.restoreAllMocks();localStorage.clear();window.history.replaceState(null,'','/');});
-describe('homepage Get started',()=>{
+afterEach(()=>{cleanup();vi.restoreAllMocks();localStorage.clear();sessionStorage.clear();window.history.replaceState(null,'','/');});
+describe('homepage workspace journeys',()=>{
+ it('places platform technologies immediately after the hero',()=>{
+  const view=render(<ClientLayout/>);
+  expect(view.container.querySelector('#aimatching')?.nextElementSibling).toBe(screen.getByTestId('technology'));
+ });
+ it.each([
+  [/Studio \/ Doanh nghiệp Web3/, 'CLIENT', 'client:manage-jobs'],
+  [/Creator \/ Tác giả tài sản số/, 'FREELANCER', 'freelancer:asset-hub'],
+ ] as const)('keeps the original persona destination after a resumed workspace entry and onboarding (%s)',async(label,role,target)=>{
+  m.session=fresh(role);resumeWorkspaceEntry();
+  await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'},{timeout:3000});
+  fireEvent.click(screen.getByRole('button',{name:label}));
+  for(let i=0;i<4;i++)fireEvent.click(screen.getByRole('button',{name:'Tiếp tục'}));
+  m.complete.mockImplementation(async()=>{m.session=session(role);});
+  fireEvent.click(await screen.findByRole('button',{name:/Hoàn tất thiết lập/}));
+  expect((await screen.findByTestId('dashboard')).textContent).toBe(target);
+ });
+ it('forgets an abandoned Marketplace intent when signing out during onboarding',async()=>{
+  m.session=fresh('FREELANCER');render(<ClientLayout/>);
+  fireEvent.click(screen.getAllByRole('link',{name:'Khám phá Marketplace'})[0]);
+  await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'});
+  fireEvent.click(screen.getByRole('button',{name:'Test sign out'}));
+  expect(sessionStorage.getItem('prova_landing_action')).toBeNull();
+ });
+ it('preserves Marketplace through mandatory first-time onboarding',async()=>{
+  m.session=fresh('FREELANCER');render(<ClientLayout/>);
+  fireEvent.click(screen.getAllByRole('link',{name:'Khám phá Marketplace'})[0]);
+  await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'});
+  for(let i=0;i<4;i++)fireEvent.click(screen.getByRole('button',{name:'Tiếp tục'}));
+  m.complete.mockImplementation(async()=>{m.session=session('FREELANCER');});
+  fireEvent.click(await screen.findByRole('button',{name:/Hoàn tất thiết lập/}));
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('freelancer:asset-marketplace');
+  expect(sessionStorage.getItem('prova_landing_action')).toBeNull();
+ });
+ it('restores the requested Marketplace destination after a full-page OAuth return',async()=>{
+  const first=render(<ClientLayout/>);
+  fireEvent.click(screen.getAllByRole('link',{name:'Khám phá Marketplace'})[0]);
+  await screen.findByRole('dialog',{name:'Đăng nhập'});
+  first.unmount();
+  m.session=session('CLIENT');window.history.replaceState(null,'','/?oauth=ok');
+  render(<ClientLayout/>);
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('client:asset-marketplace');
+ });
+ it('forgets a cancelled Marketplace destination before a later independent sign-in',async()=>{
+  render(<ClientLayout/>);
+  fireEvent.click(screen.getAllByRole('link',{name:'Khám phá Marketplace'})[0]);
+  await screen.findByRole('dialog',{name:'Đăng nhập'});
+  fireEvent.click(screen.getByRole('button',{name:'Cancel test sign-in'}));
+  fireEvent.click(screen.getByRole('button',{name:'Open test sign-in'}));
+  m.session=session('CLIENT');
+  fireEvent.click(screen.getByRole('button',{name:'Complete test sign-in'}));
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('client:post-job');
+ });
+ it('opens Marketplace in the authenticated account role',async()=>{
+  m.session=session('FREELANCER');render(<ClientLayout/>);
+  fireEvent.click(screen.getAllByRole('link',{name:'Khám phá Marketplace'})[0]);
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('freelancer:asset-marketplace');
+ });
+ it('opens the existing post-job screen for a client',async()=>{
+  m.session=session('CLIENT');render(<ClientLayout/>);
+  fireEvent.click(screen.getAllByRole('link',{name:'Đăng dự án'})[0]);
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('client:post-job');
+ });
+ it('never grants a client-only account a freelancer role from a sell link',async()=>{
+  m.session=session('CLIENT');render(<ClientLayout/>);
+  fireEvent.click(screen.getByRole('link',{name:'Bắt đầu bán'}));
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('client:profile');
+ });
+ it('keeps the requested Marketplace destination through sign-in',async()=>{
+  m.session=null;render(<ClientLayout/>);
+  fireEvent.click(screen.getAllByRole('link',{name:'Khám phá Marketplace'})[0]);
+  expect(await screen.findByRole('dialog',{name:'Đăng nhập'})).toBeTruthy();
+  // The real auth callback supplies the session through AuthView.
+  m.session=session('CLIENT');
+  fireEvent.click(screen.getByRole('button',{name:'Complete test sign-in'}));
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('client:asset-marketplace');
+ });
  it('keeps the background shell on the hydration-safe application root',()=>{
   const {container}=render(<ClientLayout/>);
   const root=container.querySelector('#prova-root');
@@ -42,19 +126,18 @@ describe('homepage Get started',()=>{
   expect(root?.classList.contains(workspaceBackground.shell)).toBe(true);
  });
  it('opens the existing login popup when signed out',async()=>{
-  render(<ClientLayout/>);fireEvent.click(screen.getByRole('link',{name:/Bắt đầu ngay/}));
+  resumeWorkspaceEntry();
   expect(await screen.findByRole('dialog',{name:'Đăng nhập'})).toBeTruthy();
   expect(screen.queryByTestId('dashboard')).toBeNull();
  });
  it('does not trust a stale display profile as an authenticated session',async()=>{
   localStorage.setItem('prova_auth_user',JSON.stringify({fullName:'Old Account',role:'freelancer'}));
-  render(<ClientLayout/>);fireEvent.click(screen.getByRole('link',{name:/Bắt đầu ngay/}));
+  resumeWorkspaceEntry();
   expect(await screen.findByRole('dialog',{name:'Đăng nhập'})).toBeTruthy();
   expect(screen.queryByTestId('dashboard')).toBeNull();
  });
  it.each([['CLIENT','client:post-job'],['FREELANCER','freelancer:job-recommendations'],['ADMIN','admin:admin-dashboard'],['SUPER_ADMIN','admin:admin-dashboard']])('opens the dashboard for %s without another login or onboarding',async(role,target)=>{
-  m.session=session(role);render(<ClientLayout/>);
-  fireEvent.click(screen.getByRole('link',{name:/Bắt đầu ngay/}));
+  m.session=session(role);resumeWorkspaceEntry();
   expect((await screen.findByTestId('dashboard')).textContent).toBe(target);
   expect(screen.queryByRole('dialog',{name:'Đăng nhập'})).toBeNull();
  });
@@ -103,16 +186,15 @@ describe('homepage Get started',()=>{
   expect(await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeTruthy();
   expect(screen.queryByTestId('dashboard')).toBeNull();
  });
- it('Get started opens the survey for an account that has not finished it',async()=>{
-  m.session=fresh('CLIENT');render(<ClientLayout/>);
-  fireEvent.click(screen.getByRole('link',{name:/Bắt đầu ngay/}));
+ it('a resumed workspace entry opens the survey for an account that has not finished it',async()=>{
+  m.session=fresh('CLIENT');resumeWorkspaceEntry();
   expect(await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeTruthy();
   expect(screen.queryByTestId('dashboard')).toBeNull();
  });
  it('waits for session restoration before deciding whether to ask for login',async()=>{
   let complete!:(value:Session|null)=>void;
   m.restore.mockReturnValue(new Promise<Session|null>(resolve=>{complete=resolve;}));
-  render(<ClientLayout/>);fireEvent.click(screen.getByRole('link',{name:/Bắt đầu ngay/}));
+  resumeWorkspaceEntry();
   expect(screen.queryByRole('dialog',{name:'Đăng nhập'})).toBeNull();
   await act(async()=>{m.session=session('CLIENT');complete(m.session);});
   expect((await screen.findByTestId('dashboard')).textContent).toBe('client:post-job');

@@ -52,31 +52,31 @@ class _InterestSelectionScreenState extends State<InterestSelectionScreen> {
 
   @override
   Widget build(BuildContext context) => OnboardingScaffold(
-        step: 3,
-        title: 'Lĩnh vực hoặc kỹ năng bạn quan tâm?',
-        description:
-            'Chọn một hoặc nhiều lĩnh vực để cá nhân hóa sản phẩm, job và đề xuất AI.',
-        onContinue: _interests.isEmpty
-            ? null
-            : () => widget.onContinue(Set.unmodifiable(_interests)),
-        content: (context, scale) => OnboardingChoiceGrid(
-          scale: scale,
-          children: [
-            for (final interest in OnboardingInterest.values)
-              OnboardingGridCard(
-                label: interest.label,
-                icon: interest.icon.image(
-                    31 * scale,
-                    OnboardingIconTile.foreground(
-                        _interests.contains(interest))),
-                scale: scale,
-                selected: _interests.contains(interest),
-                multiple: true,
-                onTap: () => setState(() {
-                  if (!_interests.remove(interest)) _interests.add(interest);
-                }),
-              ),
-          ],
-        ),
-      );
+    step: 3,
+    title: 'Lĩnh vực hoặc kỹ năng bạn quan tâm?',
+    description:
+        'Chọn một hoặc nhiều lĩnh vực để cá nhân hóa sản phẩm, job và đề xuất AI.',
+    onContinue: _interests.isEmpty
+        ? null
+        : () => widget.onContinue(Set.unmodifiable(_interests)),
+    content: (context, scale) => OnboardingChoiceGrid(
+      scale: scale,
+      children: [
+        for (final interest in OnboardingInterest.values)
+          OnboardingGridCard(
+            label: interest.label,
+            icon: interest.icon.image(
+              31 * scale,
+              OnboardingIconTile.foreground(_interests.contains(interest)),
+            ),
+            scale: scale,
+            selected: _interests.contains(interest),
+            multiple: true,
+            onTap: () => setState(() {
+              if (!_interests.remove(interest)) _interests.add(interest);
+            }),
+          ),
+      ],
+    ),
+  );
 }

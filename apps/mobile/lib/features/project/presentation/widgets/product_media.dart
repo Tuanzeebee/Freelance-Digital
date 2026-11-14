@@ -12,10 +12,10 @@ class ProductMedia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Image.asset(
-        'assets/images/product/$name.png',
-        fit: fit,
-        excludeFromSemantics: true,
-      );
+    'assets/images/product/$name.png',
+    fit: fit,
+    excludeFromSemantics: true,
+  );
 }
 
 class ProductGallery extends StatefulWidget {
@@ -59,8 +59,8 @@ class _ProductGalleryState extends State<ProductGallery> {
     final target = start < position.pixels
         ? start
         : end > position.pixels + position.viewportDimension
-            ? end - position.viewportDimension
-            : position.pixels;
+        ? end - position.viewportDimension
+        : position.pixels;
     if (target != position.pixels) {
       _thumbnails.animateTo(
         target.clamp(0.0, position.maxScrollExtent),
@@ -111,8 +111,9 @@ class _ProductGalleryState extends State<ProductGallery> {
                                 minHeight: constraints.maxHeight * .12,
                               ),
                               alignment: Alignment.center,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppColors.gradientDarkMid,
                                 borderRadius: AppRadius.chip,

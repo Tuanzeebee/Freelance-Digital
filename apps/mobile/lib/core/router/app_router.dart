@@ -13,6 +13,8 @@ import '../../features/auth/presentation/email_login_screen.dart';
 import '../../features/auth/presentation/wallet_login_screen.dart';
 import '../../features/auth/presentation/social_login_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/explore/presentation/explore_screen.dart';
+import '../../features/explore/presentation/explore_hub_screen.dart';
 import '../../features/home/presentation/main_shell.dart';
 import '../../features/inbox/data/inbox_preview.dart';
 import '../../features/inbox/presentation/conversation_screen.dart';
@@ -197,8 +199,12 @@ List<RouteBase> _routes(
       ),
     ),
     StatefulShellRoute.indexedStack(
-      builder: (_, __, shell) =>
-          MainShell(shell: shell, inbox: inbox, auth: auth),
+      builder: (_, state, shell) => MainShell(
+        shell: shell,
+        inbox: inbox,
+        auth: auth,
+        currentPath: state.uri.path,
+      ),
       branches: [
         StatefulShellBranch(
           routes: [
@@ -215,7 +221,25 @@ List<RouteBase> _routes(
           routes: [
             GoRoute(
               path: RouteNames.jobs,
-              builder: (_, __) => JobListScreen(inbox: inbox),
+              builder: (_, __) => ExploreScreen(inbox: inbox),
+              routes: [
+                GoRoute(
+                  path: RouteNames.exploreWorkSegment,
+                  builder: (_, __) => ExploreHubScreen.work(inbox: inbox),
+                ),
+                GoRoute(
+                  path: RouteNames.exploreAssetsSegment,
+                  builder: (_, __) => ExploreHubScreen.assets(inbox: inbox),
+                ),
+                GoRoute(
+                  path: RouteNames.jobListSegment,
+                  builder: (_, __) => JobListScreen(inbox: inbox),
+                ),
+                GoRoute(
+                  path: RouteNames.jobContractsSegment,
+                  builder: (_, __) => ExploreContractsScreen(inbox: inbox),
+                ),
+              ],
             ),
           ],
         ),

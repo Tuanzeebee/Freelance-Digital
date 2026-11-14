@@ -114,20 +114,26 @@ void main() {
     tester.view.padding = const FakeViewPadding(top: 47);
     addTearDown(tester.view.reset);
     for (final shot in _shots) {
-      final (name, location, size, rects) =
-          (shot.$1, shot.$2, shot.$3, shot.$4);
+      final (name, location, size, rects) = (
+        shot.$1,
+        shot.$2,
+        shot.$3,
+        shot.$4,
+      );
       final tap = shot.$5;
       tester.view.physicalSize = size;
       final key = GlobalKey();
       final router = createAppRouter(initialLocation: location);
-      await tester.pumpWidget(RepaintBoundary(
-        key: key,
-        child: MaterialApp.router(
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          routerConfig: router,
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            routerConfig: router,
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       if (tap != null) {
         await tester.tap(tap);

@@ -20,7 +20,7 @@ typedef ProfileAsset = ({
   String image,
   String title,
   String caption,
-  String price
+  String price,
 });
 typedef ProfileNft = ({String image, String title, String token});
 
@@ -84,13 +84,13 @@ class ProfileSample {
         image: 'saas',
         title: 'SaaS Dashboard Template',
         caption: 'Mã nguồn  •  Next.js  •  TypeScript',
-        price: '1.250.000 ₫'
+        price: '1.250.000 ₫',
       ),
       (
         image: 'commerce',
         title: 'E-commerce Fullstack',
         caption: 'Mã nguồn  •  React  •  Node.js',
-        price: '1.750.000 ₫'
+        price: '1.750.000 ₫',
       ),
     ],
     nfts: [
@@ -124,19 +124,19 @@ class ProfileSample {
         image: 'landing',
         title: 'Landing Page Template',
         caption: '♡ 128',
-        price: '750.000 ₫'
+        price: '750.000 ₫',
       ),
       (
         image: 'ui-kit',
         title: 'Mobile App UI Kit',
         caption: '♡ 96',
-        price: '990.000 ₫'
+        price: '990.000 ₫',
       ),
       (
         image: 'portfolio',
         title: 'Portfolio Website',
         caption: '♡ 73',
-        price: '1.250.000 ₫'
+        price: '1.250.000 ₫',
       ),
     ],
     nfts: [

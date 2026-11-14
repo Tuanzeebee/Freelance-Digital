@@ -65,29 +65,41 @@ class OnboardingRoleCard extends StatelessWidget {
         constraints: BoxConstraints(minHeight: 91 * scale),
         child: Padding(
           padding: EdgeInsetsDirectional.fromSTEB(
-              14 * scale, 12 * scale, 40 * scale, 12 * scale),
-          child: Row(children: [
-            OnboardingIconTile(
-              size: 57 * scale,
-              selected: selected,
-              child: role.icon.image(34 * scale, color),
-            ),
-            SizedBox(width: 14 * scale),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(role.title,
-                      style: AppTypography.headingMD
-                          .copyWith(height: 1.22, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Text(role.description,
-                      style: AppTypography.bodyMD.copyWith(height: 1.3)),
-                ],
+            14 * scale,
+            12 * scale,
+            40 * scale,
+            12 * scale,
+          ),
+          child: Row(
+            children: [
+              OnboardingIconTile(
+                size: 57 * scale,
+                selected: selected,
+                child: role.icon.image(34 * scale, color),
               ),
-            ),
-          ]),
+              SizedBox(width: 14 * scale),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      role.title,
+                      style: AppTypography.headingMD.copyWith(
+                        height: 1.22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      role.description,
+                      style: AppTypography.bodyMD.copyWith(height: 1.3),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

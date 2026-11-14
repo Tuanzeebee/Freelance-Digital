@@ -32,6 +32,7 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 - CTA của năm bước onboarding dùng `AppGradients.onboardingAction` (cobalt → tím).
 - Nền Xanh tối giản của Trang chủ dùng `AppGradients.homeBackgroundSimple`.
 - Đăng nhập nhanh dùng artwork `backgroundlogin.png`, `AppGradients.quickLoginBackground` từ navy xuống nền sáng và panel trắng. Tài khoản lấy từ metadata của lần xác thực thật; tên trong công cụ render là dữ liệu minh họa. Nút sinh trắc học luôn có nhãn; OTP là một input autofill/paste có sáu ô hiển thị.
+- Khám phá và hai nhóm Công việc/Tài sản số dùng `ExploreBackgroundTheme`: `canvas`, `top`, `bottom`, `ribbon`. Mặc định lấy các token `exploreCanvas` / `exploreAmbientTop` / `exploreAmbientBottom` / `exploreRibbon`; nền là gradient rất nhẹ với sóng vector alpha 0.20. Thay extension trong `ThemeData` để đổi theo theme sau này, không thay bitmap. Thẻ đọc lấy `colorScheme.surface`, viền `exploreBorder`, chữ phụ `exploreMuted`. Chưa có bộ chọn theme của người dùng.
 
 ## Chữ
 
@@ -50,7 +51,9 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 - Lề ngang mỗi màn `AppSpacing.screenH` (20), tôn trọng safe area; vùng chạm tối thiểu 44 × 44.
 - Card: `AppRadius.cardMD` (16) + `AppShadows.card`, nền `surface`. Button và chip bo pill.
 - Điều hướng bằng `go_router`, đường dẫn lấy từ `RouteNames` (`lib/core/router/route_names.dart`).
-- Thanh dưới: Trang chủ, Khám phá, Tin nhắn, Tài khoản, Thêm. Màn Thêm là danh mục chức năng với ô tìm kiếm, nhóm Truy cập nhanh có thể tùy chỉnh trong phiên và nhóm Quản lý & tiện ích. Ví nằm trong nhánh Thêm; lưới chức năng giảm số cột khi chữ lớn, không thu nhỏ chữ để ép bố cục.
+- Thanh dưới: Trang chủ, Khám phá, Tin nhắn, Tài khoản, Thêm. Màn Thêm là danh mục chức năng với nhóm Truy cập nhanh có thể tùy chỉnh trong phiên và nhóm Quản lý & tiện ích. Ô tìm chức năng nằm trong header: cuộn xuống thì thay logo bằng ô tìm, cuộn lên thì đóng tìm và khôi phục danh sách; chạm icon tìm kiếm cũng mở được ô này. Cuộn không tự bật bàn phím, nút X xóa từ khóa hoặc đóng ô khi trống. Ví nằm trong nhánh Thêm; lưới chức năng giảm số cột khi chữ lớn, không thu nhỏ chữ để ép bố cục.
+- Header Khám phá, hai hub Công việc/Tài sản số, Tài khoản và Thêm dùng `ProvaTabAppBar.plain`: nền surface trắng, bo hai góc dưới 24, bóng nhẹ, logo Prova giữ màu và bốn icon tối (tìm kiếm, đơn hàng, thông báo, menu). Trang chủ giữ header kính trên nền xanh hiện có. Riêng `/more`, thanh dưới thu lại khi người dùng cuộn xuống và hiện khi cuộn lên; đổi màn sẽ hiện lại, tôn trọng cài đặt giảm chuyển động.
+- `/jobs` là trang Khám phá: hai nút mở `/jobs/workspace` và `/jobs/assets`, sau đó là ba job VND và năm tài sản cuộn ngang. Hai hub và danh sách job đầy đủ `/jobs/list` giữ tab Khám phá đang chọn; chạm lại tab về `/jobs`. Lưới hub hai cột chuyển một cột khi chữ lớn. Mục Hợp đồng `/jobs/contracts` hiện là trạng thái trống, không suy ra hợp đồng từ job mẫu.
 
 ## Widget dùng chung (`lib/shared/widgets/`)
 

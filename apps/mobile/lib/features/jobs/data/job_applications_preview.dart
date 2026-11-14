@@ -27,14 +27,21 @@ class JobApplicationsPreview extends ChangeNotifier {
   JobApplicationsPreview() {
     final now = DateTime.now();
     _entries.addAll([
-      PreviewJobApplication(JobPreview.samples[0], JobApplicationStatus.review,
-          now.subtract(const Duration(days: 2))),
       PreviewJobApplication(
-          JobPreview.samples[1],
-          JobApplicationStatus.interview,
-          now.subtract(const Duration(days: 4))),
-      PreviewJobApplication(JobPreview.samples[3],
-          JobApplicationStatus.rejected, now.subtract(const Duration(days: 7))),
+        JobPreview.samples[0],
+        JobApplicationStatus.review,
+        now.subtract(const Duration(days: 2)),
+      ),
+      PreviewJobApplication(
+        JobPreview.samples[1],
+        JobApplicationStatus.interview,
+        now.subtract(const Duration(days: 4)),
+      ),
+      PreviewJobApplication(
+        JobPreview.samples[3],
+        JobApplicationStatus.rejected,
+        now.subtract(const Duration(days: 7)),
+      ),
     ]);
   }
 
@@ -45,9 +52,9 @@ class JobApplicationsPreview extends ChangeNotifier {
   bool submit(JobPreview job) {
     if (_entries.any((entry) => entry.job == job)) return false;
     _entries.insert(
-        0,
-        PreviewJobApplication(
-            job, JobApplicationStatus.review, DateTime.now()));
+      0,
+      PreviewJobApplication(job, JobApplicationStatus.review, DateTime.now()),
+    );
     notifyListeners();
     return true;
   }
