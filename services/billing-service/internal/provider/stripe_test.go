@@ -80,7 +80,7 @@ func TestStripe_Upgrade_NoProrationAnchorNow(t *testing.T) {
 		t.Fatalf("updates = %d", len(upd))
 	}
 	form := upd[0].Form
-	if form.Get("proration_behavior") != "none" || form.Get("billing_cycle_anchor") != "now" ||
+	if form.Get("proration_behavior") != "none" || form.Get("billing_cycle_anchor[type]") != "now" || form.Get("billing_cycle_anchor") != "" ||
 		form.Get("items[0][id]") != "si_sub_1" || form.Get("payment_behavior") != "error_if_incomplete" {
 		t.Fatalf("update form = %v", form)
 	}

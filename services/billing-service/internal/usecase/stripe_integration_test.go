@@ -261,3 +261,39 @@ func TestStripe_VietQRRenewal_MovesPlanOffStripe(t *testing.T) {
 		t.Fatalf("rail=%s stripe=%v", rail, sid)
 	}
 }
+
+func TestStripe_UpgradeInvoiceBeforeLink_FoundByMetadata(t *testing.T) {
+	u, pool, _ := newStripeSubs(t, t0)
+	acct, sub := stripePlus(t, u)
+	at := t0.AddDate(0, 0, 5)
+	u.now = fixedClock(at)
+	res, err := stripeCheckout(t, u, acct, "pro", "upgrade")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Stripe's invoice.paid races checkout: a different Stripe invoice id than the one stored, found
+	// through the invoice_id the upgrade put in the subscription metadata.
+	inv := stripetest.InvoiceWithMeta("in_race_"+uuid.NewString()[:8], sub, "subscription_update", 520000,
+		map[string]string{"invoice_id": res.Invoice.ID.String()})
+	_, _ = pool.Exec(context.Background(), `UPDATE billing.invoices SET stripe_invoice_id=NULL WHERE id=$1`, res.Invoice.ID)
+	handle(t, u, event(t, u, "invoice.paid", inv, at))
+	if s := liveRow(t, pool, acct); s == nil || s.plan != "pro" {
+		t.Fatalf("sub = %+v", s)
+	}
+}
+
+func TestStripe_ForeignSubscriptionUpdate_MismatchNotRetried(t *testing.T) {
+	u, pool, _ := newStripeSubs(t, t0)
+	acct, sub := stripePlus(t, u)
+	ev := event(t, u, "invoice.paid", stripetest.Invoice("in_foreign_"+uuid.NewString()[:8], sub, "subscription_update", 130000), t0)
+	handle(t, u, ev) // no error: Stripe must not redeliver forever
+	var n int
+	_ = pool.QueryRow(context.Background(), `SELECT count(*) FROM billing.subscription_transactions
+		WHERE kind='payment_mismatch' AND provider_txn_id=$1`, ev.ID).Scan(&n)
+	if n != 1 {
+		t.Fatalf("mismatch rows = %d", n)
+	}
+	if s := liveRow(t, pool, acct); s.plan != "plus" {
+		t.Fatalf("plan = %s", s.plan)
+	}
+}

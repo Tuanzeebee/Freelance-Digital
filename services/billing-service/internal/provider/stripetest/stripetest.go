@@ -135,7 +135,12 @@ func SessionCompleted(invoiceID, subscriptionID string, amount int64) map[string
 
 // Invoice is a Stripe invoice object of a subscription.
 func Invoice(id, subscriptionID, reason string, amountPaid int64) map[string]any {
+	return InvoiceWithMeta(id, subscriptionID, reason, amountPaid, nil)
+}
+
+// InvoiceWithMeta is Invoice carrying the subscription's metadata, as Stripe copies it onto invoices.
+func InvoiceWithMeta(id, subscriptionID, reason string, amountPaid int64, meta map[string]string) map[string]any {
 	return map[string]any{"id": id, "object": "invoice", "billing_reason": reason, "amount_paid": amountPaid,
 		"currency": "vnd", "parent": map[string]any{"type": "subscription_details",
-			"subscription_details": map[string]any{"subscription": subscriptionID}}}
+			"subscription_details": map[string]any{"subscription": subscriptionID, "metadata": meta}}}
 }

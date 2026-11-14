@@ -155,15 +155,19 @@ func (s *Stripe) Upgrade(ctx context.Context, subscriptionID string, inv entity.
 	if sub.Items == nil || len(sub.Items.Data) != 1 {
 		return "", fmt.Errorf("Stripe.Upgrade: subscription %s has no single item", subscriptionID)
 	}
-	up, err := s.sc.V1Subscriptions.Update(ctx, subscriptionID, &stripe.SubscriptionUpdateParams{
-		Params:                stripe.Params{IdempotencyKey: stripe.String("upgrade:" + inv.ID.String())},
-		Items:                 []*stripe.SubscriptionUpdateItemParams{{ID: stripe.String(sub.Items.Data[0].ID), Price: stripe.String(price)}},
-		ProrationBehavior:     stripe.String("none"),
-		BillingCycleAnchorNow: stripe.Bool(true),
-		PaymentBehavior:       stripe.String("error_if_incomplete"),
-		CancelAtPeriodEnd:     stripe.Bool(false),
-		Metadata:              map[string]string{"invoice_id": inv.ID.String()},
-	})
+	params := &stripe.SubscriptionUpdateParams{
+		Params:            stripe.Params{IdempotencyKey: stripe.String("upgrade:" + inv.ID.String())},
+		Items:             []*stripe.SubscriptionUpdateItemParams{{ID: stripe.String(sub.Items.Data[0].ID), Price: stripe.String(price)}},
+		ProrationBehavior: stripe.String("none"),
+		PaymentBehavior:   stripe.String("error_if_incomplete"),
+		CancelAtPeriodEnd: stripe.Bool(false),
+		// invoice.paid carries this, so the charge finds its invoice even before Upgrade returns.
+		Metadata: map[string]string{"invoice_id": inv.ID.String()},
+	}
+	// API 2026-10-28.endive takes billing_cycle_anchor as an object; stripe-go v87.1.0's
+	// BillingCycleAnchorNow still sends the old string form, which Stripe refuses ("Invalid object").
+	params.AddExtra("billing_cycle_anchor[type]", "now")
+	up, err := s.sc.V1Subscriptions.Update(ctx, subscriptionID, params)
 	if err != nil {
 		return "", fmt.Errorf("Stripe.Upgrade: update: %w", err)
 	}

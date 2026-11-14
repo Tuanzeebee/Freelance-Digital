@@ -17,10 +17,6 @@ import (
 // ProviderStripe names Stripe in payment history; Stripe event ids are the transaction ids.
 const ProviderStripe = "stripe"
 
-// errUpgradeNotLinked: an upgrade's invoice.paid arrived before checkout stored the Stripe invoice
-// id. Returning an error makes the webhook answer 500 so Stripe redelivers it a little later.
-var errUpgradeNotLinked = errors.New("upgrade invoice not linked yet")
-
 // HandleStripeEvent applies a verified Stripe event (ADR-048 §5). Every handler is idempotent:
 // Stripe redelivers events, and payments dedupe on the event id. Other event types are ignored.
 func (u *SubscriptionUsecase) HandleStripeEvent(ctx context.Context, ev stripe.Event) error {
@@ -59,6 +55,33 @@ func (u *SubscriptionUsecase) stripeSessionCompleted(ctx context.Context, ev str
 		AmountVND: s.AmountTotal, ReceivedAt: at, StripeSubscriptionID: sub})
 }
 
+// upgradeInvoice links an open Stripe upgrade invoice named in the subscription metadata to the
+// Stripe invoice in, or returns nil when there is no such invoice.
+func upgradeInvoice(ctx context.Context, tx *repository.Tx, in *stripe.Invoice) (*uuid.UUID, error) {
+	if in.Parent == nil || in.Parent.SubscriptionDetails == nil {
+		return nil, nil
+	}
+	id, err := uuid.Parse(in.Parent.SubscriptionDetails.Metadata["invoice_id"])
+	if err != nil {
+		return nil, nil
+	}
+	inv, err := tx.LockInvoiceByID(ctx, id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if inv.Kind != entity.InvoiceUpgrade || inv.Rail != entity.RailStripe || inv.Status != entity.InvoiceOpen ||
+		(inv.StripeInvoiceID != "" && inv.StripeInvoiceID != in.ID) {
+		return nil, nil
+	}
+	if err := tx.SetStripeInvoice(ctx, inv.ID, in.ID); err != nil {
+		return nil, err
+	}
+	return &inv.ID, nil
+}
+
 func subscriptionOf(in *stripe.Invoice) string {
 	if in.Parent != nil && in.Parent.SubscriptionDetails != nil && in.Parent.SubscriptionDetails.Subscription != nil {
 		return in.Parent.SubscriptionDetails.Subscription.ID
@@ -91,7 +114,11 @@ func (u *SubscriptionUsecase) stripeInvoicePaid(ctx context.Context, ev stripe.E
 		case !errors.Is(err, repository.ErrNotFound):
 			return err
 		case reason == stripe.InvoiceBillingReasonSubscriptionUpdate:
-			return errUpgradeNotLinked
+			// The upgrade's charge can arrive before checkout stored its Stripe invoice id: the
+			// invoice_id Upgrade put in the subscription metadata finds it. Anything else (a change
+			// made outside Prova) is left unlinked and becomes a payment_mismatch, never a retry loop.
+			invoiceID, err = upgradeInvoice(ctx, tx, &in)
+			return err
 		}
 		s, err := tx.LockSubByStripeID(ctx, sub)
 		if err != nil || s == nil {
