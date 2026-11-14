@@ -16,6 +16,15 @@ type Config struct {
 	RabbitURL          string
 	InternalHMACSecret string
 	SweepInterval      time.Duration // lifecycle sweep (Part B)
+	StripeSecretKey    string        // empty = Stripe rail off (ADR-048 R1); never logged
+}
+
+// Rails lists the payment rails this deployment accepts: VietQR always, Stripe only with a key.
+func (c *Config) Rails() []string {
+	if c.StripeSecretKey != "" {
+		return []string{"vietqr", "stripe"}
+	}
+	return []string{"vietqr"}
 }
 
 // Load reads the environment and refuses unsafe production defaults.
@@ -26,6 +35,7 @@ func Load() (*Config, error) {
 		DatabaseURL:        os.Getenv("DATABASE_URL"),
 		RabbitURL:          getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
 		InternalHMACSecret: getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
+		StripeSecretKey:    os.Getenv("STRIPE_SECRET_KEY"),
 	}
 	var err error
 	if cfg.SweepInterval, err = duration("BILLING_SWEEP_INTERVAL", "1m"); err != nil {

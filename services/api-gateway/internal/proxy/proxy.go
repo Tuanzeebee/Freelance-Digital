@@ -22,6 +22,7 @@ type Config struct {
 	JobServiceURL          string
 	AIServiceURL           string
 	NotificationServiceURL string
+	BillingServiceURL      string
 	RequireAuth            fiber.Handler // 401 without a valid access token
 	OptionalAuth           fiber.Handler // guest allowed; invalid token still 401
 }
@@ -62,6 +63,10 @@ type Config struct {
 //     (D7, D8, D11)                    "bearer." subprotocol, 10 opens/min per account
 //   - GET /profile-cards               user-service, require access token, 120/min per account
 //   - POST /admin/query                user-service, require access token, 120/min per account (ADR-036)
+//   - GET /billing/plans               billing-service, public (ADR-048)
+//   - POST /billing/webhook/stripe     billing-service, no token (Stripe signature), 120/min per IP
+//   - POST /billing/ai/generations     billing-service, require access token, 10/min per account
+//   - /billing, /billing/*             billing-service, require access token, 60/min per account
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -85,6 +90,9 @@ func Register(app *fiber.App, cfg Config) {
 	if cfg.NotificationServiceURL == "" {
 		cfg.NotificationServiceURL = envOr("NOTIFICATION_SERVICE_URL", "http://notification-service:8085")
 	}
+	if cfg.BillingServiceURL == "" {
+		cfg.BillingServiceURL = envOr("BILLING_SERVICE_URL", "http://billing-service:8089")
+	}
 	user := forward(cfg.UserServiceURL)
 	asset := forward(cfg.AssetServiceURL)
 	escrow := forward(cfg.EscrowServiceURL)
@@ -92,6 +100,7 @@ func Register(app *fiber.App, cfg Config) {
 	job := forward(cfg.JobServiceURL)
 	ai := forward(cfg.AIServiceURL)
 	notif := forward(cfg.NotificationServiceURL)
+	billing := forward(cfg.BillingServiceURL)
 
 	// public media (avatar variants)
 	app.Get("/media/*", user)
@@ -198,6 +207,16 @@ func Register(app *fiber.App, cfg Config) {
 	api.All("/me/notifications/*", cfg.RequireAuth, notifLimit, notif)
 	api.Get("/ws", wsBearer, cfg.RequireAuth, perAccountLimit(10),
 		wsProxy(strings.Replace(cfg.NotificationServiceURL, "http", "ws", 1)+"/ws"))
+
+	// -- billing-service (ADR-048): the plan catalog is public; Stripe calls its webhook without a
+	// token (billing-service verifies the Stripe signature), limited per IP; generations spend AI
+	// credits and call OpenAI, 10/min per account; everything else needs a token.
+	api.Get("/billing/plans", billing)
+	api.Post("/billing/webhook/stripe", perAccountLimit(120), billing)
+	api.Post("/billing/ai/generations", cfg.RequireAuth, perAccountLimit(10), billing)
+	billingLimit := perAccountLimit(60)
+	api.All("/billing", cfg.RequireAuth, billingLimit, billing)
+	api.All("/billing/*", cfg.RequireAuth, billingLimit, billing)
 
 	// -- everything else on user-service (me, wallets, rbac, reviews) --
 	api.All("/*", cfg.RequireAuth, user)

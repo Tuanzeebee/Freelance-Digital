@@ -11,8 +11,11 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/db"
+	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/handler"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/repository"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/usecase"
@@ -72,6 +75,7 @@ func main() {
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "billing-service"})
 	})
+	handler.New(accounts, cfg.Rails()).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
 
 	go func() {
 		log.Printf("billing-service listening on :%s", cfg.Port)

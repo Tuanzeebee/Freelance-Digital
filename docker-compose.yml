@@ -99,10 +99,11 @@ services:
       # ai-service lives under compose profile `ai`; no depends_on on purpose
       AI_SERVICE_URL: http://ai-service:8084
       NOTIFICATION_SERVICE_URL: http://notification-service:8085
+      BILLING_SERVICE_URL: http://billing-service:8089
       # D6: gateway signs forwarded X-User-* identity headers with this secret.
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
-    # Proxies user-, asset-, escrow-, dispute-, job- and notification-service (internal/proxy/proxy.go).
-    depends_on: [user-service, asset-service, escrow-service, dispute-service, job-service, notification-service]
+    # Proxies user-, asset-, escrow-, dispute-, job-, notification- and billing-service (internal/proxy/proxy.go).
+    depends_on: [user-service, asset-service, escrow-service, dispute-service, job-service, notification-service, billing-service]
 
   user-service:
     build:
