@@ -3,20 +3,21 @@
 // AVAX on Fuji is a labelled demo, offered only where escrow-service enables it.
 // The page never decides an order is paid — it only shows what escrow-service
 // reports (webhook / chain verifier).
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Clock, Download, Landmark, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Download, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
 import { useSendTransaction } from 'wagmi';
 
 import { ApiError } from '@/lib/api';
 import { track, useAssetMutations } from '@/lib/assets';
 import { formatAVAX, formatDate, formatVND, shortAddress } from '@/lib/format';
 import {
-  currentOrder, DEV_PAYMENTS, formatCountdown, isQRPayment, isWalletPayment, msLeft, Order, orderStatusLabel, orderStep,
+  currentOrder, DEV_PAYMENTS, isQRPayment, isWalletPayment, Order, orderStatusLabel, orderStep,
   PaymentMethod, TERMINAL, useMyOrders, useOrder, useOrderMutations, usePaymentMethods,
 } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
+import PaymentQR, { Countdown } from '../billing/PaymentQR';
 import SandboxBanner from '../shared/SandboxBanner';
 
 import { Button, Chip, CopyValue, ErrorBox, input, Lang, Shimmer, t, TxStatus, useWalletGate } from './ui';
@@ -47,16 +48,6 @@ export function DownloadButton({ lang, assetId }: { lang: Lang; assetId: string 
 const box = 'rounded-xl border border-slate-200 dark:border-white/[0.08]';
 
 /** Re-renders every second while `on`. */
-function useNow(on: boolean) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!on) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [on]);
-  return now;
-}
-
 type CheckoutProps = { lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null };
 
 /** The checkout, under the N5 banner wherever money is simulated. */
@@ -181,16 +172,6 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, onOrder }: {
   );
 }
 
-function Countdown({ lang, until }: { lang: Lang; until: string }) {
-  const left = msLeft(until, useNow(true));
-  return (
-    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold tabular-nums ${left < 120_000 ? 'text-rose-600' : 'text-slate-500'}`}>
-      <Clock className="w-3.5 h-3.5" strokeWidth={2} />
-      {left > 0 ? `${t(lang, 'Hết hạn sau', 'Expires in')} ${formatCountdown(left)}` : t(lang, 'Đang kiểm tra…', 'Checking…')}
-    </span>
-  );
-}
-
 function CancelAndSimulate({ lang, order }: { lang: Lang; order: Order }) {
   const { cancel, simulate } = useOrderMutations();
   return (
@@ -213,31 +194,20 @@ function CancelAndSimulate({ lang, order }: { lang: Lang; order: Order }) {
 function QRPay({ lang, order }: { lang: Lang; order: Order }) {
   const p = isQRPayment(order.payment) ? order.payment : null;
   if (!p) return <Shimmer className="h-72" />;
-  const rows: [string, React.ReactNode][] = [
-    [t(lang, 'Số tiền', 'Amount'), <CopyValue key="a" lang={lang} value={String(p.amount_vnd)} display={formatVND(p.amount_vnd)} />],
-    [t(lang, 'Số tài khoản', 'Account no.'), <CopyValue key="n" lang={lang} value={p.account_no} />],
-    [t(lang, 'Chủ tài khoản', 'Account name'), <span key="h" className="font-mono text-[12px]">{p.account_name}</span>],
-    [t(lang, 'Nội dung CK', 'Transfer note'), <CopyValue key="c" lang={lang} value={p.content} />],
-  ];
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <Chip tone="progress" live>{t(lang, 'Chờ chuyển khoản', 'Awaiting transfer')}</Chip>
-        <Countdown lang={lang} until={p.expires_at} />
-      </div>
-      <img src={p.qr_url} alt={t(lang, `Mã VietQR cho đơn ${order.order_code}`, `VietQR code for order ${order.order_code}`)} className={`${box} w-full aspect-square object-contain bg-white p-2`} />
-      <dl className="space-y-2 text-[13px]">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex items-center justify-between gap-3">
-            <dt className="text-slate-500">{k}</dt>
-            <dd className="min-w-0 truncate">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="flex gap-2 text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 rounded-xl px-3 py-2">
-        <Landmark className="w-4 h-4 shrink-0" strokeWidth={2} />
-        {t(lang, `Giữ nguyên nội dung "${p.content}" và đúng số tiền — đơn được xác nhận tự động.`, `Keep the note "${p.content}" and the exact amount — the order confirms automatically.`)}
-      </p>
+      <PaymentQR
+        lang={lang}
+        imageUrl={p.qr_url}
+        alt={t(lang, `Mã VietQR cho đơn ${order.order_code}`, `VietQR code for order ${order.order_code}`)}
+        amountVnd={p.amount_vnd}
+        accountNo={p.account_no}
+        accountName={p.account_name}
+        content={p.content}
+        expiresAt={p.expires_at}
+        status={<Chip tone="progress" live>{t(lang, 'Chờ chuyển khoản', 'Awaiting transfer')}</Chip>}
+        note={t(lang, `Giữ nguyên nội dung "${p.content}" và đúng số tiền — đơn được xác nhận tự động.`, `Keep the note "${p.content}" and the exact amount — the order confirms automatically.`)}
+      />
       <CancelAndSimulate lang={lang} order={order} />
     </div>
   );
