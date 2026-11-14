@@ -45,3 +45,6 @@ sacremoses
 
 # Image moderation (app/moderation, ADR-035): decode the thumbnail for the NSFW ViT
 pillow>=12,<14
+
+# Paid AI writing help (app/assist, ADR-048 D17): official SDK, exact pin.
+openai==3.41.0
