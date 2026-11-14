@@ -1,0 +1,56 @@
+{
+ "url": "http://127.0.0.1:3100/",
+ "views": {
+  "desktop": {
+   "width": 1440,
+   "height": 900,
+   "navH": 0,
+   "scrollHeight": 5519,
+   "screens": 6.13,
+   "sections": [
+    {
+     "n": 1,
+     "tag": "section",
+     "id": "prova-root",
+     "cls": "workspace-background_shell__0HICT landing-shell_landingRoot_",
+     "top": 0,
+     "h": 5519,
+     "hScreens": 6.13,
+     "offGrid": 119,
+     "tiles": [
+      {
+       "file": "desktop-sec-01-a.jpg",
+       "scrollY": 0
+      },
+      {
+       "file": "desktop-sec-01-b.jpg",
+       "scrollY": 900
+      },
+      {
+       "file": "desktop-sec-01-c.jpg",
+       "scrollY": 1800
+      },
+      {
+       "file": "desktop-sec-01-d.jpg",
+       "scrollY": 2700
+      },
+      {
+       "file": "desktop-sec-01-e.jpg",
+       "scrollY": 3600
+      },
+      {
+       "file": "desktop-sec-01-f.jpg",
+       "scrollY": 4500
+      },
+      {
+       "file": "desktop-sec-01-g.jpg",
+       "scrollY": 4619
+      }
+     ]
+    }
+   ],
+   "consoleErrors": []
+  }
+ },
+ "at": "2026-11-12T14:34:34.229Z"
+}

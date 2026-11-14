@@ -27,82 +27,83 @@ class WalletFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: RefTokens.tonalBg,
-        appBar: ProvaTabAppBar(inbox: inbox),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(10, 4, 10, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(showBack ? 0 : 8, 0, 6, 14),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (showBack)
-                            IconButton(
-                              tooltip: 'Quay lại ví',
-                              icon: const Icon(Icons.arrow_back_rounded,
-                                  size: 20),
-                              onPressed: () => context.canPop()
-                                  ? context.pop()
-                                  : context.go(RouteNames.wallet),
-                            ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
+    backgroundColor: RefTokens.tonalBg,
+    appBar: ProvaTabAppBar(inbox: inbox),
+    body: SafeArea(
+      top: false,
+      bottom: false,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(10, 4, 10, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(showBack ? 0 : 8, 0, 6, 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (showBack)
+                        IconButton(
+                          tooltip: 'Quay lại ví',
+                          icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                          onPressed: () => context.canPop()
+                              ? context.pop()
+                              : context.go(RouteNames.wallet),
+                        ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
                               children: [
-                                Row(children: [
-                                  Expanded(child: AppText.headingXL(title)),
-                                  if (trailing != null) ...[
-                                    const SizedBox(width: 6),
-                                    trailing!,
-                                  ],
-                                ]),
-                                const SizedBox(height: 4),
-                                AppText.bodySM(subtitle,
-                                    color: RefTokens.cardMeta),
+                                Expanded(child: AppText.headingXL(title)),
+                                if (trailing != null) ...[
+                                  const SizedBox(width: 6),
+                                  trailing!,
+                                ],
                               ],
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 4),
+                            AppText.bodySM(subtitle, color: RefTokens.cardMeta),
+                          ],
+                        ),
                       ),
-                    ),
-                    ...children,
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+                ...children,
+              ],
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class WalletPanel extends StatelessWidget {
-  const WalletPanel(
-      {super.key,
-      required this.child,
-      this.padding = const EdgeInsets.all(12)});
+  const WalletPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(12),
+  });
   final Widget child;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.cardMD,
-          side: const BorderSide(color: RefTokens.cardBorder),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(padding: padding, child: child),
-      );
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: AppRadius.cardMD,
+      side: const BorderSide(color: RefTokens.cardBorder),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(padding: padding, child: child),
+  );
 }
 
 class WalletGlyph extends StatelessWidget {
@@ -113,15 +114,15 @@ class WalletGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: .10),
-          borderRadius: AppRadius.cardMD,
-        ),
-        child: Icon(icon, size: size * .55, color: color),
-      );
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .10),
+      borderRadius: AppRadius.cardMD,
+    ),
+    child: Icon(icon, size: size * .55, color: color),
+  );
 }
 
 class WalletTag extends StatelessWidget {
@@ -131,13 +132,13 @@ class WalletTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: .12),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          child: AppText.labelSM(label, color: color, align: TextAlign.center),
-        ),
-      );
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      child: AppText.labelSM(label, color: color, align: TextAlign.center),
+    ),
+  );
 }

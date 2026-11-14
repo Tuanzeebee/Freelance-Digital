@@ -1,10 +1,8 @@
 String _two(int n) => n.toString().padLeft(2, '0');
 
 /// `1490000` → `1.490.000đ`. Money is VND only (ADR-011).
-String formatVnd(int amount) => '${amount.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => '.',
-    )}đ';
+String formatVnd(int amount) =>
+    '${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')}đ';
 
 /// `13/11/2026`.
 String formatDate(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';

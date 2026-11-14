@@ -9,8 +9,11 @@ import '../data/account_settings_preview.dart';
 import 'widgets/account_settings_ui.dart';
 
 class TotpSettingsScreen extends StatefulWidget {
-  const TotpSettingsScreen(
-      {super.key, required this.preview, required this.inbox});
+  const TotpSettingsScreen({
+    super.key,
+    required this.preview,
+    required this.inbox,
+  });
 
   final AccountSettingsPreview preview;
   final InboxPreview inbox;
@@ -48,9 +51,9 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
   Future<void> _copy() async {
     await Clipboard.setData(const ClipboardData(text: _demoKey));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Đã sao chép khóa minh họa.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Đã sao chép khóa minh họa.')));
   }
 
   @override
@@ -77,7 +80,7 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
                 'Client',
                 'Moderator',
                 'Admin',
-                'Super Admin'
+                'Super Admin',
               ])
                 DecoratedBox(
                   decoration: BoxDecoration(
@@ -85,14 +88,17 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
                     borderRadius: AppRadius.chip,
                   ),
                   child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    child: Text(role,
-                        style:
-                            AppTypography.sized(10, base: AppTypography.labelSM)
-                                .copyWith(
-                          color: AppColors.primary,
-                        )),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      role,
+                      style: AppTypography.sized(
+                        10,
+                        base: AppTypography.labelSM,
+                      ).copyWith(color: AppColors.primary),
+                    ),
                   ),
                 ),
             ],
@@ -102,8 +108,8 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
             active: complete
                 ? 3
                 : _code.text.length == 6
-                    ? 2
-                    : 1,
+                ? 2
+                : 1,
             steps: const [
               ('Bật 2FA', Icons.verified_user_outlined),
               ('Quét mã QR\nAuthenticator', Icons.qr_code_scanner_rounded),
@@ -115,20 +121,25 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
           if (complete)
             const AccountPanel(
               tint: AppColors.verifiedBg,
-              child:
-                  Text('Đã hoàn tất 2FA mẫu', style: AppTypography.headingMD),
+              child: Text(
+                'Đã hoàn tất 2FA mẫu',
+                style: AppTypography.headingMD,
+              ),
             )
           else ...[
             AccountPanel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Quét mã QR bằng Google Authenticator',
-                      style: AppTypography.headingSM),
+                  const Text(
+                    'Quét mã QR bằng Google Authenticator',
+                    style: AppTypography.headingSM,
+                  ),
                   const SizedBox(height: 5),
                   const Text(
-                      'Trong luồng thật, quét mã QR hoặc nhập khóa thủ công trong ứng dụng xác thực.',
-                      style: AppTypography.bodySM),
+                    'Trong luồng thật, quét mã QR hoặc nhập khóa thủ công trong ứng dụng xác thực.',
+                    style: AppTypography.bodySM,
+                  ),
                   const SizedBox(height: 8),
                   AccountPanel(
                     tint: AppColors.surfaceSecondary,
@@ -141,23 +152,33 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
                             decoration: BoxDecoration(
                               color: AppColors.surface,
                               border: Border.all(
-                                  color: AppColors.primary, width: 2),
+                                color: AppColors.primary,
+                                width: 2,
+                              ),
                               borderRadius: AppRadius.cardSM,
                             ),
                             child: Column(
                               children: [
-                                const Icon(Icons.qr_code_2_rounded,
-                                    size: 106, color: AppColors.textPrimary),
-                                Text('QR MINH HỌA',
-                                    style: AppTypography.labelSM
-                                        .copyWith(color: AppColors.primary)),
+                                const Icon(
+                                  Icons.qr_code_2_rounded,
+                                  size: 106,
+                                  color: AppColors.textPrimary,
+                                ),
+                                Text(
+                                  'QR MINH HỌA',
+                                  style: AppTypography.labelSM.copyWith(
+                                    color: AppColors.primary,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
                         ),
                         const SizedBox(height: 10),
-                        const Text('Khóa bí mật (mẫu)',
-                            style: AppTypography.labelMD),
+                        const Text(
+                          'Khóa bí mật (mẫu)',
+                          style: AppTypography.labelMD,
+                        ),
                         const SizedBox(height: 4),
                         DecoratedBox(
                           decoration: BoxDecoration(
@@ -168,13 +189,19 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
                             children: [
                               const SizedBox(width: 10),
                               const Expanded(
-                                  child: Text(_demoKey,
-                                      style: AppTypography.monoSM)),
+                                child: Text(
+                                  _demoKey,
+                                  style: AppTypography.monoSM,
+                                ),
+                              ),
                               IconButton(
                                 tooltip: 'Sao chép khóa mẫu',
                                 onPressed: _copy,
-                                icon: const Icon(Icons.copy_rounded,
-                                    color: AppColors.primary, size: 17),
+                                icon: const Icon(
+                                  Icons.copy_rounded,
+                                  color: AppColors.primary,
+                                  size: 17,
+                                ),
                               ),
                             ],
                           ),
@@ -195,8 +222,9 @@ class _TotpSettingsScreenState extends State<TotpSettingsScreen> {
             const SizedBox(height: 6),
             Text(
               _error ?? 'Mã dùng thử 123456',
-              style: AppTypography.bodySM
-                  .copyWith(color: _error == null ? null : AppColors.error),
+              style: AppTypography.bodySM.copyWith(
+                color: _error == null ? null : AppColors.error,
+              ),
             ),
           ],
         ],
@@ -213,57 +241,61 @@ class _CodeField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 48,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ExcludeSemantics(
-              child: ValueListenableBuilder<TextEditingValue>(
-                valueListenable: controller,
-                builder: (context, value, _) => Row(
-                  children: [
-                    for (var i = 0; i < 6; i++)
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(left: i == 0 ? 0 : 6),
-                          child: Container(
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                  color: i < value.text.length
-                                      ? AppColors.primary
-                                      : AppColors.border),
-                              borderRadius: AppRadius.input,
-                            ),
-                            child: Text(
-                                i < value.text.length ? value.text[i] : '',
-                                style: AppTypography.headingMD),
+    height: 48,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (context, value, _) => Row(
+              children: [
+                for (var i = 0; i < 6; i++)
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(left: i == 0 ? 0 : 6),
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: i < value.text.length
+                                ? AppColors.primary
+                                : AppColors.border,
                           ),
+                          borderRadius: AppRadius.input,
+                        ),
+                        child: Text(
+                          i < value.text.length ? value.text[i] : '',
+                          style: AppTypography.headingMD,
                         ),
                       ),
-                  ],
-                ),
-              ),
+                    ),
+                  ),
+              ],
             ),
-            Semantics(
-              label: 'Nhập mã xác thực 6 số',
-              child: TextField(
-                key: const Key('account-totp-code'),
-                controller: controller,
-                keyboardType: TextInputType.number,
-                textInputAction: TextInputAction.done,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(6)
-                ],
-                style: const TextStyle(color: Colors.transparent),
-                showCursor: false,
-                decoration: const InputDecoration(
-                    border: InputBorder.none, filled: false),
-                onChanged: onChanged,
-              ),
-            ),
-          ],
+          ),
         ),
-      );
+        Semantics(
+          label: 'Nhập mã xác thực 6 số',
+          child: TextField(
+            key: const Key('account-totp-code'),
+            controller: controller,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
+            style: const TextStyle(color: Colors.transparent),
+            showCursor: false,
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              filled: false,
+            ),
+            onChanged: onChanged,
+          ),
+        ),
+      ],
+    ),
+  );
 }

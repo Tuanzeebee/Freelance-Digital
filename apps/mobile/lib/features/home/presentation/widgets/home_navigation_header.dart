@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/theme/app_colors.dart';
+import '../../../../core/config/theme/app_radius.dart';
+import '../../../../core/config/theme/app_shadows.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/responsive.dart';
@@ -9,16 +13,22 @@ import '../../../marketplace/data/marketplace_preview.dart';
 import 'home_app_bar.dart';
 import 'home_icons.dart';
 
-/// Shared logo and actions for Home, Explore, More and Wallet.
+/// Shared logo and actions, with the glass style preserved for Home.
 class HomeNavigationHeader extends StatefulWidget {
   const HomeNavigationHeader({
     super.key,
     required this.inbox,
     this.tourTargets = false,
+    this.plain = false,
+    this.inlineSearch,
+    this.onSearch,
   });
 
   final InboxPreview inbox;
   final bool tourTargets;
+  final bool plain;
+  final Widget? inlineSearch;
+  final VoidCallback? onSearch;
 
   @override
   State<HomeNavigationHeader> createState() => _HomeNavigationHeaderState();
@@ -105,9 +115,11 @@ class _HomeNavigationHeaderState extends State<HomeNavigationHeader> {
     listenable: widget.inbox,
     builder: (context, _) => HomeAppBar(
       tourTargets: widget.tourTargets,
+      plain: widget.plain,
+      inlineSearch: widget.inlineSearch,
       hasUnreadNotifications: widget.inbox.unreadNotifications > 0,
       onOpenNotifications: () => context.push(RouteNames.notifications),
-      onSearch: _openSearch,
+      onSearch: widget.onSearch ?? _openSearch,
       onOpenOrders: () => context.push(RouteNames.orders),
       onOpenMenu: () {
         // Nested feature Scaffolds do not own the shell's end drawer.
@@ -117,32 +129,84 @@ class _HomeNavigationHeaderState extends State<HomeNavigationHeader> {
   );
 }
 
-/// Gives white glass actions the same blue backdrop on light feature pages.
+/// Feature header; the plain variant uses a white, softly rounded surface.
 class ProvaTabAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const ProvaTabAppBar({super.key, required this.inbox});
+  const ProvaTabAppBar({super.key, required this.inbox})
+    : plain = false,
+      inlineSearch = null,
+      onSearch = null;
+
+  const ProvaTabAppBar.plain({
+    super.key,
+    required this.inbox,
+    this.inlineSearch,
+    this.onSearch,
+  }) : plain = true;
 
   final InboxPreview inbox;
+  final bool plain;
+  final Widget? inlineSearch;
+  final VoidCallback? onSearch;
 
   @override
-  Size get preferredSize => const Size.fromHeight(60);
+  Size get preferredSize => Size.fromHeight(plain ? 72 : 60);
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: preferredSize.height + MediaQuery.paddingOf(context).top,
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.asset(
-          'assets/images/home/background.png',
-          fit: BoxFit.cover,
-          alignment: Alignment.topCenter,
-          excludeFromSemantics: true,
+  Widget build(BuildContext context) {
+    if (plain) {
+      const radius = BorderRadius.vertical(
+        bottom: Radius.circular(AppRadius.xxl),
+      );
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark.copyWith(
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: AppColors.surface,
+          systemNavigationBarIconBrightness: Brightness.dark,
         ),
-        SafeArea(
-          bottom: false,
-          child: ResponsiveCenter(child: HomeNavigationHeader(inbox: inbox)),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: AppShadows.card,
+          ),
+          child: Material(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: radius,
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(
+              height: preferredSize.height + MediaQuery.paddingOf(context).top,
+              child: SafeArea(
+                bottom: false,
+                child: ResponsiveCenter(
+                  child: HomeNavigationHeader(
+                    inbox: inbox,
+                    plain: true,
+                    inlineSearch: inlineSearch,
+                    onSearch: onSearch,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
-      ],
-    ),
-  );
+      );
+    }
+    return SizedBox(
+      height: preferredSize.height + MediaQuery.paddingOf(context).top,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'assets/images/home/background.png',
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            excludeFromSemantics: true,
+          ),
+          SafeArea(
+            bottom: false,
+            child: ResponsiveCenter(child: HomeNavigationHeader(inbox: inbox)),
+          ),
+        ],
+      ),
+    );
+  }
 }

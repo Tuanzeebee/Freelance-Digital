@@ -43,18 +43,21 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                   padding: EdgeInsets.fromLTRB(18 * s, 2 * s, 18 * s, 16 * s),
                   children: [
                     OrderPageHeader(
-                        title: 'Đơn hàng của tôi',
-                        scale: s,
-                        fallback: RouteNames.profile),
+                      title: 'Đơn hàng của tôi',
+                      scale: s,
+                      fallback: RouteNames.profile,
+                    ),
                     SizedBox(height: 13 * s),
                     FractionallySizedBox(
                       widthFactor: .74,
                       alignment: Alignment.centerLeft,
-                      child: Row(children: [
-                        Expanded(child: _roleTab(OrderRole.buyer, 'Đã mua')),
-                        SizedBox(width: 6 * s),
-                        Expanded(child: _roleTab(OrderRole.seller, 'Đã bán')),
-                      ]),
+                      child: Row(
+                        children: [
+                          Expanded(child: _roleTab(OrderRole.buyer, 'Đã mua')),
+                          SizedBox(width: 6 * s),
+                          Expanded(child: _roleTab(OrderRole.seller, 'Đã bán')),
+                        ],
+                      ),
                     ),
                     SizedBox(height: 13 * s),
                     if (list.isEmpty)
@@ -88,8 +91,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
           foregroundColor: selected ? AppColors.surface : RefTokens.ink,
           minimumSize: const Size(0, 44),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          textStyle:
-              AppTypography.labelLG.copyWith(fontWeight: FontWeight.w700),
+          textStyle: AppTypography.labelLG.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
         child: Text(label, textAlign: TextAlign.center),
       ),
@@ -102,26 +106,31 @@ class _EscrowNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: RefTokens.panelBg,
-          borderRadius: AppRadius.cardMD,
-        ),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Row(children: [
-            Icon(Icons.verified_user_outlined,
-                size: 28, color: AppColors.primary),
-            SizedBox(width: 12),
-            Expanded(
-              child: AppText.body(
-                'Tiền được giữ trung gian đến khi người mua xác nhận hoặc '
-                'hết hạn khiếu nại.',
-                color: RefTokens.ink,
-              ),
+    decoration: BoxDecoration(
+      color: RefTokens.panelBg,
+      borderRadius: AppRadius.cardMD,
+    ),
+    child: const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      child: Row(
+        children: [
+          Icon(
+            Icons.verified_user_outlined,
+            size: 28,
+            color: AppColors.primary,
+          ),
+          SizedBox(width: 12),
+          Expanded(
+            child: AppText.body(
+              'Tiền được giữ trung gian đến khi người mua xác nhận hoặc '
+              'hết hạn khiếu nại.',
+              color: RefTokens.ink,
             ),
-          ]),
-        ),
-      );
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _OrderCard extends StatelessWidget {
@@ -135,14 +144,12 @@ class _OrderCard extends StatelessWidget {
     final asset = order.asset;
     final (label, icon) = switch (order.status) {
       OrderStatus.completed => (
-          'Hoàn thành',
-          Icons.check_circle_outline_rounded
-        ),
+        'Hoàn thành',
+        Icons.check_circle_outline_rounded,
+      ),
       OrderStatus.claimWindow => ('Chờ xác nhận', Icons.shield_outlined),
-      OrderStatus.awaitingPayment || OrderStatus.refundPending => (
-          null,
-          Icons.schedule_rounded
-        ),
+      OrderStatus.awaitingPayment ||
+      OrderStatus.refundPending => (null, Icons.schedule_rounded),
       OrderStatus.disputed => (null, Icons.error_outline_rounded),
       OrderStatus.refunded => (null, Icons.undo_rounded),
       OrderStatus.expired => (null, Icons.timer_off_outlined),
@@ -156,58 +163,68 @@ class _OrderCard extends StatelessWidget {
       child: Material(
         color: AppColors.surface,
         shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.cardMD,
-            side: const BorderSide(color: RefTokens.cardBorder)),
+          borderRadius: AppRadius.cardMD,
+          side: const BorderSide(color: RefTokens.cardBorder),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.push(RouteNames.orderDetailPath(order.id)),
           child: Padding(
             padding: EdgeInsets.fromLTRB(12 * s, 9 * s, 9 * s, 9 * s),
-            child: Row(children: [
-              KindTile(asset.kind.icon, asset.kind.accent, size: 54 * s),
-              SizedBox(width: 20 * s),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppText(asset.title,
+            child: Row(
+              children: [
+                KindTile(asset.kind.icon, asset.kind.accent, size: 54 * s),
+                SizedBox(width: 20 * s),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppText(
+                        asset.title,
                         maxLines: 2,
                         color: RefTokens.ink,
                         weight: FontWeight.w700,
-                        style:
-                            AppTypography.sized(16, base: AppTypography.labelLG)
-                                .copyWith(height: 1.17)),
-                    SizedBox(height: 3 * s),
-                    AppText.body(
+                        style: AppTypography.sized(
+                          16,
+                          base: AppTypography.labelLG,
+                        ).copyWith(height: 1.17),
+                      ),
+                      SizedBox(height: 3 * s),
+                      AppText.body(
                         '${order.role == OrderRole.buyer ? 'Người bán' : 'Người mua'}: '
                         '${order.counterpart}',
                         maxLines: 2,
-                        color: RefTokens.cardMeta),
-                    SizedBox(height: 4 * s),
-                    Wrap(
-                      spacing: 20 * s,
-                      runSpacing: 5 * s,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        AppText.price(formatVnd(order.amountVnd)),
-                        OrderStatusChip(
-                          order.status,
-                          label: label,
-                          icon: icon,
-                          foregroundColor:
-                              order.status == OrderStatus.claimWindow
-                                  ? AppColors.primary
-                                  : null,
-                        ),
-                      ],
-                    ),
-                  ],
+                        color: RefTokens.cardMeta,
+                      ),
+                      SizedBox(height: 4 * s),
+                      Wrap(
+                        spacing: 20 * s,
+                        runSpacing: 5 * s,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          AppText.price(formatVnd(order.amountVnd)),
+                          OrderStatusChip(
+                            order.status,
+                            label: label,
+                            icon: icon,
+                            foregroundColor:
+                                order.status == OrderStatus.claimWindow
+                                ? AppColors.primary
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              SizedBox(width: 8 * s),
-              const Icon(Icons.chevron_right_rounded,
-                  size: 21, color: RefTokens.ink),
-            ]),
+                SizedBox(width: 8 * s),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 21,
+                  color: RefTokens.ink,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -226,27 +243,37 @@ class _Empty extends StatelessWidget {
     final buyer = role == OrderRole.buyer;
     return Padding(
       padding: EdgeInsets.fromLTRB(4 * s, 24 * s, 4 * s, 48 * s),
-      child: Column(children: [
-        Icon(Icons.receipt_long_outlined, size: 40 * s, color: RefTokens.hint),
-        SizedBox(height: 13 * s),
-        Text(buyer ? 'Chưa có đơn mua nào' : 'Chưa có đơn bán nào',
+      child: Column(
+        children: [
+          Icon(
+            Icons.receipt_long_outlined,
+            size: 40 * s,
+            color: RefTokens.hint,
+          ),
+          SizedBox(height: 13 * s),
+          Text(
+            buyer ? 'Chưa có đơn mua nào' : 'Chưa có đơn bán nào',
             textAlign: TextAlign.center,
-            style: RefTokens.text(14, weight: FontWeight.w700)),
-        SizedBox(height: 5 * s),
-        Text(
+            style: RefTokens.text(14, weight: FontWeight.w700),
+          ),
+          SizedBox(height: 5 * s),
+          Text(
             buyer
                 ? 'Mua tài sản trên Marketplace, đơn sẽ hiện ở đây ngay khi tạo.'
                 : 'Khi có người mua tài sản của bạn, đơn sẽ hiện ở đây.',
             textAlign: TextAlign.center,
-            style: RefTokens.text(12.5, color: RefTokens.muted, height: 1.5)),
-        if (buyer) ...[
-          SizedBox(height: 17 * s),
-          RefOutlinedButton(
+            style: RefTokens.text(12.5, color: RefTokens.muted, height: 1.5),
+          ),
+          if (buyer) ...[
+            SizedBox(height: 17 * s),
+            RefOutlinedButton(
               label: 'Mở Marketplace',
               scale: s,
-              onPressed: () => context.push(RouteNames.marketplace)),
+              onPressed: () => context.push(RouteNames.marketplace),
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }

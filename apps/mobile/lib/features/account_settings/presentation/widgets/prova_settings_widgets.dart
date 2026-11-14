@@ -59,11 +59,13 @@ class ProvaSettingsRow extends StatelessWidget {
                 child: SizedBox.square(
                   dimension: 36,
                   child: Center(
-                    child: Icon(icon,
-                        size: 19,
-                        color: muted
-                            ? AppColors.textSecondary
-                            : AppColors.primary),
+                    child: Icon(
+                      icon,
+                      size: 19,
+                      color: muted
+                          ? AppColors.textSecondary
+                          : AppColors.primary,
+                    ),
                   ),
                 ),
               ),
@@ -73,12 +75,17 @@ class ProvaSettingsRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AppText(title,
-                        color: provaSettingsInk, weight: FontWeight.w600),
+                    AppText(
+                      title,
+                      color: provaSettingsInk,
+                      weight: FontWeight.w600,
+                    ),
                     if (subtitleLabel != null) ...[
                       const SizedBox(height: 3),
-                      AppText.bodySM(subtitleLabel,
-                          color: AppColors.textSecondary),
+                      AppText.bodySM(
+                        subtitleLabel,
+                        color: AppColors.textSecondary,
+                      ),
                     ],
                     if (stackValue && valueLabel != null)
                       AppText.labelSM(valueLabel, color: AppColors.primary),
@@ -107,30 +114,33 @@ Future<T?> showProvaSettingsSheet<T>(
   BuildContext context, {
   required String title,
   required WidgetBuilder content,
-}) =>
-    showModalBottomSheet<T>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH, 0, AppSpacing.screenH, AppSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppText.headingLG(title, color: provaSettingsInk),
-              const SizedBox(height: 12),
-              content(sheetContext),
-            ],
-          ),
-        ),
+}) => showModalBottomSheet<T>(
+  context: context,
+  useSafeArea: true,
+  showDragHandle: true,
+  isScrollControlled: true,
+  backgroundColor: AppColors.surface,
+  builder: (sheetContext) => SafeArea(
+    top: false,
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenH,
+        0,
+        AppSpacing.screenH,
+        AppSpacing.lg,
       ),
-    );
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppText.headingLG(title, color: provaSettingsInk),
+          const SizedBox(height: 12),
+          content(sheetContext),
+        ],
+      ),
+    ),
+  ),
+);
 
 Future<void> showProvaLanguage(BuildContext context) =>
     showProvaSettingsSheet<void>(

@@ -25,22 +25,22 @@ class ProvaSettings extends StatefulWidget {
 
 class _ProvaSettingsState extends State<ProvaSettings> {
   void _showDevices() => showProvaSettingsSheet<void>(
-        context,
-        title: 'Thiết bị đăng nhập',
-        content: (_) => const AppText.body(
-          'Danh sách thiết bị sẽ xuất hiện khi Prova kết nối đăng nhập.',
-        ),
-      );
+    context,
+    title: 'Thiết bị đăng nhập',
+    content: (_) => const AppText.body(
+      'Danh sách thiết bị sẽ xuất hiện khi Prova kết nối đăng nhập.',
+    ),
+  );
 
   void _showDisplay() => showProvaSettingsSheet<void>(
-        context,
-        title: 'Chế độ hiển thị',
-        content: (_) => const ListTile(
-          title: AppText('Sáng'),
-          trailing: Icon(HomeIcons.circleCheck, color: AppColors.primary),
-          subtitle: AppText.bodySM('Giao diện hiện được hỗ trợ trên Prova.'),
-        ),
-      );
+    context,
+    title: 'Chế độ hiển thị',
+    content: (_) => const ListTile(
+      title: AppText('Sáng'),
+      trailing: Icon(HomeIcons.circleCheck, color: AppColors.primary),
+      subtitle: AppText.bodySM('Giao diện hiện được hỗ trợ trên Prova.'),
+    ),
+  );
 
   Future<void> _pickBackground() async {
     final current = widget.preview.illustratedHome.value;
@@ -77,12 +77,17 @@ class _ProvaSettingsState extends State<ProvaSettings> {
           : await auth.disableBiometrics();
       if (!mounted) return;
       setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(success
-              ? (enabled
-                  ? 'Đã bật đăng nhập sinh trắc học.'
-                  : 'Đã tắt đăng nhập sinh trắc học.')
-              : auth.error ?? 'Chưa thể thay đổi cài đặt.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            success
+                ? (enabled
+                      ? 'Đã bật đăng nhập sinh trắc học.'
+                      : 'Đã tắt đăng nhập sinh trắc học.')
+                : auth.error ?? 'Chưa thể thay đổi cài đặt.',
+          ),
+        ),
+      );
       return;
     }
     setState(() => widget.preview.biometricEnabled = enabled);
@@ -95,139 +100,142 @@ class _ProvaSettingsState extends State<ProvaSettings> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.surfaceSecondary,
-        body: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.dark,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              PositionedDirectional(
-                top: -75,
-                end: -52,
-                child: Transform.rotate(
-                  angle: -0.37,
-                  child: Container(
-                    width: 240,
-                    height: 268,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(58),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          AppColors.primary.withValues(alpha: 0.055),
-                          AppColors.secondary.withValues(alpha: 0.015),
+    backgroundColor: AppColors.surfaceSecondary,
+    body: AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          PositionedDirectional(
+            top: -75,
+            end: -52,
+            child: Transform.rotate(
+              angle: -0.37,
+              child: Container(
+                width: 240,
+                height: 268,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(58),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppColors.primary.withValues(alpha: 0.055),
+                      AppColors.secondary.withValues(alpha: 0.015),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                _SettingsHeader(
+                  onBack: () => context.canPop()
+                      ? context.pop()
+                      : context.go(RouteNames.home),
+                  onHome: () => context.go(RouteNames.home),
+                ),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 620),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.screenH,
+                          19,
+                          AppSpacing.screenH,
+                          24,
+                        ),
+                        children: [
+                          const AppText.bodySM(
+                            'Kiểm soát tài khoản, bảo mật và trải nghiệm của bạn.',
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(height: 21),
+                          _SettingsGroup(
+                            title: 'Tài khoản & bảo mật',
+                            rows: [
+                              ProvaSettingsRow(
+                                icon: HomeIcons.user,
+                                title: 'Thông tin tài khoản',
+                                onTap: () =>
+                                    context.push(RouteNames.profileEdit),
+                              ),
+                              ProvaSettingsRow(
+                                icon: HomeIcons.monitorSmartphone,
+                                title: 'Thiết bị đăng nhập',
+                                onTap: _showDevices,
+                              ),
+                              ProvaSettingsRow(
+                                icon: HomeIcons.shieldCheck,
+                                title: 'Xác thực hai bước',
+                                subtitle: 'Tăng bảo vệ khi đăng nhập',
+                                onTap: () =>
+                                    context.push(RouteNames.profileTotp),
+                              ),
+                              MergeSemantics(
+                                child: ProvaSettingsRow(
+                                  icon: HomeIcons.fingerprint,
+                                  title: 'Đăng nhập sinh trắc học',
+                                  trailing: Transform.scale(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    scale: 0.86,
+                                    transformHitTests: false,
+                                    child: Switch(
+                                      value:
+                                          widget.auth?.quickLoginEnabled ??
+                                          widget.preview.biometricEnabled,
+                                      thumbColor: const WidgetStatePropertyAll(
+                                        AppColors.surface,
+                                      ),
+                                      activeTrackColor: AppColors.primary,
+                                      onChanged: widget.auth?.busy == true
+                                          ? null
+                                          : _setBiometrics,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          _SettingsGroup(
+                            title: 'Giao diện',
+                            rows: [
+                              ProvaSettingsRow(
+                                icon: HomeIcons.palette,
+                                title: 'Chế độ hiển thị',
+                                value: 'Sáng',
+                                onTap: _showDisplay,
+                              ),
+                              ProvaSettingsRow(
+                                icon: HomeIcons.image,
+                                title: 'Ảnh nền trang chủ',
+                                subtitle: 'Cá nhân hoá giao diện Prova',
+                                onTap: _pickBackground,
+                              ),
+                              ProvaSettingsRow(
+                                icon: HomeIcons.globe,
+                                title: 'Ngôn ngữ',
+                                value: provaLanguage,
+                                onTap: () => showProvaLanguage(context),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
                   ),
                 ),
-              ),
-              SafeArea(
-                child: Column(
-                  children: [
-                    _SettingsHeader(
-                      onBack: () => context.canPop()
-                          ? context.pop()
-                          : context.go(RouteNames.home),
-                      onHome: () => context.go(RouteNames.home),
-                    ),
-                    Expanded(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 620),
-                          child: ListView(
-                            padding: const EdgeInsets.fromLTRB(
-                                AppSpacing.screenH, 19, AppSpacing.screenH, 24),
-                            children: [
-                              const AppText.bodySM(
-                                'Kiểm soát tài khoản, bảo mật và trải nghiệm của bạn.',
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(height: 21),
-                              _SettingsGroup(
-                                title: 'Tài khoản & bảo mật',
-                                rows: [
-                                  ProvaSettingsRow(
-                                    icon: HomeIcons.user,
-                                    title: 'Thông tin tài khoản',
-                                    onTap: () =>
-                                        context.push(RouteNames.profileEdit),
-                                  ),
-                                  ProvaSettingsRow(
-                                    icon: HomeIcons.monitorSmartphone,
-                                    title: 'Thiết bị đăng nhập',
-                                    onTap: _showDevices,
-                                  ),
-                                  ProvaSettingsRow(
-                                    icon: HomeIcons.shieldCheck,
-                                    title: 'Xác thực hai bước',
-                                    subtitle: 'Tăng bảo vệ khi đăng nhập',
-                                    onTap: () =>
-                                        context.push(RouteNames.profileTotp),
-                                  ),
-                                  MergeSemantics(
-                                    child: ProvaSettingsRow(
-                                      icon: HomeIcons.fingerprint,
-                                      title: 'Đăng nhập sinh trắc học',
-                                      trailing: Transform.scale(
-                                        alignment:
-                                            AlignmentDirectional.centerEnd,
-                                        scale: 0.86,
-                                        transformHitTests: false,
-                                        child: Switch(
-                                          value: widget
-                                                  .auth?.quickLoginEnabled ??
-                                              widget.preview.biometricEnabled,
-                                          thumbColor:
-                                              const WidgetStatePropertyAll(
-                                                  AppColors.surface),
-                                          activeTrackColor: AppColors.primary,
-                                          onChanged: widget.auth?.busy == true
-                                              ? null
-                                              : _setBiometrics,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              _SettingsGroup(
-                                title: 'Giao diện',
-                                rows: [
-                                  ProvaSettingsRow(
-                                    icon: HomeIcons.palette,
-                                    title: 'Chế độ hiển thị',
-                                    value: 'Sáng',
-                                    onTap: _showDisplay,
-                                  ),
-                                  ProvaSettingsRow(
-                                    icon: HomeIcons.image,
-                                    title: 'Ảnh nền trang chủ',
-                                    subtitle: 'Cá nhân hoá giao diện Prova',
-                                    onTap: _pickBackground,
-                                  ),
-                                  ProvaSettingsRow(
-                                    icon: HomeIcons.globe,
-                                    title: 'Ngôn ngữ',
-                                    value: provaLanguage,
-                                    onTap: () => showProvaLanguage(context),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 class _SettingsHeader extends StatelessWidget {
@@ -238,42 +246,51 @@ class _SettingsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(bottom: BorderSide(color: AppColors.borderSoft)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Quay lại',
-                onPressed: onBack,
-                icon: const Icon(HomeIcons.chevronLeft,
-                    size: 25, color: AppColors.primary),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: const AppText.headingXL('Cài đặt',
-                      weight: FontWeight.w800, color: provaSettingsInk),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Về Trang chủ',
-                onPressed: onHome,
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.06),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
-                ),
-                icon: const Icon(HomeIcons.house,
-                    size: 22, color: provaSettingsInk),
-              ),
-            ],
+    decoration: const BoxDecoration(
+      color: AppColors.surface,
+      border: Border(bottom: BorderSide(color: AppColors.borderSoft)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Quay lại',
+            onPressed: onBack,
+            icon: const Icon(
+              HomeIcons.chevronLeft,
+              size: 25,
+              color: AppColors.primary,
+            ),
           ),
-        ),
-      );
+          const SizedBox(width: 4),
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: const AppText.headingXL(
+                'Cài đặt',
+                weight: FontWeight.w800,
+                color: provaSettingsInk,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Về Trang chủ',
+            onPressed: onHome,
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.primary.withValues(alpha: 0.06),
+              shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
+            ),
+            icon: const Icon(
+              HomeIcons.house,
+              size: 22,
+              color: provaSettingsInk,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _SettingsGroup extends StatelessWidget {
@@ -284,42 +301,45 @@ class _SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 2),
-            child: Semantics(
-              header: true,
-              child: AppText.headingMD(title,
-                  color: provaSettingsInk, weight: FontWeight.w800),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsetsDirectional.only(start: 2),
+        child: Semantics(
+          header: true,
+          child: AppText.headingMD(
+            title,
+            color: provaSettingsInk,
+            weight: FontWeight.w800,
+          ),
+        ),
+      ),
+      const SizedBox(height: 11),
+      DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: AppRadius.cardMD,
+          boxShadow: AppShadows.card,
+        ),
+        child: Material(
+          color: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.cardMD,
+            side: const BorderSide(color: AppColors.borderSoft),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(
+              children: [
+                for (var i = 0; i < rows.length; i++) ...[
+                  if (i != 0)
+                    const Divider(height: 1, color: AppColors.borderSoft),
+                  rows[i],
+                ],
+              ],
             ),
           ),
-          const SizedBox(height: 11),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: AppRadius.cardMD,
-              boxShadow: AppShadows.card,
-            ),
-            child: Material(
-              color: AppColors.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: AppRadius.cardMD,
-                side: const BorderSide(color: AppColors.borderSoft),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < rows.length; i++) ...[
-                      if (i != 0)
-                        const Divider(height: 1, color: AppColors.borderSoft),
-                      rows[i],
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
+        ),
+      ),
+    ],
+  );
 }

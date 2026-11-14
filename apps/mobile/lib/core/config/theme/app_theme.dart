@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
 import 'app_typography.dart';
+import 'explore_background_theme.dart';
 
 /// Root theme for the Prova app. Documented in `apps/mobile/DESIGN.md`.
 class AppTheme {
@@ -25,6 +26,7 @@ class AppTheme {
       useMaterial3: true,
       fontFamily: AppTypography.sans,
       colorScheme: scheme,
+      extensions: const [ExploreBackgroundTheme.cobalt],
       scaffoldBackgroundColor: AppColors.backgroundLight,
       cardColor: AppColors.surface,
       dividerColor: AppColors.divider,

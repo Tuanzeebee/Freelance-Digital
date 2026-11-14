@@ -29,10 +29,7 @@ class NftHexagon extends StatelessWidget {
             ),
           ),
           // Hexagon body with gradient fill + thin blue stroke.
-          CustomPaint(
-            size: Size(size, size),
-            painter: const _HexagonPainter(),
-          ),
+          CustomPaint(size: Size(size, size), painter: const _HexagonPainter()),
           CustomPaint(
             size: Size(size * 0.70, size * 0.70),
             painter: const _HexagonPainter(strokeOnly: true),

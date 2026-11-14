@@ -12,19 +12,20 @@ import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'preview_fonts.dart';
 
 void main() {
-  testWidgets('Capture the More menu with real fonts and safe areas',
-      (tester) async {
+  testWidgets('Capture the More menu with real fonts and safe areas', (
+    tester,
+  ) async {
     await loadAppFonts(tester);
     final shadowsWereDisabled = debugDisableShadows;
     debugDisableShadows = false;
     addTearDown(() => debugDisableShadows = shadowsWereDisabled);
     await tester.runAsync(() async {
-      await (FontLoader('MaterialIcons')
-            ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
-          .load();
-      await (FontLoader('LucideHome')
-            ..addFont(rootBundle.load('assets/fonts/LucideHome.ttf')))
-          .load();
+      await (FontLoader(
+        'MaterialIcons',
+      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+      await (FontLoader(
+        'LucideHome',
+      )..addFont(rootBundle.load('assets/fonts/LucideHome.ttf'))).load();
     });
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
@@ -40,17 +41,24 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       final router = createAppRouter(initialLocation: RouteNames.more);
       final capture = GlobalKey();
-      await tester.pumpWidget(RepaintBoundary(
+      await tester.pumpWidget(
+        RepaintBoundary(
           key: capture,
           child: MaterialApp.router(
-              key: ValueKey(name),
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.light(),
-              routerConfig: router)));
+            key: ValueKey(name),
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            routerConfig: router,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
-      await tester.runAsync(() => precacheImage(
+      await tester.runAsync(
+        () => precacheImage(
           const AssetImage('assets/images/home/background.png'),
-          capture.currentContext!));
+          capture.currentContext!,
+        ),
+      );
       await tester.pumpAndSettle();
       if (showUtilities) {
         await tester.ensureVisible(find.byKey(const ValueKey('more-wallet')));

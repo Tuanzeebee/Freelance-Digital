@@ -34,7 +34,7 @@ class AppGradients {
     colors: [
       AppColors.darkBgStart,
       AppColors.walletNavy,
-      AppColors.surfaceSecondary
+      AppColors.surfaceSecondary,
     ],
     stops: [0, 0.26, 0.62],
   );

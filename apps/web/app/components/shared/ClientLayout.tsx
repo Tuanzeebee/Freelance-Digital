@@ -6,11 +6,11 @@ import { motion, useScroll, useSpring, AnimatePresence } from 'motion/react';
 import dynamic from 'next/dynamic';
 import Header from './Header';
 import HeroSection from '../landing/HeroSection';
-import StatTicker from '../landing/StatTicker';
 import PartnersSection from '../landing/PartnersSection';
-import HowItWorksSection from '../landing/HowItWorksSection';
-import ShowcaseSection from '../landing/ShowcaseSection';
-import TrustSection from '../landing/TrustSection';
+import LandingContent from '../landing/LandingContent';
+import type { LandingAction } from '../landing/landing-types';
+import { landingActionForTab, landingWorkspace, recallLandingAction, rememberLandingAction } from '../landing/landing-workspace';
+import landingStyles from '../landing/landing-shell.module.css';
 import Footer from '../landing/Footer';
 
 // Sub-views for SPA routing
@@ -23,7 +23,6 @@ import { setApiLang } from '@/lib/api';
 import { PRIVY_ENABLED } from '@/lib/privy';
 import { landingRedirect, loginHandoffUrl, readLoginHandoff, readNav, workspaceHint, workspaceRedirect, writeNav, type LoginHandoff } from '@/lib/nav';
 import { dropWalletParam, LOGIN_WALLET_PARAM, walletFromUrl } from '@/lib/wallets';
-import FloatingScrollButton from './FloatingScrollButton';
 import workspaceBackground from '../workspace/workspace-background.module.css';
 
 // Only the landing renders on first load; every other screen loads its code when opened.
@@ -122,7 +121,10 @@ export default function ClientLayout() {
     }, 450); // short beat: the overlay floats over the page instead of replacing it
   };
 
-  const handleGetStarted = async () => {
+  const pendingLandingAction = useRef<LandingAction | null>(null);
+  const enterWorkspace = async (action: LandingAction = 'get-started') => {
+    pendingLandingAction.current = action;
+    rememberLandingAction(action);
     // A reload may still be restoring the httpOnly-cookie session. A saved
     // display profile alone does not prove that the account is signed in.
     const session = getSession() ?? await restoreSession();
@@ -131,17 +133,21 @@ export default function ClientLayout() {
       return;
     }
     const profile = legacyProfile(session);
-    const role = profile.role as 'client' | 'freelancer' | 'admin';
-    const admin = isAdmin(session);
+    const destination = landingWorkspace(session, action);
     setCurrentUser(profile);
     setIsAuthModalOpen(false);
-    setOnboardingInitialRole(role);
-    setOnboardingInitialTab(admin ? 'admin-dashboard' : role === 'client' ? 'post-job' : 'job-recommendations');
+    setOnboardingInitialRole(destination.role);
+    setOnboardingInitialTab(destination.tab);
+    if (!needsOnboarding(session)) { pendingLandingAction.current = null; rememberLandingAction(null); }
     navigateWithLoading(
-      admin ? 'admin' : 'dashboard',
+      destination.view,
       'Đang mở bảng điều khiển của bạn...',
       'Opening your dashboard...',
     );
+  };
+  const handleLandingAction = (action: LandingAction) => {
+    if (action === 'matching') navigateWithLoading('aimatching', 'Đang mở AI Matching...', 'Opening AI Matching...');
+    else void enterWorkspace(action);
   };
 
   // Handles authentication callback - triggers mandatory onboarding ONLY for first-time login or new accounts
@@ -175,6 +181,8 @@ export default function ClientLayout() {
           ? 'Xác thực thành công! Đang chuyển đến trang khảo sát Onboarding bắt buộc...' 
           : 'Authenticated! Routing to your dedicated Onboarding survey page...'
       );
+    } else if (pendingLandingAction.current) {
+      void enterWorkspace(pendingLandingAction.current);
     } else {
       // Returning user who already completed the onboarding survey previously
       if (isAdmin(getSession())) {
@@ -212,6 +220,8 @@ export default function ClientLayout() {
   useEffect(() => {
     // A reload lands on the screen the URL names (lib/nav); signed-in screens wait for the session.
     const nav = readNav();
+    const landingIntent = landingActionForTab(nav.tab) ?? recallLandingAction();
+    if (landingIntent) { pendingLandingAction.current = landingIntent; rememberLandingAction(landingIntent); }
     const view = NAV_VIEWS.find((v) => v === nav.v);
     // After hydration on purpose: the static first render must match the server (landing).
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -222,6 +232,14 @@ export default function ClientLayout() {
     const handoff = readLoginHandoff();
     void restoreSession().then((s) => {
       setIsLoading(false);
+      if (s && landingIntent && (!view || ['dashboard', 'onboarding', 'login', 'register'].includes(view))) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('oauth');
+        window.history.replaceState(null, '', url.toString());
+        navReady.current = true;
+        void enterWorkspace(landingIntent);
+        return;
+      }
       // Back from /oauth/callback: route the fresh session like a modal sign-in.
       if (new URLSearchParams(window.location.search).get('oauth') === 'ok') {
         window.history.replaceState(null, '', window.location.pathname);
@@ -274,11 +292,26 @@ export default function ClientLayout() {
   useEffect(() => {
     const to = workspaceRedirect(process.env.NEXT_PUBLIC_APP_URL, window.location.origin,
       SIGNED_IN_VIEWS.includes(currentView));
-    if (to) window.location.assign(to);
+    if (to) {
+      const target = new URL(to);
+      if (currentView === 'dashboard') {
+        target.searchParams.set('role', onboardingInitialRole);
+        target.searchParams.set('tab', onboardingInitialTab);
+      }
+      window.location.assign(target.toString());
+    }
+    // Only redirect on a view change; the destination is set together with that view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentView]);
   const handOffLogin = (h: LoginHandoff) => {
     const to = loginHandoffUrl(process.env.NEXT_PUBLIC_APP_URL, window.location.origin, h);
-    if (to) window.location.assign(to);
+    if (to) {
+      const target = new URL(to);
+      const action = pendingLandingAction.current;
+      const tab = action === 'marketplace' ? 'asset-marketplace' : action === 'sell' ? 'asset-upload' : action === 'post-project' ? 'post-job' : action === 'wallet' ? 'wallet' : null;
+      if (tab) target.searchParams.set('tab', tab);
+      window.location.assign(target.toString());
+    }
     return !!to;
   };
 
@@ -297,6 +330,8 @@ export default function ClientLayout() {
   useEffect(() => setWorkspaceSignedIn(workspaceHint()), []);
 
   const handleLogout = () => {
+    pendingLandingAction.current = null;
+    rememberLandingAction(null);
     // Revokes the refresh cookie server-side and clears the in-memory token.
     const loggedOut = logout();
     localStorage.removeItem('prova_auth_user');
@@ -323,6 +358,12 @@ export default function ClientLayout() {
     // A failure throws back to the survey, which shows it and stays put.
     await completeOnboarding(data);
 
+    if (pendingLandingAction.current && pendingLandingAction.current !== 'get-started') {
+      await enterWorkspace(pendingLandingAction.current);
+      return;
+    }
+    pendingLandingAction.current = null;
+    rememberLandingAction(null);
     if (data.role === 'client') {
       setOnboardingInitialRole('client');
       setOnboardingInitialTab('post-job');
@@ -414,17 +455,6 @@ export default function ClientLayout() {
     }
   }, [theme]);
 
-  // Helper helper to handle section scroll
-  const scrollToSection = (id: string) => {
-    setCurrentView('landing');
-    setTimeout(() => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 150);
-  };
-
   // Render content based on current view
   const renderContent = () => {
     switch (currentView) {
@@ -434,27 +464,9 @@ export default function ClientLayout() {
       default:
         return (
           <>
-            {/* Main Interactive Hero View */}
-            <HeroSection 
-              lang={lang} 
-              onGetStarted={handleGetStarted}
-              onLearnMore={() => scrollToSection('solutions')}
-            />
-
-            {/* Infinite Scrolling Stats Bar */}
-            <StatTicker />
-
-            {/* Security Infrastructure & Partners */}
+            <HeroSection lang={lang} onAction={handleLandingAction} />
             <PartnersSection lang={lang} />
-
-            {/* Operational 4 Steps Guide */}
-            <HowItWorksSection lang={lang} />
-
-            {/* Interactive 3D NFT Showcase Section */}
-            <ShowcaseSection lang={lang} />
-
-            {/* Compact Trust Stack */}
-            <TrustSection lang={lang} />
+            <LandingContent lang={lang} onAction={handleLandingAction} />
           </>
         );
       case 'aimatching':
@@ -569,6 +581,8 @@ export default function ClientLayout() {
           onHandoff={handOffLogin}
           autoStart={loginHandoff}
           onBack={() => {
+            pendingLandingAction.current = null;
+            rememberLandingAction(null);
             setIsAuthModalOpen(false);
             setLoginHandoff(null);
             // Workspace domain, signed out: closing sign-in goes back to the landing domain.
@@ -592,7 +606,7 @@ export default function ClientLayout() {
     <section
       id="prova-root"
       aria-label="Prova"
-      className={`${workspaceBackground.shell} relative w-full min-h-screen bg-bg-primary text-text-primary overflow-x-hidden flex flex-col transition-colors duration-350`}
+      className={`${workspaceBackground.shell} ${currentView === 'landing' || currentView === 'login' || currentView === 'register' ? landingStyles.landingRoot : 'overflow-x-hidden'} relative w-full min-h-screen bg-bg-primary text-text-primary flex flex-col transition-colors duration-350`}
     >
       {/* Animated Top Progress Bar */}
       {currentView !== 'onboarding' && <motion.div
@@ -689,8 +703,6 @@ export default function ClientLayout() {
         <Footer lang={lang} />
       )}
 
-      {/* Landing Page Floating Scroll Navigation Button */}
-      {currentView === 'landing' && <FloatingScrollButton lang={lang} />}
     </section>
   );
 }

@@ -59,3 +59,6 @@ mem-audit/
 # scripts/ai-artifacts.sh: fetched/packed ai-service artifacts (versioned by services/ai-service/artifacts.lock)
 .artifacts/
 .claude/session-log.txt
+
+# taste-skill runtime state (Chrome profile with cookies, gate cache)
+.taste-skill/

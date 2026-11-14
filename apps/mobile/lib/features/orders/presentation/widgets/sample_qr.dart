@@ -13,35 +13,35 @@ class SampleQr extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        image: true,
-        label: 'Mã QR mẫu cho đơn $seed, không quét được',
-        child: Container(
-          width: 220 * scale,
-          height: 220 * scale,
-          padding: EdgeInsets.all(14 * scale),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18 * scale),
-            border: Border.all(color: RefTokens.searchBorder),
-          ),
-          child: Stack(
+    image: true,
+    label: 'Mã QR mẫu cho đơn $seed, không quét được',
+    child: Container(
+      width: 220 * scale,
+      height: 220 * scale,
+      padding: EdgeInsets.all(14 * scale),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18 * scale),
+        border: Border.all(color: RefTokens.searchBorder),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(child: CustomPaint(painter: _QrPainter(seed))),
+          Container(
+            width: 64 * scale,
+            height: 64 * scale,
             alignment: Alignment.center,
-            children: [
-              Positioned.fill(child: CustomPaint(painter: _QrPainter(seed))),
-              Container(
-                width: 64 * scale,
-                height: 64 * scale,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(15 * scale),
-                ),
-                child: ProvaLogoMark(size: 42 * scale),
-              ),
-            ],
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(15 * scale),
+            ),
+            child: ProvaLogoMark(size: 42 * scale),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 class _QrPainter extends CustomPainter {
@@ -53,8 +53,10 @@ class _QrPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final cell = size.width / _n;
     final ink = Paint()..color = RefTokens.ink;
-    var state =
-        seed.codeUnits.fold<int>(17, (h, c) => (h * 31 + c) & 0x7fffffff);
+    var state = seed.codeUnits.fold<int>(
+      17,
+      (h, c) => (h * 31 + c) & 0x7fffffff,
+    );
     bool next() {
       state = (state * 1103515245 + 12345) & 0x7fffffff;
       return state % 100 < 47;
@@ -71,30 +73,38 @@ class _QrPainter extends CustomPainter {
         final dark = next();
         if (!inFinder(x, y) && dark) {
           canvas.drawRRect(
-              RRect.fromRectAndRadius(
-                  Rect.fromLTWH(x * cell, y * cell, cell, cell)
-                      .deflate(cell * .04),
-                  Radius.circular(cell * .08)),
-              ink);
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(x * cell, y * cell, cell, cell).deflate(cell * .04),
+              Radius.circular(cell * .08),
+            ),
+            ink,
+          );
         }
       }
     }
     for (final (ox, oy) in [(0, 0), (_n - 7, 0), (0, _n - 7)]) {
       final o = Offset(ox * cell, oy * cell);
       canvas.drawRRect(
-          RRect.fromRectAndRadius(
-              o & Size.square(cell * 7), Radius.circular(cell * 1.6)),
-          ink);
+        RRect.fromRectAndRadius(
+          o & Size.square(cell * 7),
+          Radius.circular(cell * 1.6),
+        ),
+        ink,
+      );
       canvas.drawRRect(
-          RRect.fromRectAndRadius(
-              (o + Offset(cell, cell)) & Size.square(cell * 5),
-              Radius.circular(cell)),
-          Paint()..color = Colors.white);
+        RRect.fromRectAndRadius(
+          (o + Offset(cell, cell)) & Size.square(cell * 5),
+          Radius.circular(cell),
+        ),
+        Paint()..color = Colors.white,
+      );
       canvas.drawRRect(
-          RRect.fromRectAndRadius(
-              (o + Offset(cell * 2, cell * 2)) & Size.square(cell * 3),
-              Radius.circular(cell * .7)),
-          ink);
+        RRect.fromRectAndRadius(
+          (o + Offset(cell * 2, cell * 2)) & Size.square(cell * 3),
+          Radius.circular(cell * .7),
+        ),
+        ink,
+      );
     }
   }
 

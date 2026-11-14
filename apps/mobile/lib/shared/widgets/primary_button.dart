@@ -55,12 +55,14 @@ class PrimaryButton extends StatelessWidget {
                 Flexible(
                   child: Text(
                     label,
-                    style: AppTypography.sized(fontSize,
-                            base: AppTypography.labelLG)
-                        .copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style:
+                        AppTypography.sized(
+                          fontSize,
+                          base: AppTypography.labelLG,
+                        ).copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
                     textAlign: TextAlign.center,
                     overflow: wrapLabel ? null : TextOverflow.ellipsis,
                   ),

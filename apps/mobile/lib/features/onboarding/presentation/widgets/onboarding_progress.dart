@@ -6,23 +6,25 @@ import '../../../../core/config/theme/app_typography.dart';
 
 class OnboardingProgress extends StatelessWidget {
   const OnboardingProgress({super.key, required this.step, this.total = 5})
-      : assert(step > 0 && step <= total);
+    : assert(step > 0 && step <= total);
 
   final int step;
   final int total;
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'Bước $step/$total',
-        child: ExcludeSemantics(
-          child: Row(children: [
-            Expanded(
-              // Each step is its own route: fill the new segment on arrival.
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: step - 1.0, end: step.toDouble()),
-                duration: const Duration(milliseconds: 380),
-                curve: Curves.easeOutCubic,
-                builder: (context, filled, _) => Row(children: [
+    label: 'Bước $step/$total',
+    child: ExcludeSemantics(
+      child: Row(
+        children: [
+          Expanded(
+            // Each step is its own route: fill the new segment on arrival.
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: step - 1.0, end: step.toDouble()),
+              duration: const Duration(milliseconds: 380),
+              curve: Curves.easeOutCubic,
+              builder: (context, filled, _) => Row(
+                children: [
                   for (int i = 0; i < total; i++)
                     Expanded(
                       child: Container(
@@ -45,24 +47,26 @@ class OnboardingProgress extends StatelessWidget {
                         ),
                       ),
                     ),
-                ]),
+                ],
               ),
             ),
-            const SizedBox(width: 12),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.08),
-                borderRadius: AppRadius.chip,
-              ),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-                child: Text('Bước $step/$total',
-                    style: AppTypography.labelMD
-                        .copyWith(color: AppColors.primary)),
+          ),
+          const SizedBox(width: 12),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: AppRadius.chip,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+              child: Text(
+                'Bước $step/$total',
+                style: AppTypography.labelMD.copyWith(color: AppColors.primary),
               ),
             ),
-          ]),
-        ),
-      );
+          ),
+        ],
+      ),
+    ),
+  );
 }

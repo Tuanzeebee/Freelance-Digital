@@ -35,6 +35,24 @@ Dùng utility sinh từ token; màu mới thì thêm token vào `globals.css` tr
 - Icon: `lucide-react` nét outline, `w-4 h-4` khi đi cùng chữ. Logo: `LogoSVG` hoặc `public/prova-logo*.svg`.
 - Motion: `motion/react`. Đổi subview fade + Y 15px khoảng 0.35s; hover/toggle 150–300ms.
 
+### Landing gallery 3D (12/11/2026)
+
+- Hero dùng nền navy cố định `#090E1A`, chữ sáng và CTA cobalt `#0052FF` trong cả hai theme, theo mockup v4 đã duyệt. Nội dung bên dưới vẫn dùng token theme. CSS Modules giữ các màu của gallery/header/footer trong phạm vi landing.
+- Ngoại lệ motion cho hero: **Three.js** tạo mesh/texture thật, **GSAP ScrollTrigger** điều khiển vị trí theo cuộn. Tải renderer bằng dynamic import; một canvas, không autoplay, DPR giới hạn 1.5 ở mọi kích thước. Các màn khác tiếp tục dùng `motion/react`.
+- Gallery bám tỷ lệ mockup v4: card ảnh gần vuông, Z rotation riêng, anchor theo màn hình được chiếu tại đúng độ sâu để giữ trọn khung. Studio dùng PMREM từ RoomEnvironment cục bộ, frame vát cạnh và khối kính có thể tích thật. Reflection desktop 512×256; mobile dùng vùng sáng/contact shadow với transmission giảm độ phân giải. Không tải thêm HDR/model từ CDN.
+- Chỉ chuyển sang trạng thái WebGL sau frame đầu vẽ thành công; khởi tạo/vẽ lỗi trả lại artwork HTML và dispose phần đã cấp phát. Hai WebP local đã tối ưu dùng `next/image unoptimized` để không phụ thuộc Sharp runtime cho landing.
+- Desktop: gallery bao quanh nội dung và chuyển thành hàng khi cuộn. Mobile: copy trước, gallery compact riêng bên dưới; kéo ngang xoay, kéo dọc cuộn native. Phím trái/phải xoay; Home đặt lại góc nhìn. Theo yêu cầu owner, bỏ toolbar mũi tên/reset và CTA Bắt đầu ngay trên header; giữ CTA theo hành trình trong nội dung.
+- Reduced motion dùng artwork HTML tĩnh; WebGL lỗi/mất context vẫn giữ đầy đủ CTA. Dừng render khi tab ẩn hoặc gallery ra khỏi viewport; dispose GPU, observer, listener, RAF và GSAP khi unmount. Đổi breakpoint không chủ động làm mất context của canvas đang dùng.
+- CTA giữ đích đến qua đăng nhập/onboarding, kể cả OAuth reload; chỉ lưu action cho phép trong sessionStorage, không lưu role/quyền hay dữ liệu xác thực. Role cuối cùng lấy từ session thật.
+- Thứ tự landing: Hero → Công nghệ nền tảng → nội dung nhóm người dùng/giá trị/hành trình → Footer. Thông báo beta mobile dùng bản ngắn nhưng vẫn ghi rõ VietQR test và crypto demo Fuji.
+- Khu vực cuối chỉ giữ ba hành trình Khám phá tài sản số / Thuê freelancer / Đăng nhu cầu dự án. Theo yêu cầu owner, bỏ hai CTA Bắt đầu ngay / Kết nối ví và dòng ghi chú crypto bên dưới.
+- Quy trình 4 bước căn giữa số bước, tiêu đề và mô tả. Desktop dùng 4 cột với đường nối ngang; mobile xếp dọc ở giữa, đường nối nằm trong khoảng trống giữa các bước.
+- Chữ mang nội dung trong preview sản phẩm tối thiểu 12px ở mọi breakpoint; nội dung dạng ảnh minh họa mã nguồn không áp dụng thang chữ UI. Các sơ đồ tính năng nằm trực tiếp trên bề mặt section/card, không lặp thêm khung trắng và shadow; Marketplace chỉ giữ một khung ứng dụng. Thumbnail code/3D/âm thanh dùng màu token và không có glow/filter trang trí.
+- ScrollTrigger lấy section từ DOM khi ref của ancestor chưa được React gắn; range kết thúc đúng lúc sticky nhả, scrub 0.35s. Copy desktop dịch lên 80px và gợi ý kéo/cuộn mờ đi để nhường chỗ cho hàng Asset. Giữ vật liệu kính và phản chiếu Three.js đầy đủ; đo scroll bằng Chromium trên GPU thật, không suy ra độ mượt từ kiểm tra screenshot chạy SwiftShader.
+- Trước frame WebGL đầu, dùng `compileAsync` chuẩn bị shader cho camera chính, camera phản chiếu và mặt sau khối kính. HTML artwork vẫn hiện trong lúc chuẩn bị; lỗi hoặc unmount vẫn dispose đầy đủ. Tránh compile shader mới khi khối kính đi vào camera phản chiếu ở giữa lượt cuộn đầu.
+- Chữ/link accent trong landing dùng `--landing-accent-ink` (`#0042D0` sáng / `#60A5FA` tối) để đủ tương phản trên nền badge/card. Nút đăng nhập trong landing giữ nền cobalt cố định `#0052FF` và chữ trắng ở cả hai theme, giống CTA hero.
+- Spec: `docs/superpowers/specs/2026-11-12-prova-landing-3d-design.md`.
+
 ## Theme và hydration
 
 - Dark mode là class `.dark` trên `<html>`, lưu ở `localStorage['theme']`; script trong `layout.tsx` gắn class trước first paint. Viết màu bằng token hoặc kèm `dark:`.

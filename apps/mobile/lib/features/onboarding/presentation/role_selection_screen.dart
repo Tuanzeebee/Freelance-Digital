@@ -6,10 +6,11 @@ export 'widgets/onboarding_role_card.dart' show OnboardingRole;
 
 /// Step one owns only a local choice, never an authenticated account role.
 class RoleSelectionScreen extends StatefulWidget {
-  const RoleSelectionScreen(
-      {super.key,
-      required this.onContinue,
-      this.initialRole = OnboardingRole.freelancer});
+  const RoleSelectionScreen({
+    super.key,
+    required this.onContinue,
+    this.initialRole = OnboardingRole.freelancer,
+  });
 
   final ValueChanged<OnboardingRole> onContinue;
   final OnboardingRole initialRole;
@@ -31,21 +32,24 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
 
   @override
   Widget build(BuildContext context) => OnboardingScaffold(
-        step: 1,
-        title: 'Bạn tham gia Prova với vai trò nào?',
-        description:
-            'Chọn vai trò để thiết lập quy trình ký quỹ Smart Escrow và bảng điều khiển phù hợp.',
-        onContinue: () => widget.onContinue(_role),
-        content: (context, scale) => Column(children: [
-          for (final role in OnboardingRole.values)
-            Padding(
-              padding: EdgeInsets.only(bottom: 12 * scale),
-              child: OnboardingRoleCard(
-                  role: role,
-                  selected: role == _role,
-                  scale: scale,
-                  onTap: () => setState(() => _role = role)),
+    step: 1,
+    title: 'Bạn tham gia Prova với vai trò nào?',
+    description:
+        'Chọn vai trò để thiết lập quy trình ký quỹ Smart Escrow và bảng điều khiển phù hợp.',
+    onContinue: () => widget.onContinue(_role),
+    content: (context, scale) => Column(
+      children: [
+        for (final role in OnboardingRole.values)
+          Padding(
+            padding: EdgeInsets.only(bottom: 12 * scale),
+            child: OnboardingRoleCard(
+              role: role,
+              selected: role == _role,
+              scale: scale,
+              onTap: () => setState(() => _role = role),
             ),
-        ]),
-      );
+          ),
+      ],
+    ),
+  );
 }

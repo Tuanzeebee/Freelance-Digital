@@ -9,8 +9,11 @@ import '../../profile/data/profile_preview.dart';
 import 'widgets/account_settings_ui.dart';
 
 class SkillTagsScreen extends StatefulWidget {
-  const SkillTagsScreen(
-      {super.key, required this.profile, required this.inbox});
+  const SkillTagsScreen({
+    super.key,
+    required this.profile,
+    required this.inbox,
+  });
 
   final ProfilePreview profile;
   final InboxPreview inbox;
@@ -50,25 +53,30 @@ class _SkillTagsScreenState extends State<SkillTagsScreen> {
 
   void _save() {
     final previous = widget.profile.details;
-    widget.profile.save(ProfileDetails(
-      avatar: previous.avatar,
-      bio: previous.bio,
-      skills: List.unmodifiable(_selected),
-      hourlyRate: previous.hourlyRate,
-    ));
+    widget.profile.save(
+      ProfileDetails(
+        avatar: previous.avatar,
+        bio: previous.bio,
+        skills: List.unmodifiable(_selected),
+        hourlyRate: previous.hourlyRate,
+      ),
+    );
     final messenger = ScaffoldMessenger.of(context);
     context.go(RouteNames.profile);
     messenger.showSnackBar(
-        const SnackBar(content: Text('Đã lưu kỹ năng trong phiên xem trước.')));
+      const SnackBar(content: Text('Đã lưu kỹ năng trong phiên xem trước.')),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final suggestions = _catalog.where((skill) =>
-        !_selected.any(
-          (selected) => selected.toLowerCase() == skill.toLowerCase(),
-        ) &&
-        skill.toLowerCase().contains(_query));
+    final suggestions = _catalog.where(
+      (skill) =>
+          !_selected.any(
+            (selected) => selected.toLowerCase() == skill.toLowerCase(),
+          ) &&
+          skill.toLowerCase().contains(_query),
+    );
     return AccountSettingsFrame(
       inbox: widget.inbox,
       avatar: 'avatar-freelancer',
@@ -83,22 +91,30 @@ class _SkillTagsScreenState extends State<SkillTagsScreen> {
             tint: AppColors.primary.withValues(alpha: .045),
             child: Row(
               children: [
-                const Icon(Icons.psychology_outlined,
-                    size: 36, color: AppColors.primary),
+                const Icon(
+                  Icons.psychology_outlined,
+                  size: 36,
+                  color: AppColors.primary,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
-                    child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('AI Matching sử dụng kỹ năng này',
-                        style: AppTypography.labelLG
-                            .copyWith(color: AppColors.primary)),
-                    const SizedBox(height: 3),
-                    const Text(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'AI Matching sử dụng kỹ năng này',
+                        style: AppTypography.labelLG.copyWith(
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      const Text(
                         'Kỹ năng giúp AI gợi ý dự án phù hợp với năng lực và kinh nghiệm của Freelancer.',
-                        style: AppTypography.bodySM),
-                  ],
-                )),
+                        style: AppTypography.bodySM,
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -107,8 +123,10 @@ class _SkillTagsScreenState extends State<SkillTagsScreen> {
             key: const Key('account-skill-search'),
             decoration: accountField(
               hint: 'Tìm kỹ năng (React, UI/UX, Solidity…)',
-              prefixIcon: const Icon(Icons.search_rounded,
-                  color: AppColors.textSecondary),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: AppColors.textSecondary,
+              ),
             ),
             onChanged: (query) =>
                 setState(() => _query = query.trim().toLowerCase()),
@@ -116,11 +134,15 @@ class _SkillTagsScreenState extends State<SkillTagsScreen> {
           Row(
             children: [
               Expanded(
-                  child: Text('Kỹ năng đã chọn (${_selected.length})',
-                      style: AppTypography.headingSM)),
+                child: Text(
+                  'Kỹ năng đã chọn (${_selected.length})',
+                  style: AppTypography.headingSM,
+                ),
+              ),
               TextButton(
-                onPressed:
-                    _selected.isEmpty ? null : () => setState(_selected.clear),
+                onPressed: _selected.isEmpty
+                    ? null
+                    : () => setState(_selected.clear),
                 style: TextButton.styleFrom(textStyle: AppTypography.labelSM),
                 child: const Text('Xóa tất cả'),
               ),
@@ -134,8 +156,9 @@ class _SkillTagsScreenState extends State<SkillTagsScreen> {
               for (final skill in _selected)
                 InputChip(
                   label: Text(skill),
-                  labelStyle: AppTypography.labelMD
-                      .copyWith(color: AppColors.textOnDark),
+                  labelStyle: AppTypography.labelMD.copyWith(
+                    color: AppColors.textOnDark,
+                  ),
                   labelPadding: const EdgeInsets.symmetric(horizontal: 2),
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   backgroundColor: AppColors.primary,
@@ -151,28 +174,38 @@ class _SkillTagsScreenState extends State<SkillTagsScreen> {
           const SizedBox(height: 10),
           const Divider(color: AppColors.borderSoft),
           const SizedBox(height: 5),
-          Text(_query.isEmpty ? 'Kỹ năng gợi ý phổ biến' : 'Kết quả tìm kiếm',
-              style: AppTypography.headingSM),
+          Text(
+            _query.isEmpty ? 'Kỹ năng gợi ý phổ biến' : 'Kết quả tìm kiếm',
+            style: AppTypography.headingSM,
+          ),
           const SizedBox(height: 4),
-          const Text('Chọn từ danh sách kỹ năng chuẩn hóa của Prova.',
-              style: AppTypography.bodySM),
+          const Text(
+            'Chọn từ danh sách kỹ năng chuẩn hóa của Prova.',
+            style: AppTypography.bodySM,
+          ),
           const SizedBox(height: 5),
           if (suggestions.isEmpty)
-            const Text('Không tìm thấy kỹ năng để thêm.',
-                style: AppTypography.bodySM),
+            const Text(
+              'Không tìm thấy kỹ năng để thêm.',
+              style: AppTypography.bodySM,
+            ),
           Wrap(
             spacing: 6,
             children: [
-              for (final skill
-                  in suggestions.take(_query.isEmpty ? 12 : _catalog.length))
+              for (final skill in suggestions.take(
+                _query.isEmpty ? 12 : _catalog.length,
+              ))
                 ActionChip(
                   label: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Flexible(child: Text(skill)),
                       const SizedBox(width: 6),
-                      const Icon(Icons.add_rounded,
-                          color: AppColors.primary, size: 16),
+                      const Icon(
+                        Icons.add_rounded,
+                        color: AppColors.primary,
+                        size: 16,
+                      ),
                     ],
                   ),
                   labelStyle: AppTypography.labelMD,

@@ -26,10 +26,10 @@ class ProjectMetadataRow extends StatelessWidget {
           child: _Cell(
             label: 'Ngân sách',
             value: budget,
-            valueStyle:
-                AppTypography.sized(16, base: AppTypography.headingMD).copyWith(
-              color: AppColors.primary,
-            ),
+            valueStyle: AppTypography.sized(
+              16,
+              base: AppTypography.headingMD,
+            ).copyWith(color: AppColors.primary),
           ),
         ),
         _divider(),

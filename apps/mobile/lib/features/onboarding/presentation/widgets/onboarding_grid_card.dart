@@ -33,10 +33,13 @@ class OnboardingGridCard extends StatelessWidget {
       selected: selected,
       child: icon,
     );
-    final text = Text(label,
-        style: AppTypography.sized(horizontal ? 14 : 17,
-                base: AppTypography.labelLG)
-            .copyWith(height: 1.18, fontWeight: FontWeight.w800));
+    final text = Text(
+      label,
+      style: AppTypography.sized(
+        horizontal ? 14 : 17,
+        base: AppTypography.labelLG,
+      ).copyWith(height: 1.18, fontWeight: FontWeight.w800),
+    );
     return OnboardingChoiceSurface(
       selected: selected,
       multiple: multiple,
@@ -51,11 +54,13 @@ class OnboardingGridCard extends StatelessWidget {
             10 * scale,
           ),
           child: horizontal
-              ? Row(children: [
-                  tile,
-                  SizedBox(width: 7 * scale),
-                  Expanded(child: text),
-                ])
+              ? Row(
+                  children: [
+                    tile,
+                    SizedBox(width: 7 * scale),
+                    Expanded(child: text),
+                  ],
+                )
               : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,

@@ -13,8 +13,9 @@ import '../test/support/auth_fakes.dart';
 import 'preview_fonts.dart';
 
 void main() {
-  testWidgets('Capture quick login using real fonts and illustrative account',
-      (tester) async {
+  testWidgets('Capture quick login using real fonts and illustrative account', (
+    tester,
+  ) async {
     await loadAppFonts(tester);
     await tester.runAsync(() async {
       for (final (family, path) in [
@@ -37,26 +38,39 @@ void main() {
       tester.view.physicalSize = size;
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       final device = MemoryCredentials();
-      final first =
-          controllerFor(device, (_) async => apiResponse(sessionPayload()));
+      final first = controllerFor(
+        device,
+        (_) async => apiResponse(sessionPayload()),
+      );
       await first.verifyCode('vy@example.com', '123456');
       await first.enableBiometrics();
-      final auth =
-          controllerFor(device, (_) async => apiResponse(sessionPayload()));
-      final router =
-          createAppRouter(initialLocation: RouteNames.login, auth: auth);
+      final auth = controllerFor(
+        device,
+        (_) async => apiResponse(sessionPayload()),
+      );
+      final router = createAppRouter(
+        initialLocation: RouteNames.login,
+        auth: auth,
+      );
       final capture = GlobalKey();
-      await tester.pumpWidget(RepaintBoundary(
+      await tester.pumpWidget(
+        RepaintBoundary(
           key: capture,
           child: MaterialApp.router(
-              key: ValueKey(name),
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.light(),
-              routerConfig: router)));
+            key: ValueKey(name),
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            routerConfig: router,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
-      await tester.runAsync(() => precacheImage(
+      await tester.runAsync(
+        () => precacheImage(
           const AssetImage('assets/images/backgroundlogin.png'),
-          capture.currentContext!));
+          capture.currentContext!,
+        ),
+      );
       await tester.pumpAndSettle();
       if (scale > 1) {
         await tester.ensureVisible(find.text('Đổi phương thức'));

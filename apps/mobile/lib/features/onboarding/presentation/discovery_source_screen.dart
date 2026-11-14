@@ -7,10 +7,11 @@ import 'widgets/onboarding_choice_grid.dart';
 export 'widgets/discovery_source_card.dart' show DiscoverySource;
 
 class DiscoverySourceScreen extends StatefulWidget {
-  const DiscoverySourceScreen(
-      {super.key,
-      required this.onContinue,
-      this.initialSource = DiscoverySource.youtube});
+  const DiscoverySourceScreen({
+    super.key,
+    required this.onContinue,
+    this.initialSource = DiscoverySource.youtube,
+  });
 
   final ValueChanged<DiscoverySource> onContinue;
   final DiscoverySource initialSource;
@@ -32,22 +33,22 @@ class _DiscoverySourceScreenState extends State<DiscoverySourceScreen> {
 
   @override
   Widget build(BuildContext context) => OnboardingScaffold(
-        step: 2,
-        title: 'Bạn biết đến Prova qua kênh nào?',
-        description: 'Giúp chúng tôi hiểu cách bạn tìm thấy nền tảng.',
-        onContinue: () => widget.onContinue(_source),
-        content: (context, scale) => OnboardingChoiceGrid(
-          scale: scale,
-          children: [
-            for (final source in DiscoverySource.values) _card(source, scale)
-          ],
-        ),
-      );
+    step: 2,
+    title: 'Bạn biết đến Prova qua kênh nào?',
+    description: 'Giúp chúng tôi hiểu cách bạn tìm thấy nền tảng.',
+    onContinue: () => widget.onContinue(_source),
+    content: (context, scale) => OnboardingChoiceGrid(
+      scale: scale,
+      children: [
+        for (final source in DiscoverySource.values) _card(source, scale),
+      ],
+    ),
+  );
 
   Widget _card(DiscoverySource source, double scale) => DiscoverySourceCard(
-        source: source,
-        selected: source == _source,
-        scale: scale,
-        onTap: () => setState(() => _source = source),
-      );
+    source: source,
+    selected: source == _source,
+    scale: scale,
+    onTap: () => setState(() => _source = source),
+  );
 }

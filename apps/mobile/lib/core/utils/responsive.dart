@@ -32,8 +32,8 @@ class Responsive {
   ScreenClass get screenClass => width < smallMax
       ? ScreenClass.small
       : width < tabletMin
-          ? ScreenClass.phone
-          : ScreenClass.tablet;
+      ? ScreenClass.phone
+      : ScreenClass.tablet;
 
   bool get isSmall => screenClass == ScreenClass.small;
   bool get isTablet => screenClass == ScreenClass.tablet;
@@ -107,24 +107,24 @@ class AdaptiveRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final count = children.length;
-          final fit = (constraints.maxWidth - (count - 1) * gap) / count;
-          final width = fit < minItemWidth ? minItemWidth : fit;
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (index, child) in children.indexed) ...[
-                    if (index > 0) SizedBox(width: gap),
-                    SizedBox(width: width, child: child),
-                  ],
-                ],
-              ),
-            ),
-          );
-        },
+    builder: (context, constraints) {
+      final count = children.length;
+      final fit = (constraints.maxWidth - (count - 1) * gap) / count;
+      final width = fit < minItemWidth ? minItemWidth : fit;
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, child) in children.indexed) ...[
+                if (index > 0) SizedBox(width: gap),
+                SizedBox(width: width, child: child),
+              ],
+            ],
+          ),
+        ),
       );
+    },
+  );
 }

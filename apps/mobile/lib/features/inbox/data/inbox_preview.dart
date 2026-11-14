@@ -17,8 +17,8 @@ class PreviewConversation {
     required List<PreviewMessage> messages,
     int unreadCount = 0,
     this.isOnline = false,
-  })  : _messages = List.of(messages),
-        _unreadCount = unreadCount;
+  }) : _messages = List.of(messages),
+       _unreadCount = unreadCount;
 
   final String id;
   final String name;
@@ -59,9 +59,14 @@ class InboxPreview extends ChangeNotifier {
       isOnline: true,
       messages: const [
         PreviewMessage(
-            'Chào bạn! Mình có thể hỗ trợ gì về bộ mã nguồn?', '10:36'),
-        PreviewMessage('Gói này có hướng dẫn cài đặt không bạn?', '10:39',
-            isMine: true),
+          'Chào bạn! Mình có thể hỗ trợ gì về bộ mã nguồn?',
+          '10:36',
+        ),
+        PreviewMessage(
+          'Gói này có hướng dẫn cài đặt không bạn?',
+          '10:39',
+          isMine: true,
+        ),
         PreviewMessage('Có nhé, mình đã chuẩn bị hướng dẫn cài đặt.', '10:42'),
       ],
     ),
@@ -81,8 +86,11 @@ class InboxPreview extends ChangeNotifier {
       initials: 'MT',
       subject: 'Dashboard Admin Template',
       messages: const [
-        PreviewMessage('Cảm ơn bạn, mình đã xem qua bản demo.', 'Hôm qua',
-            isMine: true),
+        PreviewMessage(
+          'Cảm ơn bạn, mình đã xem qua bản demo.',
+          'Hôm qua',
+          isMine: true,
+        ),
       ],
     ),
     PreviewConversation(
@@ -92,7 +100,9 @@ class InboxPreview extends ChangeNotifier {
       subject: 'Trao đổi về thiết kế UI/UX',
       messages: const [
         PreviewMessage(
-            'Chào bạn! Bạn đang cần thiết kế cho sản phẩm nào?', 'Hôm qua'),
+          'Chào bạn! Bạn đang cần thiết kế cho sản phẩm nào?',
+          'Hôm qua',
+        ),
       ],
     ),
   ];
@@ -120,14 +130,15 @@ class InboxPreview extends ChangeNotifier {
   final _readNotifications = <PreviewNotification>{};
 
   List<PreviewConversation> get conversations => List.unmodifiable(
-        _conversations
-            .where((conversation) => conversation._messages.isNotEmpty),
-      );
+    _conversations.where((conversation) => conversation._messages.isNotEmpty),
+  );
   int get unreadNotifications =>
       notifications.length - _readNotifications.length;
 
   int get unreadMessages => _conversations.fold(
-      0, (total, conversation) => total + conversation.unreadCount);
+    0,
+    (total, conversation) => total + conversation.unreadCount,
+  );
 
   PreviewConversation? conversation(String? id) {
     for (final conversation in _conversations) {
@@ -180,9 +191,11 @@ class InboxPreview extends ChangeNotifier {
     final wasUnread = conversation._unreadCount > 0;
     final previousReadCount = _readNotifications.length;
     conversation._unreadCount = 0;
-    _readNotifications.addAll(notifications.where(
-      (notification) => notification.conversationId == conversation.id,
-    ));
+    _readNotifications.addAll(
+      notifications.where(
+        (notification) => notification.conversationId == conversation.id,
+      ),
+    );
     if (wasUnread || _readNotifications.length != previousReadCount) {
       notifyListeners();
     }

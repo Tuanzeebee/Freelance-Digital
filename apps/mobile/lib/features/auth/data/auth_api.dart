@@ -8,8 +8,8 @@ import 'auth_session.dart';
 /// Auth traffic goes through the Gateway, using its existing mobile transport.
 class AuthApi {
   AuthApi({required String baseUrl, http.Client? client})
-      : _client = client ?? http.Client(),
-        baseUrl = baseUrl.trim().replaceFirst(RegExp(r'/$'), '') {
+    : _client = client ?? http.Client(),
+      baseUrl = baseUrl.trim().replaceFirst(RegExp(r'/$'), '') {
     if (this.baseUrl.isNotEmpty) {
       final uri = Uri.parse(this.baseUrl);
       if (uri.scheme != 'https' ||
@@ -19,7 +19,8 @@ class AuthApi {
           uri.hasQuery ||
           uri.hasFragment) {
         throw ArgumentError(
-            'PROVA_API_BASE_URL must be an HTTPS Gateway origin');
+          'PROVA_API_BASE_URL must be an HTTPS Gateway origin',
+        );
       }
     }
   }
@@ -36,12 +37,15 @@ class AuthApi {
       _post('/auth/mfa/verify', {'mfa_token': token, 'code': code});
   Future<Map<String, dynamic>> refresh(String token) =>
       _post('/auth/refresh', {'refresh_token': token});
-  Future<void> logout(AuthSession session) async =>
-      _post('/auth/logout', {'refresh_token': session.refreshToken},
-          access: session.accessToken);
+  Future<void> logout(AuthSession session) async => _post('/auth/logout', {
+    'refresh_token': session.refreshToken,
+  }, access: session.accessToken);
 
-  Future<Map<String, dynamic>> _post(String path, Map<String, String> body,
-      {String? access}) async {
+  Future<Map<String, dynamic>> _post(
+    String path,
+    Map<String, String> body, {
+    String? access,
+  }) async {
     if (!configured) {
       throw const AuthFailure('Chưa cấu hình kết nối đăng nhập.');
     }
@@ -53,7 +57,7 @@ class AuthApi {
           'Accept': 'application/json',
           'Accept-Language': 'vi',
           'X-Client-Type': 'mobile',
-          if (access != null) 'Authorization': 'Bearer $access'
+          if (access != null) 'Authorization': 'Bearer $access',
         })
         ..body = jsonEncode(body);
       final response = await _client
@@ -65,38 +69,42 @@ class AuthApi {
         final error = json['error'];
         final code = error is Map ? error['code'] as String? ?? '' : '';
         throw AuthFailure(
-            switch (code) {
-              'OTP_INVALID' => 'Mã xác thực không đúng hoặc đã hết hạn.',
-              'MFA_INVALID_CODE' => 'Mã xác thực hai bước không đúng.',
-              'ACCOUNT_BANNED' ||
-              'ACCOUNT_SUSPENDED' =>
-                'Tài khoản đang bị khóa. Vui lòng liên hệ hỗ trợ.',
-              'ACCOUNT_LOCKED' => 'Tài khoản tạm khóa. Vui lòng thử lại sau.',
-              'TOKEN_INVALID' ||
-              'TOKEN_REUSED' =>
-                'Phiên đã hết hạn. Vui lòng đăng nhập bằng OTP.',
-              _ => response.statusCode == 429
+          switch (code) {
+            'OTP_INVALID' => 'Mã xác thực không đúng hoặc đã hết hạn.',
+            'MFA_INVALID_CODE' => 'Mã xác thực hai bước không đúng.',
+            'ACCOUNT_BANNED' || 'ACCOUNT_SUSPENDED' =>
+              'Tài khoản đang bị khóa. Vui lòng liên hệ hỗ trợ.',
+            'ACCOUNT_LOCKED' => 'Tài khoản tạm khóa. Vui lòng thử lại sau.',
+            'TOKEN_INVALID' ||
+            'TOKEN_REUSED' => 'Phiên đã hết hạn. Vui lòng đăng nhập bằng OTP.',
+            _ =>
+              response.statusCode == 429
                   ? 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.'
                   : 'Chưa thể đăng nhập. Vui lòng thử lại sau.',
-            },
-            code: code,
-            status: response.statusCode);
+          },
+          code: code,
+          status: response.statusCode,
+        );
       }
       return json['data'] as Map<String, dynamic>? ?? {};
     } on AuthFailure {
       rethrow;
     } on TimeoutException {
       throw const AuthFailure(
-          'Kết nối quá lâu. Vui lòng kiểm tra mạng và thử lại.');
+        'Kết nối quá lâu. Vui lòng kiểm tra mạng và thử lại.',
+      );
     } on http.ClientException {
       throw const AuthFailure(
-          'Không kết nối được Prova. Vui lòng kiểm tra mạng.');
+        'Không kết nối được Prova. Vui lòng kiểm tra mạng.',
+      );
     } on FormatException {
       throw const AuthFailure(
-          'Phản hồi đăng nhập không hợp lệ. Vui lòng thử lại sau.');
+        'Phản hồi đăng nhập không hợp lệ. Vui lòng thử lại sau.',
+      );
     } on TypeError {
       throw const AuthFailure(
-          'Phản hồi đăng nhập không hợp lệ. Vui lòng thử lại sau.');
+        'Phản hồi đăng nhập không hợp lệ. Vui lòng thử lại sau.',
+      );
     }
   }
 }
