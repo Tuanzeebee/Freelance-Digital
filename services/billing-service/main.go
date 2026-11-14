@@ -15,6 +15,7 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/db"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/usecase"
 )
 
 func main() {
@@ -42,6 +43,31 @@ func main() {
 		queue.RunOutboxRelay(ctx, store, pub, time.Second)
 	}()
 
+	accounts := usecase.NewAccountUsecase(store, time.Now)
+	wallets := usecase.NewWalletUsecase(store)
+	go queue.RunConsumer(ctx, cfg.RabbitURL, map[string]queue.Handler{
+		queue.TopicAccountRegistered:   accounts.HandleRegistered,
+		queue.TopicKYCReviewed:         accounts.HandleKYCReviewed,
+		queue.TopicProfileCompleteness: accounts.HandleProfileCompleteness,
+	})
+	// Lifecycle sweep, safe on many pods (SKIP LOCKED). Part A: the monthly Free credit rollover.
+	sweepDone := make(chan struct{})
+	go func() {
+		defer close(sweepDone)
+		for {
+			if n, err := wallets.Rollover(ctx, time.Now().UTC()); err != nil {
+				log.Printf("credit rollover: %v", err)
+			} else if n > 0 {
+				log.Printf("credit rollover: %d wallet(s)", n)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(cfg.SweepInterval):
+			}
+		}
+	}()
+
 	app := fiber.New(fiber.Config{AppName: "billing-service", DisableStartupMessage: true, BodyLimit: 64 << 10})
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "billing-service"})
@@ -60,9 +86,11 @@ func main() {
 	log.Println("shutting down...")
 	_ = app.ShutdownWithTimeout(10 * time.Second)
 	cancel()
-	select {
-	case <-relayDone:
-	case <-time.After(10 * time.Second):
-		log.Println("outbox relay did not stop in time")
+	for name, done := range map[string]chan struct{}{"outbox relay": relayDone, "sweep": sweepDone} {
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			log.Printf("%s did not stop in time", name)
+		}
 	}
 }
