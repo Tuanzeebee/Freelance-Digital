@@ -14,13 +14,13 @@ import (
 
 const invoiceCols = `id, number, account_id, subscription_id, idempotency_key, kind, plan_code, rail, amount_vnd,
 	is_intro, COALESCE(payment_code,''), status, expires_at, paid_at, COALESCE(buyer_name,''),
-	COALESCE(buyer_tax_code,''), COALESCE(buyer_address,''), created_at`
+	COALESCE(buyer_tax_code,''), COALESCE(buyer_address,''), created_at, COALESCE(stripe_invoice_id,'')`
 
 func scanInvoice(r pgx.Row) (entity.Invoice, error) {
 	var i entity.Invoice
 	err := r.Scan(&i.ID, &i.Number, &i.AccountID, &i.SubscriptionID, &i.IdempotencyKey, &i.Kind, &i.PlanCode, &i.Rail,
 		&i.AmountVND, &i.IsIntro, &i.PaymentCode, &i.Status, &i.ExpiresAt, &i.PaidAt, &i.BuyerName, &i.BuyerTaxCode,
-		&i.BuyerAddress, &i.CreatedAt)
+		&i.BuyerAddress, &i.CreatedAt, &i.StripeInvoiceID)
 	return i, err
 }
 
@@ -116,6 +116,26 @@ func (t *Tx) MarkInvoicePaid(ctx context.Context, id, subscription uuid.UUID, at
 	if _, err := t.tx.Exec(ctx, `UPDATE billing.invoices SET status = 'paid', paid_at = $2, subscription_id = $3
 		WHERE id = $1`, id, at, subscription); err != nil {
 		return fmt.Errorf("Tx.MarkInvoicePaid: %w", err)
+	}
+	return nil
+}
+
+// LockInvoiceByID reads an invoice FOR UPDATE, any account (provider webhooks).
+func (t *Tx) LockInvoiceByID(ctx context.Context, id uuid.UUID) (*entity.Invoice, error) {
+	return oneInvoice(t.tx.QueryRow(ctx, `SELECT `+invoiceCols+` FROM billing.invoices WHERE id = $1 FOR UPDATE`, id),
+		"Tx.LockInvoiceByID")
+}
+
+// LockInvoiceByStripeInvoice reads the invoice paid by a Stripe invoice FOR UPDATE.
+func (t *Tx) LockInvoiceByStripeInvoice(ctx context.Context, stripeInvoice string) (*entity.Invoice, error) {
+	return oneInvoice(t.tx.QueryRow(ctx, `SELECT `+invoiceCols+` FROM billing.invoices
+		WHERE stripe_invoice_id = $1 FOR UPDATE`, stripeInvoice), "Tx.LockInvoiceByStripeInvoice")
+}
+
+// SetStripeInvoice links an invoice to the Stripe invoice that pays it.
+func (t *Tx) SetStripeInvoice(ctx context.Context, id uuid.UUID, stripeInvoice string) error {
+	if _, err := t.tx.Exec(ctx, `UPDATE billing.invoices SET stripe_invoice_id = $2 WHERE id = $1`, id, stripeInvoice); err != nil {
+		return fmt.Errorf("Tx.SetStripeInvoice: %w", err)
 	}
 	return nil
 }

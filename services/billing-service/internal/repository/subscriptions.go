@@ -12,12 +12,13 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/entity"
 )
 
-const subCols = `id, account_id, plan_code, rail, status, current_period_start, current_period_end, grace_ends_at, renew`
+const subCols = `id, account_id, plan_code, rail, status, current_period_start, current_period_end, grace_ends_at, renew,
+	COALESCE(stripe_subscription_id,'')`
 
 func scanSub(r pgx.Row) (entity.Subscription, error) {
 	var s entity.Subscription
 	err := r.Scan(&s.ID, &s.AccountID, &s.PlanCode, &s.Rail, &s.Status, &s.CurrentPeriodStart, &s.CurrentPeriodEnd,
-		&s.GraceEndsAt, &s.Renew)
+		&s.GraceEndsAt, &s.Renew, &s.StripeSubscriptionID)
 	return s, err
 }
 
@@ -37,19 +38,21 @@ func (t *Tx) LockLiveSubscription(ctx context.Context, account uuid.UUID) (*enti
 // InsertSubscription writes a new active subscription.
 func (t *Tx) InsertSubscription(ctx context.Context, s entity.Subscription) error {
 	if _, err := t.tx.Exec(ctx, `INSERT INTO billing.subscriptions (id, account_id, plan_code, rail, status,
-		current_period_start, current_period_end, renew) VALUES ($1,$2,$3,$4,'active',$5,$6,true)`,
-		s.ID, s.AccountID, s.PlanCode, s.Rail, s.CurrentPeriodStart, s.CurrentPeriodEnd); err != nil {
+		current_period_start, current_period_end, renew, stripe_subscription_id)
+		VALUES ($1,$2,$3,$4,'active',$5,$6,true,NULLIF($7,''))`,
+		s.ID, s.AccountID, s.PlanCode, s.Rail, s.CurrentPeriodStart, s.CurrentPeriodEnd, s.StripeSubscriptionID); err != nil {
 		return fmt.Errorf("Tx.InsertSubscription: %w", err)
 	}
 	return nil
 }
 
-// StartPeriod makes a subscription active on plan for [start, end), clearing grace and the
-// renewal reminder of the previous period.
-func (t *Tx) StartPeriod(ctx context.Context, id uuid.UUID, plan string, start, end time.Time) error {
-	if _, err := t.tx.Exec(ctx, `UPDATE billing.subscriptions SET plan_code = $2, status = 'active',
-		current_period_start = $3, current_period_end = $4, grace_ends_at = NULL, reminded_at = NULL, updated_at = now()
-		WHERE id = $1`, id, plan, start, end); err != nil {
+// StartPeriod makes a subscription active on plan for [start, end) on the rail that paid it,
+// clearing grace and the renewal reminder of the previous period. A paid period renews again.
+func (t *Tx) StartPeriod(ctx context.Context, id uuid.UUID, plan, rail, stripeSub string, start, end time.Time) error {
+	if _, err := t.tx.Exec(ctx, `UPDATE billing.subscriptions SET plan_code = $2, rail = $3,
+		stripe_subscription_id = NULLIF($4,''), status = 'active', renew = true, current_period_start = $5,
+		current_period_end = $6, grace_ends_at = NULL, reminded_at = NULL, updated_at = now()
+		WHERE id = $1`, id, plan, rail, stripeSub, start, end); err != nil {
 		return fmt.Errorf("Tx.StartPeriod: %w", err)
 	}
 	return nil
@@ -101,4 +104,17 @@ func (t *Tx) AddCredits(ctx context.Context, account uuid.UUID, n int, start, en
 		return fmt.Errorf("Tx.AddCredits: %w", err)
 	}
 	return nil
+}
+
+// LockSubByStripeID reads the subscription linked to a Stripe subscription FOR UPDATE, or nil.
+func (t *Tx) LockSubByStripeID(ctx context.Context, stripeSub string) (*entity.Subscription, error) {
+	s, err := scanSub(t.tx.QueryRow(ctx, `SELECT `+subCols+` FROM billing.subscriptions
+		WHERE stripe_subscription_id = $1 FOR UPDATE`, stripeSub))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("Tx.LockSubByStripeID: %w", err)
+	}
+	return &s, nil
 }

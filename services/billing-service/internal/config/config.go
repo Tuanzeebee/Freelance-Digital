@@ -10,13 +10,16 @@ import (
 
 // Config is billing-service's runtime configuration.
 type Config struct {
-	AppEnv             string
-	Port               string
-	DatabaseURL        string
-	RabbitURL          string
-	InternalHMACSecret string
-	SweepInterval      time.Duration // lifecycle sweep (Part B)
-	StripeSecretKey    string        // empty = Stripe rail off (ADR-048 R1); never logged
+	AppEnv              string
+	Port                string
+	DatabaseURL         string
+	RabbitURL           string
+	InternalHMACSecret  string
+	SweepInterval       time.Duration // lifecycle sweep (Part B)
+	StripeSecretKey     string        // empty = Stripe rail off (ADR-048 R1); test mode only; never logged
+	StripeWebhookSecret string        // whsec_…, required with StripeSecretKey
+	// Where Stripe Checkout sends the buyer back.
+	StripeSuccessURL, StripeCancelURL string
 	// VietQR receiving account: must be escrow-service's account, which owns the bank webhook.
 	VietQRBankBIN, VietQRAccountNo, VietQRAccountName string
 }
@@ -32,15 +35,18 @@ func (c *Config) Rails() []string {
 // Load reads the environment and refuses unsafe production defaults.
 func Load() (*Config, error) {
 	cfg := &Config{
-		AppEnv:             getEnv("APP_ENV", "development"),
-		Port:               getEnv("PORT", "8089"),
-		DatabaseURL:        os.Getenv("DATABASE_URL"),
-		RabbitURL:          getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
-		InternalHMACSecret: getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
-		StripeSecretKey:    os.Getenv("STRIPE_SECRET_KEY"),
-		VietQRBankBIN:      getEnv("VIETQR_BANK_BIN", "970422"),
-		VietQRAccountNo:    strings.TrimSpace(getEnv("VIETQR_ACCOUNT_NO", "0000000000")),
-		VietQRAccountName:  getEnv("VIETQR_ACCOUNT_NAME", "FDASMART SANDBOX"),
+		AppEnv:              getEnv("APP_ENV", "development"),
+		Port:                getEnv("PORT", "8089"),
+		DatabaseURL:         os.Getenv("DATABASE_URL"),
+		RabbitURL:           getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
+		InternalHMACSecret:  getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
+		StripeSecretKey:     strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
+		StripeWebhookSecret: strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
+		StripeSuccessURL:    getEnv("STRIPE_SUCCESS_URL", "http://localhost:3000/workspace/billing?stripe=success"),
+		StripeCancelURL:     getEnv("STRIPE_CANCEL_URL", "http://localhost:3000/workspace/billing?stripe=cancel"),
+		VietQRBankBIN:       getEnv("VIETQR_BANK_BIN", "970422"),
+		VietQRAccountNo:     strings.TrimSpace(getEnv("VIETQR_ACCOUNT_NO", "0000000000")),
+		VietQRAccountName:   getEnv("VIETQR_ACCOUNT_NAME", "FDASMART SANDBOX"),
 	}
 	var err error
 	if cfg.SweepInterval, err = duration("BILLING_SWEEP_INTERVAL", "1m"); err != nil {
@@ -48,6 +54,15 @@ func Load() (*Config, error) {
 	}
 	if cfg.DatabaseURL == "" {
 		return nil, fmt.Errorf("config.Load: DATABASE_URL is required")
+	}
+	if cfg.StripeSecretKey != "" {
+		// ADR-048 §1/R1: the Stripe rail is test mode only until a new ADR allows real money.
+		if !strings.HasPrefix(cfg.StripeSecretKey, "sk_test_") && !strings.HasPrefix(cfg.StripeSecretKey, "rk_test_") {
+			return nil, fmt.Errorf("config.Load: STRIPE_SECRET_KEY must be a test-mode key")
+		}
+		if cfg.StripeWebhookSecret == "" {
+			return nil, fmt.Errorf("config.Load: STRIPE_WEBHOOK_SECRET is required with STRIPE_SECRET_KEY")
+		}
 	}
 	if cfg.AppEnv == "production" {
 		if cfg.InternalHMACSecret == "dev-internal-secret" {

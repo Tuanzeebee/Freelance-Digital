@@ -30,6 +30,7 @@ func New(accounts *usecase.AccountUsecase, rails []string) *Handler {
 // Register attaches routes. requireIdentity is goauth.InternalAuth: the gateway's signed identity.
 func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	app.Get("/billing/plans", h.plans)
+	app.Post("/billing/webhook/stripe", h.stripeWebhook) // before the identity group: Stripe signs it
 	me := app.Group("/billing", requireIdentity)
 	me.Get("/me", h.me)
 	me.Get("/credits/transactions", h.creditTransactions)

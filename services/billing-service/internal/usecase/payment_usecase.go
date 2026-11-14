@@ -28,6 +28,9 @@ type PaymentReceived struct {
 	PaymentCode string    `json:"payment_code"`
 	AmountVND   int64     `json:"amount_vnd"`
 	ReceivedAt  time.Time `json:"received_at"`
+	// Set by Stripe events only: the invoice is known by id, and the Stripe subscription that paid.
+	InvoiceID            *uuid.UUID `json:"-"`
+	StripeSubscriptionID string     `json:"-"`
 }
 
 // HandlePaymentReceived is the consumer of billing.payment.received.
@@ -52,7 +55,13 @@ func (u *SubscriptionUsecase) HandlePaymentReceived(ctx context.Context, body []
 func (u *SubscriptionUsecase) ApplyPayment(ctx context.Context, p PaymentReceived) error {
 	at := p.ReceivedAt.UTC().Truncate(time.Microsecond)
 	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
-		inv, err := tx.LockInvoiceByCode(ctx, p.PaymentCode)
+		var inv *entity.Invoice
+		var err error
+		if p.InvoiceID != nil {
+			inv, err = tx.LockInvoiceByID(ctx, *p.InvoiceID)
+		} else {
+			inv, err = tx.LockInvoiceByCode(ctx, p.PaymentCode)
+		}
 		if err != nil && !errors.Is(err, repository.ErrNotFound) {
 			return err
 		}
@@ -84,7 +93,14 @@ func (u *SubscriptionUsecase) ApplyPayment(ctx context.Context, p PaymentReceive
 		case live != nil && !kindAllowed(inv.Kind, inv.PlanCode, live):
 			return mismatch(ctx, tx, inv, p, "purchase no longer matches the plan")
 		}
-		return u.activate(ctx, tx, inv, live, at)
+		stripeSub := "" // a VietQR payment takes the plan off Stripe
+		if inv.Rail == entity.RailStripe {
+			stripeSub = p.StripeSubscriptionID
+			if stripeSub == "" && live != nil {
+				stripeSub = live.StripeSubscriptionID
+			}
+		}
+		return u.activate(ctx, tx, inv, live, stripeSub, at)
 	})
 	if err != nil {
 		return fmt.Errorf("SubscriptionUsecase.ApplyPayment: %w", err)
@@ -95,7 +111,7 @@ func (u *SubscriptionUsecase) ApplyPayment(ctx context.Context, p PaymentReceive
 // activate applies a payable invoice. Without a live plan any kind starts a new subscription now
 // (a renewal or upgrade paid after the plan expired still bought a period).
 func (u *SubscriptionUsecase) activate(ctx context.Context, tx *repository.Tx, inv *entity.Invoice,
-	live *entity.Subscription, at time.Time) error {
+	live *entity.Subscription, stripeSub string, at time.Time) error {
 	plan, err := tx.Plan(ctx, inv.PlanCode)
 	if err != nil {
 		return err
@@ -108,7 +124,8 @@ func (u *SubscriptionUsecase) activate(ctx context.Context, tx *repository.Tx, i
 	case live == nil:
 		subID, start = uuid.New(), at
 		if err := tx.InsertSubscription(ctx, entity.Subscription{ID: subID, AccountID: inv.AccountID, PlanCode: plan.Code,
-			Rail: inv.Rail, CurrentPeriodStart: start, CurrentPeriodEnd: start.AddDate(0, 0, days)}); err != nil {
+			Rail: inv.Rail, CurrentPeriodStart: start, CurrentPeriodEnd: start.AddDate(0, 0, days),
+			StripeSubscriptionID: stripeSub}); err != nil {
 			return err
 		}
 		hist.Kind, hist.PlanFrom = "activated", entity.PlanFree
@@ -118,7 +135,7 @@ func (u *SubscriptionUsecase) activate(ctx context.Context, tx *repository.Tx, i
 	case inv.Kind == entity.InvoiceRenewal:
 		// A renewal paid during the period or its grace continues from the old end: no day is lost.
 		subID, start = live.ID, live.CurrentPeriodEnd
-		if err := tx.StartPeriod(ctx, subID, plan.Code, start, start.AddDate(0, 0, days)); err != nil {
+		if err := tx.StartPeriod(ctx, subID, plan.Code, inv.Rail, stripeSub, start, start.AddDate(0, 0, days)); err != nil {
 			return err
 		}
 		hist.Kind, hist.PlanFrom = "renewed", live.PlanCode
@@ -127,7 +144,7 @@ func (u *SubscriptionUsecase) activate(ctx context.Context, tx *repository.Tx, i
 		}
 	default: // upgrade plus -> pro (D11): a new Pro period starts now, credits topped up by the difference
 		subID, start = live.ID, at
-		if err := tx.StartPeriod(ctx, subID, plan.Code, start, start.AddDate(0, 0, days)); err != nil {
+		if err := tx.StartPeriod(ctx, subID, plan.Code, inv.Rail, stripeSub, start, start.AddDate(0, 0, days)); err != nil {
 			return err
 		}
 		hist.Kind, hist.PlanFrom = "upgraded", live.PlanCode

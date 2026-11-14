@@ -136,6 +136,14 @@ func (u *SubscriptionUsecase) SetRenew(ctx context.Context, acct uuid.UUID, rene
 		if s.Renew == renew {
 			return nil
 		}
+		if s.Rail == entity.RailStripe && s.StripeSubscriptionID != "" {
+			if u.Stripe == nil {
+				return ErrRailUnavailable
+			}
+			if err := u.Stripe.SetCancelAtPeriodEnd(ctx, s.StripeSubscriptionID, !renew); err != nil {
+				return fmt.Errorf("%w: %v", ErrProvider, err)
+			}
+		}
 		if err := tx.SetRenew(ctx, s.ID, renew); err != nil {
 			return err
 		}

@@ -404,6 +404,9 @@ services:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
       APP_ENV: development
+      # Stripe rail, test mode only (sk_test_…). Empty = VietQR only. Never commit the keys.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy

@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/provider"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/repository"
 )
 
@@ -22,6 +23,7 @@ var (
 	ErrKindNotAllowed    = errors.New("checkout kind not allowed in the current plan state")
 	ErrRailUnavailable   = errors.New("payment rail unavailable")
 	ErrInvoiceNotExpired = errors.New("invoice is still payable")
+	ErrProvider          = errors.New("payment provider error")
 )
 
 // InvoiceTTL is how long a VietQR invoice (and its payment code) stays open.
@@ -53,6 +55,8 @@ type CheckoutInput struct {
 type CheckoutResult struct {
 	Invoice entity.Invoice `json:"invoice"`
 	QR      *QR            `json:"qr"`
+	// CheckoutURL is the Stripe Checkout page of a new Stripe plan; empty otherwise.
+	CheckoutURL string `json:"checkout_url,omitempty"`
 }
 
 // SubscriptionUsecase opens invoices and runs the plan lifecycle.
@@ -60,6 +64,8 @@ type SubscriptionUsecase struct {
 	store *repository.Store
 	now   func() time.Time
 	qr    QRConfig
+	// Stripe is the test-mode Stripe rail, nil when STRIPE_SECRET_KEY is empty (ADR-048 R1).
+	Stripe *provider.Stripe
 }
 
 // NewSubscriptionUsecase returns a SubscriptionUsecase.
@@ -104,17 +110,29 @@ func kindAllowed(kind, plan string, live *entity.Subscription) bool {
 	return false
 }
 
+// railAllowed keeps one payer per plan: Stripe sells new plans and upgrades its own subscription,
+// and renews by itself; VietQR cannot pay a plan Stripe is still going to renew.
+func railAllowed(kind, rail string, live *entity.Subscription) bool {
+	onStripe := live != nil && live.Rail == entity.RailStripe && live.StripeSubscriptionID != ""
+	if rail == entity.RailStripe {
+		return kind == entity.InvoiceNew || (kind == entity.InvoiceUpgrade && onStripe)
+	}
+	return !(onStripe && live.Renew)
+}
+
 // Checkout opens an invoice for plan/kind, voiding the account's previous open invoice. The same
 // idempotency key returns the same invoice. Plus with no intro used yet costs the intro price.
 func (u *SubscriptionUsecase) Checkout(ctx context.Context, acct uuid.UUID, in CheckoutInput) (*CheckoutResult, error) {
 	if err := in.validate(); err != nil {
 		return nil, fmt.Errorf("SubscriptionUsecase.Checkout: %w", err)
 	}
-	if in.Rail != entity.RailVietQR { // Stripe arrives in Part C
+	if in.Rail == entity.RailStripe && u.Stripe == nil {
 		return nil, fmt.Errorf("SubscriptionUsecase.Checkout: %w", ErrRailUnavailable)
 	}
 	now := u.now().UTC().Truncate(time.Microsecond)
 	var inv entity.Invoice
+	var plan entity.Plan
+	var live *entity.Subscription
 	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
 		if _, err := ensureAccount(ctx, tx, acct, now); err != nil {
 			return err
@@ -123,22 +141,20 @@ func (u *SubscriptionUsecase) Checkout(ctx context.Context, acct uuid.UUID, in C
 		if err != nil {
 			return err
 		}
+		if live, err = tx.LiveSubscription(ctx, acct); err != nil {
+			return err
+		}
+		if plan, err = tx.Plan(ctx, in.Plan); err != nil {
+			return err
+		}
 		if old, err := tx.InvoiceByKey(ctx, acct, in.IdempotencyKey); err == nil {
 			inv = *old
 			return nil
 		} else if !errors.Is(err, repository.ErrNotFound) {
 			return err
 		}
-		live, err := tx.LiveSubscription(ctx, acct)
-		if err != nil {
-			return err
-		}
-		if !kindAllowed(in.Kind, in.Plan, live) {
+		if !kindAllowed(in.Kind, in.Plan, live) || !railAllowed(in.Kind, in.Rail, live) {
 			return ErrKindNotAllowed
-		}
-		plan, err := tx.Plan(ctx, in.Plan)
-		if err != nil {
-			return err
 		}
 		inv, err = u.newInvoice(ctx, tx, a, plan, in, live, now)
 		return err
@@ -146,7 +162,37 @@ func (u *SubscriptionUsecase) Checkout(ctx context.Context, acct uuid.UUID, in C
 	if err != nil {
 		return nil, fmt.Errorf("SubscriptionUsecase.Checkout: %w", err)
 	}
-	return u.result(inv), nil
+	res := u.result(inv)
+	if inv.Rail == entity.RailStripe && inv.Status == entity.InvoiceOpen {
+		if err := u.stripeCheckout(ctx, res, plan, live); err != nil {
+			return nil, fmt.Errorf("SubscriptionUsecase.Checkout: %w", err)
+		}
+	}
+	return res, nil
+}
+
+// stripeCheckout starts paying an open Stripe invoice after its row is committed. Both calls are
+// idempotent on the invoice id, so a retried checkout repeats them safely: a new plan gets a
+// Checkout Session URL; an upgrade charges the card on file and waits for invoice.paid.
+func (u *SubscriptionUsecase) stripeCheckout(ctx context.Context, res *CheckoutResult, plan entity.Plan,
+	live *entity.Subscription) error {
+	inv := res.Invoice
+	if inv.Kind == entity.InvoiceNew {
+		url, err := u.Stripe.CreateCheckout(ctx, inv, plan)
+		if err != nil {
+			return fmt.Errorf("%w: %v", ErrProvider, err)
+		}
+		res.CheckoutURL = url
+		return nil
+	}
+	if inv.StripeInvoiceID != "" || live == nil {
+		return nil // already charged
+	}
+	stripeInv, err := u.Stripe.Upgrade(ctx, live.StripeSubscriptionID, inv, plan)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrProvider, err)
+	}
+	return u.store.InTx(ctx, func(tx *repository.Tx) error { return tx.SetStripeInvoice(ctx, inv.ID, stripeInv) })
 }
 
 func (u *SubscriptionUsecase) newInvoice(ctx context.Context, tx *repository.Tx, a entity.Account, plan entity.Plan,

@@ -79,6 +79,8 @@ type Subscription struct {
 	CurrentPeriodEnd   time.Time  `json:"current_period_end"`
 	GraceEndsAt        *time.Time `json:"grace_ends_at"`
 	Renew              bool       `json:"renew"`
+	// StripeSubscriptionID links a Stripe-rail plan to its Stripe subscription; empty otherwise.
+	StripeSubscriptionID string `json:"-"`
 }
 
 // CreditTx is one row of billing.credit_transactions.
@@ -123,6 +125,8 @@ type Invoice struct {
 	BuyerTaxCode   string     `json:"buyer_tax_code,omitempty"`
 	BuyerAddress   string     `json:"buyer_address,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
+	// StripeInvoiceID is the Stripe invoice that pays a Stripe upgrade or renewal; empty otherwise.
+	StripeInvoiceID string `json:"-"`
 }
 
 // SubscriptionTx is one row of the payment and plan-change history.

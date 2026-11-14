@@ -16,6 +16,7 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/db"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/handler"
+	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/provider"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/repository"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/usecase"
@@ -82,6 +83,8 @@ func main() {
 	app.Get("/health", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "billing-service"})
 	})
+	subs.Stripe = provider.NewStripe(provider.StripeConfig{SecretKey: cfg.StripeSecretKey,
+		WebhookSecret: cfg.StripeWebhookSecret, SuccessURL: cfg.StripeSuccessURL, CancelURL: cfg.StripeCancelURL})
 	h := handler.New(accounts, cfg.Rails())
 	h.Subs = subs
 	h.Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))

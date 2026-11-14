@@ -43,10 +43,8 @@ func (s *Store) AIActions(ctx context.Context) ([]entity.AIAction, error) {
 
 // LiveSubscription is the account's active or grace subscription, or nil.
 func (t *Tx) LiveSubscription(ctx context.Context, id uuid.UUID) (*entity.Subscription, error) {
-	var s entity.Subscription
-	err := t.tx.QueryRow(ctx, `SELECT id, account_id, plan_code, rail, status, current_period_start, current_period_end,
-		grace_ends_at, renew FROM billing.subscriptions WHERE account_id = $1 AND status IN ('active','grace')`, id).
-		Scan(&s.ID, &s.AccountID, &s.PlanCode, &s.Rail, &s.Status, &s.CurrentPeriodStart, &s.CurrentPeriodEnd, &s.GraceEndsAt, &s.Renew)
+	s, err := scanSub(t.tx.QueryRow(ctx, `SELECT `+subCols+` FROM billing.subscriptions
+		WHERE account_id = $1 AND status IN ('active','grace')`, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
