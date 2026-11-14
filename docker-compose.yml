@@ -387,6 +387,26 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  billing-service:
+    build:
+      # Repo-root context: imports packages/go-auth via go.mod replace (ADR-048).
+      context: .
+      dockerfile: services/billing-service/Dockerfile
+    ports: ["8089:8089"]
+    environment:
+      DATABASE_URL: postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable
+      # Outbox relay publishes billing.* events; billing-service still starts when the broker is down.
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
+      APP_ENV: development
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
   minio-init:
     # Creates the private buckets once; staging objects expire after 1 day.
     image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z

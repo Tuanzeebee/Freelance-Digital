@@ -1,0 +1,61 @@
+// Package config loads billing-service settings from the environment.
+package config
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"time"
+)
+
+// Config is billing-service's runtime configuration.
+type Config struct {
+	AppEnv             string
+	Port               string
+	DatabaseURL        string
+	RabbitURL          string
+	InternalHMACSecret string
+	SweepInterval      time.Duration // lifecycle sweep (Part B)
+}
+
+// Load reads the environment and refuses unsafe production defaults.
+func Load() (*Config, error) {
+	cfg := &Config{
+		AppEnv:             getEnv("APP_ENV", "development"),
+		Port:               getEnv("PORT", "8089"),
+		DatabaseURL:        os.Getenv("DATABASE_URL"),
+		RabbitURL:          getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
+		InternalHMACSecret: getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
+	}
+	var err error
+	if cfg.SweepInterval, err = duration("BILLING_SWEEP_INTERVAL", "1m"); err != nil {
+		return nil, err
+	}
+	if cfg.DatabaseURL == "" {
+		return nil, fmt.Errorf("config.Load: DATABASE_URL is required")
+	}
+	if cfg.AppEnv == "production" {
+		if cfg.InternalHMACSecret == "dev-internal-secret" {
+			return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")
+		}
+		if strings.Contains(cfg.RabbitURL, "guest:guest@") {
+			return nil, fmt.Errorf("config.Load: RABBITMQ_URL must not use the default guest login in production")
+		}
+	}
+	return cfg, nil
+}
+
+func duration(key, fallback string) (time.Duration, error) {
+	d, err := time.ParseDuration(getEnv(key, fallback))
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("config.Load: %s must be a positive duration", key)
+	}
+	return d, nil
+}
+
+func getEnv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
