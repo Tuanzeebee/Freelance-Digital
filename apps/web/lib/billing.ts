@@ -2,6 +2,7 @@
 // billing-service; nothing here decides what a user may do, it only shows what the server says.
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, ApiError } from './api';
@@ -343,4 +344,25 @@ export function isOverLimit(l: ProjectLimit | undefined): boolean {
 
 export function isAtLimit(l: ProjectLimit | undefined): boolean {
   return !!l && l.limit != null && l.active >= l.limit;
+}
+
+const LIMIT_EVENT = 'prova:project-limit';
+
+/** Called for every failed mutation (app/providers): a 403 PROJECT_LIMIT_REACHED opens the limit dialog. */
+export function announceProjectLimit(err: unknown): void {
+  const l = projectLimitError(err);
+  if (l && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent<ProjectLimit>(LIMIT_EVENT, { detail: l }));
+}
+
+/** The dialog's side: hears each refused post, wherever in the workspace it happened. */
+export function useProjectLimitEvents(handler: (l: ProjectLimit) => void): void {
+  const ref = useRef(handler);
+  useEffect(() => {
+    ref.current = handler;
+  });
+  useEffect(() => {
+    const listen = (e: Event) => ref.current((e as CustomEvent<ProjectLimit>).detail);
+    window.addEventListener(LIMIT_EVENT, listen);
+    return () => window.removeEventListener(LIMIT_EVENT, listen);
+  }, []);
 }
