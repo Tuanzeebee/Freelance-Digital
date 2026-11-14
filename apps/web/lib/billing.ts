@@ -1,0 +1,346 @@
+// Plans, AI Credits and project limits (ADR-048). Every price, limit and cost comes from
+// billing-service; nothing here decides what a user may do, it only shows what the server says.
+'use client';
+
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { api, ApiError } from './api';
+import { useSession } from './session';
+
+export type PlanCode = 'free' | 'plus' | 'pro';
+export type Rail = 'vietqr' | 'stripe';
+export type AiActionCode = 'asset_description_optimize' | 'job_brief_optimize';
+
+export interface Plan {
+  code: PlanCode;
+  price_vnd: number;
+  intro_price_vnd: number | null;
+  period_days: number;
+  /** null = unlimited */
+  project_limit: number | null;
+  kyc_bonus_slots: number;
+  profile_bonus_slots: number;
+  period_credits: number;
+}
+
+export interface AiAction {
+  code: AiActionCode;
+  short_cost: number;
+  long_cost: number;
+  long_threshold_chars: number;
+  max_input_chars: number;
+}
+
+export interface Catalog {
+  plans: Plan[];
+  ai_actions: AiAction[];
+  rails: Rail[];
+}
+
+export interface Wallet {
+  balance: number;
+  held: number;
+  period_granted: number;
+  period_used: number;
+  period_start: string;
+  period_end: string;
+}
+
+export interface Subscription {
+  id: string;
+  plan: PlanCode;
+  rail: Rail;
+  status: 'active' | 'grace' | 'expired';
+  current_period_start: string;
+  current_period_end: string;
+  grace_ends_at: string | null;
+  renew: boolean;
+}
+
+export interface BillingMe {
+  plan: PlanCode;
+  subscription: Subscription | null;
+  project_limit: number | null;
+  wallet: Wallet;
+  intro_available: boolean;
+}
+
+export type InvoiceKind = 'new' | 'renewal' | 'upgrade';
+
+export interface Invoice {
+  id: string;
+  number: string;
+  subscription_id: string | null;
+  kind: InvoiceKind;
+  plan: PlanCode;
+  rail: Rail;
+  amount_vnd: number;
+  is_intro: boolean;
+  payment_code?: string;
+  status: 'open' | 'paid' | 'expired' | 'void';
+  expires_at: string;
+  paid_at: string | null;
+  buyer_name?: string;
+  buyer_tax_code?: string;
+  buyer_address?: string;
+  created_at: string;
+}
+
+export interface PaymentQRData {
+  image_url: string;
+  bank_bin: string;
+  account_no: string;
+  account_name: string;
+  amount_vnd: number;
+  content: string;
+}
+
+export interface CheckoutResult {
+  invoice: Invoice;
+  qr: PaymentQRData | null;
+  checkout_url?: string;
+}
+
+export interface CreditTx {
+  id: number;
+  kind: 'grant' | 'hold' | 'commit' | 'release' | 'expire' | 'adjust';
+  amount: number;
+  generation_id: string | null;
+  reason: string;
+  created_at: string;
+}
+
+export interface HistoryItem {
+  id: number;
+  invoice_id: string | null;
+  kind: string;
+  amount_vnd: number | null;
+  plan_from: string;
+  plan_to: string;
+  actor: string;
+  created_at: string;
+}
+
+export interface Generation {
+  id: string;
+  action: AiActionCode;
+  cost: number;
+  status: 'pending' | 'succeeded' | 'failed';
+  output?: string;
+  error_code?: string;
+  created_at: string;
+  finished_at: string | null;
+}
+
+/** Listed assets or open jobs against the plan limit (null = unlimited). */
+export interface ProjectLimit {
+  active: number;
+  limit: number | null;
+}
+
+export const billingKeys = {
+  all: ['billing'] as const,
+  plans: ['billing', 'plans'] as const,
+  me: (id: string) => ['billing', 'me', id] as const,
+  invoices: (id: string) => ['billing', 'invoices', id] as const,
+  invoice: (id: string) => ['billing', 'invoice', id] as const,
+  credits: (id: string) => ['billing', 'credits', id] as const,
+  history: (id: string) => ['billing', 'history', id] as const,
+  generation: (id: string) => ['billing', 'generation', id] as const,
+  limit: (kind: 'assets' | 'jobs', id: string) => ['billing', 'limit', kind, id] as const,
+};
+
+/** The public catalog: plans, AI prices and the payment rails this deployment takes. */
+export function usePlans() {
+  return useQuery({ queryKey: billingKeys.plans, queryFn: () => api<Catalog>('/billing/plans'), staleTime: 5 * 60_000 });
+}
+
+function useAccountId() {
+  return useSession()?.accountId ?? '';
+}
+
+export function useBillingMe() {
+  const id = useAccountId();
+  return useQuery({ queryKey: billingKeys.me(id), enabled: !!id, queryFn: () => api<BillingMe>('/billing/me') });
+}
+
+export function useInvoices() {
+  const id = useAccountId();
+  return useQuery({
+    queryKey: billingKeys.invoices(id),
+    enabled: !!id,
+    queryFn: () => api<{ items: Invoice[] }>('/billing/invoices').then((r) => r.items),
+  });
+}
+
+/** One invoice; polls every 5 s while it is open so the page shows the payment as billing sees it. */
+export function useInvoice(invoiceId: string | undefined) {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: billingKeys.invoice(invoiceId ?? ''),
+    enabled: !!invoiceId,
+    queryFn: async () => {
+      const inv = await api<Invoice>(`/billing/invoices/${invoiceId}`);
+      if (inv.status === 'paid') void qc.invalidateQueries({ queryKey: ['billing', 'me'] });
+      return inv;
+    },
+    refetchInterval: (q) => (q.state.data?.status === 'open' ? 5000 : false),
+  });
+}
+
+interface Page<T> {
+  items: T[];
+  next_cursor: string | null;
+}
+
+function usePaged<T>(key: readonly unknown[], path: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: key,
+    enabled,
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => api<Page<T>>(pageParam ? `${path}?cursor=${encodeURIComponent(pageParam)}` : path),
+    getNextPageParam: (p) => p.next_cursor ?? undefined,
+  });
+}
+
+export function useCreditTransactions() {
+  const id = useAccountId();
+  return usePaged<CreditTx>(billingKeys.credits(id), '/billing/credits/transactions', !!id);
+}
+
+export function useBillingHistory() {
+  const id = useAccountId();
+  return usePaged<HistoryItem>(billingKeys.history(id), '/billing/history', !!id);
+}
+
+export function useAssetLimit(enabled = true) {
+  const id = useAccountId();
+  return useQuery({
+    queryKey: billingKeys.limit('assets', id),
+    enabled: !!id && enabled,
+    queryFn: () => api<ProjectLimit>('/me/assets/limit'),
+  });
+}
+
+export function useJobLimit(enabled = true) {
+  const id = useAccountId();
+  return useQuery({
+    queryKey: billingKeys.limit('jobs', id),
+    enabled: !!id && enabled,
+    queryFn: () => api<ProjectLimit>('/me/jobs/limit'),
+  });
+}
+
+export interface CheckoutInput {
+  plan: PlanCode;
+  kind: InvoiceKind;
+  rail: Rail;
+  buyer_name?: string;
+  buyer_tax_code?: string;
+  buyer_address?: string;
+  /** One per opened checkout (newIdempotencyKey), so a double click opens one invoice. */
+  key: string;
+}
+
+export function newIdempotencyKey(): string {
+  return crypto.randomUUID();
+}
+
+export function useCheckout() {
+  return useMutation({
+    mutationFn: ({ key, ...body }: CheckoutInput) =>
+      api<CheckoutResult>('/billing/checkout', { body, headers: { 'Idempotency-Key': key } }),
+  });
+}
+
+/** A new payment code for an expired invoice (same amount, new expiry). */
+export function useRefreshInvoice() {
+  return useMutation({
+    mutationFn: (invoiceId: string) => api<CheckoutResult>(`/billing/invoices/${invoiceId}/refresh`, { method: 'POST' }),
+  });
+}
+
+export function useSetRenew() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (renew: boolean) => api<{ renew: boolean }>('/billing/subscription/renew', { body: { renew } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['billing', 'me'] }),
+  });
+}
+
+export function useAiQuote(action: AiActionCode, chars: number, enabled = true) {
+  const id = useAccountId();
+  return useQuery({
+    queryKey: ['billing', 'quote', id, action, chars],
+    enabled: !!id && enabled,
+    queryFn: () => api<{ cost: number; balance: number }>(`/billing/ai/quote?action=${action}&chars=${chars}`),
+  });
+}
+
+export interface GenerateInput {
+  action: AiActionCode;
+  input: string;
+  lang: 'vi' | 'en';
+  expected_cost: number;
+  /** Made once per click on "Use N Credits"; a retry of that click sends the same key. */
+  key: string;
+}
+
+export function useGenerate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, ...body }: GenerateInput) =>
+      api<{ generation_id: string; status: Generation['status']; cost: number }>('/billing/ai/generations', {
+        body,
+        headers: { 'Idempotency-Key': key },
+      }),
+    // Only a lost connection is retried, with the same key, so the server holds Credits once.
+    retry: (n, err) => n < 2 && !(err instanceof ApiError),
+    retryDelay: 800,
+    onSettled: () => qc.invalidateQueries({ queryKey: ['billing', 'me'] }),
+  });
+}
+
+/** Polls a generation every 1.5 s until it succeeds or fails. */
+export function useGenerationPoll(generationId: string | undefined) {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: billingKeys.generation(generationId ?? ''),
+    enabled: !!generationId,
+    queryFn: async () => {
+      const g = await api<Generation>(`/billing/ai/generations/${generationId}`);
+      if (g.status !== 'pending') void qc.invalidateQueries({ queryKey: ['billing', 'me'] });
+      return g;
+    },
+    refetchInterval: (q) => (q.state.data && q.state.data.status !== 'pending' ? false : 1500),
+  });
+}
+
+/** The cost to show before confirming; the server decides the real one (expected_cost). */
+export function creditCostFor(action: AiAction, text: string): number {
+  return Array.from(text).length > action.long_threshold_chars ? action.long_cost : action.short_cost;
+}
+
+export function charCount(text: string): number {
+  return Array.from(text).length;
+}
+
+export function planLabel(lang: 'VN' | 'EN', code: PlanCode): string {
+  return code === 'free' ? (lang === 'VN' ? 'Miễn phí' : 'Free') : code === 'plus' ? 'Plus' : 'Pro';
+}
+
+/** The 403 PROJECT_LIMIT_REACHED details, or null for any other error. */
+export function projectLimitError(err: unknown): ProjectLimit | null {
+  if (!(err instanceof ApiError) || err.code !== 'PROJECT_LIMIT_REACHED') return null;
+  const d = err.details as { limit?: number | null; active?: number } | undefined;
+  return { active: d?.active ?? 0, limit: d?.limit ?? null };
+}
+
+/** Over the limit after a downgrade or expiry: projects stay open, only new ones are refused (D12). */
+export function isOverLimit(l: ProjectLimit | undefined): boolean {
+  return !!l && l.limit != null && l.active > l.limit;
+}
+
+export function isAtLimit(l: ProjectLimit | undefined): boolean {
+  return !!l && l.limit != null && l.active >= l.limit;
+}
