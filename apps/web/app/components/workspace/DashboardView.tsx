@@ -142,10 +142,11 @@ export default function DashboardView({
   const [prevProps, setPrevProps] = useState({ initialActiveSidebar, initialUserRole });
   if (prevProps.initialActiveSidebar !== initialActiveSidebar || prevProps.initialUserRole !== initialUserRole) {
     setPrevProps({ initialActiveSidebar, initialUserRole });
-    if (initialActiveSidebar) {
+    // Only the prop that changed: a role switch from the account menu has already opened its tab.
+    if (initialActiveSidebar && initialActiveSidebar !== prevProps.initialActiveSidebar) {
       setActiveSidebar(initialActiveSidebar);
     }
-    if (initialUserRole) {
+    if (initialUserRole && initialUserRole !== prevProps.initialUserRole) {
       setUserRole(initialUserRole);
     }
   }

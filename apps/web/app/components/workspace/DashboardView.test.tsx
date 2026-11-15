@@ -138,6 +138,14 @@ describe('DashboardView post-job wiring', () => {
     await waitFor(() => expect(window.location.search).toContain('tab=contracts'));
     expect(window.history.length).toBe(before + 1);
   });
+  it('TestDashboard_RoleSwitchFromTheMenu_KeepsTheRequestedTab', async () => {
+    // the account menu sends requestOpen; ClientLayout then passes the new role down as a prop
+    const ui = (role: 'client' | 'freelancer') => <DashboardView lang="VN" theme="light" initialUserRole={role} initialActiveSidebar="job-list" />;
+    const { container, rerender } = render(ui('freelancer'));
+    act(() => requestOpen({ role: 'client', tab: 'manage-jobs' }));
+    rerender(<QueryClientProvider client={new QueryClient()}>{ui('client')}</QueryClientProvider>);
+    await waitFor(() => expect(container.querySelector('[data-workspace-page]')?.getAttribute('data-workspace-page')).toBe('client/manage-jobs'));
+  });
   it('TestDashboard_Sidebar_LeavesActionsToTheirOwnScreens', () => {
     const { container } = render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="post-job" />);
     const sidebar = container.querySelector('aside')!;
