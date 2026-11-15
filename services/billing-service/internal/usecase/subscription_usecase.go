@@ -282,15 +282,17 @@ func (u *SubscriptionUsecase) Invoice(ctx context.Context, acct, id uuid.UUID) (
 }
 
 // InvoicePageSize caps the invoice list (one per month at most is normal use).
-const InvoicePageSize = 50
 
 // Invoices lists the caller's latest invoices, newest first.
-func (u *SubscriptionUsecase) Invoices(ctx context.Context, acct uuid.UUID) ([]entity.Invoice, error) {
-	list, err := u.store.Invoices(ctx, acct, InvoicePageSize)
-	if err != nil {
-		return nil, fmt.Errorf("SubscriptionUsecase.Invoices: %w", err)
+func (u *SubscriptionUsecase) Invoices(ctx context.Context, acct uuid.UUID, q entity.PageQuery) ([]entity.Invoice, int, error) {
+	if err := validPage(q); err != nil {
+		return nil, 0, fmt.Errorf("SubscriptionUsecase.Invoices: %w", err)
 	}
-	return list, nil
+	list, total, err := u.store.Invoices(ctx, acct, q)
+	if err != nil {
+		return nil, 0, fmt.Errorf("SubscriptionUsecase.Invoices: %w", err)
+	}
+	return list, total, nil
 }
 
 func (u *SubscriptionUsecase) result(inv entity.Invoice) *CheckoutResult {

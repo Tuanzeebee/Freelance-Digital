@@ -78,8 +78,7 @@ AI: POST /billing/ai/generations ─► giữ Credit ─► outbox ai.generate.r
 | `POST /billing/checkout` | `Idempotency-Key`; 201 `{invoice, qr}` hoặc `{invoice, checkout_url}` (Stripe) |
 | `GET /billing/invoices`, `GET /billing/invoices/:id`, `POST /billing/invoices/:id/refresh` | refresh chỉ khi hoá đơn đã hết hạn (`INVOICE_NOT_EXPIRED`) |
 | `POST /billing/subscription/renew` | `{renew}`: VietQR = nhắc gia hạn, Stripe = tự gia hạn |
-| `GET /billing/history` | phân trang `cursor` |
-| `GET /billing/credits/transactions` | `?page=1&size=20(≤100)&from=YYYY-MM-DD&to=YYYY-MM-DD&order=desc` hoặc `asc`, ngày theo giờ VN (to gồm cả ngày đó); trả `{items, page, size, total}` |
+| `GET /billing/credits/transactions`, `GET /billing/invoices`, `GET /billing/history` | `?page=1&size=20(≤100)&from=YYYY-MM-DD&to=YYYY-MM-DD&order=desc` hoặc `asc`, ngày theo giờ VN (to gồm cả ngày đó); trả `{items, page, size, total}` |
 | `GET /billing/ai/quote`, `POST /billing/ai/generations`, `GET /billing/ai/generations/:id` | 402 `INSUFFICIENT_CREDITS`, 409 `COST_CHANGED` kèm `{cost, balance}`; 202 khi đã nhận |
 | `GET /billing/admin/mismatches`, `POST /billing/admin/mismatches/:id/resolve` | chỉ ADMIN |
 | `POST /billing/webhook/stripe` | chữ ký Stripe, API version phải khớp stripe-go (`2026-10-28.endive`) |

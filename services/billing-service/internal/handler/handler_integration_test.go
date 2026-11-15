@@ -203,9 +203,12 @@ func TestCheckout_Plus_201WithQR(t *testing.T) {
 	if st != 201 || inv["amount_vnd"] != float64(26000) || qr["content"] != inv["payment_code"] || qr["image_url"] == "" {
 		t.Fatalf("status %d %v", st, env)
 	}
-	st, env = call(t, app, "/api/v1/billing/invoices", signed(id))
-	if items, _ := data(env)["items"].([]any); st != 200 || len(items) != 1 {
+	st, env = call(t, app, "/api/v1/billing/invoices?size=7", signed(id))
+	if items, _ := data(env)["items"].([]any); st != 200 || len(items) != 1 || data(env)["total"] != float64(1) || data(env)["size"] != float64(7) {
 		t.Fatalf("list status %d %v", st, env)
+	}
+	if st, _ := call(t, app, "/api/v1/billing/invoices?order=up", signed(id)); st != 400 {
+		t.Fatalf("bad order status %d, want 400", st)
 	}
 	// another account cannot read it
 	if st, _ := call(t, app, "/api/v1/billing/invoices/"+inv["id"].(string), signed(uuid.NewString())); st != 404 {
@@ -272,14 +275,16 @@ func TestRenew_FreeAccount_409_MissingBody_400(t *testing.T) {
 	}
 }
 
-func TestHistory_NewAccount_EmptyAndBadCursor(t *testing.T) {
+func TestHistory_NewAccount_EmptyAndBadQuery(t *testing.T) {
 	app, _ := newTestApp(t, nil)
 	h := signed(uuid.NewString())
-	st, env := call(t, app, "/api/v1/billing/history", h)
-	if items, _ := data(env)["items"].([]any); st != 200 || len(items) != 0 || data(env)["next_cursor"] != nil {
+	st, env := call(t, app, "/api/v1/billing/history?from=2026-11-01&to=2026-11-15&order=asc", h)
+	if items, _ := data(env)["items"].([]any); st != 200 || len(items) != 0 || data(env)["total"] != float64(0) {
 		t.Fatalf("status %d env %v", st, env)
 	}
-	if st, _ := call(t, app, "/api/v1/billing/history?cursor=abc", h); st != 400 {
-		t.Fatalf("bad cursor status %d", st)
+	for _, q := range []string{"page=abc", "to=2026-02-30", "from=2026-11-15&to=2026-11-01"} {
+		if st, _ := call(t, app, "/api/v1/billing/history?"+q, h); st != 400 {
+			t.Errorf("%s: status %d, want 400", q, st)
+		}
 	}
 }

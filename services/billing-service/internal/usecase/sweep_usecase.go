@@ -162,20 +162,17 @@ func (u *SubscriptionUsecase) SetRenew(ctx context.Context, acct uuid.UUID, rene
 }
 
 // HistoryPageSize is the page size of the subscription history.
-const HistoryPageSize = 20
 
 // History pages the caller's payment and plan history newest first; next is 0 on the last page.
-func (u *SubscriptionUsecase) History(ctx context.Context, acct uuid.UUID, before int64) ([]entity.SubscriptionTx, int64, error) {
-	items, err := u.store.SubTxPage(ctx, acct, before, HistoryPageSize+1)
+func (u *SubscriptionUsecase) History(ctx context.Context, acct uuid.UUID, q entity.PageQuery) ([]entity.SubscriptionTx, int, error) {
+	if err := validPage(q); err != nil {
+		return nil, 0, fmt.Errorf("SubscriptionUsecase.History: %w", err)
+	}
+	items, total, err := u.store.SubTxPage(ctx, acct, q)
 	if err != nil {
 		return nil, 0, fmt.Errorf("SubscriptionUsecase.History: %w", err)
 	}
-	var next int64
-	if len(items) > HistoryPageSize {
-		items = items[:HistoryPageSize]
-		next = items[len(items)-1].ID
-	}
-	return items, next, nil
+	return items, total, nil
 }
 
 // Mismatches lists unresolved payments for the admin queue, oldest first.

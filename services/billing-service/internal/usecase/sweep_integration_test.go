@@ -9,6 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/entity"
 )
 
 // plusAccount buys Plus at t0 and returns the account.
@@ -160,9 +162,16 @@ func TestRenew_Toggle_RecordsHistory(t *testing.T) {
 func TestHistory_NewestFirstWithAccountRowsOnly(t *testing.T) {
 	u, _, _ := newSubs(t, t0)
 	acct := plusAccount(t, u)
-	items, next, err := u.History(context.Background(), acct, 0)
-	if err != nil || next != 0 || len(items) != 2 || items[0].Kind != "activated" || items[1].Kind != "payment_received" {
-		t.Fatalf("items=%+v next=%d err=%v", items, next, err)
+	items, total, err := u.History(context.Background(), acct, entity.PageQuery{Page: 1, Size: 20})
+	if err != nil || total != 2 || len(items) != 2 || items[0].Kind != "activated" || items[1].Kind != "payment_received" {
+		t.Fatalf("items=%+v total=%d err=%v", items, total, err)
+	}
+	items, total, err = u.History(context.Background(), acct, entity.PageQuery{Page: 1, Size: 1, Asc: true})
+	if err != nil || total != 2 || len(items) != 1 || items[0].Kind != "payment_received" {
+		t.Fatalf("asc items=%+v total=%d err=%v", items, total, err)
+	}
+	if _, _, err := u.History(context.Background(), acct, entity.PageQuery{Page: 1, Size: 101}); !errors.Is(err, ErrValidation) {
+		t.Fatalf("size 101 err=%v, want ErrValidation", err)
 	}
 }
 

@@ -75,26 +75,33 @@ func (h *Handler) me(c *fiber.Ctx) error {
 	return OK(c, me)
 }
 
-// creditTransactions: ?page=1&size=20&from=YYYY-MM-DD&to=YYYY-MM-DD&order=desc|asc. Both days are
-// inclusive Vietnam calendar days.
 func (h *Handler) creditTransactions(c *fiber.Ctx) error {
 	ident, _ := goauth.IdentityFromContext(c)
-	q, ok := creditQuery(c)
+	return paged(c, "credit transactions", func(q entity.PageQuery) ([]entity.CreditTx, int, error) {
+		return h.accounts.CreditHistory(c.Context(), ident.AccountID, q)
+	})
+}
+
+// paged serves one numbered page of a list:
+// ?page=1&size=20&from=YYYY-MM-DD&to=YYYY-MM-DD&order=desc|asc, both days inclusive Vietnam
+// calendar days. It answers {items, page, size, total}.
+func paged[T any](c *fiber.Ctx, op string, list func(entity.PageQuery) ([]T, int, error)) error {
+	q, ok := pageQuery(c)
 	if !ok {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid page, size, from, to or order")
 	}
-	items, total, err := h.accounts.CreditHistory(c.Context(), ident.AccountID, q)
+	items, total, err := list(q)
 	if errors.Is(err, usecase.ErrValidation) {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid page, size or date range")
 	}
 	if err != nil {
-		return internal(c, "credit transactions", err)
+		return internal(c, op, err)
 	}
 	return OK(c, fiber.Map{"items": items, "page": q.Page, "size": q.Size, "total": total})
 }
 
-func creditQuery(c *fiber.Ctx) (entity.CreditTxQuery, bool) {
-	q := entity.CreditTxQuery{Page: 1, Size: usecase.CreditPageSize}
+func pageQuery(c *fiber.Ctx) (entity.PageQuery, bool) {
+	q := entity.PageQuery{Page: 1, Size: usecase.PageSize}
 	num := func(key string, dst *int) bool {
 		v := c.Query(key)
 		if v == "" {

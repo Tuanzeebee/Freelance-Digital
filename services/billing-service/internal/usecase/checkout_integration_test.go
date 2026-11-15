@@ -186,9 +186,22 @@ func TestInvoices_List_NewestFirst(t *testing.T) {
 	acct := uuid.New()
 	checkout(t, u, acct, "plus", "new")
 	checkout(t, u, acct, "pro", "new")
-	list, err := u.Invoices(context.Background(), acct)
-	if err != nil || len(list) != 2 || list[0].PlanCode != "pro" || list[1].Status != "void" {
-		t.Fatalf("list=%+v err=%v", list, err)
+	list, total, err := u.Invoices(context.Background(), acct, entity.PageQuery{Page: 1, Size: 20})
+	if err != nil || total != 2 || len(list) != 2 || list[0].PlanCode != "pro" || list[1].Status != "void" {
+		t.Fatalf("list=%+v total=%d err=%v", list, total, err)
+	}
+	// one per page, oldest first
+	list, total, err = u.Invoices(context.Background(), acct, entity.PageQuery{Page: 2, Size: 1, Asc: true})
+	if err != nil || total != 2 || len(list) != 1 || list[0].PlanCode != "pro" {
+		t.Fatalf("page 2 asc list=%+v total=%d err=%v", list, total, err)
+	}
+	// a range that ends before they were made
+	before := t0.Add(-time.Hour)
+	if list, total, err = u.Invoices(context.Background(), acct, entity.PageQuery{Page: 1, Size: 20, To: &before}); err != nil || total != 0 || len(list) != 0 {
+		t.Fatalf("range list=%+v total=%d err=%v", list, total, err)
+	}
+	if _, _, err := u.Invoices(context.Background(), acct, entity.PageQuery{Page: 0, Size: 20}); !errors.Is(err, ErrValidation) {
+		t.Fatalf("page 0 err=%v, want ErrValidation", err)
 	}
 }
 

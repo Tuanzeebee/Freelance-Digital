@@ -92,17 +92,21 @@ func (s *Store) Invoice(ctx context.Context, account, id uuid.UUID) (*entity.Inv
 }
 
 // Invoices lists the account's latest invoices, newest first.
-func (s *Store) Invoices(ctx context.Context, account uuid.UUID, limit int) ([]entity.Invoice, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+invoiceCols+` FROM billing.invoices WHERE account_id = $1
-		ORDER BY created_at DESC, number DESC LIMIT $2`, account, limit)
+func (s *Store) Invoices(ctx context.Context, account uuid.UUID, q entity.PageQuery) ([]entity.Invoice, int, error) {
+	total, err := s.countRange(ctx, "billing.invoices", account, q)
 	if err != nil {
-		return nil, fmt.Errorf("Store.Invoices: %w", err)
+		return nil, 0, fmt.Errorf("Store.Invoices: count: %w", err)
+	}
+	rows, err := s.pool.Query(ctx, `SELECT `+invoiceCols+` FROM billing.invoices`+accountRange+orderBy(q.Asc, "number")+
+		` LIMIT $4 OFFSET $5`, account, q.From, q.To, q.Size, (q.Page-1)*q.Size)
+	if err != nil {
+		return nil, 0, fmt.Errorf("Store.Invoices: %w", err)
 	}
 	is, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (entity.Invoice, error) { return scanInvoice(r) })
 	if err != nil {
-		return nil, fmt.Errorf("Store.Invoices: %w", err)
+		return nil, 0, fmt.Errorf("Store.Invoices: %w", err)
 	}
-	return is, nil
+	return is, total, nil
 }
 
 // LockInvoiceByCode reads the invoice with a VietQR payment code FOR NO KEY UPDATE, any account.

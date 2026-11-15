@@ -8,6 +8,7 @@ import (
 
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/usecase"
 )
 
@@ -27,23 +28,9 @@ func (h *Handler) setRenew(c *fiber.Ctx) error {
 
 func (h *Handler) history(c *fiber.Ctx) error {
 	ident, _ := goauth.IdentityFromContext(c)
-	var before int64
-	if v := c.Query("cursor"); v != "" {
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil || n <= 0 {
-			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid cursor")
-		}
-		before = n
-	}
-	items, next, err := h.Subs.History(c.Context(), ident.AccountID, before)
-	if err != nil {
-		return internal(c, "history", err)
-	}
-	var cursor any // null on the last page
-	if next > 0 {
-		cursor = strconv.FormatInt(next, 10)
-	}
-	return OK(c, fiber.Map{"items": items, "next_cursor": cursor})
+	return paged(c, "history", func(q entity.PageQuery) ([]entity.SubscriptionTx, int, error) {
+		return h.Subs.History(c.Context(), ident.AccountID, q)
+	})
 }
 
 // requireAdmin lets only the ADMIN role through (the gateway signs the roles).

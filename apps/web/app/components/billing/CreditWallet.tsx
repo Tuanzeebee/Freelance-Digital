@@ -4,11 +4,11 @@
 import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
 
-import { type AiActionCode, type CreditTx, type CreditTxFilter, useBillingMe, useCreditTransactions, usePlans } from '@/lib/billing';
+import { type AiActionCode, type CreditTx, type ListFilter, useBillingMe, useCreditTransactions, usePlans } from '@/lib/billing';
 import { formatDay, formatDayTime } from '@/lib/format';
 
-import { EmptyState, ErrorBox, Field, input, Lang, Shimmer, t } from '../marketplace/ui';
-import { Pager } from '../project-ui';
+import { EmptyState, ErrorBox, Lang, Shimmer, t } from '../marketplace/ui';
+import { badRange, isFiltered, ListFilterBar, ListFooter } from './ListControls';
 
 export default function CreditWallet({ lang }: { lang: Lang }) {
   const me = useBillingMe();
@@ -72,45 +72,21 @@ export default function CreditWallet({ lang }: { lang: Lang }) {
 }
 
 function Ledger({ lang }: { lang: Lang }) {
-  const [f, setF] = useState<CreditTxFilter>({ page: 1, order: 'desc' });
-  const badRange = !!f.from && !!f.to && f.to < f.from;
-  const q = useCreditTransactions(f, !badRange);
-  // A new filter or order starts again at page 1.
-  const set = (p: Partial<CreditTxFilter>) => setF((o) => ({ ...o, ...p, page: 1 }));
-  const goPage = (page: number) => setF((o) => ({ ...o, page }));
-  const filtered = !!(f.from || f.to);
+  const [f, setF] = useState<ListFilter>({ order: 'desc' });
+  const [page, setPage] = useState(1);
+  const q = useCreditTransactions(page, f, !badRange(f));
   const items = q.data?.items ?? [];
-  const total = q.data?.total ?? 0;
-  const size = q.data?.size ?? 20;
-  const pages = Math.max(1, Math.ceil(total / size));
-  const first = ((q.data?.page ?? 1) - 1) * size + 1;
   return (
     <section>
       <h3 className="font-bold text-text-primary">{t(lang, 'Lịch sử Credit', 'Credit history')}</h3>
-      <div className="mt-4 flex flex-wrap items-end gap-3">
-        <Field label={t(lang, 'Từ ngày', 'From')}>
-          <input type="date" className={`${input} w-44`} value={f.from ?? ''} max={f.to || undefined} onChange={(e) => set({ from: e.target.value || undefined })} />
-        </Field>
-        <Field label={t(lang, 'Đến ngày', 'To')}>
-          <input type="date" className={`${input} w-44`} value={f.to ?? ''} min={f.from || undefined} onChange={(e) => set({ to: e.target.value || undefined })} />
-        </Field>
-        <Field label={t(lang, 'Sắp xếp', 'Sort')}>
-          <select className={`${input} w-44`} value={f.order} onChange={(e) => set({ order: e.target.value as CreditTxFilter['order'] })}>
-            <option value="desc">{t(lang, 'Mới nhất trước', 'Newest first')}</option>
-            <option value="asc">{t(lang, 'Cũ nhất trước', 'Oldest first')}</option>
-          </select>
-        </Field>
-        {filtered && (
-          <button type="button" onClick={() => set({ from: undefined, to: undefined })} className="min-h-11 px-2 text-sm font-semibold text-brand-cobalt cursor-pointer">
-            {t(lang, 'Xoá bộ lọc', 'Clear filter')}
-          </button>
-        )}
+      <div className="mt-4">
+        <ListFilterBar lang={lang} value={f} onChange={(v) => { setF(v); setPage(1); }} />
       </div>
       <div className="mt-4">
-        {badRange ? <p role="alert" className="text-sm font-medium text-rose-600">{t(lang, 'Ngày kết thúc phải sau ngày bắt đầu', 'The end date must be after the start date')}</p>
+        {badRange(f) ? null
           : q.isError ? <ErrorBox lang={lang} error={q.error} onRetry={() => void q.refetch()} />
           : q.isPending ? <Shimmer className="h-40 rounded-2xl" />
-          : items.length === 0 ? (filtered
+          : items.length === 0 ? (isFiltered(f)
             ? <p className="py-8 text-center text-sm text-text-muted">{t(lang, 'Không có giao dịch trong khoảng này', 'No transactions in this range')}</p>
             : <EmptyState icon={Sparkles} title={t(lang, 'Chưa dùng Credit nào', 'No Credits used yet')}
               body={t(lang, 'Mỗi lần nhờ AI tối ưu mô tả tài sản hoặc brief job sẽ hiện ở đây.', 'Each AI polish of an asset description or job brief shows up here.')} />
@@ -129,15 +105,8 @@ function Ledger({ lang }: { lang: Lang }) {
                   </li>
                 ))}
               </ul>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-text-muted tabular-nums">
-                  {t(lang, `${first}–${first + items.length - 1} trong ${total} giao dịch`, `${first}–${first + items.length - 1} of ${total} transactions`)}
-                </p>
-                <Pager lang={lang} pager={{
-                  page: f.page - 1, loadedPages: pages, go: (i) => goPage(i + 1),
-                  next: () => goPage(f.page + 1), hasNext: f.page < pages, loading: q.isFetching,
-                }} />
-              </div>
+              <ListFooter lang={lang} page={q.data!.page} size={q.data!.size} total={q.data!.total} shown={items.length}
+                noun={['giao dịch', 'transactions']} onPage={setPage} loading={q.isFetching} />
             </div>
           )}
       </div>

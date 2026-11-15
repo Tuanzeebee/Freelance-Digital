@@ -71,16 +71,24 @@ func (u *AccountUsecase) Me(ctx context.Context, id uuid.UUID) (Me, error) {
 	return me, nil
 }
 
-// CreditPageSize is the default page size of the credit ledger; MaxCreditPageSize caps a request.
+// PageSize is the default page size of the paged lists; MaxPageSize caps a request.
 const (
-	CreditPageSize    = 20
-	MaxCreditPageSize = 100
+	PageSize    = 20
+	MaxPageSize = 100
 )
 
+// validPage checks a page request: page and size in range, a non-empty date range.
+func validPage(q entity.PageQuery) error {
+	if q.Page < 1 || q.Size < 1 || q.Size > MaxPageSize || (q.From != nil && q.To != nil && !q.From.Before(*q.To)) {
+		return fmt.Errorf("%w: page, size or date range", ErrValidation)
+	}
+	return nil
+}
+
 // CreditHistory returns one numbered page of the caller's credit ledger and the matching row count.
-func (u *AccountUsecase) CreditHistory(ctx context.Context, id uuid.UUID, q entity.CreditTxQuery) ([]entity.CreditTx, int, error) {
-	if q.Page < 1 || q.Size < 1 || q.Size > MaxCreditPageSize || (q.From != nil && q.To != nil && !q.From.Before(*q.To)) {
-		return nil, 0, fmt.Errorf("AccountUsecase.CreditHistory: %w: page, size or date range", ErrValidation)
+func (u *AccountUsecase) CreditHistory(ctx context.Context, id uuid.UUID, q entity.PageQuery) ([]entity.CreditTx, int, error) {
+	if err := validPage(q); err != nil {
+		return nil, 0, fmt.Errorf("AccountUsecase.CreditHistory: %w", err)
 	}
 	txs, total, err := u.store.CreditTxPage(ctx, id, q)
 	if err != nil {

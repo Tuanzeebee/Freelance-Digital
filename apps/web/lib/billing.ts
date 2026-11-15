@@ -3,7 +3,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, ApiError } from './api';
 import { useSession } from './session';
@@ -165,14 +165,6 @@ export function useBillingMe() {
   return useQuery({ queryKey: billingKeys.me(id), enabled: !!id, queryFn: () => api<BillingMe>('/billing/me') });
 }
 
-export function useInvoices() {
-  const id = useAccountId();
-  return useQuery({
-    queryKey: billingKeys.invoices(id),
-    enabled: !!id,
-    queryFn: () => api<{ items: Invoice[] }>('/billing/invoices').then((r) => r.items),
-  });
-}
 
 /** One invoice; polls every 5 s while it is open so the page shows the payment as billing sees it. */
 export function useInvoice(invoiceId: string | undefined) {
@@ -189,54 +181,48 @@ export function useInvoice(invoiceId: string | undefined) {
   });
 }
 
-interface Page<T> {
-  items: T[];
-  next_cursor: string | null;
-}
+/** Rows on one page of every billing list. */
+export const LIST_PAGE_SIZE = 7;
 
-function usePaged<T>(key: readonly unknown[], path: string, enabled: boolean) {
-  return useInfiniteQuery({
-    queryKey: key,
-    enabled,
-    initialPageParam: '',
-    queryFn: ({ pageParam }) => api<Page<T>>(pageParam ? `${path}?cursor=${encodeURIComponent(pageParam)}` : path),
-    getNextPageParam: (p) => p.next_cursor ?? undefined,
-  });
-}
-
-export const CREDIT_PAGE_SIZE = 20;
-
-/** One numbered page of the ledger; from/to are inclusive calendar days (YYYY-MM-DD, Vietnam time). */
-export interface CreditTxFilter {
-  page: number;
+/** A list's date range and order; from/to are inclusive calendar days (YYYY-MM-DD, Vietnam time). */
+export interface ListFilter {
   from?: string;
   to?: string;
   order: 'desc' | 'asc';
 }
 
-export interface CreditTxPage {
-  items: CreditTx[];
+export interface ListPage<T> {
+  items: T[];
   page: number;
   size: number;
   total: number;
 }
 
-export function useCreditTransactions(f: CreditTxFilter, enabled = true) {
-  const id = useAccountId();
-  const qs = new URLSearchParams({ page: String(f.page), size: String(CREDIT_PAGE_SIZE), order: f.order });
+function usePagedList<T>(key: readonly unknown[], path: string, page: number, f: ListFilter, enabled: boolean) {
+  const qs = new URLSearchParams({ page: String(page), size: String(LIST_PAGE_SIZE), order: f.order });
   if (f.from) qs.set('from', f.from);
   if (f.to) qs.set('to', f.to);
   return useQuery({
-    queryKey: [...billingKeys.credits(id), f],
-    enabled: !!id && enabled,
-    queryFn: () => api<CreditTxPage>(`/billing/credits/transactions?${qs}`),
+    queryKey: key,
+    enabled,
+    queryFn: () => api<ListPage<T>>(`${path}?${qs}`),
     placeholderData: keepPreviousData, // the old page stays on screen while the next one loads
   });
 }
 
-export function useBillingHistory() {
+export function useCreditTransactions(page: number, f: ListFilter, enabled = true) {
   const id = useAccountId();
-  return usePaged<HistoryItem>(billingKeys.history(id), '/billing/history', !!id);
+  return usePagedList<CreditTx>([...billingKeys.credits(id), page, f], '/billing/credits/transactions', page, f, !!id && enabled);
+}
+
+export function useInvoices(page: number, f: ListFilter, enabled = true) {
+  const id = useAccountId();
+  return usePagedList<Invoice>([...billingKeys.invoices(id), page, f], '/billing/invoices', page, f, !!id && enabled);
+}
+
+export function useBillingHistory(page: number, f: ListFilter, enabled = true) {
+  const id = useAccountId();
+  return usePagedList<HistoryItem>([...billingKeys.history(id), page, f], '/billing/history', page, f, !!id && enabled);
 }
 
 export function useAssetLimit(enabled = true) {

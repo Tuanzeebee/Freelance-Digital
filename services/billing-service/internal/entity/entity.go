@@ -93,9 +93,9 @@ type CreditTx struct {
 	CreatedAt    time.Time  `json:"created_at"`
 }
 
-// CreditTxQuery selects one numbered page of an account's credit ledger. From is inclusive, To
-// exclusive; nil leaves that side open. Asc lists the oldest first.
-type CreditTxQuery struct {
+// PageQuery selects one numbered page of an account's list (credits, invoices, plan history).
+// From is inclusive, To exclusive; nil leaves that side open. Asc lists the oldest first.
+type PageQuery struct {
 	Page, Size int
 	From, To   *time.Time
 	Asc        bool

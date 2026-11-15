@@ -75,21 +75,21 @@ func TestAccountUsecase_CreditHistory_NumberedPagesNewestFirst(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	page1, total, err := u.CreditHistory(context.Background(), id, entity.CreditTxQuery{Page: 1, Size: 20})
+	page1, total, err := u.CreditHistory(context.Background(), id, entity.PageQuery{Page: 1, Size: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if total != 25 || len(page1) != 20 || page1[0].Amount != 24 || page1[0].ID <= page1[19].ID {
 		t.Fatalf("page1 len=%d total=%d first=%+v", len(page1), total, page1[0])
 	}
-	page2, _, err := u.CreditHistory(context.Background(), id, entity.CreditTxQuery{Page: 2, Size: 20})
+	page2, _, err := u.CreditHistory(context.Background(), id, entity.PageQuery{Page: 2, Size: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(page2) != 5 || page2[4].Kind != "grant" {
 		t.Fatalf("page2 len=%d last=%+v", len(page2), page2[len(page2)-1])
 	}
-	oldest, _, err := u.CreditHistory(context.Background(), id, entity.CreditTxQuery{Page: 1, Size: 20, Asc: true})
+	oldest, _, err := u.CreditHistory(context.Background(), id, entity.PageQuery{Page: 1, Size: 20, Asc: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestAccountUsecase_CreditHistory_DateRange_FromInclusiveToExclusive(t *test
 		}
 	}
 	from, to := day, day.Add(24*time.Hour)
-	got, total, err := u.CreditHistory(context.Background(), id, entity.CreditTxQuery{Page: 1, Size: 20, From: &from, To: &to})
+	got, total, err := u.CreditHistory(context.Background(), id, entity.PageQuery{Page: 1, Size: 20, From: &from, To: &to})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestAccountUsecase_CreditHistory_BadQuery_ErrValidation(t *testing.T) {
 	store, _ := newTestStore(t)
 	u := NewAccountUsecase(store, fixedClock(t0))
 	a, b := t0, t0.Add(-time.Hour)
-	for name, q := range map[string]entity.CreditTxQuery{
+	for name, q := range map[string]entity.PageQuery{
 		"page 0": {Page: 0, Size: 20}, "size 0": {Page: 1, Size: 0}, "size 101": {Page: 1, Size: 101},
 		"from after to": {Page: 1, Size: 20, From: &a, To: &b},
 	} {

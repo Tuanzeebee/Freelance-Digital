@@ -1,26 +1,49 @@
 'use client';
-// Invoices and plan changes (UI spec §3). The table scrolls inside its own frame, never the page.
-import React from 'react';
+// Invoices and plan changes (UI spec §3). One date range and order for both lists, each paged on its
+// own. The table scrolls inside its own frame, never the page.
+import React, { useState } from 'react';
 import { ReceiptText } from 'lucide-react';
 
-import { type HistoryItem, type Invoice, planLabel, type PlanCode, useBillingHistory, useInvoices } from '@/lib/billing';
+import { type HistoryItem, type Invoice, type ListFilter, planLabel, type PlanCode, useBillingHistory, useInvoices } from '@/lib/billing';
 import { formatDay, formatDayTime, formatVND } from '@/lib/format';
 
-import { Button, EmptyState, ErrorBox, Lang, Shimmer, t } from '../marketplace/ui';
+import { EmptyState, ErrorBox, Lang, Shimmer, t } from '../marketplace/ui';
+import { badRange, isFiltered, ListFilterBar, ListFooter } from './ListControls';
 
 export default function BillingHistory({ lang, onOpenInvoice }: { lang: Lang; onOpenInvoice: (id: string) => void }) {
-  const invoices = useInvoices();
+  const [f, setF] = useState<ListFilter>({ order: 'desc' });
+  const [invPage, setInvPage] = useState(1);
+  const [chgPage, setChgPage] = useState(1);
+  // A new range or order starts both lists again at page 1.
+  const filter = (v: ListFilter) => { setF(v); setInvPage(1); setChgPage(1); };
   return (
     <div className="space-y-10">
+      <ListFilterBar lang={lang} value={f} onChange={filter} />
+      {!badRange(f) && (
+        <>
+          <Invoices lang={lang} f={f} page={invPage} onPage={setInvPage} onOpenInvoice={onOpenInvoice} />
+          <Changes lang={lang} f={f} page={chgPage} onPage={setChgPage} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function Invoices({ lang, f, page, onPage, onOpenInvoice }: { lang: Lang; f: ListFilter; page: number; onPage: (p: number) => void; onOpenInvoice: (id: string) => void }) {
+  const invoices = useInvoices(page, f);
+  const items = invoices.data?.items ?? [];
+  return (
       <section>
         <h3 className="font-bold text-text-primary">{t(lang, 'Hoá đơn', 'Invoices')}</h3>
         <div className="mt-4">
           {invoices.isError ? <ErrorBox lang={lang} error={invoices.error} onRetry={() => void invoices.refetch()} />
             : invoices.isPending ? <Shimmer className="h-40 rounded-2xl" />
-              : !invoices.data.length ? (
-                <EmptyState icon={ReceiptText} title={t(lang, 'Chưa có hoá đơn', 'No invoices yet')}
+              : !items.length ? (isFiltered(f)
+                ? <p className="py-8 text-center text-sm text-text-muted">{t(lang, 'Không có hoá đơn trong khoảng này', 'No invoices in this range')}</p>
+                : <EmptyState icon={ReceiptText} title={t(lang, 'Chưa có hoá đơn', 'No invoices yet')}
                   body={t(lang, 'Hoá đơn hiện ở đây khi bạn mua hoặc gia hạn một gói.', 'Invoices show up here when you buy or renew a plan.')} />
               ) : (
+                <div className={invoices.isPlaceholderData ? 'opacity-60 transition-opacity' : undefined} aria-busy={invoices.isPlaceholderData || undefined}>
                 <div className="relative overflow-x-auto rounded-2xl border border-border-primary">
                   <table className="w-full min-w-[40rem] text-sm">
                     <thead className="text-left text-text-muted">
@@ -31,7 +54,7 @@ export default function BillingHistory({ lang, onOpenInvoice }: { lang: Lang; on
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-primary text-text-primary">
-                      {invoices.data.map((inv) => (
+                      {items.map((inv) => (
                         <tr key={inv.id}>
                           <td className="px-4 py-3 font-mono text-[13px]">{inv.number}</td>
                           <td className="px-4 py-3 tabular-nums">{formatDay(inv.created_at)}</td>
@@ -50,25 +73,29 @@ export default function BillingHistory({ lang, onOpenInvoice }: { lang: Lang; on
                     </tbody>
                   </table>
                 </div>
+                <ListFooter lang={lang} page={invoices.data!.page} size={invoices.data!.size} total={invoices.data!.total} shown={items.length}
+                  noun={['hoá đơn', 'invoices']} onPage={onPage} loading={invoices.isFetching} />
+                </div>
               )}
         </div>
       </section>
-      <Changes lang={lang} />
-    </div>
   );
 }
 
-function Changes({ lang }: { lang: Lang }) {
-  const q = useBillingHistory();
-  const items = q.data?.pages.flatMap((p) => p.items) ?? [];
+function Changes({ lang, f, page, onPage }: { lang: Lang; f: ListFilter; page: number; onPage: (p: number) => void }) {
+  const q = useBillingHistory(page, f);
+  const items = q.data?.items ?? [];
   return (
     <section>
       <h3 className="font-bold text-text-primary">{t(lang, 'Thay đổi gói', 'Plan changes')}</h3>
       <div className="mt-4">
         {q.isError ? <ErrorBox lang={lang} error={q.error} onRetry={() => void q.refetch()} />
           : q.isPending ? <Shimmer className="h-32 rounded-2xl" />
-            : !items.length ? <p className="text-sm text-text-muted">{t(lang, 'Chưa có thay đổi nào.', 'No changes yet.')}</p>
+            : !items.length ? <p className="text-sm text-text-muted">{isFiltered(f)
+              ? t(lang, 'Không có thay đổi trong khoảng này.', 'No changes in this range.')
+              : t(lang, 'Chưa có thay đổi nào.', 'No changes yet.')}</p>
               : (
+                <div className={q.isPlaceholderData ? 'opacity-60 transition-opacity' : undefined} aria-busy={q.isPlaceholderData || undefined}>
                 <ul className="divide-y divide-border-primary border-y border-border-primary text-sm">
                   {items.map((x) => (
                     <li key={x.id} className="py-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -77,10 +104,10 @@ function Changes({ lang }: { lang: Lang }) {
                     </li>
                   ))}
                 </ul>
+                <ListFooter lang={lang} page={q.data!.page} size={q.data!.size} total={q.data!.total} shown={items.length}
+                  noun={['thay đổi', 'changes']} onPage={onPage} loading={q.isFetching} />
+                </div>
               )}
-        {q.hasNextPage && (
-          <Button variant="secondary" className="mt-4 h-11" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t(lang, 'Xem thêm', 'Show more')}</Button>
-        )}
       </div>
     </section>
   );

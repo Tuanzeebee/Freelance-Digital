@@ -66,22 +66,35 @@ func (t *Tx) Wallet(ctx context.Context, id uuid.UUID) (entity.Wallet, error) {
 	return w, nil
 }
 
-const creditTxWhere = ` FROM billing.credit_transactions
-	WHERE account_id = $1 AND ($2::timestamptz IS NULL OR created_at >= $2) AND ($3::timestamptz IS NULL OR created_at < $3)`
+// accountRange is the WHERE of a paged list: one account ($1) and an optional [$2, $3) of created_at.
+const accountRange = ` WHERE account_id = $1 AND ($2::timestamptz IS NULL OR created_at >= $2) AND ($3::timestamptz IS NULL OR created_at < $3)`
+
+const creditTxWhere = ` FROM billing.credit_transactions` + accountRange
+
+// countRange counts the rows of table that a paged query matches.
+func (s *Store) countRange(ctx context.Context, table string, id uuid.UUID, q entity.PageQuery) (int, error) {
+	var n int
+	err := s.pool.QueryRow(ctx, `SELECT count(*) FROM `+table+accountRange, id, q.From, q.To).Scan(&n)
+	return n, err
+}
+
+// orderBy is the ORDER BY of a paged list; tie is the column that orders rows of the same instant.
+func orderBy(asc bool, tie string) string {
+	if asc {
+		return ` ORDER BY created_at ASC, ` + tie + ` ASC`
+	}
+	return ` ORDER BY created_at DESC, ` + tie + ` DESC`
+}
 
 // CreditTxPage returns one page of an account's ledger and how many rows the filter matches. The id
 // breaks ties between rows written in the same instant.
-func (s *Store) CreditTxPage(ctx context.Context, id uuid.UUID, q entity.CreditTxQuery) ([]entity.CreditTx, int, error) {
-	var total int
-	if err := s.pool.QueryRow(ctx, `SELECT count(*)`+creditTxWhere, id, q.From, q.To).Scan(&total); err != nil {
+func (s *Store) CreditTxPage(ctx context.Context, id uuid.UUID, q entity.PageQuery) ([]entity.CreditTx, int, error) {
+	total, err := s.countRange(ctx, "billing.credit_transactions", id, q)
+	if err != nil {
 		return nil, 0, fmt.Errorf("Store.CreditTxPage: count: %w", err)
 	}
-	order := ` ORDER BY created_at DESC, id DESC`
-	if q.Asc {
-		order = ` ORDER BY created_at ASC, id ASC`
-	}
 	rows, err := s.pool.Query(ctx, `SELECT id, kind, amount, generation_id, COALESCE(reason, ''), created_at`+creditTxWhere+
-		order+` LIMIT $4 OFFSET $5`, id, q.From, q.To, q.Size, (q.Page-1)*q.Size)
+		orderBy(q.Asc, "id")+` LIMIT $4 OFFSET $5`, id, q.From, q.To, q.Size, (q.Page-1)*q.Size)
 	if err != nil {
 		return nil, 0, fmt.Errorf("Store.CreditTxPage: %w", err)
 	}

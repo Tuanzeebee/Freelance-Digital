@@ -23,8 +23,8 @@ describe('CreditWallet ledger', () => {
       if (path.startsWith('/billing/credits/transactions')) {
         const q = new URLSearchParams(path.split('?')[1]);
         const page = Number(q.get('page'));
-        const n = Math.max(0, Math.min(20, h.total - (page - 1) * 20));
-        return { items: Array.from({ length: n }, (_, i) => tx((page - 1) * 20 + i + 1)), page, size: 20, total: h.total };
+        const n = Math.max(0, Math.min(7, h.total - (page - 1) * 7));
+        return { items: Array.from({ length: n }, (_, i) => tx((page - 1) * 7 + i + 1)), page, size: 7, total: h.total };
       }
       throw new Error(`unexpected ${path}`);
     });
@@ -33,11 +33,12 @@ describe('CreditWallet ledger', () => {
 
   it('asks for page 1 newest first and pages through the total', async () => {
     renderWithQuery(<CreditWallet lang="VN" />);
-    await screen.findByText('1–20 trong 45 giao dịch');
+    await screen.findByText('1–7 trong 45 giao dịch');
+    expect(lastQuery().get('size')).toBe('7');
     expect(lastQuery().get('page')).toBe('1');
     expect(lastQuery().get('order')).toBe('desc');
     fireEvent.click(screen.getByRole('button', { name: '3' }));
-    await screen.findByText('41–45 trong 45 giao dịch');
+    await screen.findByText('15–21 trong 45 giao dịch');
     expect(lastQuery().get('page')).toBe('3');
   });
 
@@ -60,7 +61,7 @@ describe('CreditWallet ledger', () => {
 
   it('refuses an end date before the start date without asking the server', async () => {
     renderWithQuery(<CreditWallet lang="VN" />);
-    await screen.findByText('1–20 trong 45 giao dịch');
+    await screen.findByText('1–7 trong 45 giao dịch');
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-11-15' } });
     await waitFor(() => expect(lastQuery().get('from')).toBe('2026-11-15'));
     const before = ledgerCalls().length;

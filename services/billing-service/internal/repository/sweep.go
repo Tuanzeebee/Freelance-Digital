@@ -97,14 +97,19 @@ func collectSubTx(rows pgx.Rows, op string) ([]entity.SubscriptionTx, error) {
 	return ss, nil
 }
 
-// SubTxPage lists the account's history newest first, ids below before (0 = from the newest).
-func (s *Store) SubTxPage(ctx context.Context, account uuid.UUID, before int64, limit int) ([]entity.SubscriptionTx, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+subTxCols+` FROM billing.subscription_transactions
-		WHERE account_id = $1 AND ($2 = 0 OR id < $2) ORDER BY id DESC LIMIT $3`, account, before, limit)
+// SubTxPage returns one page of the account's plan history and how many rows the filter matches.
+func (s *Store) SubTxPage(ctx context.Context, account uuid.UUID, q entity.PageQuery) ([]entity.SubscriptionTx, int, error) {
+	total, err := s.countRange(ctx, "billing.subscription_transactions", account, q)
 	if err != nil {
-		return nil, fmt.Errorf("Store.SubTxPage: %w", err)
+		return nil, 0, fmt.Errorf("Store.SubTxPage: count: %w", err)
 	}
-	return collectSubTx(rows, "Store.SubTxPage")
+	rows, err := s.pool.Query(ctx, `SELECT `+subTxCols+` FROM billing.subscription_transactions`+accountRange+
+		orderBy(q.Asc, "id")+` LIMIT $4 OFFSET $5`, account, q.From, q.To, q.Size, (q.Page-1)*q.Size)
+	if err != nil {
+		return nil, 0, fmt.Errorf("Store.SubTxPage: %w", err)
+	}
+	items, err := collectSubTx(rows, "Store.SubTxPage")
+	return items, total, err
 }
 
 // unresolved: a mismatch with no mismatch_resolved row for the same (provider, txn).

@@ -8,6 +8,7 @@ import (
 
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/repository"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/usecase"
 )
@@ -38,11 +39,9 @@ func (h *Handler) checkout(c *fiber.Ctx) error {
 
 func (h *Handler) invoices(c *fiber.Ctx) error {
 	ident, _ := goauth.IdentityFromContext(c)
-	list, err := h.Subs.Invoices(c.Context(), ident.AccountID)
-	if err != nil {
-		return internal(c, "invoices", err)
-	}
-	return OK(c, fiber.Map{"items": list})
+	return paged(c, "invoices", func(q entity.PageQuery) ([]entity.Invoice, int, error) {
+		return h.Subs.Invoices(c.Context(), ident.AccountID, q)
+	})
 }
 
 func (h *Handler) invoice(c *fiber.Ctx) error {

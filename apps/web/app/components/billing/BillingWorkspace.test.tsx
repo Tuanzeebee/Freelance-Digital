@@ -26,9 +26,9 @@ beforeEach(() => {
     '/billing/me': plusMe(),
     '/me/assets/limit': { active: 2, limit: 10 },
     '/me/jobs/limit': { active: 3, limit: 10 },
-    '/billing/credits/transactions?page=1&size=20&order=desc': { items: [], page: 1, size: 20, total: 0 },
-    '/billing/invoices': { items: [] },
-    '/billing/history': { items: [], next_cursor: null },
+    '/billing/credits/transactions?page=1&size=7&order=desc': { items: [], page: 1, size: 7, total: 0 },
+    '/billing/invoices?page=1&size=7&order=desc': { items: [], page: 1, size: 7, total: 0 },
+    '/billing/history?page=1&size=7&order=desc': { items: [], page: 1, size: 7, total: 0 },
     '/me/jobs?status=open': { items: [job('j1', 'Logo cho quán cà phê'), job('j2', 'Landing page'), job('j3', 'App đặt lịch')], next_cursor: '' },
   };
   h.api.mockImplementation(async (path: string, opts?: { method?: string; body?: unknown }) => {
