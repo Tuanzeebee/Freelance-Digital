@@ -7,6 +7,7 @@ import ChatMessagesView from './ChatMessagesView';
 import CallLayer from './chat/CallLayer';
 import { useConversations } from '@/lib/chat';
 import MyProfileView from './MyProfileView';
+import { ProfileLevelNudge } from './ProfileLevelCard';
 import SettingsView from '../shared/SettingsView';
 import BillingWorkspace, { type BillingView } from '../billing/BillingWorkspace';
 import LimitBanner from '../billing/LimitBanner';
@@ -670,6 +671,7 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35, ease: "easeInOut" }}
               >
+                <ProfileLevelNudge lang={lang} onOpen={() => setActiveSidebar('profile')} />
                 <FreelancerRecommendations 
                   lang={lang} 
                   theme={theme} 
@@ -1160,6 +1162,7 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35 }}
               >
+                <ProfileLevelNudge lang={lang} onOpen={() => setActiveSidebar('profile')} />
                 <SpendingDashboardView 
                   lang={lang} 
                   theme={theme} 
