@@ -28,6 +28,7 @@ SERVICES=(
   "escrow-service:8086"
   "dispute-service:8087"
   "job-service:8088"
+  "billing-service:8089"
 )
 
 fail=0
