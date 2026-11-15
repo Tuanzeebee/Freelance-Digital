@@ -93,7 +93,7 @@ describe('homepage workspace journeys',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Open test sign-in'}));
   m.session=session('CLIENT');
   fireEvent.click(screen.getByRole('button',{name:'Complete test sign-in'}));
-  expect((await screen.findByTestId('dashboard')).textContent).toBe('client:post-job');
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('client:spending');
  });
  it('opens Marketplace in the authenticated account role',async()=>{
   m.session=session('FREELANCER');render(<ClientLayout/>);
@@ -136,7 +136,7 @@ describe('homepage workspace journeys',()=>{
   expect(await screen.findByRole('dialog',{name:'Đăng nhập'})).toBeTruthy();
   expect(screen.queryByTestId('dashboard')).toBeNull();
  });
- it.each([['CLIENT','client:post-job'],['FREELANCER','freelancer:job-recommendations'],['ADMIN','admin:admin-dashboard'],['SUPER_ADMIN','admin:admin-dashboard']])('opens the dashboard for %s without another login or onboarding',async(role,target)=>{
+ it.each([['CLIENT','client:spending'],['FREELANCER','freelancer:job-recommendations'],['ADMIN','admin:admin-dashboard'],['SUPER_ADMIN','admin:admin-dashboard']])('opens the dashboard for %s without another login or onboarding',async(role,target)=>{
   m.session=session(role);resumeWorkspaceEntry();
   expect((await screen.findByTestId('dashboard')).textContent).toBe(target);
   expect(screen.queryByRole('dialog',{name:'Đăng nhập'})).toBeNull();
@@ -171,6 +171,23 @@ describe('homepage workspace journeys',()=>{
   expect(await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeTruthy();
   expect(screen.queryByTestId('dashboard')).toBeNull();
  });
+ it('TestClientLayout_BrowserBack_ReopensThePreviousScreen',async()=>{
+  m.session=session('CLIENT');window.history.replaceState(null,'','/?v=dashboard&role=client&tab=spending');
+  render(<ClientLayout/>);
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('client:spending');
+  // the browser moved to an earlier entry: the workspace reopens the tab it names
+  await act(async()=>{window.history.replaceState(null,'','/?v=dashboard&role=client&tab=manage-jobs');window.dispatchEvent(new PopStateEvent('popstate'));});
+  expect(screen.getByTestId('dashboard').textContent).toBe('client:manage-jobs');
+  // back to the landing entry: the landing page, not the workspace
+  await act(async()=>{window.history.replaceState(null,'','/');window.dispatchEvent(new PopStateEvent('popstate'));});
+  expect(screen.queryByTestId('dashboard')).toBeNull();
+ });
+ it('TestClientLayout_BrowserBack_SignedOut_StaysOffTheWorkspace',async()=>{
+  render(<ClientLayout/>);
+  await act(async()=>{});
+  await act(async()=>{window.history.replaceState(null,'','/?v=dashboard&role=client&tab=wallet');window.dispatchEvent(new PopStateEvent('popstate'));});
+  expect(screen.queryByTestId('dashboard')).toBeNull();
+ });
  it('TestClientLayout_AdminUrl_NonAdmin_FallsBackToTheDashboard',async()=>{
   m.session=session('CLIENT');window.history.replaceState(null,'','/?v=admin&role=admin&tab=admin-users');
   render(<ClientLayout/>);
@@ -197,7 +214,7 @@ describe('homepage workspace journeys',()=>{
   resumeWorkspaceEntry();
   expect(screen.queryByRole('dialog',{name:'Đăng nhập'})).toBeNull();
   await act(async()=>{m.session=session('CLIENT');complete(m.session);});
-  expect((await screen.findByTestId('dashboard')).textContent).toBe('client:post-job');
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('client:spending');
   expect(screen.queryByRole('dialog',{name:'Đăng nhập'})).toBeNull();
  });
 });

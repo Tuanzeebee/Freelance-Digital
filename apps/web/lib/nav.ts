@@ -1,6 +1,7 @@
 // The SPA keeps its screen in React state; mirroring it in the query string
 // (?v=&role=&tab=&job=&contract=) lets a reload land on the same screen. Ids only, never
-// data: the screen refetches what it shows. replaceState, so Back is unchanged.
+// data: the screen refetches what it shows. A new screen is a new history entry, so the
+// browser's Back returns to the previous screen; ClientLayout reopens it on popstate.
 import { useEffect, useRef } from 'react';
 
 import { SUPPORTED_WALLETS, type SupportedWallet } from './wallets';
@@ -23,9 +24,19 @@ export interface NavState {
   cctx?: string;
   /** Account open on the Prova Admin user detail tab. */
   user?: string;
+  /** Asset open on the asset-details tab. */
+  asset?: string;
+  /** Query searched on the asset-search tab. */
+  q?: string;
 }
 
-const KEYS = ['v', 'role', 'tab', 'job', 'contract', 'ctab', 'conversation', 'cctx', 'user'] as const;
+const KEYS = ['v', 'role', 'tab', 'job', 'contract', 'ctab', 'conversation', 'cctx', 'user', 'asset', 'q'] as const;
+/** Keys that name a different screen; the rest (cctx) only refine the open one. */
+const SCREEN_KEYS: readonly string[] = ['v', 'role', 'tab', 'job', 'contract', 'ctab', 'conversation', 'user', 'asset', 'q'];
+
+// Writes from one navigation (the dashboard's role/tab, then ClientLayout's v) land in the
+// same task; only the first of them pushes, so one click is one Back.
+let pushedThisTask = false;
 
 export function readNav(): NavState {
   const params = new URLSearchParams(window.location.search);
@@ -37,9 +48,14 @@ export function readNav(): NavState {
   return nav;
 }
 
-/** Merges `patch` into the URL; an empty string or undefined removes the key. */
-export function writeNav(patch: NavState): void {
+/**
+ * Merges `patch` into the URL; an empty string or undefined removes the key. A change of
+ * screen pushes a history entry; `replace` is for fixing up the URL of the screen already
+ * shown (a reload, Back, a stale link falling back).
+ */
+export function writeNav(patch: NavState, opts: { replace?: boolean } = {}): void {
   const params = new URLSearchParams(window.location.search);
+  const before = new URLSearchParams(params);
   for (const k of KEYS) {
     if (!(k in patch)) continue;
     const value = patch[k];
@@ -48,7 +64,13 @@ export function writeNav(patch: NavState): void {
   }
   const qs = params.toString();
   const url = window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash;
-  if (url !== window.location.pathname + window.location.search + window.location.hash) {
+  if (url === window.location.pathname + window.location.search + window.location.hash) return;
+  const newScreen = SCREEN_KEYS.some((k) => (before.get(k) ?? '') !== (params.get(k) ?? ''));
+  if (newScreen && !opts.replace && !pushedThisTask) {
+    window.history.pushState(null, '', url);
+    pushedThisTask = true;
+    setTimeout(() => { pushedThisTask = false; }, 0);
+  } else {
     window.history.replaceState(window.history.state, '', url);
   }
 }

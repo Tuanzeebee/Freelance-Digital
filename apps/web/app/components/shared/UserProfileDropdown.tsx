@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronDown, CheckCircle2, Sparkles, ArrowRight, LogOut } from 'lucide-react';
+import { Check, ChevronDown, CheckCircle2, Sparkles, ArrowRight, LogOut } from 'lucide-react';
 import { isAdmin, useSession } from '@/lib/session';
 import { initialsOf, useMyProfile } from '@/lib/profile';
 import { dashboardHref } from '@/lib/nav';
@@ -93,33 +93,40 @@ export default function UserProfileDropdown({
                       </div>
                     </div>
 
-                    {/* Switch Roles quick selector */}
+                    {/* Workspace role switch (moved here from the sidebar) */}
                     {setUserRole && (
                       <div className="px-2 py-1.5">
-                        <p className="text-[10px] font-extrabold uppercase text-text-muted tracking-wider mb-1.5">
-                          {lang === 'VN' ? 'Đổi vai trò làm việc' : 'Switch Workspace'}
+                        <p id="workspace-role-label" className="text-[11px] font-bold text-text-muted mb-1.5">
+                          {lang === 'VN' ? 'Đổi vai trò làm việc' : 'Switch workspace'}
                         </p>
-                        <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-900/60 p-1 rounded-xl">
-                          <button
-                            onClick={() => {
-                              setUserRole('client');
-                              if (setActiveSidebar) setActiveSidebar('post-job');
-                              setIsProfileMenuOpen(false);
-                            }}
-                            className={`py-1 rounded-lg text-[9px] font-extrabold uppercase transition-all cursor-pointer ${userRole === 'client' ? 'bg-blue-600 text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
-                          >
-                            Client
-                          </button>
-                          <button
-                            onClick={() => {
-                              setUserRole('freelancer');
-                              if (setActiveSidebar) setActiveSidebar('job-recommendations');
-                              setIsProfileMenuOpen(false);
-                            }}
-                            className={`py-1 rounded-lg text-[9px] font-extrabold uppercase transition-all cursor-pointer ${userRole === 'freelancer' ? 'bg-blue-600 text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
-                          >
-                            Free
-                          </button>
+                        <div role="radiogroup" aria-labelledby="workspace-role-label" className="grid grid-cols-2 gap-2">
+                          {([
+                            ['client', 'spending', 'Client', lang === 'VN' ? 'Thuê freelancer, mua tài sản' : 'Hire and buy'],
+                            ['freelancer', 'job-recommendations', 'Freelancer', lang === 'VN' ? 'Nhận việc, bán tài sản' : 'Work and sell'],
+                          ] as const).map(([role, tab, label, hint]) => {
+                            const on = userRole === role;
+                            return (
+                              <button
+                                key={role}
+                                type="button"
+                                role="radio"
+                                aria-checked={on}
+                                onClick={() => {
+                                  if (!on) { setUserRole(role); setActiveSidebar?.(tab); }
+                                  setIsProfileMenuOpen(false);
+                                }}
+                                className={`relative aspect-square flex flex-col justify-end p-3 rounded-lg border text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-cobalt ${on
+                                  ? 'border-brand-cobalt bg-brand-cobalt/[0.06] dark:bg-brand-cobalt/15'
+                                  : 'border-border-primary/70 bg-white dark:bg-slate-900/40 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                              >
+                                <span aria-hidden="true" className={`absolute top-2.5 right-2.5 w-4 h-4 rounded-[4px] border flex items-center justify-center ${on ? 'bg-brand-cobalt border-brand-cobalt text-white' : 'border-slate-300 dark:border-slate-600'}`}>
+                                  {on && <Check className="w-3 h-3" strokeWidth={3} />}
+                                </span>
+                                <span className={`text-[13px] font-extrabold leading-tight ${on ? 'text-brand-cobalt' : 'text-text-primary'}`}>{label}</span>
+                                <span className="mt-1 text-[10.5px] font-semibold leading-snug text-text-muted">{hint}</span>
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                     )}

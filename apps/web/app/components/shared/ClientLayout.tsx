@@ -18,7 +18,7 @@ import LoadingOverlay from './LoadingOverlay';
 import type { OnboardingData } from '../auth/OnboardingPageView';
 import { toAuthUserData, type AuthUserData } from '../auth/authUserData';
 import PrivyLoginGate from '../auth/PrivyLoginGate';
-import { canSell, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
+import { type Session, canSell, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
 import { PRIVY_ENABLED } from '@/lib/privy';
 import { landingRedirect, loginHandoffUrl, readLoginHandoff, readNav, workspaceHint, workspaceRedirect, writeNav, type LoginHandoff } from '@/lib/nav';
@@ -40,6 +40,14 @@ type View = 'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatch
 // Screens a reload may land on (?v=); login/register open as a modal instead.
 const NAV_VIEWS: View[] = ['login', 'register', 'products', 'pricing', 'aimatching', 'escrow', 'docs', 'dashboard', 'admin', 'onboarding'];
 const SIGNED_IN_VIEWS: View[] = ['dashboard', 'admin', 'onboarding'];
+
+type WorkspaceRole = 'admin' | 'freelancer' | 'client';
+/** The URL role is a hint: an account only gets a workspace its roles allow. */
+function workspaceRole(s: Session, urlRole: string | undefined): WorkspaceRole {
+  const allowed = { admin: isAdmin(s), freelancer: canSell(s), client: s.roles.some((r) => r === 'CLIENT' || r === 'BOTH') };
+  return urlRole && allowed[urlRole as WorkspaceRole] ? (urlRole as WorkspaceRole) : (legacyProfile(s).role as WorkspaceRole);
+}
+const defaultTab = (role: WorkspaceRole) => role === 'admin' ? 'admin-dashboard' : role === 'client' ? 'spending' : 'job-recommendations';
 
 export default function ClientLayout() {
   const [lang, setLang] = useState<'VN' | 'EN'>('VN');
@@ -195,7 +203,7 @@ export default function ClientLayout() {
         );
       } else if (userData.role === 'client') {
         setOnboardingInitialRole('client');
-        setOnboardingInitialTab('post-job');
+        setOnboardingInitialTab('spending');
         navigateWithLoading(
           'dashboard',
           lang === 'VN' ? 'Đăng nhập thành công! Đang tải bảng điều khiển Khách hàng...' : 'Login successful! Loading Client workspace...',
@@ -248,13 +256,11 @@ export default function ClientLayout() {
         return;
       }
       if (s && view && SIGNED_IN_VIEWS.includes(view)) {
-        // The URL role is a hint: an account only gets a workspace its roles allow.
-        const allowed = { admin: isAdmin(s), freelancer: canSell(s), client: s.roles.some((r) => r === 'CLIENT' || r === 'BOTH') };
-        const role = nav.role && allowed[nav.role as keyof typeof allowed] ? (nav.role as keyof typeof allowed) : (legacyProfile(s).role as keyof typeof allowed);
+        const role = workspaceRole(s, nav.role);
         setOnboardingInitialRole(role);
         if (view === 'onboarding' && !needsOnboarding(s)) {
           // The survey is first-sign-in only: a stale ?v=onboarding lands in the workspace.
-          setOnboardingInitialTab(role === 'admin' ? 'admin-dashboard' : role === 'client' ? 'post-job' : 'job-recommendations');
+          setOnboardingInitialTab(defaultTab(role));
           setCurrentView(role === 'admin' ? 'admin' : 'dashboard');
         } else {
           // "billing" is the same tab in both roles, so a link without a role (Stripe's return) opens it too.
@@ -263,7 +269,7 @@ export default function ClientLayout() {
         }
       } else if (view && SIGNED_IN_VIEWS.includes(view)) {
         // Signed out meanwhile: ask to sign in instead of showing an empty workspace.
-        writeNav({ v: '', role: '', tab: '', job: '' });
+        writeNav({ v: '', role: '', tab: '', job: '' }, { replace: true });
         setIsAuthModalOpen(true);
       }
       if (loginWallet) {
@@ -277,6 +283,30 @@ export default function ClientLayout() {
       navReady.current = true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Browser Back/Forward: reopen the screen that history entry names (lib/nav pushes one per
+  // screen). The workspace remounts (navEpoch) so it reads its tab, job and contract from the URL.
+  const [navEpoch, setNavEpoch] = useState(0);
+  useEffect(() => {
+    const onPop = () => {
+      if (!navReady.current) return;
+      const nav = readNav();
+      const view = NAV_VIEWS.find((v) => v === nav.v) ?? 'landing';
+      const s = getSession();
+      if (SIGNED_IN_VIEWS.includes(view)) {
+        if (!s) { setCurrentView('landing'); return; }
+        const role = workspaceRole(s, nav.role);
+        setOnboardingInitialRole(role);
+        setOnboardingInitialTab(nav.tab && role === nav.role ? nav.tab : defaultTab(role));
+        setCurrentView(view === 'onboarding' && !needsOnboarding(s) ? (role === 'admin' ? 'admin' : 'dashboard') : view === 'admin' && role !== 'admin' ? 'dashboard' : view);
+      } else {
+        setCurrentView(view);
+      }
+      setNavEpoch((n) => n + 1);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, []);
 
   // Mirror the screen in the URL once the restore above has run (it must read the URL first).
@@ -367,7 +397,7 @@ export default function ClientLayout() {
     rememberLandingAction(null);
     if (data.role === 'client') {
       setOnboardingInitialRole('client');
-      setOnboardingInitialTab('post-job');
+      setOnboardingInitialTab('spending');
       navigateWithLoading(
         'dashboard',
         'Hoàn thành khảo sát! Đang định hình không gian Khách hàng & Hợp đồng Smart Escrow...',
@@ -543,6 +573,7 @@ export default function ClientLayout() {
       case 'dashboard':
         return (
           <DashboardView 
+            key={navEpoch}
             lang={lang} 
             setLang={setLang}
             theme={theme}
@@ -570,7 +601,7 @@ export default function ClientLayout() {
             />
           );
         }
-        return <AdminWorkspaceView lang={lang} theme={theme} initialTab={onboardingInitialTab} />;
+        return <AdminWorkspaceView key={navEpoch} lang={lang} theme={theme} initialTab={onboardingInitialTab} />;
     }
   };
 
