@@ -88,9 +88,8 @@ Event ra: `billing.entitlement.changed` (có `version`, bên nhận bỏ bản c
 ## 6. Kiểm tra sau khi sửa
 
 ```bash
-# unit + integration (AppControl chặn test binary trên host → chạy trong container trên network compose)
-# lệnh đầy đủ: mục "Lệnh dùng chung" trong plan 2026-11-14-subscription-ai-credits.md
-MSYS_NO_PATHCONV=1 docker run --rm --network freelance-digital_default -v "$(pwd -W):/src" -v gomodcache:/go/pkg/mod   -w /src/services/billing-service -e GOTOOLCHAIN=local   -e TEST_DATABASE_URL=postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable   golang:1.26-alpine go test ./... -cover
+# unit + integration trên Postgres dùng một lần (tmpfs, tự xoá); KHÔNG trỏ TEST_DATABASE_URL vào DB stack dev
+scripts/go-test.sh billing-service ./... -cover
 # E2E: services/asset-service/test/e2e/README.md → python e2e_billing.py (39/39)
 ```
 
