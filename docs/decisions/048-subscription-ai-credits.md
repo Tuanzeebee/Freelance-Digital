@@ -1,6 +1,6 @@
 # ADR-048: Gói dịch vụ (Free/Plus/Pro), AI Credit và giới hạn dự án
 
-- **Trạng thái:** Proposed (2026-11-14) — Phase 2 (thiết kế) xong, Q-A/Q-B/Q-C đã chốt; chưa code
+- **Trạng thái:** Accepted (owner duyệt 14/11/2026). Code xong Part A → G trên `feature/subscription` (15/11/2026), checkpoint A → F đã duyệt, E2E `e2e_billing.py` 39/39; chưa merge. D18 bỏ 14/11, về D12. Vận hành: `services/billing-service/HANDOVER.md`, `RUNBOOK.md`
 - **Người quyết định:** Tuan (owner). Câu trả lời Phase 1 ngày 14/11/2026 ghi ở §1.
 - **Liên quan:** [ADR-011](011-payment-vietqr-primary-crypto-demo.md) (VietQR là kênh tiền thật), [ADR-037](037-sepay-bank-transfer-provider.md) (SePay, chỉ Test mode), [ADR-015](015-notifications-outbox-websocket-auth.md) (outbox + thông báo), [ADR-036](036-prova-admin-query.md) (`admin_read`), [ADR-033](033-kyc-manual-review.md) (KYC).
 - **Module đã đóng bị chạm (owner đồng ý 14/11):** escrow-service, asset-service, job-service. Mỗi thay đổi ghi ở §8.

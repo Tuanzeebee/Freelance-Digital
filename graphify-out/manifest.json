@@ -2442,15 +2442,15 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1794636782.449676,
-    "seen": 1794641509.9980688,
-    "ast_hash": "68b927af99540f7ef7f516ec98a5597b",
+    "mtime": 1794712477.8827753,
+    "seen": 1794712688.9116833,
+    "ast_hash": "41f05290cbce633d99254db1df9b3e6f",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1794636782.449676,
-    "seen": 1794641509.9980688,
-    "ast_hash": "e738125763d3249b330fd4f909b085ef",
+    "mtime": 1794712477.876036,
+    "seen": 1794712688.9116833,
+    "ast_hash": "bd40703712899c26a07214856e252f4d",
     "semantic_hash": ""
   },
   "DESIGN.md": {
@@ -3168,9 +3168,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/api/openapi.yaml": {
-    "mtime": 1794636795.197296,
-    "seen": 1794641509.9970727,
-    "ast_hash": "4165e94d1009ba54f8aa8cb01debf769",
+    "mtime": 1794712496.170388,
+    "seen": 1794712688.7582924,
+    "ast_hash": "0251a9f99122acaa45dc7708d91fa94e",
     "semantic_hash": ""
   },
   "services/asset-service/internal/queue/consumer_test.go": {
@@ -3540,15 +3540,15 @@
     "semantic_hash": ""
   },
   "services/asset-service/HANDOVER.md": {
-    "mtime": 1794636795.1929455,
-    "seen": 1794641509.9980688,
-    "ast_hash": "46807beaddf5f3ccf5707aa2fe54f39c",
+    "mtime": 1794712477.9281514,
+    "seen": 1794712688.9489784,
+    "ast_hash": "8b2789c2160d931c5594b2bfb6ddbe49",
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/README.md": {
-    "mtime": 1794636795.2379825,
-    "seen": 1794641509.9980688,
-    "ast_hash": "169d26a0bfd775741c664814be335c5e",
+    "mtime": 1794712308.283144,
+    "seen": 1794712688.9489784,
+    "ast_hash": "dcd402422dfab89ff77d54cab871bcae",
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/compose.e2e.yml": {
@@ -4038,9 +4038,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/HANDOVER.md": {
-    "mtime": 1794636795.2835133,
-    "seen": 1794641509.9980688,
-    "ast_hash": "456df174925c1e661359932893565512",
+    "mtime": 1794712496.0999248,
+    "seen": 1794712688.9489784,
+    "ast_hash": "4e4286cffc98bfbfecdc851acc196929",
     "semantic_hash": ""
   },
   "services/escrow-service/RUNBOOK.md": {
@@ -5196,9 +5196,9 @@
     "semantic_hash": ""
   },
   "services/job-service/HANDOVER.md": {
-    "mtime": 1794636795.3096344,
-    "seen": 1794641509.9980688,
-    "ast_hash": "b509b63bde6553a07f97eb8fd7a823c4",
+    "mtime": 1794712477.927594,
+    "seen": 1794712688.9499817,
+    "ast_hash": "3f1d6fd4666ecc459162e4558000e1a6",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/MoneyInput.test.tsx": {
@@ -24258,9 +24258,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/048-subscription-ai-credits.md": {
-    "mtime": 1794657815.8621342,
-    "seen": 1794658349.051177,
-    "ast_hash": "077463419975e4c4852f21935a17d299",
+    "mtime": 1794712477.924384,
+    "seen": 1794712688.9249024,
+    "ast_hash": "8592797ed4a4f1b8ed3ef79e41c67195",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-11-14-subscription-ai-credits.md": {
@@ -24723,6 +24723,24 @@
     "mtime": 1794674271.338029,
     "seen": 1794675317.193127,
     "ast_hash": "a805f7d22cfae0a601d0089f509220c5",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/e2e_billing.py": {
+    "mtime": 1794712245.377559,
+    "seen": 1794712688.7688076,
+    "ast_hash": "d1b4b50218f2ae6209d911a076e71213",
+    "semantic_hash": ""
+  },
+  "services/billing-service/HANDOVER.md": {
+    "mtime": 1794712387.4364429,
+    "seen": 1794712688.9489784,
+    "ast_hash": "3f9ad29b016580c615289cc0ac6580be",
+    "semantic_hash": ""
+  },
+  "services/billing-service/RUNBOOK.md": {
+    "mtime": 1794712439.0943491,
+    "seen": 1794712688.9489784,
+    "ast_hash": "0db403544ecf79a34adb3a3e240e1d91",
     "semantic_hash": ""
   },
   "package-lock.json": {

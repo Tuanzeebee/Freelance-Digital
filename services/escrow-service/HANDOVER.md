@@ -97,6 +97,12 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
   - `escrow.refunded` → `entitlements.revoked_at` (migration 0006).
 - **user-service:** consume `escrow.completed` → mở quyền review (contract đã có sẵn).
 
+### Nhánh mã `PVS…` sang billing-service (ADR-048, 14/11/2026)
+- Chuyển khoản có mã `PVS` + thân mã + ký tự kiểm (cùng dạng mã đơn, `usecase/ordercode.go` `BillingCodePrefix`) **không phải đơn escrow**: `FundingUsecase` đánh dấu `MatchBilling`, ghi sổ `bank_clearing` → `subscription_revenue` (migration 0016) và phát `billing.payment.received` qua outbox (`usecase/events.go`, payload chỉ provider, txn_id, mã, số tiền, thời điểm; không số tài khoản người trả).
+- Escrow **không** biết hoá đơn, gói hay số tiền đúng: billing-service tự khớp và tự xử lý sai lệch (`payment_mismatch`). Mã đơn escrow và mã PVS không bao giờ trùng nhau nhờ tiền tố.
+- Nội dung có cả mã đơn `FDA…` và mã `PVS…` thì đơn escrow thắng; mã PVS sai ký tự kiểm là `unmatched` như mọi mã lạ.
+- Test: `TestFund_PVSContent_StoredAsBillingAndOneEvent`, `TestFund_PVSRedelivered_DuplicateNoSecondEvent`, `TestFund_FDAAndPVSBoth_OrderWins`, `TestFund_InvalidPVSChecksum_Unmatched`, `TestFindCodes_PVS_FoundFDAIgnored`, E2E `e2e_billing.py` 3d–3l. Xem `services/billing-service/HANDOVER.md`.
+
 ### Frontend `apps/web`
 - `lib/orders.ts`: hook và helper.
 - `marketplace/CheckoutPanel.tsx`: chọn rail, QR, ví, sau khi trả; chứa luôn `DownloadButton`.

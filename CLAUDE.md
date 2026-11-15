@@ -34,6 +34,7 @@ services/escrow-service/        Go + Fiber — Module 05 (xem HANDOVER)
 services/dispute-service/       Go + Fiber — Module 06 (xem HANDOVER)
 services/job-service/           Go + Fiber — đăng job (ADR-008, xem HANDOVER)
 services/notification-service/  Go + Fiber — WebSocket real-time, thông báo lưu Postgres + WS qua gateway (ADR-015); chat theo dự án, đính kèm, gọi thoại/video WebRTC + coturn (ADR-034)
+services/billing-service/       Go + Fiber — gói Free/Plus/Pro, hoá đơn gói (VietQR qua escrow, Stripe test), ví AI Credit (ADR-048, xem HANDOVER)
 services/ai-service/            Python + FastAPI
 contracts/                      Solidity
 infrastructure/{k8s,helm,docker,terraform}/
