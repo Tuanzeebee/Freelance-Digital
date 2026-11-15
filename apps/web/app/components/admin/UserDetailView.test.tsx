@@ -10,6 +10,7 @@ import UserDetailView from './UserDetailView';
 
 const m = vi.hoisted(() => ({ api: vi.fn(), session: null as Session | null }));
 vi.mock('../../../lib/api', async (orig) => ({ ...(await orig<typeof import('../../../lib/api')>()), api: m.api }));
+vi.mock('./UserBillingPanel', () => ({ default: () => <div data-testid="user-billing" /> }));
 vi.mock('../../../lib/session', async (orig) => ({ ...(await orig<typeof import('../../../lib/session')>()), useSession: () => m.session }));
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -55,8 +56,9 @@ describe('UserDetailView', () => {
     const first = queries[0];
     expect(first[0]).toMatchObject({ dataset: 'users', filters: [{ column: 'id', op: 'eq', values: [ID] }] });
     expect(first.slice(1).every((q) => q.measures?.[0].agg === 'count')).toBe(true);
-    expect(new Set(first.slice(1).map((q) => q.dataset))).toEqual(new Set(['jobs', 'proposals', 'contracts', 'assets', 'orders', 'cases', 'kyc_submissions']));
+    expect(new Set(first.slice(1).map((q) => q.dataset))).toEqual(new Set(['jobs', 'proposals', 'contracts', 'assets', 'orders', 'cases', 'kyc_submissions', 'billing_invoices', 'billing_credit_usage']));
     expect(screen.getByText('an@example.com')).toBeTruthy();
+    expect(screen.getByTestId('user-billing')).toBeTruthy();
   });
 
   it('TestUserDetail_Ban_ReasonRequiredThenBanned', async () => {

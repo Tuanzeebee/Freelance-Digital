@@ -1,6 +1,6 @@
 # billing-service — Gói dịch vụ, AI Credit, giới hạn dự án: Handover
 
-> **Trạng thái:** code xong Part A → G + admin Phần A (backend, 15/11) trên nhánh `feature/subscription` (15/11/2026), các checkpoint A → F owner đã duyệt. Chưa merge.
+> **Trạng thái:** code xong Part A → G + billing admin Phần A–B (backend + Prova Admin, 15/11) trên nhánh `feature/subscription` (15/11/2026), các checkpoint A → F owner đã duyệt. Chưa merge.
 > **Đọc file này trước** khi sửa bất cứ gì liên quan tới gói Free/Plus/Pro, hoá đơn gói, ví AI Credit hay giới hạn số dự án, dù người sửa là người hay AI.
 > - Quyết định: [ADR-048](../../docs/decisions/048-subscription-ai-credits.md) (D1–D17, D12; D18 đã bỏ). ADR thắng mọi tài liệu khác.
 > - Plan đã chạy: [2026-11-14-subscription-ai-credits.md](../../docs/superpowers/plans/2026-11-14-subscription-ai-credits.md); UI: [spec](../../docs/superpowers/specs/2026-11-14-subscription-ui-design.md).

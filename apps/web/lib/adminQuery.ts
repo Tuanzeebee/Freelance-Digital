@@ -161,6 +161,10 @@ const DATASETS: Record<string, [string, string]> = {
   refunds: ['Hoàn tiền', 'Refunds'],
   cases: ['Tranh chấp & vi phạm', 'Disputes & violations'],
   violation_reports: ['Báo cáo vi phạm', 'Violation reports'],
+  billing_subscriptions: ['Thuê bao gói', 'Plan subscriptions'],
+  billing_invoices: ['Hoá đơn gói', 'Plan invoices'],
+  billing_credit_usage: ['Sổ AI Credit', 'AI Credit ledger'],
+  billing_admin_audit: ['Nhật ký admin billing', 'Billing admin log'],
 };
 
 const COLUMNS: Record<string, [string, string]> = {
@@ -254,11 +258,31 @@ const COLUMNS: Record<string, [string, string]> = {
   claim_type: ['Loại khiếu nại', 'Claim type'],
   is_rights_holder: ['Là chủ quyền', 'Rights holder'],
   email_verified: ['Email đã xác minh', 'Email verified'],
+  // billing
+  plan_code: ['Gói', 'Plan'],
+  rail: ['Kênh thanh toán', 'Payment rail'],
+  current_period_start: ['Kỳ bắt đầu', 'Period start'],
+  current_period_end: ['Kỳ kết thúc', 'Period end'],
+  grace_ends_at: ['Hết ân hạn', 'Grace ends'],
+  renew: ['Tự gia hạn', 'Renews'],
+  number: ['Số hoá đơn', 'Invoice no.'],
+  subscription_id: ['Thuê bao', 'Subscription'],
+  amount_vnd: ['Số tiền (VND)', 'Amount (VND)'],
+  is_intro: ['Giá tháng đầu', 'Intro price'],
+  expires_at: ['Hết hạn lúc', 'Expires'],
+  paid_at: ['Trả lúc', 'Paid'],
+  admin_id: ['Admin', 'Admin'],
+  action: ['Thao tác', 'Action'],
+  target: ['Đối tượng', 'Target'],
+  before: ['Trước', 'Before'],
+  after: ['Sau', 'After'],
 };
 
 const DATASET_COLUMNS: Record<string, Record<string, [string, string]>> = {
   kyc_submissions: { status: ['Trạng thái duyệt', 'Review status'] },
   payouts: { kind: ['Loại chi trả', 'Payout kind'] },
+  billing_invoices: { kind: ['Loại hoá đơn', 'Invoice kind'] },
+  billing_credit_usage: { amount: ['Số Credit', 'Credits'], kind: ['Loại giao dịch', 'Entry kind'] },
 };
 
 export function datasetLabel(name: string, lang: Lang): string {
@@ -305,7 +329,7 @@ const MONEY = new Set(['amount', 'platform_fee', 'seller_net']);
 /** Columns that hold an account id: shown as the person's name, linked to their page. */
 export const USER_ID_COLUMNS = new Set([
   'client_id', 'freelancer_id', 'owner_id', 'buyer_id', 'seller_id', 'opener_id', 'reporter_id',
-  'account_id', 'profile_id', 'assigned_to', 'reviewed_by',
+  'account_id', 'profile_id', 'assigned_to', 'reviewed_by', 'admin_id',
 ]);
 
 /** Roles an admin may ban; anyone with another role is staff (ADR-036 D11, same list as the server). */
@@ -388,7 +412,7 @@ export interface ListPreset {
 
 const eq = (column: string, value: string): Filter[] => [{ column, op: 'eq', values: [value] }];
 
-export const ADMIN_LIST_PRESETS: Record<'users' | 'jobs' | 'assets' | 'orders' | 'cases', ListPreset> = {
+export const ADMIN_LIST_PRESETS: Record<'users' | 'jobs' | 'assets' | 'orders' | 'cases' | 'subscriptions' | 'invoices' | 'credits', ListPreset> = {
   users: {
     dataset: 'users',
     columns: ['display_name', 'username', 'email', 'status', 'is_banned', 'roles', 'kyc_status', 'created_at', 'last_login_at', 'id'],
@@ -446,5 +470,33 @@ export const ADMIN_LIST_PRESETS: Record<'users' | 'jobs' | 'assets' | 'orders' |
       { label: ['Tranh chấp hệ thống', 'System disputes'], where: eq('kind', 'system_dispute') },
       { label: ['Vi phạm', 'Violations'], where: eq('kind', 'violation') },
     ],
+  },
+  subscriptions: {
+    dataset: 'billing_subscriptions',
+    columns: ['account_id', 'plan_code', 'rail', 'status', 'current_period_end', 'grace_ends_at', 'renew', 'created_at', 'id'],
+    filters: [
+      { label: ['Đang hoạt động', 'Active'], where: eq('status', 'active') },
+      { label: ['Đang ân hạn', 'In grace'], where: eq('status', 'grace') },
+      { label: ['Đã hết hạn', 'Expired'], where: eq('status', 'expired') },
+      { label: ['VietQR', 'VietQR'], where: eq('rail', 'vietqr') },
+      { label: ['Stripe', 'Stripe'], where: eq('rail', 'stripe') },
+      { label: ['Admin tặng', 'Granted by admin'], where: eq('rail', 'manual') },
+    ],
+  },
+  invoices: {
+    dataset: 'billing_invoices',
+    columns: ['number', 'account_id', 'plan_code', 'kind', 'rail', 'amount_vnd', 'is_intro', 'status', 'paid_at', 'created_at', 'id'],
+    search: 'number',
+    filters: [
+      { label: ['Đã trả', 'Paid'], where: eq('status', 'paid') },
+      { label: ['Đang mở', 'Open'], where: eq('status', 'open') },
+      { label: ['Hết hạn', 'Expired'], where: eq('status', 'expired') },
+      { label: ['Đã huỷ', 'Void'], where: eq('status', 'void') },
+    ],
+  },
+  credits: {
+    dataset: 'billing_credit_usage',
+    columns: ['created_at', 'kind', 'amount', 'reason'],
+    filters: [],
   },
 };

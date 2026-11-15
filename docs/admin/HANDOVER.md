@@ -45,6 +45,7 @@
 | Biểu đồ SVG (màu theo skill `dataviz`) | `admin/AdminChart.tsx` |
 | Dashboard, mẫu `OVERVIEW_TEMPLATE` | `admin/AdminDashboardView.tsx` (đổi mẫu thì chép lại JSON vào `e2e_admin.py`) |
 | Flow mock cũ, có nhãn demo | `admin/AdminDemoFlows.tsx` |
+| Nhóm "Gói & Credit" (tổng quan, thuê bao, hoá đơn gói, đối soát, cấu hình gói) và khối Gói & Credit ở trang user | `admin/BillingAdminOverview.tsx`, `MismatchQueueView.tsx`, `PlanConfigView.tsx`, `UserBillingPanel.tsx`, `lib/billingAdmin.ts`; ghi qua `/billing/admin/*` của billing-service (xem `services/billing-service/HANDOVER.md`) |
 
 ## 3. Thêm một dataset
 

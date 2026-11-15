@@ -40,6 +40,15 @@ beforeEach(() => {
 afterEach(() => { cleanup(); h.api.mockReset(); });
 
 describe('BillingOverview', () => {
+  it('shows a plan granted by an admin as a gift with no renewal switch', async () => {
+    h.routes['/billing/me'] = plusMe({ rail: 'manual', renew: false });
+    renderWithQuery(<BillingOverview lang="VN" seller onCheckout={vi.fn()} />);
+    await screen.findByText('Gói do Prova tặng, kết thúc ngày 14/12/2026.');
+    screen.getByText('Prova tặng');
+    expect(screen.queryByLabelText('Nhắc tôi trước 3 ngày')).toBeNull();
+    screen.getByText(/không tính tiền và không tự gia hạn/);
+  });
+
   it('makes "Renew" the main action during the grace period, with real dates', async () => {
     h.routes['/billing/me'] = plusMe({ status: 'grace', grace_ends_at: '2026-12-17T08:00:00Z' });
     const onCheckout = vi.fn();

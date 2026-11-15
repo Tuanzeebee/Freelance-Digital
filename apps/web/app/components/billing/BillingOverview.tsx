@@ -112,6 +112,7 @@ function statusLine(lang: Lang, m: BillingMe): string {
       `Your ${title} month ended on ${end}. Renew before ${until} to keep the plan.`);
   }
   if (s.rail === 'stripe' && s.renew) return t(lang, `Stripe tự gia hạn ngày ${end}.`, `Stripe renews it on ${end}.`);
+  if (s.rail === 'manual') return t(lang, `Gói do Prova tặng, kết thúc ngày ${end}.`, `A plan from Prova, ending on ${end}.`);
   return t(lang, `Tháng hiện tại kết thúc ngày ${end}.`, `This month ends on ${end}.`);
 }
 
@@ -147,29 +148,32 @@ function Meter({ lang, label, l }: { lang: Lang; label: string; l: ProjectLimit 
 function Renewal({ lang, sub }: { lang: Lang; sub: Subscription }) {
   const setRenew = useSetRenew();
   const stripe = sub.rail === 'stripe';
+  const manual = sub.rail === 'manual';
   return (
     <section>
       <h3 className="font-bold text-text-primary">{t(lang, 'Gia hạn', 'Renewal')}</h3>
       <dl className="mt-4 divide-y divide-border-primary border-y border-border-primary text-sm">
         <div className="py-4 flex justify-between gap-4">
           <dt className="text-text-muted">{t(lang, 'Thanh toán bằng', 'Paid with')}</dt>
-          <dd className="text-text-primary">{stripe ? t(lang, 'Thẻ quốc tế (Stripe)', 'Card (Stripe)') : 'VietQR'}</dd>
+          <dd className="text-text-primary">{stripe ? t(lang, 'Thẻ quốc tế (Stripe)', 'Card (Stripe)') : manual ? t(lang, 'Prova tặng', 'Given by Prova') : 'VietQR'}</dd>
         </div>
         <div className="py-4 flex justify-between gap-4">
           <dt className="text-text-muted">{t(lang, 'Tháng gần nhất', 'Latest month')}</dt>
           <dd className="text-text-primary tabular-nums">{formatDay(sub.current_period_start)} – {formatDay(sub.current_period_end)}</dd>
         </div>
-        <div className="py-3 flex justify-between items-center gap-4">
+        {!manual && <div className="py-3 flex justify-between items-center gap-4">
           <dt><label htmlFor="billing-renew" className="text-text-primary cursor-pointer">{stripe ? t(lang, 'Tự động gia hạn', 'Renew automatically') : t(lang, 'Nhắc tôi trước 3 ngày', 'Remind me 3 days before')}</label></dt>
           <dd className="min-h-11 flex items-center">
             <input id="billing-renew" type="checkbox" className="w-5 h-5 accent-brand-cobalt cursor-pointer disabled:opacity-50"
               checked={setRenew.isPending ? !!setRenew.variables : sub.renew} disabled={setRenew.isPending}
               onChange={(e) => setRenew.mutate(e.target.checked)} />
           </dd>
-        </div>
+        </div>}
       </dl>
       <p className="text-sm text-text-muted mt-3">
-        {stripe
+        {manual
+          ? t(lang, `Gói này không tính tiền và không tự gia hạn. Muốn dùng tiếp sau ${formatDay(sub.current_period_end)} thì gia hạn bằng VietQR.`, `This plan is free of charge and does not renew. To keep it after ${formatDay(sub.current_period_end)}, renew with VietQR.`)
+          : stripe
           ? t(lang, 'Tắt tự động gia hạn thì gói dùng tới hết tháng rồi về Free.', 'With automatic renewal off, the plan runs to the end of the month, then you are on Free.')
           : t(lang, 'Chuyển khoản không tự trừ tiền: gói chỉ tiếp tục khi bạn thanh toán tháng mới.', 'Bank transfer never charges you: the plan continues only when you pay for a new month.')}
       </p>
