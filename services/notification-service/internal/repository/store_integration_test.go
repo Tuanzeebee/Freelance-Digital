@@ -376,3 +376,13 @@ func TestMigration0001_DownWithRows_Refuses(t *testing.T) {
 		t.Fatalf("the refused rollback must keep the row: n=%d, %v", n, err)
 	}
 }
+
+// Billing kinds are their routing keys, and two of them have three segments (ADR-048 §8).
+func TestStore_InsertMany_BillingKindWithThreeSegments_IsStored(t *testing.T) {
+	s := testStore(t)
+	n := note(uuid.New(), "evt-"+uuid.NewString())
+	n.Kind, n.Data = "billing.subscription.activated", map[string]any{"plan": "plus"}
+	if got := mustInsert(t, s, n); len(got) != 1 {
+		t.Fatalf("inserted %d rows", len(got))
+	}
+}
