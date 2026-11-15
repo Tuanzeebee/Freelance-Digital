@@ -10,6 +10,8 @@ import DashboardView from './DashboardView';
 const s = vi.hoisted(() => ({ mounts: 0 }));
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../../lib/api', async (orig) => ({ ...(await orig<typeof import('../../../lib/api')>()), api }));
+// Role requests are checked against the signed-in account; this one has both workspaces.
+vi.mock('@/lib/session', async (orig) => ({ ...(await orig<typeof import('@/lib/session')>()), getSession: () => ({ accountId: 'self', roles: ['BOTH'], wallets: [], email: '', displayName: '', createdAt: 0 }) }));
 vi.mock('../freelancer/FreelancerJobListView', () => ({ default: () => <div data-testid="job-list" /> }));
 
 const render = (ui: React.ReactElement) =>
