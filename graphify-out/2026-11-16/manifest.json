@@ -576,9 +576,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.tsx": {
-    "mtime": 1794760204.484104,
-    "seen": 1794760586.3952658,
-    "ast_hash": "583a56fc359e118dd063e69635dc3cc1",
+    "mtime": 1794762588.486042,
+    "seen": 1794764285.849926,
+    "ast_hash": "c22e344cb524adc155d507d535cd7800",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/EscrowView.tsx": {
@@ -4860,9 +4860,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.test.tsx": {
-    "mtime": 1794760265.6951423,
-    "seen": 1794760586.3952658,
-    "ast_hash": "bfb0396b09bd36984e3edbde7de43511",
+    "mtime": 1794762543.535835,
+    "seen": 1794764285.849926,
+    "ast_hash": "199cabed69f3f8fa136b8bd5e3502f6a",
     "semantic_hash": ""
   },
   "apps/web/lib/jobs.test.ts": {
@@ -7074,9 +7074,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/UserProfileDropdown.tsx": {
-    "mtime": 1794761782.4533956,
-    "seen": 1794762182.491324,
-    "ast_hash": "d5f73e5c097fee0fc5f87abf6b1ad0f0",
+    "mtime": 1794762531.1199865,
+    "seen": 1794764285.8449001,
+    "ast_hash": "6d3f921d9b6cb3607a396048122ac496",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ChatMessagesView.test.tsx": {
@@ -24897,6 +24897,12 @@
     "mtime": 1794761830.7480602,
     "seen": 1794762182.491324,
     "ast_hash": "be2a085cfbc50a2641bca90ac22dc74e",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/specs/2026-11-16-profile-levels-design.md": {
+    "mtime": 1794764010.1310005,
+    "seen": 1794764286.037594,
+    "ast_hash": "069d4ed1a1293b742f8482e413880682",
     "semantic_hash": ""
   },
   "package-lock.json": {
