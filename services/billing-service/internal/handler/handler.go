@@ -28,11 +28,13 @@ func New(accounts *usecase.AccountUsecase, rails []string) *Handler {
 	return &Handler{accounts: accounts, rails: rails}
 }
 
-// Register attaches routes. requireIdentity is goauth.InternalAuth: the gateway's signed identity.
+// Register attaches routes under /api/v1, the path the gateway forwards unchanged (like every other
+// service). requireIdentity is goauth.InternalAuth: the gateway's signed identity.
 func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
-	app.Get("/billing/plans", h.plans)
-	app.Post("/billing/webhook/stripe", h.stripeWebhook) // before the identity group: Stripe signs it
-	me := app.Group("/billing", requireIdentity)
+	api := app.Group("/api/v1")
+	api.Get("/billing/plans", h.plans)
+	api.Post("/billing/webhook/stripe", h.stripeWebhook) // before the identity group: Stripe signs it
+	me := api.Group("/billing", requireIdentity)
 	me.Get("/me", h.me)
 	me.Get("/credits/transactions", h.creditTransactions)
 	me.Post("/checkout", h.checkout)

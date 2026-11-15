@@ -103,7 +103,8 @@ MSYS_NO_PATHCONV=1 docker run --rm --network freelance-digital_default -v "$(pwd
 5. **Event billing không mandatory:** consumer ở asset/job/notification ra sau; một event mandatory không có queue sẽ chặn cả outbox. Hệ quả: event phát trước khi queue tồn tại bị mất, asset/job khi không có dòng `plan_limits` coi như Free 3.
 6. **Tài khoản cũ không có `auth.account.registered`:** mọi lối vào đều `ensureAccount` (tạo tài khoản + ví Free nếu thiếu).
 7. **Ràng buộc `current_period_end > current_period_start`:** test lùi thời gian phải lùi cả hai mốc.
-8. ai-service: không có `OPENAI_MODEL` mặc định; thiếu key hoặc model thì consumer không chạy và billing hoàn Credit sau 3 phút. `OPENAI_TIMEOUT` 40 s để 4 lần thử vẫn nằm trong cửa sổ 3 phút.
+8. **Gateway chuyển nguyên đường dẫn `/api/v1/...`** sang service (`base + OriginalURL`), nên mọi route của billing đăng ký dưới `/api/v1` như các service khác. Bản đầu thiếu tiền tố: E2E gọi thẳng service nên không lộ, chỉ lộ khi đi qua gateway (sửa 15/11).
+9. ai-service: không có `OPENAI_MODEL` mặc định; thiếu key hoặc model thì consumer không chạy và billing hoàn Credit sau 3 phút. `OPENAI_TIMEOUT` 40 s để 4 lần thử vẫn nằm trong cửa sổ 3 phút.
 
 ## 8. Việc còn mở
 

@@ -82,7 +82,7 @@ func data(env map[string]any) map[string]any { d, _ := env["data"].(map[string]a
 
 func TestPlans_NoToken_ThreePlansAndActions(t *testing.T) {
 	app, _ := newTestApp(t, []string{"vietqr"})
-	st, env := call(t, app, "/billing/plans", nil)
+	st, env := call(t, app, "/api/v1/billing/plans", nil)
 	if st != 200 {
 		t.Fatalf("status %d %v", st, env)
 	}
@@ -103,7 +103,7 @@ func TestPlans_NoToken_ThreePlansAndActions(t *testing.T) {
 
 func TestPlans_StripeEnabled_ListsStripeRail(t *testing.T) {
 	app, _ := newTestApp(t, []string{"vietqr", "stripe"})
-	_, env := call(t, app, "/billing/plans", nil)
+	_, env := call(t, app, "/api/v1/billing/plans", nil)
 	if rails, _ := data(env)["rails"].([]any); len(rails) != 2 {
 		t.Fatalf("rails = %v", rails)
 	}
@@ -111,7 +111,7 @@ func TestPlans_StripeEnabled_ListsStripeRail(t *testing.T) {
 
 func TestMe_NoIdentity_401(t *testing.T) {
 	app, _ := newTestApp(t, nil)
-	if st, _ := call(t, app, "/billing/me", nil); st != 401 {
+	if st, _ := call(t, app, "/api/v1/billing/me", nil); st != 401 {
 		t.Fatalf("status %d, want 401", st)
 	}
 }
@@ -119,7 +119,7 @@ func TestMe_NoIdentity_401(t *testing.T) {
 func TestMe_NewAccount_FreeLimit3Wallet50(t *testing.T) {
 	app, pool := newTestApp(t, nil)
 	id := uuid.NewString()
-	st, env := call(t, app, "/billing/me", signed(id))
+	st, env := call(t, app, "/api/v1/billing/me", signed(id))
 	if st != 200 {
 		t.Fatalf("status %d %v", st, env)
 	}
@@ -139,8 +139,8 @@ func TestMe_NewAccount_FreeLimit3Wallet50(t *testing.T) {
 func TestCreditTransactions_NewAccount_OneGrant(t *testing.T) {
 	app, _ := newTestApp(t, nil)
 	id := uuid.NewString()
-	call(t, app, "/billing/me", signed(id))
-	st, env := call(t, app, "/billing/credits/transactions", signed(id))
+	call(t, app, "/api/v1/billing/me", signed(id))
+	st, env := call(t, app, "/api/v1/billing/credits/transactions", signed(id))
 	items, _ := data(env)["items"].([]any)
 	if st != 200 || len(items) != 1 || items[0].(map[string]any)["kind"] != "grant" || data(env)["next_cursor"] != nil {
 		t.Fatalf("status %d data %v", st, data(env))
@@ -149,7 +149,7 @@ func TestCreditTransactions_NewAccount_OneGrant(t *testing.T) {
 
 func TestCreditTransactions_BadCursor_400(t *testing.T) {
 	app, _ := newTestApp(t, nil)
-	if st, _ := call(t, app, "/billing/credits/transactions?cursor=abc", signed(uuid.NewString())); st != 400 {
+	if st, _ := call(t, app, "/api/v1/billing/credits/transactions?cursor=abc", signed(uuid.NewString())); st != 400 {
 		t.Fatalf("status %d, want 400", st)
 	}
 }
@@ -170,7 +170,7 @@ func errCode(env map[string]any) string {
 
 func TestCheckout_NoIdempotencyKey_400(t *testing.T) {
 	app, _ := newTestApp(t, nil)
-	st, env := send(t, app, "POST", "/billing/checkout", `{"plan":"plus","kind":"new","rail":"vietqr"}`, signed(uuid.NewString()))
+	st, env := send(t, app, "POST", "/api/v1/billing/checkout", `{"plan":"plus","kind":"new","rail":"vietqr"}`, signed(uuid.NewString()))
 	if st != 400 || errCode(env) != "VALIDATION_ERROR" {
 		t.Fatalf("status %d %v", st, env)
 	}
@@ -179,29 +179,29 @@ func TestCheckout_NoIdempotencyKey_400(t *testing.T) {
 func TestCheckout_Plus_201WithQR(t *testing.T) {
 	app, _ := newTestApp(t, nil)
 	id := uuid.NewString()
-	st, env := send(t, app, "POST", "/billing/checkout", `{"plan":"plus","kind":"new","rail":"vietqr"}`, withKey(signed(id), uuid.NewString()))
+	st, env := send(t, app, "POST", "/api/v1/billing/checkout", `{"plan":"plus","kind":"new","rail":"vietqr"}`, withKey(signed(id), uuid.NewString()))
 	inv, _ := data(env)["invoice"].(map[string]any)
 	qr, _ := data(env)["qr"].(map[string]any)
 	if st != 201 || inv["amount_vnd"] != float64(26000) || qr["content"] != inv["payment_code"] || qr["image_url"] == "" {
 		t.Fatalf("status %d %v", st, env)
 	}
-	st, env = call(t, app, "/billing/invoices", signed(id))
+	st, env = call(t, app, "/api/v1/billing/invoices", signed(id))
 	if items, _ := data(env)["items"].([]any); st != 200 || len(items) != 1 {
 		t.Fatalf("list status %d %v", st, env)
 	}
 	// another account cannot read it
-	if st, _ := call(t, app, "/billing/invoices/"+inv["id"].(string), signed(uuid.NewString())); st != 404 {
+	if st, _ := call(t, app, "/api/v1/billing/invoices/"+inv["id"].(string), signed(uuid.NewString())); st != 404 {
 		t.Fatalf("other account status %d, want 404", st)
 	}
 	// still payable: refresh is a conflict
-	if st, env := send(t, app, "POST", "/billing/invoices/"+inv["id"].(string)+"/refresh", "", signed(id)); st != 409 || errCode(env) != "INVOICE_NOT_EXPIRED" {
+	if st, env := send(t, app, "POST", "/api/v1/billing/invoices/"+inv["id"].(string)+"/refresh", "", signed(id)); st != 409 || errCode(env) != "INVOICE_NOT_EXPIRED" {
 		t.Fatalf("refresh status %d %v", st, env)
 	}
 }
 
 func TestCheckout_RenewalWithoutPlan_409(t *testing.T) {
 	app, _ := newTestApp(t, nil)
-	st, env := send(t, app, "POST", "/billing/checkout", `{"plan":"plus","kind":"renewal","rail":"vietqr"}`, withKey(signed(uuid.NewString()), "k1"))
+	st, env := send(t, app, "POST", "/api/v1/billing/checkout", `{"plan":"plus","kind":"renewal","rail":"vietqr"}`, withKey(signed(uuid.NewString()), "k1"))
 	if st != 409 || errCode(env) != "KIND_NOT_ALLOWED" {
 		t.Fatalf("status %d %v", st, env)
 	}
@@ -209,7 +209,7 @@ func TestCheckout_RenewalWithoutPlan_409(t *testing.T) {
 
 func TestInvoice_BadID_400(t *testing.T) {
 	app, _ := newTestApp(t, nil)
-	if st, _ := call(t, app, "/billing/invoices/not-a-uuid", signed(uuid.NewString())); st != 400 {
+	if st, _ := call(t, app, "/api/v1/billing/invoices/not-a-uuid", signed(uuid.NewString())); st != 400 {
 		t.Fatalf("status %d, want 400", st)
 	}
 }
@@ -224,20 +224,20 @@ func signedRoles(account, roles string) map[string]string {
 func TestAdminMismatches_NonAdmin_403(t *testing.T) {
 	app, _ := newTestApp(t, nil)
 	acct := uuid.NewString()
-	if st, env := call(t, app, "/billing/admin/mismatches", signedRoles(acct, "USER")); st != 403 || errCode(env) != "FORBIDDEN" {
+	if st, env := call(t, app, "/api/v1/billing/admin/mismatches", signedRoles(acct, "USER")); st != 403 || errCode(env) != "FORBIDDEN" {
 		t.Fatalf("status %d env %v", st, env)
 	}
-	if st, _ := send(t, app, "POST", "/billing/admin/mismatches/1/resolve", `{"note":"x"}`, signed(acct)); st != 403 {
+	if st, _ := send(t, app, "POST", "/api/v1/billing/admin/mismatches/1/resolve", `{"note":"x"}`, signed(acct)); st != 403 {
 		t.Fatalf("resolve status %d", st)
 	}
-	if st, env := call(t, app, "/billing/admin/mismatches", signedRoles(acct, "USER,ADMIN")); st != 200 {
+	if st, env := call(t, app, "/api/v1/billing/admin/mismatches", signedRoles(acct, "USER,ADMIN")); st != 200 {
 		t.Fatalf("admin status %d env %v", st, env)
 	}
 }
 
 func TestAdminResolve_UnknownID_404(t *testing.T) {
 	app, _ := newTestApp(t, nil)
-	if st, _ := send(t, app, "POST", "/billing/admin/mismatches/999999999/resolve", `{"note":"x"}`,
+	if st, _ := send(t, app, "POST", "/api/v1/billing/admin/mismatches/999999999/resolve", `{"note":"x"}`,
 		signedRoles(uuid.NewString(), "ADMIN")); st != 404 {
 		t.Fatalf("status %d", st)
 	}
@@ -246,10 +246,10 @@ func TestAdminResolve_UnknownID_404(t *testing.T) {
 func TestRenew_FreeAccount_409_MissingBody_400(t *testing.T) {
 	app, _ := newTestApp(t, nil)
 	h := signed(uuid.NewString())
-	if st, env := send(t, app, "POST", "/billing/subscription/renew", `{"renew":false}`, h); st != 409 || errCode(env) != "NO_LIVE_PLAN" {
+	if st, env := send(t, app, "POST", "/api/v1/billing/subscription/renew", `{"renew":false}`, h); st != 409 || errCode(env) != "NO_LIVE_PLAN" {
 		t.Fatalf("status %d env %v", st, env)
 	}
-	if st, _ := send(t, app, "POST", "/billing/subscription/renew", `{}`, h); st != 400 {
+	if st, _ := send(t, app, "POST", "/api/v1/billing/subscription/renew", `{}`, h); st != 400 {
 		t.Fatalf("missing renew status %d", st)
 	}
 }
@@ -257,11 +257,11 @@ func TestRenew_FreeAccount_409_MissingBody_400(t *testing.T) {
 func TestHistory_NewAccount_EmptyAndBadCursor(t *testing.T) {
 	app, _ := newTestApp(t, nil)
 	h := signed(uuid.NewString())
-	st, env := call(t, app, "/billing/history", h)
+	st, env := call(t, app, "/api/v1/billing/history", h)
 	if items, _ := data(env)["items"].([]any); st != 200 || len(items) != 0 || data(env)["next_cursor"] != nil {
 		t.Fatalf("status %d env %v", st, env)
 	}
-	if st, _ := call(t, app, "/billing/history?cursor=abc", h); st != 400 {
+	if st, _ := call(t, app, "/api/v1/billing/history?cursor=abc", h); st != 400 {
 		t.Fatalf("bad cursor status %d", st)
 	}
 }

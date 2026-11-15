@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-BILLING = "http://localhost:28089"
+BILLING = "http://localhost:28089/api/v1"
 ESCROW = "http://localhost:28086/api/v1"
 JOBS = "http://localhost:28088/api/v1"
 RABBIT = "http://localhost:25673/api/exchanges/%2F/fdasmart.events/publish"

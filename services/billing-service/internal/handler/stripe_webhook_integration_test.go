@@ -46,13 +46,13 @@ func newStripeApp(t *testing.T) (*fiber.App, *pgxpool.Pool) {
 
 func postEvent(t *testing.T, app *fiber.App, body []byte, sig string) (int, map[string]any) {
 	t.Helper()
-	return send(t, app, "POST", "/billing/webhook/stripe", string(body), map[string]string{"Stripe-Signature": sig})
+	return send(t, app, "POST", "/api/v1/billing/webhook/stripe", string(body), map[string]string{"Stripe-Signature": sig})
 }
 
 // stripeCheckout opens a Stripe Plus invoice over HTTP and returns its id and checkout URL.
 func stripeCheckout(t *testing.T, app *fiber.App, acct string) (string, string) {
 	t.Helper()
-	st, env := send(t, app, "POST", "/billing/checkout", `{"plan":"plus","kind":"new","rail":"stripe"}`,
+	st, env := send(t, app, "POST", "/api/v1/billing/checkout", `{"plan":"plus","kind":"new","rail":"stripe"}`,
 		withKey(signed(acct), uuid.NewString()))
 	if st != 201 {
 		t.Fatalf("checkout %d %v", st, env)
@@ -64,7 +64,7 @@ func stripeCheckout(t *testing.T, app *fiber.App, acct string) (string, string) 
 
 func planOf(t *testing.T, app *fiber.App, acct string) string {
 	t.Helper()
-	_, env := call(t, app, "/billing/me", signed(acct))
+	_, env := call(t, app, "/api/v1/billing/me", signed(acct))
 	p, _ := data(env)["plan"].(string)
 	return p
 }
@@ -158,7 +158,7 @@ func TestStripeWebhook_RailOff_404(t *testing.T) {
 
 func TestPlans_NoStripeKey_RailsOnlyVietQR(t *testing.T) {
 	app, _ := newTestApp(t, []string{"vietqr"})
-	_, env := call(t, app, "/billing/plans", nil)
+	_, env := call(t, app, "/api/v1/billing/plans", nil)
 	if rails, _ := data(env)["rails"].([]any); len(rails) != 1 || rails[0] != "vietqr" {
 		t.Fatalf("rails = %v", data(env)["rails"])
 	}
