@@ -5,6 +5,11 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowLeft,
   Briefcase,
+  CreditCard,
+  FileText,
+  Gem,
+  Scale,
+  Settings2,
   Construction,
   FlaskConical,
   FolderGit,
@@ -35,6 +40,10 @@ import UserDetailView from './UserDetailView';
 import RowDrawer from './RowDrawer';
 import AdminQueryView, { type QueryEdit } from './AdminQueryView';
 import AdminDashboardView from './AdminDashboardView';
+import BillingAdminOverview from './BillingAdminOverview';
+import MismatchQueueView from './MismatchQueueView';
+import PlanConfigView from './PlanConfigView';
+import { useMismatches } from '@/lib/billingAdmin';
 
 interface AdminWorkspaceViewProps {
   lang: 'VN' | 'EN';
@@ -44,12 +53,16 @@ interface AdminWorkspaceViewProps {
 }
 
 const DEFAULT_TAB = 'admin-dashboard';
+/** Billing lists: a row opens the person it belongs to. */
+const BILLING_LISTS = { 'admin-subscriptions': 'subscriptions', 'admin-invoices': 'invoices' } as const;
 const LIST_TABS = { 'admin-jobs': 'jobs', 'admin-assets': 'assets', 'admin-orders': 'orders', 'admin-cases': 'cases' } as const;
 
 /** Prova Admin: the Workspace frame with admin tabs (ADR-036 D12). ClientLayout only mounts it for isAdmin(session). */
 export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWorkspaceViewProps) {
   const session = useSession();
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const mismatches = useMismatches();
+  const waiting = mismatches.data?.length ?? 0;
 
   const groups: ShellNavGroup[] = [
     {
@@ -68,6 +81,17 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
         { id: 'admin-orders', label: t('Đơn hàng & thanh toán', 'Orders & payments'), icon: Receipt },
         { id: 'admin-cases', label: t('Tranh chấp & vi phạm', 'Disputes & violations'), icon: ShieldAlert },
         ...(hasPermission(session, 'KYC_REVIEW_ALL') ? [{ id: 'kyc-review', label: t('Duyệt KYC', 'KYC review'), icon: ShieldCheck }] : []),
+      ],
+    },
+    {
+      // Plans and AI credits (docs/superpowers/specs/2026-11-15-billing-admin-design.md §4.1).
+      title: t('GÓI & CREDIT', 'PLANS & CREDITS'),
+      items: [
+        { id: 'admin-billing', label: t('Gói & doanh thu', 'Plans & revenue'), icon: Gem },
+        { id: 'admin-subscriptions', label: t('Thuê bao', 'Subscriptions'), icon: CreditCard },
+        { id: 'admin-invoices', label: t('Hoá đơn gói', 'Plan invoices'), icon: FileText },
+        { id: 'admin-mismatches', label: t('Đối soát', 'Reconciliation'), icon: Scale, ...(waiting > 0 ? { badge: String(waiting) } : {}) },
+        ...(session?.roles.includes('SUPER_ADMIN') ? [{ id: 'admin-plans', label: t('Cấu hình gói', 'Plan settings'), icon: Settings2 }] : []),
       ],
     },
     {
@@ -117,6 +141,7 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
   const label = visible === 'admin-user'
     ? t('Chi tiết người dùng', 'User detail')
     : groups.flatMap((g) => g.items).find((i) => i.id === visible)?.label ?? visible;
+  const billingList = visible in BILLING_LISTS ? ADMIN_LIST_PRESETS[BILLING_LISTS[visible as keyof typeof BILLING_LISTS]] : null;
   const listPreset = visible in LIST_TABS ? ADMIN_LIST_PRESETS[LIST_TABS[visible as keyof typeof LIST_TABS]] : null;
   const pick = (id: string) => groups.flatMap((g) => g.items).find((i) => i.id === id)!;
 
@@ -185,7 +210,15 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
               </button>
               <UserDetailView key={userId} userId={userId} lang={lang} onOpenUser={openUser} />
             </div>
-          ) : listPreset ? (
+          ) : billingList ? (
+            <EntityListView key={visible} preset={billingList} lang={lang} onOpenUser={openUser} onRowClick={(row, cols) => {
+              const id = row[cols.findIndex((c) => c.key === 'account_id')];
+              if (id) openUser(id);
+            }} />
+          ) : visible === 'admin-billing' ? <BillingAdminOverview lang={lang} onOpen={setTab} />
+            : visible === 'admin-mismatches' ? <MismatchQueueView lang={lang} onOpenUser={openUser} />
+            : visible === 'admin-plans' ? <PlanConfigView lang={lang} />
+            : listPreset ? (
             <EntityListView key={visible} preset={listPreset} lang={lang} onOpenUser={openUser} onRowClick={(row, cols) => setDrawer({ row, cols })} />
           ) : visible === 'kyc-review' ? <KycReviewView lang={lang} />
             : visible === 'dispute-console' ? <DisputeConsoleView lang={lang} onOpenWallets={() => setTab('arbiter-wallets')} />

@@ -31,6 +31,7 @@ const m = vi.hoisted(() => ({
 }));
 
 // Pure helpers (validateStep, demoPriceTiers, …) stay real; only network-facing hooks are faked.
+vi.mock('../billing/AiConfirmDialog', () => ({ default: () => <button type="button">Tối ưu bằng AI</button> }));
 vi.mock('../../../lib/jobs', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../lib/jobs')>();
   const mut = (fn: unknown) => ({ mutateAsync: fn, isPending: false });
@@ -234,7 +235,7 @@ describe('ClientPostJobView', { timeout: 20_000 }, () => {
     await toStep2();
     expect(fileInput().getAttribute('accept')).toBe(ATTACH_ACCEPT);
     expect(screen.queryByText('Brand_Guidelines_v2.pdf')).toBeNull();
-    expect(screen.getByText('Tối ưu bằng AI (demo)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Tối ưu bằng AI/ })).toBeTruthy();
   });
 
   it('TestPostJob_DropzoneKeyboard_EnterAndSpaceOpenFileDialog', async () => {

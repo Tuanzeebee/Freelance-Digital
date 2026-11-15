@@ -46,6 +46,7 @@ type Handler struct {
 	Contracts *usecase.ContractUsecase
 	Chain     *usecase.ChainUsecase
 	Boards    *usecase.BoardUsecase
+	Limits    *usecase.LimitUsecase // ADR-048 plan limits
 
 	downloads chan struct{} // semaphore of maxDownloads slots
 	scans     chan struct{} // semaphore of maxScans slots
@@ -81,6 +82,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Delete("/jobs/:id", requireIdentity, write, h.deleteJob)
 	api.Get("/me/jobs", requireIdentity, read, h.myJobs)
 	api.Get("/me/jobs/stats", requireIdentity, read, h.jobStats)
+	api.Get("/me/jobs/limit", requireIdentity, read, h.jobLimit)
 
 	api.Get("/jobs/:id/nda", requireIdentity, read, h.ndaTerms)
 	api.Get("/jobs/:id/nda/file", requireIdentity, read, h.ndaFile)
@@ -211,7 +213,11 @@ func fail(c *fiber.Ctx, op string, err error) error {
 	var fre *usecase.NDAFileRejectedError
 	var ve2 *usecase.NDAVersionExistsError
 	var le *usecase.InvitationLimitError
+	var ple *usecase.LimitError
 	switch {
+	case errors.As(err, &ple):
+		return FailWithDetails(c, fiber.StatusForbidden, "PROJECT_LIMIT_REACHED",
+			"your plan allows no more open jobs; close one or upgrade", fiber.Map{"limit": ple.Limit, "active": ple.Active})
 	case errors.As(err, &le):
 		return FailWithDetails(c, fiber.StatusTooManyRequests, "INVITATION_LIMIT", "this job cannot send that many invitations now",
 			fiber.Map{"daily_left": le.DailyLeft, "total_left": le.TotalLeft})
@@ -433,6 +439,17 @@ func (h *Handler) jobStats(c *fiber.Ctx) error {
 		st, err := h.Jobs.Stats(c.Context(), v)
 		if err != nil {
 			return fail(c, "job stats", err)
+		}
+		return OK(c, st)
+	})
+}
+
+// jobLimit is GET /me/jobs/limit: open jobs and the plan limit.
+func (h *Handler) jobLimit(c *fiber.Ctx) error {
+	return asViewer(c, func(v usecase.Viewer) error {
+		st, err := h.Limits.Status(c.Context(), v.AccountID)
+		if err != nil {
+			return fail(c, "plan limit", err)
 		}
 		return OK(c, st)
 	})
@@ -748,7 +765,7 @@ func sendLogo(c *fiber.Ctx, data []byte) error {
 	return c.Send(data)
 }
 
-const docxMIME ="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+const docxMIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 // sendAttachment returns a file as a download the browser never renders
 // inline. A .docx is a zip to the content sniffer, so its name decides the type.

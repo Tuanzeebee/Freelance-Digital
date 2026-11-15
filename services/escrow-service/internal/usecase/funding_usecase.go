@@ -101,6 +101,12 @@ func (u *FundingUsecase) Fund(ctx context.Context, in entity.IncomingPayment) (F
 			}
 		}
 		res.Match = decideMatch(o, in, lateOK)
+		billingCode := ""
+		if res.Match == entity.MatchUnmatched && in.Rail == entity.RailFiatQR {
+			if codes := FindCodes(in.Content, BillingCodePrefix); len(codes) > 0 {
+				res.Match, billingCode = entity.MatchBilling, codes[0]
+			}
+		}
 
 		cur, clearing := entity.CurrencyVND, entity.AccountBankClearing
 		if in.Rail == entity.RailOnchainWallet {
@@ -109,7 +115,7 @@ func (u *FundingUsecase) Fund(ctx context.Context, in entity.IncomingPayment) (F
 		p := repository.NewPayment{ID: uuid.New(), Provider: in.Provider, TxnID: in.TxnID, Rail: in.Rail, Currency: cur,
 			Amount: in.Amount, Content: in.Content, PayerWallet: strings.ToLower(in.From),
 			ReceivedAt: in.ReceivedAt, Match: res.Match, PayloadHash: in.PayloadHash}
-		if res.Match != entity.MatchUnmatched {
+		if res.Match != entity.MatchUnmatched && res.Match != entity.MatchBilling {
 			p.OrderID, res.OrderID = &o.ID, &o.ID
 		}
 		if p.PayerAccountEnc, err = crypto.Seal(u.dataKey, in.PayerAccount); err != nil {
@@ -130,6 +136,17 @@ func (u *FundingUsecase) Fund(ctx context.Context, in entity.IncomingPayment) (F
 		switch res.Match {
 		case entity.MatchMatched, entity.MatchLateAccepted:
 			return u.fund(ctx, tx, o, p.ID, in, cur, clearing)
+		case entity.MatchBilling:
+			entries, err := ledgerTxn(nil, cur, debit(clearing, in.Amount), credit(entity.AccountSubscriptionRevenue, in.Amount))
+			if err != nil {
+				return err
+			}
+			if err := tx.PostLedger(ctx, entries); err != nil {
+				return err
+			}
+			// Same dedup as every payment: a redelivery hit InsertPayment's UNIQUE above and returned.
+			return enqueue(ctx, tx, TopicBillingPaymentReceived, billingPayment{Provider: in.Provider, TxnID: in.TxnID,
+				PaymentCode: billingCode, AmountVND: in.Amount.Int64(), ReceivedAt: in.ReceivedAt.UTC()})
 		case entity.MatchUnmatched:
 			entries, err := ledgerTxn(nil, cur, debit(clearing, in.Amount), credit(entity.AccountUnmatchedFunds, in.Amount))
 			if err != nil {

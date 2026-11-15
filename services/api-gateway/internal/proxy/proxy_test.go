@@ -494,3 +494,71 @@ func TestRegister_MatchingLimitedPerAccount(t *testing.T) {
 		t.Fatalf("another account: %d, want 200", status)
 	}
 }
+
+func TestRegister_BillingRoutes_ForwardToBillingService(t *testing.T) {
+	user, billing := upstream("user"), upstream("billing")
+	defer user.Close()
+	defer billing.Close()
+
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: user.URL, AssetServiceURL: user.URL, EscrowServiceURL: user.URL,
+		DisputeServiceURL: user.URL, JobServiceURL: user.URL, BillingServiceURL: billing.URL,
+		RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+
+	for _, tc := range []struct {
+		method, path string
+		authed       bool
+		wantStatus   int
+		wantBody     string
+	}{
+		// the pricing page is public
+		{"GET", "/api/v1/billing/plans", false, 200, "billing"},
+		// Stripe calls the webhook without a token; billing-service checks its signature (ADR-048 Part C)
+		{"POST", "/api/v1/billing/webhook/stripe", false, 200, "billing"},
+		// everything else needs a token
+		{"GET", "/api/v1/billing/me", false, 401, ""},
+		{"GET", "/api/v1/billing/me", true, 200, "billing"},
+		{"GET", "/api/v1/billing/credits/transactions", true, 200, "billing"},
+		{"POST", "/api/v1/billing/checkout", false, 401, ""},
+		{"POST", "/api/v1/billing/checkout", true, 200, "billing"},
+		{"POST", "/api/v1/billing/ai/generations", false, 401, ""},
+		{"POST", "/api/v1/billing/ai/generations", true, 200, "billing"},
+		// billing paths never fall through to user-service
+		{"GET", "/api/v1/billing", true, 200, "billing"},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.authed {
+			req.Header.Set("Authorization", "Bearer x")
+		}
+		resp, err := app.Test(req, 5000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != tc.wantStatus || (tc.wantBody != "" && string(got) != tc.wantBody) {
+			t.Errorf("%s %s authed=%v: %d %q, want %d %q", tc.method, tc.path, tc.authed, resp.StatusCode, got, tc.wantStatus, tc.wantBody)
+		}
+	}
+}
+
+func TestRegister_BillingGenerations_RateLimited10PerMinute(t *testing.T) {
+	billing := upstream("billing")
+	defer billing.Close()
+	app := fiber.New()
+	Register(app, Config{UserServiceURL: billing.URL, AssetServiceURL: billing.URL, EscrowServiceURL: billing.URL,
+		DisputeServiceURL: billing.URL, JobServiceURL: billing.URL, BillingServiceURL: billing.URL,
+		RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+	codes := map[int]int{}
+	for i := 0; i < 11; i++ {
+		req := httptest.NewRequest("POST", "/api/v1/billing/ai/generations", nil)
+		req.Header.Set("Authorization", "Bearer x")
+		resp, err := app.Test(req, 5000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		codes[resp.StatusCode]++
+	}
+	if codes[200] != 10 || codes[429] != 1 {
+		t.Fatalf("codes = %v, want 10x200 + 1x429", codes)
+	}
+}

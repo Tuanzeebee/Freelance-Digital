@@ -99,10 +99,11 @@ services:
       # ai-service lives under compose profile `ai`; no depends_on on purpose
       AI_SERVICE_URL: http://ai-service:8084
       NOTIFICATION_SERVICE_URL: http://notification-service:8085
+      BILLING_SERVICE_URL: http://billing-service:8089
       # D6: gateway signs forwarded X-User-* identity headers with this secret.
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
-    # Proxies user-, asset-, escrow-, dispute-, job- and notification-service (internal/proxy/proxy.go).
-    depends_on: [user-service, asset-service, escrow-service, dispute-service, job-service, notification-service]
+    # Proxies user-, asset-, escrow-, dispute-, job-, notification- and billing-service (internal/proxy/proxy.go).
+    depends_on: [user-service, asset-service, escrow-service, dispute-service, job-service, notification-service, billing-service]
 
   user-service:
     build:
@@ -387,6 +388,33 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  billing-service:
+    build:
+      # Repo-root context: imports packages/go-auth via go.mod replace (ADR-048).
+      context: .
+      dockerfile: services/billing-service/Dockerfile
+    ports: ["8089:8089"]
+    environment:
+      # Same receiving account as escrow-service: escrow owns the bank webhook and routes PVS codes here.
+      VIETQR_BANK_BIN: ${VIETQR_BANK_BIN:-970422}
+      VIETQR_ACCOUNT_NO: ${VIETQR_ACCOUNT_NO:-0000000000}
+      VIETQR_ACCOUNT_NAME: ${VIETQR_ACCOUNT_NAME:-FDASMART SANDBOX}
+      DATABASE_URL: postgres://freelance:freelance@postgres:5432/freelance?sslmode=disable
+      # Outbox relay publishes billing.* events; billing-service still starts when the broker is down.
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
+      APP_ENV: development
+      # Stripe rail, test mode only (sk_test_…). Empty = VietQR only. Never commit the keys.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
   minio-init:
     # Creates the private buckets once; staging objects expire after 1 day.
     image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z
@@ -493,6 +521,11 @@ services:
       # Without it the detection consumer (asset.uploaded → detection.completed)
       # is silently disabled and every upload waits in DETECTING forever.
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      # Paid AI writing help (ADR-048): both empty = off, and billing refunds the credits after
+      # 3 minutes. Never commit the key. 40 s per call keeps 4 attempts inside that window.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_TIMEOUT: ${OPENAI_TIMEOUT:-40}
       # Live freelancer index (profile.match_card events); starts empty and survives
       # restarts. The Upwork pickle stays offline benchmark data only.
       BM25_INDEX_PATH: /data/matching/bm25_platform.pkl

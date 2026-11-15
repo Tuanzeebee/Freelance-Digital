@@ -32,6 +32,7 @@ jobs:
       job-service: ${{ steps.filter.outputs.job-service }}
       blockchain-service: ${{ steps.filter.outputs.blockchain-service }}
       notification-service: ${{ steps.filter.outputs.notification-service }}
+      billing-service: ${{ steps.filter.outputs.billing-service }}
       ai-service: ${{ steps.filter.outputs.ai-service }}
       contracts: ${{ steps.filter.outputs.contracts }}
       integration: ${{ steps.integration.outputs.changes }}
@@ -56,6 +57,7 @@ jobs:
               - 'services/job-service/**'
               - 'services/blockchain-service/**'
               - 'services/notification-service/**'
+              - 'services/billing-service/**'
               - 'packages/**'
               - '.github/workflows/ci.yml'
             api-gateway:
@@ -72,6 +74,8 @@ jobs:
               - 'services/blockchain-service/**'
             notification-service:
               - 'services/notification-service/**'
+            billing-service:
+              - 'services/billing-service/**'
             ai-service:
               - 'services/ai-service/**'
               - 'scripts/ai-artifacts.sh'
@@ -90,6 +94,7 @@ jobs:
             escrow-service: ['services/escrow-service/**', 'packages/**', '.github/workflows/ci.yml']
             job-service: ['services/job-service/**', 'packages/**', '.github/workflows/ci.yml']
             notification-service: ['services/notification-service/**', 'packages/**', '.github/workflows/ci.yml']
+            billing-service: ['services/billing-service/**', 'packages/**', '.github/workflows/ci.yml']
             user-service: ['services/user-service/**', 'packages/**', '.github/workflows/ci.yml']
 
   # ─────────────────────────────────────────────
@@ -164,6 +169,8 @@ jobs:
             changed: blockchain-service
           - service: notification-service
             changed: notification-service
+          - service: billing-service
+            changed: billing-service
           # Shared packages (stdlib-only go-filescan: no go.sum) live outside services/.
           - service: go-filescan
             changed: go-filescan
@@ -269,7 +276,8 @@ jobs:
       - name: Migrate
         run: |
           svc="${{ matrix.service }}"
-          if [ "$svc" = notification-service ]; then
+          # billing-service migrations also need user-service's admin_reader role for the admin_read grants.
+          if [ "$svc" = notification-service ] || [ "$svc" = billing-service ]; then
             docker run --rm --network host -v "$GITHUB_WORKSPACE/services/user-service/migrations:/migrations" \
               migrate/migrate:v4.18.1 -path=/migrations -database "$DB_URL&x-migrations-table=user_service_schema_migrations" up
           fi

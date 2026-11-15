@@ -146,6 +146,12 @@ Sau khi sửa code: `graphify update .`; cập nhật `openapi.yaml` nếu đổ
 
 ---
 
+### Giới hạn tài sản đang bán theo gói (ADR-048 D12/D16, 14/11/2026)
+- `plan_limits` là bảng chiếu `billing.entitlement.changed` (chỉ nhận `version` mới hơn; không có dòng = Free 3; `project_limit` NULL = không giới hạn). Tên `entitlements` đã dùng cho quyền tải nên không dùng lại.
+- `MarketUsecase.List` khoá dòng giới hạn trong cùng transaction rồi đếm `sale_status='LISTED'`; đủ chỗ thì 403 `PROJECT_LIMIT_REACHED {limit, active}`. Hai lần đăng bán tranh chỗ cuối: chỉ một lần qua.
+- **Vượt giới hạn sau khi hết gói không tạm dừng, không ẩn tài sản nào**: vẫn hiện, vẫn bán được; chỉ chặn đăng bán thêm. Không sweep, không consumer `escrow.*` cho việc này.
+- `GET /me/assets/limit` → `{active, limit}` (chỉ tài khoản bán được). Code: `usecase/limit_usecase.go`, `repository/limits.go` + `queries/limits.sql`, migration 0011. Test: `TestMarketList_AtLimit_403`, `TestMarketList_Concurrent_TwoAtLastSlot_OneWins`, `TestDowngrade_OverLimit_ListingsStayOnSale_NewOneRefused`.
+
 ## 6. Bẫy đã gặp (đừng giẫm lại)
 
 | Triệu chứng | Nguyên nhân / cách xử lý |

@@ -153,3 +153,16 @@ func (h *AssetHandler) moderationDecision(c *fiber.Ctx) error {
 	}
 	return OK(c, a)
 }
+
+// limit is GET /me/assets/limit: listed count and plan limit.
+func (h *AssetHandler) limit(c *fiber.Ctx) error {
+	ident, err := seller(c)
+	if ident == nil {
+		return err
+	}
+	st, err := h.Limits.Status(c.Context(), ident.AccountID)
+	if err != nil {
+		return fail(c, "plan limit", err)
+	}
+	return OK(c, st)
+}

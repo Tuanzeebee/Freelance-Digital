@@ -14,6 +14,7 @@ import DateField from '../shared/DateField';
 import { ErrorBox, Shimmer, t, type Lang } from '../marketplace/ui';
 import EntityListView from './EntityListView';
 import { shownError } from './DataTable';
+import UserBillingPanel from './UserBillingPanel';
 
 const HEADER = ['id', 'display_name', 'username', 'email', 'status', 'is_banned', 'ban_reason', 'ban_until', 'roles', 'kyc_status', 'created_at', 'last_login_at', 'deleted_at'];
 
@@ -21,7 +22,7 @@ const PROPOSALS: ListPreset = { dataset: 'proposals', columns: ['job_id', 'price
 const CONTRACTS: ListPreset = { dataset: 'contracts', columns: ['job_id', 'client_id', 'freelancer_id', 'status', 'rights_kind', 'signed_at', 'created_at', 'id'], filters: [] };
 const KYC: ListPreset = { dataset: 'kyc_submissions', columns: ['submitted_at', 'doc_type', 'status', 'reject_code', 'reviewed_at', 'reviewed_by', 'id'], filters: [] };
 
-type TabId = 'jobs' | 'proposals' | 'contracts' | 'assets' | 'orders' | 'cases' | 'kyc';
+type TabId = 'jobs' | 'proposals' | 'contracts' | 'assets' | 'orders' | 'cases' | 'kyc' | 'plan-invoices' | 'credits';
 interface Part { preset: ListPreset; column: string; title?: [string, string] }
 
 /** Each tab is one or two lists of this user's rows; the tab count sums them. */
@@ -42,6 +43,8 @@ const TABS: { id: TabId; label: [string, string]; parts: Part[] }[] = [
     { preset: ADMIN_LIST_PRESETS.cases, column: 'seller_id', title: ['Là người bán', 'As seller'] },
   ] },
   { id: 'kyc', label: ['KYC', 'KYC'], parts: [{ preset: KYC, column: 'profile_id' }] },
+  { id: 'plan-invoices', label: ['Hoá đơn gói', 'Plan invoices'], parts: [{ preset: ADMIN_LIST_PRESETS.invoices, column: 'account_id' }] },
+  { id: 'credits', label: ['Sổ Credit', 'Credit ledger'], parts: [{ preset: ADMIN_LIST_PRESETS.credits, column: 'account_id' }] },
 ];
 
 const STATUS: Record<string, [string, string]> = {
@@ -144,6 +147,8 @@ export default function UserDetailView({ userId, lang, onOpenUser }: UserDetailV
           {isBanned && banned === undefined && v('ban_until') && fact(t(lang, 'Khoá đến', 'Banned until'), show('ban_until'))}
         </dl>
       </section>
+
+      <UserBillingPanel userId={userId} lang={lang} />
 
       <FilterTabs tabs={tabs} active={tab} onChange={setTab} ariaLabel={t(lang, 'Dữ liệu của người dùng', 'User data')} />
       <div className="space-y-6">

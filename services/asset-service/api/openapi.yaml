@@ -202,8 +202,12 @@ paths:
     post:
       x-phase: 5
       summary: Put a REGISTERED asset with both prices on sale
+      description: >-
+        Refused with 403 PROJECT_LIMIT_REACHED (details `{limit, active}`) when the seller's plan already has
+        that many LISTED assets (ADR-048 D12). Assets already on sale are never paused because of the plan.
       responses:
         "200": { $ref: "#/components/responses/Asset" }
+        "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
 
   /assets/{id}/unlist:
@@ -404,6 +408,26 @@ paths:
                   - $ref: "#/components/schemas/Envelope"
                   - properties:
                       data: { type: array, items: { $ref: "#/components/schemas/DailyStats" } }
+
+  /me/assets/limit:
+    get:
+      summary: LISTED assets against the plan limit (ADR-048)
+      description: "`limit` is null when the plan has no limit. No plan row yet means Free: 3."
+      responses:
+        "200":
+          description: Count and limit
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          active: { type: integer }
+                          limit: { type: integer, nullable: true }
+        "403": { $ref: "#/components/responses/Error" }
 
   /me/cart:
     get:

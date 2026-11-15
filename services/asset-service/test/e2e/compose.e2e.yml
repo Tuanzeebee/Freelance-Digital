@@ -91,3 +91,8 @@ services:
   notification-service:
     # published only so e2e_job.py can prove the gateway-signed HMAC check: an unsigned /ws is 401, /ws/<id> is 404
     ports: !override ["28085:8085"]
+  billing-service:
+    ports: !override ["28089:8089"]
+    environment:
+      # e2e_billing.py: the sweep moves a backdated plan to grace, then to Free, within seconds
+      BILLING_SWEEP_INTERVAL: 2s

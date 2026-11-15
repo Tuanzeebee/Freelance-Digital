@@ -9,6 +9,10 @@ import { useConversations } from '@/lib/chat';
 import MyProfileView from './MyProfileView';
 import PortfolioView from './PortfolioView';
 import SettingsView from '../shared/SettingsView';
+import BillingWorkspace, { type BillingView } from '../billing/BillingWorkspace';
+import LimitBanner from '../billing/LimitBanner';
+import LimitReachedDialog from '../billing/LimitReachedDialog';
+import PlanActivatedDialog from '../billing/PlanActivatedDialog';
 import ClientPostJobView from '../client/ClientPostJobView';
 import ClientAIMatchingView from '../client/ClientAIMatchingView';
 import FreelancerJobListView from '../freelancer/FreelancerJobListView';
@@ -62,6 +66,7 @@ import {
   Award, 
   ShoppingBag, 
   Settings, 
+  Gem,
   TrendingUp, 
   Eye, 
   Clock, 
@@ -238,6 +243,9 @@ export default function DashboardView({
   const chatConversations = useConversations(session?.accountId ?? "");
   const chatUnread = chatConversations.data?.reduce((total, c) => total + c.unread, 0) ?? 0;
   const seller = canSell(session);
+  // Each open (dialog, banner) starts the billing tab on the view it asked for.
+  const [billingOpen, setBillingOpen] = useState<{ view: BillingView; n: number }>({ view: 'plan', n: 0 });
+  const openBilling = (view: BillingView) => { setBillingOpen((o) => ({ view, n: o.n + 1 })); setActiveSidebar('billing'); };
   // Moderators rule on disputes from here (admins have Prova Admin); the server checks every call.
   const kycReviewItem: { id: string; label: string; icon: typeof ShieldCheck; badge?: string }[] = isModerator(session) ? [
     { id: 'kyc-review', label: lang === 'VN' ? "Duyệt KYC" : "KYC Review", icon: ShieldCheck },
@@ -456,6 +464,7 @@ export default function DashboardView({
     { id: 'transactions', label: lang === 'VN' ? "Lịch sử giao dịch" : "Transaction History", icon: Clock },
     { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
     ...kycReviewItem,
+    { id: 'billing', label: lang === 'VN' ? "Gói & AI Credit" : "Plan & AI Credits", icon: Gem },
     { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
   ] : [
     { id: 'job-recommendations', label: lang === 'VN' ? "Job Recommendations" : "Job Recommend", icon: Star },
@@ -473,6 +482,7 @@ export default function DashboardView({
     { id: 'transactions', label: lang === 'VN' ? "Lịch sử giao dịch" : "Transaction History", icon: Clock },
     { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
     ...kycReviewItem,
+    { id: 'billing', label: lang === 'VN' ? "Gói & AI Credit" : "Plan & AI Credits", icon: Gem },
     { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
   ];
   const assetItems = [
@@ -525,7 +535,9 @@ export default function DashboardView({
       onSelect={setActiveSidebar}
       mainClassName={activeSidebar === 'asset-details' ? 'max-w-[1600px]' : 'max-w-[1280px]'}
     >
-          
+          <LimitReachedDialog lang={lang} onOpen={openBilling} />
+          <PlanActivatedDialog lang={lang} onOpen={openBilling} />
+          {activeSidebar !== 'billing' && <LimitBanner lang={lang} seller={seller} onOpen={() => openBilling('limits')} />}
           <AnimatePresence mode="wait">
             
             {/* SCREEN 1: POST JOB VIEW (CLIENT) */}
@@ -960,6 +972,19 @@ export default function DashboardView({
               </motion.div>
             )}
 
+            {/* PLAN & AI CREDITS (ADR-048) */}
+            {activeSidebar === 'billing' && (
+              <motion.div
+                key="billing-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <BillingWorkspace key={billingOpen.n} lang={lang} seller={seller} initialView={billingOpen.view} />
+              </motion.div>
+            )}
+
             {/* SETTINGS VIEW */}
             {activeSidebar === 'settings' && (
               <motion.div
@@ -1241,7 +1266,7 @@ export default function DashboardView({
             )}
 
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'cart', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'stake-overview', 'financial-report'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'billing', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'cart', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'stake-overview', 'financial-report'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}

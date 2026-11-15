@@ -257,7 +257,8 @@ export default function ClientLayout() {
           setOnboardingInitialTab(role === 'admin' ? 'admin-dashboard' : role === 'client' ? 'post-job' : 'job-recommendations');
           setCurrentView(role === 'admin' ? 'admin' : 'dashboard');
         } else {
-          if (nav.tab && role === nav.role) setOnboardingInitialTab(nav.tab);
+          // "billing" is the same tab in both roles, so a link without a role (Stripe's return) opens it too.
+          if (nav.tab && (role === nav.role || (!nav.role && nav.tab === 'billing'))) setOnboardingInitialTab(nav.tab);
           setCurrentView(view === 'admin' && role !== 'admin' ? 'dashboard' : view);
         }
       } else if (view && SIGNED_IN_VIEWS.includes(view)) {
@@ -507,10 +508,11 @@ export default function ClientLayout() {
             setTheme={setTheme}
             currentUser={currentUser}
             onBack={() => setCurrentView('landing')}
-            onSelectPlan={() => {
+            onSelectPlan={(tab) => {
               if (!currentUser) {
                 setIsAuthModalOpen(true);
               } else {
+                if (tab) setOnboardingInitialTab(tab);
                 setCurrentView('dashboard');
               }
             }}

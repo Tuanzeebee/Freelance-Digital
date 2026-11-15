@@ -309,6 +309,18 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       PROPOSAL_PENDING: 'Lệnh này đang có một đề xuất chờ duyệt.',
       NO_PROPOSAL: 'Lệnh này chưa có đề xuất nào.',
       LOOKUP_REQUIRED: 'Kết luận "thất bại" cần một lần tra cứu provider sau lúc đề xuất, trong 10 phút gần nhất, và provider trả "không tìm thấy".',
+      // billing-service (ADR-048)
+      KIND_NOT_ALLOWED: 'Gói của bạn vừa thay đổi nên không mua được lựa chọn này nữa, hãy tải lại trang.',
+      PROVIDER_ERROR: 'Cổng thanh toán đang từ chối yêu cầu, hãy thử lại sau ít phút hoặc chọn VietQR.',
+      NO_LIVE_PLAN: 'Bạn chưa có gói trả phí nào đang dùng.',
+      INVOICE_NOT_EXPIRED: 'Mã thanh toán này vẫn còn hiệu lực, hãy dùng mã hiện tại.',
+      INSUFFICIENT_CREDITS: 'Không đủ AI Credit cho lần này. Credit làm mới đầu tháng, hoặc nâng cấp gói để có thêm.',
+      COST_CHANGED: 'Số Credit cần dùng vừa thay đổi, hãy xác nhận lại.',
+      ACTION_UNAVAILABLE: 'Tính năng AI này đang tạm tắt.',
+      INPUT_EMPTY: 'Hãy viết nội dung trước khi nhờ AI tối ưu.',
+      INPUT_TOO_LONG: 'Nội dung quá dài để AI tối ưu, hãy rút gọn bớt.',
+      IDEMPOTENCY_CONFLICT: 'Yêu cầu này đã được gửi với nội dung khác, hãy thử lại.',
+      PROJECT_LIMIT_REACHED: 'Bạn đã dùng hết số dự án của gói hiện tại. Đóng bớt dự án hoặc nâng cấp gói để đăng thêm.',
     };
     const known = lang === 'VN' && vn[err.code];
     if (known) return known;
