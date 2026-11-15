@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.tsx": {
-    "mtime": 1794769377.9751942,
-    "seen": 1794769764.1612647,
-    "ast_hash": "6d8690e698c9c2f065225f43ce4008ae",
+    "mtime": 1794770175.2024724,
+    "seen": 1794771150.9030542,
+    "ast_hash": "4d214ea00c51391c9b1d03b1e0996ab2",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerJobListView.tsx": {
@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileView.tsx": {
-    "mtime": 1794769183.314782,
-    "seen": 1794769764.1742625,
-    "ast_hash": "2aa9dfa13a7945dd6cb1498cda956f67",
+    "mtime": 1794770594.8963518,
+    "seen": 1794771150.9174104,
+    "ast_hash": "e2c97dcddcf30d5aa9320dd8f4e41e75",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/SkillTagsView.tsx": {
@@ -4842,9 +4842,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.test.tsx": {
-    "mtime": 1794769344.7024488,
-    "seen": 1794769764.1612647,
-    "ast_hash": "26ad335ab9c98211def0cdbefd1d95b9",
+    "mtime": 1794770735.770137,
+    "seen": 1794771150.9030542,
+    "ast_hash": "2d2279136e3413309497e5fd2319d306",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerJobListView.test.tsx": {
@@ -7134,9 +7134,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileSkillsEditor.tsx": {
-    "mtime": 1794769183.3137786,
-    "seen": 1794769764.1742625,
-    "ast_hash": "e84aa57a86c095721334fd43be301823",
+    "mtime": 1794770561.2497528,
+    "seen": 1794771150.9174104,
+    "ast_hash": "c2a804ec27a67b221e58cf90bd923554",
     "semantic_hash": ""
   },
   "apps/web/lib/chat.test.ts": {
@@ -7728,9 +7728,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/SearchSelect.tsx": {
-    "mtime": 1793287094.2422917,
-    "seen": 1794730307.6215894,
-    "ast_hash": "39fb89868034b2d50ff9e62b39dad181",
+    "mtime": 1794770812.0091102,
+    "seen": 1794771150.913602,
+    "ast_hash": "2282567434aef58f1dada0e097cbdcfd",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/WalletBrandIcon.tsx": {
@@ -7794,9 +7794,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileSkillsEditor.test.tsx": {
-    "mtime": 1794769183.3127842,
-    "seen": 1794769764.1732628,
-    "ast_hash": "4da6c6e95cb6ce93d4dc601d289240f5",
+    "mtime": 1794770545.5262055,
+    "seen": 1794771150.9174104,
+    "ast_hash": "707bf504fe0db7da0eb3a503c2173d3c",
     "semantic_hash": ""
   },
   "apps/web/app/kyc-selfie/page.tsx": {
@@ -24948,15 +24948,33 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileBasicsDialog.test.tsx": {
-    "mtime": 1794769255.0888557,
-    "seen": 1794769764.1732628,
-    "ast_hash": "358b79670238f57cb96528a7ebb19765",
+    "mtime": 1794770795.9040732,
+    "seen": 1794771150.916716,
+    "ast_hash": "81812d5609e76926e5919962e15e431e",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileBasicsDialog.tsx": {
-    "mtime": 1794769312.3583558,
-    "seen": 1794769764.1732628,
-    "ast_hash": "cac34a5ba275cd411ca278688995c619",
+    "mtime": 1794770447.3452218,
+    "seen": 1794771150.916716,
+    "ast_hash": "51d614c707856706b4244f948844cb63",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/HeadlineSelect.test.tsx": {
+    "mtime": 1794770766.7906272,
+    "seen": 1794771150.9157088,
+    "ast_hash": "84c4c8c65494844df6382001809534c9",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/HeadlineSelect.tsx": {
+    "mtime": 1794770719.4551177,
+    "seen": 1794771150.9157088,
+    "ast_hash": "6f93e5e1af89013bff8e0fa89e7db27a",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/skillCategories.ts": {
+    "mtime": 1794770484.489762,
+    "seen": 1794771150.9254436,
+    "ast_hash": "f6a45e3fab19eee2963f6abf4c735f26",
     "semantic_hash": ""
   },
   "package-lock.json": {
