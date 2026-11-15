@@ -398,35 +398,41 @@ describe('FreelancerApplyJobView', () => {
     const view = () => <FreelancerApplyJobView lang="VN" theme="light" job={jobView()} onBack={onBack} onSubmitSuccess={vi.fn()} />;
     const submit = () => screen.getByRole('button', { name: /Gửi proposal/ }) as HTMLButtonElement;
     const dialog = () => screen.queryByRole('dialog', { name: 'Bổ sung hồ sơ để ứng tuyển' });
+    // The page shows first; the modal follows a moment later.
+    const opened = () => screen.findByRole('dialog', { name: 'Bổ sung hồ sơ để ứng tuyển' }, { timeout: 2000 });
     beforeEach(() => onBack.mockReset());
 
-    it('TestApplyCheck_MissingHeadline_OpensModalAndDisablesSubmit', () => {
+    it('TestApplyCheck_MissingHeadline_PageFirstThenModal', async () => {
       m.profile = { data: { display_name: 'Minh Anh', skills: [{ name: 'Figma' }] }, isLoading: false, error: null };
       render(view());
-      expect(dialog()).toBeTruthy();
-      expect(within(dialog()!).getByLabelText(/Tiêu đề hồ sơ/)).toBeTruthy();
-      expect(within(dialog()!).queryByTestId('skills-editor')).toBeNull();
+      expect(screen.getByRole('region', { name: 'Đề xuất của bạn' })).toBeTruthy();
+      expect(dialog()).toBeNull(); // not on the first paint
       expect(submit().disabled).toBe(true);
+      const d = await opened();
+      expect(within(d).getByLabelText(/Tiêu đề hồ sơ/)).toBeTruthy();
+      expect(within(d).queryByTestId('skills-editor')).toBeNull();
     });
 
-    it('TestApplyCheck_MissingSkills_ModalHasCompactEditor', () => {
+    it('TestApplyCheck_MissingSkills_ModalHasCompactEditor', async () => {
       m.profile = { data: { headline: 'UI designer', skills: [] }, isLoading: false, error: null };
       render(view());
-      expect(within(dialog()!).getByTestId('skills-editor').dataset.compact).toBe('true');
-      expect(within(dialog()!).queryByLabelText(/Tiêu đề hồ sơ/)).toBeNull();
+      const d = await opened();
+      expect(within(d).getByTestId('skills-editor').dataset.compact).toBe('true');
+      expect(within(d).queryByLabelText(/Tiêu đề hồ sơ/)).toBeNull();
     });
 
-    it('TestApplyCheck_CloseModal_GoesBackWithoutApplying', () => {
+    it('TestApplyCheck_CloseModal_GoesBackWithoutApplying', async () => {
       m.profile = { data: { skills: [] }, isLoading: false, error: null };
       render(view());
-      fireEvent.click(within(dialog()!).getByRole('button', { name: 'Quay lại job' }));
+      fireEvent.click(within(await opened()).getByRole('button', { name: 'Quay lại job' }));
       expect(onBack).toHaveBeenCalledTimes(1);
       expect(m.submit).not.toHaveBeenCalled();
     });
 
-    it('TestApplyCheck_EscapeModal_GoesBack', () => {
+    it('TestApplyCheck_EscapeModal_GoesBack', async () => {
       m.profile = { data: { skills: [] }, isLoading: false, error: null };
       render(view());
+      await opened();
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(onBack).toHaveBeenCalledTimes(1);
     });
@@ -434,6 +440,7 @@ describe('FreelancerApplyJobView', () => {
     it('TestApplyCheck_SaveHeadline_ClosesModalAndKeepsLetter', async () => {
       m.profile = { data: { skills: [{ name: 'Figma' }] }, isLoading: false, error: null };
       const { rerender } = render(view());
+      await opened();
       fireEvent.change(screen.getByLabelText(/Tiêu đề hồ sơ/), { target: { value: '  UI designer  ' } });
       fireEvent.click(screen.getByRole('button', { name: 'Lưu và tiếp tục' }));
       await waitFor(() => expect(m.update).toHaveBeenCalledWith({ headline: 'UI designer' }));
@@ -445,15 +452,16 @@ describe('FreelancerApplyJobView', () => {
       expect(onBack).not.toHaveBeenCalled();
     });
 
-    it('TestApplyCheck_WhitespaceHeadline_StillMissing', () => {
+    it('TestApplyCheck_WhitespaceHeadline_StillMissing', async () => {
       m.profile = { data: { headline: '   ', skills: [{ name: 'Figma' }] }, isLoading: false, error: null };
       render(view());
-      expect(dialog()).toBeTruthy();
+      expect(await opened()).toBeTruthy();
     });
 
-    it('TestApplyCheck_ProfileLoadingOrError_NoModal', () => {
+    it('TestApplyCheck_ProfileLoadingOrError_NoModal', async () => {
       m.profile = { data: undefined, isLoading: true, error: null };
       const { unmount } = render(view());
+      await new Promise(r => setTimeout(r, 900));
       expect(dialog()).toBeNull();
       expect(submit().disabled).toBe(false);
       unmount();
@@ -462,8 +470,9 @@ describe('FreelancerApplyJobView', () => {
       expect(dialog()).toBeNull();
     });
 
-    it('TestApplyCheck_Complete_NoModal', () => {
+    it('TestApplyCheck_Complete_NoModal', async () => {
       render(view());
+      await new Promise(r => setTimeout(r, 900));
       expect(dialog()).toBeNull();
       expect(submit().disabled).toBe(false);
     });

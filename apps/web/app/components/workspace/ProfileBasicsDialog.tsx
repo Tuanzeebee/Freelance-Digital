@@ -64,9 +64,10 @@ export default function ProfileBasicsDialog({ lang, mode, fields, onClose, onDon
   const input = 'w-full px-3 py-2.5 rounded-xl bg-bg-secondary border border-border-primary text-sm text-text-primary outline-none focus:border-brand-cobalt';
   const label = 'block text-xs font-bold text-text-primary mb-1.5';
 
-  return <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-sm" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+  return <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25, ease: 'easeOut' }}
+    className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-sm" onMouseDown={e => e.target === e.currentTarget && onClose()}>
     <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-      initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.2, ease: 'easeOut' }}
+      initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.25, delay: 0.05, ease: 'easeOut' }}
       className="w-full max-w-xl max-h-[90vh] outline-none bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 rounded-2xl shadow-xl flex flex-col text-left">
       <div className="flex items-start justify-between gap-3 p-5 border-b border-slate-100 dark:border-slate-800/60">
         <div className="min-w-0">
@@ -100,5 +101,5 @@ export default function ProfileBasicsDialog({ lang, mode, fields, onClose, onDon
         </button>}
       </div>
     </motion.div>
-  </div>;
+  </motion.div>;
 }
