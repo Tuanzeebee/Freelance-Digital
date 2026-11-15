@@ -20,12 +20,13 @@
 1. **Tiền chỉ đến qua escrow-service hoặc webhook Stripe đã ký.** Billing không có webhook ngân hàng riêng. escrow nhận chuyển khoản, thấy mã `PVS…` hợp lệ thì phát `billing.payment.received` qua outbox (ADR-048 §3).
 2. **Trang web không bao giờ tự kết luận đã trả.** Hoá đơn chỉ thành `paid` khi một payment khớp đúng mã và đúng số tiền. Sai số tiền, hoá đơn đã void, hay mã không khớp hoá đơn nào → `payment_mismatch` cho admin đối soát tay, gói không đổi.
 3. **Mỗi giao dịch ngân hàng được ghi đúng một lần:** index duy nhất `uq_subtx_provider` trên `(provider, provider_txn_id)` với `kind='payment_received'`.
-4. **Credit: giữ → trừ → hoàn.** `Generate` giữ Credit trong cùng transaction tạo generation. Kết quả OK thì commit (ledger dòng số 0, vì số dư đã trừ lúc giữ). Lỗi, output rỗng hoặc quá 3 phút không có kết quả thì hoàn. Kết quả đến muộn cho một lần đã kết thúc bị bỏ qua.
-5. **Server quyết định giá Credit.** Client gửi `expected_cost`; lệch thì 409 `COST_CHANGED` kèm giá thật, không giữ gì. Đếm ký tự Unicode (`utf8.RuneCountInString`).
-6. **Idempotency-Key bắt buộc** cho `POST /billing/checkout` và `POST /billing/ai/generations`. Cùng key cùng nội dung trả lại kết quả cũ; cùng key khác nội dung 409 `IDEMPOTENCY_CONFLICT`.
-7. **Không log body request, input hay output AI, key Stripe/OpenAI.** Lỗi 500 chỉ log `op: err`.
-8. **Một người trả cho một gói (rail rule):** Stripe chỉ bán gói mới và nâng cấp chính subscription Stripe của nó, tự gia hạn. VietQR bị từ chối khi Stripe còn tự gia hạn. Gia hạn hoặc nâng cấp bằng VietQR thì gói rời Stripe. Mục đích: không bao giờ thu hai lần.
-9. Lớp Go như mọi service: `handler → usecase → repository → entity`, mọi thay đổi trạng thái + event trong một transaction (outbox). Sửa schema chỉ qua migration.
+4. **Nội dung gửi AI và kết quả chỉ giữ 24 giờ:** sweep xoá `output` của generation và trường `input` trong dòng outbox `ai.generate.requested` đã phát.
+5. **Credit: giữ → trừ → hoàn.** `Generate` giữ Credit trong cùng transaction tạo generation. Kết quả OK thì commit (ledger dòng số 0, vì số dư đã trừ lúc giữ). Lỗi, output rỗng hoặc quá 3 phút không có kết quả thì hoàn. Kết quả đến muộn cho một lần đã kết thúc bị bỏ qua.
+6. **Server quyết định giá Credit.** Client gửi `expected_cost`; lệch thì 409 `COST_CHANGED` kèm giá thật, không giữ gì. Đếm ký tự Unicode (`utf8.RuneCountInString`).
+7. **Idempotency-Key bắt buộc** cho `POST /billing/checkout` và `POST /billing/ai/generations`. Cùng key cùng nội dung trả lại kết quả cũ; cùng key khác nội dung 409 `IDEMPOTENCY_CONFLICT`.
+8. **Không log body request, input hay output AI, key Stripe/OpenAI.** Lỗi 500 chỉ log `op: err`.
+9. **Một người trả cho một gói (rail rule):** Stripe chỉ bán gói mới và nâng cấp chính subscription Stripe của nó, tự gia hạn. VietQR bị từ chối khi Stripe còn tự gia hạn. Gia hạn hoặc nâng cấp bằng VietQR thì gói rời Stripe. Mục đích: không bao giờ thu hai lần.
+10. Lớp Go như mọi service: `handler → usecase → repository → entity`, mọi thay đổi trạng thái + event trong một transaction (outbox). Sửa schema chỉ qua migration.
 
 ## 3. Luồng chính
 
@@ -95,7 +96,7 @@ MSYS_NO_PATHCONV=1 docker run --rm --network freelance-digital_default -v "$(pwd
 
 ## 7. Bẫy đã gặp
 
-1. **Deadlock khi Stripe webhook và sweep cùng chạm một subscription:** khoá `FOR NO KEY UPDATE` theo cùng thứ tự (account → subscription → invoice), không `FOR UPDATE` (commit a9970ac0).
+1. **Deadlock khi Stripe webhook và sweep cùng chạm một subscription:** các dòng bị khoá ngoại tham chiếu (account, subscription, invoice) khoá bằng `FOR NO KEY UPDATE`, không `FOR UPDATE` (commit a9970ac0). Đường nhận tiền khoá hoá đơn → tài khoản → subscription; thêm đường mới thì giữ cùng thứ tự.
 2. **Stripe API `endive` đòi `billing_cycle_anchor[type]=now`** khi nâng cấp; thiếu là 400 (30131a03). Event destination trên Stripe phải đặt cùng API version với stripe-go, nếu không `ConstructEvent` từ chối mọi webhook.
 3. **Stripe quay về `/workspace/billing` là 404:** SPA chỉ có `/?v=dashboard&tab=billing`. Mặc định đã sửa; staging phải đặt `STRIPE_SUCCESS_URL` / `STRIPE_CANCEL_URL` cùng dạng.
 4. **`docker compose up billing-service` kéo theo service `migrate`** của checkout đang đứng, có thể áp migration của nhánh khác lên DB dev. Dùng `--no-deps` và chạy migration billing riêng.

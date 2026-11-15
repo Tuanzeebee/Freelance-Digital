@@ -116,11 +116,16 @@ func (t *Tx) StaleGenerations(ctx context.Context, before time.Time, limit int) 
 	return ids, nil
 }
 
-// PurgeOutputs drops generated text finished before before (kept 24 hours, ADR-048 §6).
+// PurgeOutputs drops generated text finished before before, and the user's text from
+// ai.generate.requested outbox rows published before before (both kept 24 hours, ADR-048 §6).
 func (t *Tx) PurgeOutputs(ctx context.Context, before time.Time) error {
 	if _, err := t.tx.Exec(ctx, `UPDATE billing.ai_generations SET output = NULL
 		WHERE output IS NOT NULL AND finished_at <= $1`, before); err != nil {
 		return fmt.Errorf("Tx.PurgeOutputs: %w", err)
+	}
+	if _, err := t.tx.Exec(ctx, `UPDATE billing.outbox SET payload = payload - 'input'
+		WHERE routing_key = 'ai.generate.requested' AND published_at <= $1 AND payload ? 'input'`, before); err != nil {
+		return fmt.Errorf("Tx.PurgeOutputs: inputs: %w", err)
 	}
 	return nil
 }

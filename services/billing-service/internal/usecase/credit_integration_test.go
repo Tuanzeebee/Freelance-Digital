@@ -281,3 +281,28 @@ func TestCreditUsecase_PurgeOutputs_After24h(t *testing.T) {
 		t.Fatalf("gen = %+v", got)
 	}
 }
+
+// The text sent to the AI rides in the ai.generate.requested outbox row; like the output it is not
+// kept past 24 hours once published (ADR-048 §6). The row stays, without the input.
+func TestCreditUsecase_PurgeInputs_PublishedRequestDropsInputAfter24h(t *testing.T) {
+	c, pool := newCredits(t, t0)
+	acct := uuid.New()
+	g := mustGenerate(t, c, acct, genIn("brief bí mật của khách", 10))
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `UPDATE billing.outbox SET published_at = $1
+		WHERE routing_key = 'ai.generate.requested' AND payload->>'generation_id' = $2`, t0, g.ID.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ReleaseStale(ctx, t0.Add(25*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	var hasInput bool
+	var gen string
+	if err := pool.QueryRow(ctx, `SELECT payload ? 'input', payload->>'generation_id' FROM billing.outbox
+		WHERE routing_key = 'ai.generate.requested' AND payload->>'generation_id' = $1`, g.ID.String()).Scan(&hasInput, &gen); err != nil {
+		t.Fatal(err)
+	}
+	if hasInput || gen != g.ID.String() {
+		t.Fatalf("input kept = %v, generation_id = %q", hasInput, gen)
+	}
+}
