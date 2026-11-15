@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileView.tsx": {
-    "mtime": 1794765535.2571197,
-    "seen": 1794766860.598816,
-    "ast_hash": "5c6d7218f11586c340830e45006cca1f",
+    "mtime": 1794767040.6119277,
+    "seen": 1794767272.2761803,
+    "ast_hash": "2aa9dfa13a7945dd6cb1498cda956f67",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/SkillTagsView.tsx": {
@@ -24906,15 +24906,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileLevelCard.test.tsx": {
-    "mtime": 1794765639.99155,
-    "seen": 1794766860.5983105,
-    "ast_hash": "3a91d8dfd4e098675f7494b08a338857",
+    "mtime": 1794766919.0783854,
+    "seen": 1794767272.2761803,
+    "ast_hash": "e29ee3049f3d65c948286df199b13f8e",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileLevelCard.tsx": {
-    "mtime": 1794765798.078257,
-    "seen": 1794766860.5983105,
-    "ast_hash": "fce144c4334030e45f46271e0455da2a",
+    "mtime": 1794766935.14935,
+    "seen": 1794767272.2761803,
+    "ast_hash": "3f22e6e623bbda097239074ccc1f156e",
     "semantic_hash": ""
   },
   "apps/web/lib/profileLevel.test.ts": {

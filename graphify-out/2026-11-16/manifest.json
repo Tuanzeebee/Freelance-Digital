@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.tsx": {
-    "mtime": 1793765115.7909195,
-    "seen": 1794730307.6215894,
-    "ast_hash": "67fc227e4866cabb0e05bdd607d4ce8e",
+    "mtime": 1794766255.467707,
+    "seen": 1794766860.583278,
+    "ast_hash": "0fcc0842e03c987e7fb94b8a49b082a8",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerJobListView.tsx": {
@@ -576,9 +576,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.tsx": {
-    "mtime": 1794762588.486042,
-    "seen": 1794764285.849926,
-    "ast_hash": "c22e344cb524adc155d507d535cd7800",
+    "mtime": 1794765552.390198,
+    "seen": 1794766860.5968006,
+    "ast_hash": "6afffec3a716b6d6a8d9a906e85dfc11",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/EscrowView.tsx": {
@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileView.tsx": {
-    "mtime": 1793610236.240907,
-    "seen": 1794730307.6215894,
-    "ast_hash": "14e88e65ab8ad20d2cae03d542bceeb7",
+    "mtime": 1794765535.2571197,
+    "seen": 1794766860.598816,
+    "ast_hash": "5c6d7218f11586c340830e45006cca1f",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/SkillTagsView.tsx": {
@@ -4842,9 +4842,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.test.tsx": {
-    "mtime": 1793765115.7909195,
-    "seen": 1794730307.6215894,
-    "ast_hash": "76be3a3969c7d3401986b1376ee4490f",
+    "mtime": 1794766087.4870436,
+    "seen": 1794766860.583278,
+    "ast_hash": "7029d568187be528ce9e89c6d4192a3c",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerJobListView.test.tsx": {
@@ -7134,9 +7134,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileSkillsEditor.tsx": {
-    "mtime": 1793287094.2472923,
-    "seen": 1794730307.6215894,
-    "ast_hash": "a1eb0d44b144155a0691a4bbbdd39d53",
+    "mtime": 1794765946.7403457,
+    "seen": 1794766860.598816,
+    "ast_hash": "e84aa57a86c095721334fd43be301823",
     "semantic_hash": ""
   },
   "apps/web/lib/chat.test.ts": {
@@ -7794,9 +7794,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileSkillsEditor.test.tsx": {
-    "mtime": 1793287094.2462924,
-    "seen": 1794730307.6215894,
-    "ast_hash": "dd4cb51362286f9900a721afee75b0cd",
+    "mtime": 1794765918.589369,
+    "seen": 1794766860.598816,
+    "ast_hash": "4da6c6e95cb6ce93d4dc601d289240f5",
     "semantic_hash": ""
   },
   "apps/web/app/kyc-selfie/page.tsx": {
@@ -24144,9 +24144,9 @@
     "semantic_hash": ""
   },
   "services/billing-service/internal/repository/migrate_integration_test.go": {
-    "mtime": 1794727467.2326822,
-    "seen": 1794730307.623236,
-    "ast_hash": "61a986f2fbc0b042f4cb9f21b86f024c",
+    "mtime": 1794764996.395021,
+    "seen": 1794766860.6497734,
+    "ast_hash": "a70f024935a9d7dd3a871ae7cedc1b6b",
     "semantic_hash": ""
   },
   "services/billing-service/internal/repository/reads.go": {
@@ -24174,9 +24174,9 @@
     "semantic_hash": ""
   },
   "services/billing-service/internal/usecase/account_usecase_integration_test.go": {
-    "mtime": 1794713039.7531998,
-    "seen": 1794730307.623236,
-    "ast_hash": "7b4b3b0f87adbde0777e2840ffecac35",
+    "mtime": 1794765161.9586134,
+    "seen": 1794766860.6497734,
+    "ast_hash": "ca5dbb46d7b017357c32983f4d421daf",
     "semantic_hash": ""
   },
   "services/billing-service/internal/usecase/read_usecase.go": {
@@ -24198,9 +24198,9 @@
     "semantic_hash": ""
   },
   "services/billing-service/internal/usecase/rules_test.go": {
-    "mtime": 1794713039.7562659,
-    "seen": 1794730307.623236,
-    "ast_hash": "c1ae0260cc5520f6e22b2e59a20badd1",
+    "mtime": 1794765155.7909248,
+    "seen": 1794766860.6507714,
+    "ast_hash": "97b0404f7d8082b92a3676e425e0df01",
     "semantic_hash": ""
   },
   "services/billing-service/internal/usecase/wallet_usecase.go": {
@@ -24246,9 +24246,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/048-subscription-ai-credits.md": {
-    "mtime": 1794713039.2689052,
-    "seen": 1794730307.6242404,
-    "ast_hash": "8592797ed4a4f1b8ed3ef79e41c67195",
+    "mtime": 1794765200.74713,
+    "seen": 1794766860.7664812,
+    "ast_hash": "9a4abd2c6be69e7987fe32a5125a7579",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-11-14-subscription-ai-credits.md": {
@@ -24903,6 +24903,48 @@
     "mtime": 1794764010.1310005,
     "seen": 1794764286.037594,
     "ast_hash": "069d4ed1a1293b742f8482e413880682",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/ProfileLevelCard.test.tsx": {
+    "mtime": 1794765639.99155,
+    "seen": 1794766860.5983105,
+    "ast_hash": "3a91d8dfd4e098675f7494b08a338857",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/ProfileLevelCard.tsx": {
+    "mtime": 1794765798.078257,
+    "seen": 1794766860.5983105,
+    "ast_hash": "fce144c4334030e45f46271e0455da2a",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/profileLevel.test.ts": {
+    "mtime": 1794765268.842545,
+    "seen": 1794766860.607359,
+    "ast_hash": "21f7a2d763be03bb7c319120f95c4082",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/profileLevel.ts": {
+    "mtime": 1794765317.421502,
+    "seen": 1794766860.607359,
+    "ast_hash": "8d20e3380e6707b5de23d71f7c228b04",
+    "semantic_hash": ""
+  },
+  "services/billing-service/migrations/0006_profile_bonus_2.down.sql": {
+    "mtime": 1794765056.137524,
+    "seen": 1794766860.6522775,
+    "ast_hash": "3fb9a623f013f6d8a2df4947f597c129",
+    "semantic_hash": ""
+  },
+  "services/billing-service/migrations/0006_profile_bonus_2.up.sql": {
+    "mtime": 1794765056.136519,
+    "seen": 1794766860.6522775,
+    "ast_hash": "6c9358bbb646729b2b2a5cf6e90863a2",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-11-16-profile-levels.md": {
+    "mtime": 1794764839.4303155,
+    "seen": 1794766860.7730048,
+    "ast_hash": "e546d3b40e2db2a54203e28b84b205f4",
     "semantic_hash": ""
   },
   "package-lock.json": {
