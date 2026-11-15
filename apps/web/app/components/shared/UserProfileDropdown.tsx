@@ -100,9 +100,9 @@ export default function UserProfileDropdown({
                         </p>
                         <div role="radiogroup" aria-labelledby="workspace-role-label" className="grid grid-cols-2 gap-2">
                           {([
-                            ['client', 'spending', 'Client', lang === 'VN' ? 'Thuê freelancer, mua tài sản' : 'Hire and buy'],
-                            ['freelancer', 'job-recommendations', 'Freelancer', lang === 'VN' ? 'Nhận việc, bán tài sản' : 'Work and sell'],
-                          ] as const).map(([role, tab, label, hint]) => {
+                            ['client', 'spending', 'Client'],
+                            ['freelancer', 'job-recommendations', 'Freelancer'],
+                          ] as const).map(([role, tab, label]) => {
                             const on = userRole === role;
                             return (
                               <button
@@ -114,15 +114,14 @@ export default function UserProfileDropdown({
                                   if (!on) requestOpen({ role, tab });
                                   setIsProfileMenuOpen(false);
                                 }}
-                                className={`relative aspect-square flex flex-col justify-end p-3 rounded-lg border text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-cobalt ${on
+                                className={`relative h-11 flex items-center justify-center rounded-md border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-cobalt ${on
                                   ? 'border-brand-cobalt bg-brand-cobalt/[0.06] dark:bg-brand-cobalt/15'
                                   : 'border-border-primary/70 bg-white dark:bg-slate-900/40 hover:border-slate-300 dark:hover:border-slate-600'}`}
                               >
-                                <span aria-hidden="true" className={`absolute top-2.5 right-2.5 w-4 h-4 rounded-[4px] border flex items-center justify-center ${on ? 'bg-brand-cobalt border-brand-cobalt text-white' : 'border-slate-300 dark:border-slate-600'}`}>
-                                  {on && <Check className="w-3 h-3" strokeWidth={3} />}
+                                <span aria-hidden="true" className={`absolute top-1 right-1 w-3.5 h-3.5 rounded-[3px] border flex items-center justify-center ${on ? 'bg-brand-cobalt border-brand-cobalt text-white' : 'border-slate-300 dark:border-slate-600'}`}>
+                                  {on && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
                                 </span>
-                                <span className={`text-[13px] font-extrabold leading-tight ${on ? 'text-brand-cobalt' : 'text-text-primary'}`}>{label}</span>
-                                <span className="mt-1 text-[10.5px] font-semibold leading-snug text-text-muted">{hint}</span>
+                                <span className={`text-xs font-extrabold ${on ? 'text-brand-cobalt' : 'text-text-primary'}`}>{label}</span>
                               </button>
                             );
                           })}
