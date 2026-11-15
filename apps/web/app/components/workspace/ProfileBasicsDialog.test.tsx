@@ -15,6 +15,13 @@ vi.mock('../../../lib/profile', () => ({ useMyProfile: () => m.profile, updateMy
 vi.mock('../../../lib/session', async (orig) => ({ ...(await orig<typeof import('../../../lib/session')>()), syncSessionProfile: m.sync }));
 vi.mock('./ProfileSkillsEditor', () => ({ default: (p: { compact?: boolean }) => <div data-testid="skills-editor" data-compact={String(!!p.compact)} /> }));
 
+const pickHeadline = (search: string, option: RegExp) => {
+  const box = screen.getByRole('combobox', { name: /Tiêu đề hồ sơ/ });
+  fireEvent.focus(box);
+  fireEvent.change(box, { target: { value: search } });
+  fireEvent.click(screen.getByRole('option', { name: option }));
+};
+
 function render(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return rtlRender(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
@@ -38,10 +45,10 @@ describe('ProfileBasicsDialog onboarding', () => {
     const name = screen.getByLabelText('Tên hiển thị') as HTMLInputElement;
     expect(name.value).toBe('Minh Anh');
     fireEvent.change(name, { target: { value: ' Minh A. ' } });
-    fireEvent.change(screen.getByLabelText('Tiêu đề hồ sơ'), { target: { value: ' UI designer ' } });
+    pickHeadline('ui/ux', /UI\/UX Designer/);
     fireEvent.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(m.update).toHaveBeenCalledWith({ display_name: 'Minh A.', headline: 'UI designer' });
+    expect(m.update).toHaveBeenCalledWith({ display_name: 'Minh A.', headline: 'UI/UX Designer' });
     expect(m.sync).toHaveBeenCalledWith('self', expect.objectContaining({ display_name: 'Minh A.' }));
   });
 
@@ -74,7 +81,8 @@ describe('ProfileBasicsDialog onboarding', () => {
     m.profile = { data: { id: 'self', username: 'minh' } };
     render(view());
     expect((screen.getByRole('button', { name: 'Lưu hồ sơ' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Tiêu đề hồ sơ'), { target: { value: '   ' } });
+    pickHeadline('khac', /^Khác...$/);
+    fireEvent.change(screen.getByLabelText('Tiêu đề khác'), { target: { value: '   ' } });
     expect((screen.getByRole('button', { name: 'Lưu hồ sơ' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -82,10 +90,10 @@ describe('ProfileBasicsDialog onboarding', () => {
     m.update.mockRejectedValue(new ApiError(400, 'VALIDATION', 'bad'));
     const onDone = vi.fn();
     render(view(vi.fn(), onDone));
-    fireEvent.change(screen.getByLabelText('Tiêu đề hồ sơ'), { target: { value: 'UI designer' } });
+    pickHeadline('ui/ux', /UI\/UX Designer/);
     fireEvent.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
-    expect((screen.getByLabelText('Tiêu đề hồ sơ') as HTMLInputElement).value).toBe('UI designer');
+    expect((screen.getByRole('combobox', { name: /Tiêu đề hồ sơ/ }) as HTMLInputElement).value).toBe('UI/UX Designer');
     expect(onDone).not.toHaveBeenCalled();
   });
 });
@@ -100,11 +108,25 @@ describe('ProfileBasicsDialog apply', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('TestBasics_EscapeOnOpenHeadlineList_ClosesOnlyTheList', () => {
+    const onClose = vi.fn();
+    render(<ProfileBasicsDialog lang="VN" mode="apply" fields={{ headline: true, skills: false }} onClose={onClose} />);
+    const box = screen.getByRole('combobox', { name: /Tiêu đề hồ sơ/ });
+    fireEvent.focus(box);
+    expect(screen.getByRole('listbox')).toBeTruthy();
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: 'Escape' }); // a second Escape closes the dialog
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('TestBasics_Apply_SavesHeadlineOnly', async () => {
     render(<ProfileBasicsDialog lang="VN" mode="apply" fields={{ headline: true, skills: false }} onClose={vi.fn()} />);
     expect(screen.queryByLabelText('Tên hiển thị')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Tiêu đề hồ sơ'), { target: { value: 'UI designer' } });
+    pickHeadline('khac', /^Khác...$/);
+    fireEvent.change(screen.getByLabelText('Tiêu đề khác'), { target: { value: ' Kiến trúc sư phần mềm ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu và tiếp tục' }));
-    await waitFor(() => expect(m.update).toHaveBeenCalledWith({ headline: 'UI designer' }));
+    await waitFor(() => expect(m.update).toHaveBeenCalledWith({ headline: 'Kiến trúc sư phần mềm' }));
   });
 });

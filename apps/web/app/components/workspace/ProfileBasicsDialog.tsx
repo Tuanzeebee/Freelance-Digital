@@ -12,6 +12,7 @@ import { errorMessage } from '../../../lib/api';
 import { MY_PROFILE_KEY, updateMyProfile, useMyProfile, type ProfileUpdate } from '../../../lib/profile';
 import { syncSessionProfile } from '../../../lib/session';
 import { useDialogFocus } from '../../../lib/useDialogFocus';
+import HeadlineSelect from './HeadlineSelect';
 import ProfileSkillsEditor from './ProfileSkillsEditor';
 
 export interface ProfileBasicsFields { name?: boolean; headline: boolean; skills: boolean }
@@ -86,9 +87,7 @@ export default function ProfileBasicsDialog({ lang, mode, fields, onClose, onDon
         </div>}
         {fields.headline && <div>
           <label htmlFor={`${titleId}-headline`} className={label}>{tr('Tiêu đề hồ sơ', 'Profile headline')}</label>
-          <input id={`${titleId}-headline`} type="text" maxLength={160} value={headline} onChange={e => setHeadline(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }}
-            placeholder={fields.skills ? tr('VD: UI designer cho ứng dụng SaaS', 'e.g. UI designer for SaaS apps') : tr('VD: Product manager tại công ty ABC', 'e.g. Product manager at ABC')} className={input} />
+          <HeadlineSelect id={`${titleId}-headline`} lang={lang} value={headline} onChange={setHeadline} className={input} onEnter={() => void save()} />
         </div>}
         {error && <p role="alert" className="text-xs font-bold text-rose-600">{error}</p>}
         {fields.skills && <ProfileSkillsEditor lang={lang} compact />}

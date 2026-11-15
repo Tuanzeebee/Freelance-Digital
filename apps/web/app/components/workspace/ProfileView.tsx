@@ -31,6 +31,7 @@ import {
 import ProfileSecurityPanel from './ProfileSecurityPanel';
 import ProfileKycPanel from './ProfileKycPanel';
 import ProfileSkillsEditor from './ProfileSkillsEditor';
+import HeadlineSelect from './HeadlineSelect';
 import ProfileLevelCard, { type ProfileLevelTarget, useProfileLevelUp } from './ProfileLevelCard';
 import ProfileOverviewPanel from './ProfileOverviewPanel';
 import ProfilePortfolioPanel from './ProfilePortfolioPanel';
@@ -920,8 +921,7 @@ export default function ProfileView({
 
                 <div>
                   <label htmlFor="profile-edit-role" className={`${labelCls} flex items-center gap-1.5`}><Briefcase className="w-3.5 h-3.5" /> {t.editRole}</label>
-                  <input id="profile-edit-role" type="text" value={editForm.role}
-                    onChange={e => setField({ role: e.target.value })} className={inputCls(false)} />
+                  <HeadlineSelect id="profile-edit-role" lang={lang} value={editForm.role} onChange={role => setField({ role })} className={inputCls(false)} />
                 </div>
 
                 <div>
@@ -1175,8 +1175,7 @@ export default function ProfileView({
 
                   <div>
                     <label htmlFor="profile-modal-role" className={`${labelCls} flex items-center gap-1.5`}><Briefcase className="w-3.5 h-3.5" /> {t.editRole}</label>
-                    <input id="profile-modal-role" type="text" value={editForm.role}
-                      onChange={e => setField({ role: e.target.value })} className={inputCls(false)} />
+                    <HeadlineSelect id="profile-modal-role" lang={lang} value={editForm.role} onChange={role => setField({ role })} className={inputCls(false)} />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

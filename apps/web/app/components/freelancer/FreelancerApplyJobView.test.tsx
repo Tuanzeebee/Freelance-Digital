@@ -20,6 +20,13 @@ const m = vi.hoisted(() => ({
 vi.mock('../../../lib/profile', () => ({ useMyProfile: () => m.profile, updateMyProfile: m.update, MY_PROFILE_KEY: ['profiles', 'me'] }));
 vi.mock('../workspace/ProfileSkillsEditor', () => ({ default: (p: { compact?: boolean }) => <div data-testid="skills-editor" data-compact={String(!!p.compact)} /> }));
 
+const pickHeadline = (search: string, option: RegExp) => {
+  const box = screen.getByRole('combobox', { name: /Tiêu đề hồ sơ/ });
+  fireEvent.focus(box);
+  fireEvent.change(box, { target: { value: search } });
+  fireEvent.click(screen.getByRole('option', { name: option }));
+};
+
 // The apply check saves through TanStack Query, so every render gets a client.
 function render(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -409,7 +416,7 @@ describe('FreelancerApplyJobView', () => {
       expect(dialog()).toBeNull(); // not on the first paint
       expect(submit().disabled).toBe(true);
       const d = await opened();
-      expect(within(d).getByLabelText(/Tiêu đề hồ sơ/)).toBeTruthy();
+      expect(within(d).getByRole('combobox', { name: /Tiêu đề hồ sơ/ })).toBeTruthy();
       expect(within(d).queryByTestId('skills-editor')).toBeNull();
     });
 
@@ -418,7 +425,7 @@ describe('FreelancerApplyJobView', () => {
       render(view());
       const d = await opened();
       expect(within(d).getByTestId('skills-editor').dataset.compact).toBe('true');
-      expect(within(d).queryByLabelText(/Tiêu đề hồ sơ/)).toBeNull();
+      expect(within(d).queryByRole('combobox', { name: /Tiêu đề hồ sơ/ })).toBeNull();
     });
 
     it('TestApplyCheck_CloseModal_GoesBackWithoutApplying', async () => {
@@ -441,9 +448,9 @@ describe('FreelancerApplyJobView', () => {
       m.profile = { data: { skills: [{ name: 'Figma' }] }, isLoading: false, error: null };
       const { rerender } = render(view());
       await opened();
-      fireEvent.change(screen.getByLabelText(/Tiêu đề hồ sơ/), { target: { value: '  UI designer  ' } });
+      pickHeadline('ui/ux', /UI\/UX Designer/);
       fireEvent.click(screen.getByRole('button', { name: 'Lưu và tiếp tục' }));
-      await waitFor(() => expect(m.update).toHaveBeenCalledWith({ headline: 'UI designer' }));
+      await waitFor(() => expect(m.update).toHaveBeenCalledWith({ headline: 'UI/UX Designer' }));
       m.profile = { data: { headline: 'UI designer', skills: [{ name: 'Figma' }] }, isLoading: false, error: null };
       rerender(view());
       expect(dialog()).toBeNull();

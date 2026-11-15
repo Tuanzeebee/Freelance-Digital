@@ -63,7 +63,7 @@ describe('ProfileSkillsEditor', () => {
     await screen.findByRole('button', { name: 'React' });
     expect((screen.getByRole('button', { name: 'Save skills' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(chip('React'));
-    fireEvent.change(screen.getByLabelText('React: level'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('React: level'), { target: { value: 'intermediate' } });
     fireEvent.change(screen.getByLabelText('React: years of experience'), { target: { value: '7' } });
     expect(screen.getByText('You have unsaved changes.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save skills' }));
@@ -118,20 +118,19 @@ describe('ProfileSkillsEditor', () => {
     await screen.findByRole('button', { name: 'React' });
     expect((chip('React') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole('button', { name: 'Save skills' })).toBeNull();
-    expect((screen.getByLabelText('Solidity: level') as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Solidity: level') as HTMLSelectElement).disabled).toBe(true);
     expect((screen.getByLabelText('Solidity: years of experience') as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByText(/apply to the Freelancer role/)).toBeTruthy();
   });
 
-  it('TestSkillSliders_LevelSlider_NamesTheLevel', async () => {
+  it('TestSkillLevel_IsASelectWithThreeLevels', async () => {
     mount();
     await screen.findByRole('button', { name: 'React' });
     fireEvent.click(chip('React'));
-    const level = screen.getByLabelText('React: level') as HTMLInputElement;
-    expect(level.type).toBe('range');
-    expect(level.getAttribute('aria-valuetext')).toBe('Beginner');
-    fireEvent.change(level, { target: { value: '2' } });
-    expect(level.getAttribute('aria-valuetext')).toBe('Expert');
+    const level = screen.getByLabelText('React: level') as HTMLSelectElement;
+    expect(level.tagName).toBe('SELECT');
+    expect([...level.options].map(o => o.textContent)).toEqual(['Beginner', 'Intermediate', 'Expert']);
+    expect(level.value).toBe('beginner');
   });
 
   it('TestSkillSliders_YearsAtMax_Shows20Plus', async () => {
@@ -150,7 +149,7 @@ describe('ProfileSkillsEditor', () => {
     const onSaved = mount();
     await screen.findByRole('button', { name: 'React' });
     expect(screen.getAllByText('20+ yrs').length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText('Solidity: level'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Solidity: level'), { target: { value: 'intermediate' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save skills' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(putBody()).toEqual({ skills: [{ skill_id: 'solidity', level: 'intermediate', years: 35 }] });

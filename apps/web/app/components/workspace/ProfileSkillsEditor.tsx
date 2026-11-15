@@ -7,6 +7,7 @@ import { Check, Loader2, RefreshCw, RotateCcw, Save, Search, Sparkles, Tags, X }
 import { api, errorMessage } from '../../../lib/api';
 import { canSell, useSession } from '../../../lib/session';
 import { MY_PROFILE_KEY, useMyProfile } from '../../../lib/profile';
+import { CATEGORY_LABELS } from '../../../lib/skillCategories';
 
 interface Skill { id: string; name: string; category: string }
 type Level = 'beginner' | 'intermediate' | 'expert';
@@ -17,15 +18,6 @@ export const MAX_SKILLS = 20;
 const MAX_YEARS = 50;
 /** The years slider stops here and reads "20+"; a saved value above it is kept until the slider moves. */
 const SLIDER_YEARS = 20;
-const CATEGORY_LABELS: Record<string, [string, string]> = {
-  frontend: ['Frontend', 'Frontend'],
-  backend: ['Backend', 'Backend'],
-  blockchain: ['Blockchain & Web3', 'Blockchain & Web3'],
-  design: ['Thiết kế', 'Design'],
-  mobile: ['Di động', 'Mobile'],
-  'data-ai': ['Dữ liệu & AI', 'Data & AI'],
-  content: ['Nội dung', 'Content'],
-};
 const LEVELS: [Level, string, string][] = [['beginner', 'Cơ bản', 'Beginner'], ['intermediate', 'Trung cấp', 'Intermediate'], ['expert', 'Chuyên gia', 'Expert']];
 const isLevel = (value: unknown): value is Level => value === 'beginner' || value === 'intermediate' || value === 'expert';
 const sameSkills = (a: Picked[], b: Picked[]) => a.length === b.length && a.every((p, i) => p.skill_id === b[i].skill_id && p.level === b[i].level && p.years === b[i].years);
@@ -89,8 +81,6 @@ export default function ProfileSkillsEditor({ lang, onSaved, compact = false }: 
 
   const card = 'bg-bg-card border border-border-primary rounded-3xl p-5 sm:p-6';
   const slider = 'mt-1.5 block w-full h-1.5 accent-brand-cobalt cursor-pointer disabled:cursor-not-allowed disabled:opacity-50';
-  const levelIndex = (l: Level) => Math.max(0, LEVELS.findIndex(([value]) => value === l));
-  const levelName = (l: Level) => { const [, vi, en] = LEVELS[levelIndex(l)]; return vn ? vi : en; };
   const yearsText = (y: number) => `${y >= SLIDER_YEARS ? `${SLIDER_YEARS}+` : y} ${tr('năm', 'yrs')}`;
   const pill = (active: boolean) => `px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${active ? 'bg-brand-cobalt text-white border-brand-cobalt' : 'bg-bg-secondary text-text-muted border-border-primary hover:border-brand-cobalt/40'}`;
 
@@ -161,13 +151,13 @@ export default function ProfileSkillsEditor({ lang, onSaved, compact = false }: 
                 {editable && <button onClick={() => toggle(p.skill_id)} disabled={busy} aria-label={`${tr('Bỏ', 'Remove')} ${name}`} className="p-1 rounded-lg text-text-muted hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer disabled:opacity-40"><X className="w-4 h-4" /></button>}
               </div>
               <div className="space-y-3 pt-1">
-                <div>
-                  <div className="flex items-baseline justify-between text-[11px]"><span className="text-text-muted">{tr('Cấp độ', 'Level')}</span><span className="font-extrabold text-text-primary">{levelName(p.level)}</span></div>
-                  <input type="range" min={0} max={LEVELS.length - 1} step={1} value={levelIndex(p.level)} disabled={!editable || busy}
-                    aria-label={`${name}: ${tr('cấp độ', 'level')}`} aria-valuetext={levelName(p.level)}
-                    onChange={e => change(p.skill_id, { level: LEVELS[Number(e.target.value)]?.[0] ?? 'beginner' })} className={slider} />
-                  <div className="grid grid-cols-3 text-[10px] text-text-muted" aria-hidden="true">{LEVELS.map(([value, vi, en], i) => <span key={value} className={i === 1 ? 'text-center' : i === 2 ? 'text-right' : ''}>{vn ? vi : en}</span>)}</div>
-                </div>
+                <label className="block">
+                  <span className="block text-[11px] text-text-muted mb-1">{tr('Cấp độ', 'Level')}</span>
+                  <select value={p.level} onChange={e => change(p.skill_id, { level: e.target.value as Level })} disabled={!editable || busy} aria-label={`${name}: ${tr('cấp độ', 'level')}`}
+                    className="w-full px-2 py-1.5 rounded-lg bg-bg-card border border-border-primary text-xs font-bold text-text-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60">
+                    {LEVELS.map(([value, vi, en]) => <option key={value} value={value}>{vn ? vi : en}</option>)}
+                  </select>
+                </label>
                 <div>
                   <div className="flex items-baseline justify-between text-[11px]"><span className="text-text-muted">{tr('Kinh nghiệm', 'Experience')}</span><span className="font-extrabold text-text-primary tabular-nums">{yearsText(p.years)}</span></div>
                   <input type="range" min={0} max={SLIDER_YEARS} step={1} value={Math.min(p.years, SLIDER_YEARS)} disabled={!editable || busy}
