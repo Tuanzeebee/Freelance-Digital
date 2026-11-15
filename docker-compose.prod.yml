@@ -195,6 +195,18 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
     ports: !override ["127.0.0.1:8083:8083"]
 
+  billing-service:
+    <<: *run
+    mem_limit: 256m
+    environment:
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
+      # Stripe test mode returns here; empty keys keep the Stripe rail off (VietQR only).
+      STRIPE_SUCCESS_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}/?v=dashboard&tab=billing&stripe=success
+      STRIPE_CANCEL_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}/?v=dashboard&tab=billing&stripe=cancel
+    ports: !override ["127.0.0.1:8089:8089"]
+
   ai-service:
     <<: *run
     environment:

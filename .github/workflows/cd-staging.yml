@@ -18,7 +18,7 @@ jobs:
   # ─────────────────────────────────────────────
   # Build & push every release image as :<sha>
   # ─────────────────────────────────────────────
-  # All 10, every push: a deploy (and cd-production's promotion) needs one tag for the
+  # All 11, every push: a deploy (and cd-production's promotion) needs one tag for the
   # whole stack. Targets come from docker-compose.yml + docker-compose.images.yml, the
   # same definitions `make images-push` builds; unchanged ones are layer-cache hits.
   images:
@@ -41,6 +41,7 @@ jobs:
           - dispute-service
           - job-service
           - notification-service
+          - billing-service
           - blockchain-service
           - ai-service
 
