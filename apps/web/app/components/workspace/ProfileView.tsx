@@ -31,7 +31,7 @@ import {
 import ProfileSecurityPanel from './ProfileSecurityPanel';
 import ProfileKycPanel from './ProfileKycPanel';
 import ProfileSkillsEditor from './ProfileSkillsEditor';
-import ProfileLevelCard, { type ProfileLevelTarget } from './ProfileLevelCard';
+import ProfileLevelCard, { type ProfileLevelTarget, useProfileLevelUp } from './ProfileLevelCard';
 import ProfileOverviewPanel from './ProfileOverviewPanel';
 import ProfilePortfolioPanel from './ProfilePortfolioPanel';
 import LinkedWalletsPanel from './LinkedWalletsPanel';
@@ -249,6 +249,12 @@ export default function ProfileView({
   const handleEditSubmit = (e: React.SyntheticEvent) => saveProfile(e, true);
   const handleDirectSave = (e: React.SyntheticEvent) => saveProfile(e, false);
 
+  const showToast = (message: string = t.saveSuccess) => {
+    setSaveSuccessToast(message);
+    setTimeout(() => {
+      setSaveSuccessToast(null);
+    }, 3000);
+  };
   // Profile level card: open the tab that holds the missing item and focus its field.
   const goToLevelItem = (item: ProfileLevelTarget) => {
     if (item === 'skills' || item === 'kyc') { setActiveTab(item); return; }
@@ -260,12 +266,8 @@ export default function ProfileView({
     const extra = bonus ? (lang === 'VN' ? `, +${bonus} lượt đăng dự án/job` : `, +${bonus} project/job places`) : '';
     showToast(lang === 'VN' ? `Đã lên Level ${level}${extra}.` : `You reached Level ${level}${extra}.`);
   };
-  const showToast = (message: string = t.saveSuccess) => {
-    setSaveSuccessToast(message);
-    setTimeout(() => {
-      setSaveSuccessToast(null);
-    }, 3000);
-  };
+  // Own profile only: someone else's profile must not toast the viewer's own level-up.
+  useProfileLevelUp((level, bonus) => { if (!isClientViewing) levelUpToast(level, bonus); });
 
   const handleSendInvite = () => {
     setInviteModalOpen(false);
@@ -825,7 +827,7 @@ export default function ProfileView({
 
         {/* ================= TAB 1: OVERVIEW (STEAM / GITHUB SHOWCASE) ================= */}
         {activeTab === 'overview' && <div className="space-y-6">
-          {!isClientViewing && <ProfileLevelCard lang={lang} onGo={goToLevelItem} onLevelUp={levelUpToast} />}
+          {!isClientViewing && <ProfileLevelCard lang={lang} onGo={goToLevelItem} />}
           {!isClientViewing && <ProfileOverviewPanel account={profile.id} lang={lang} onOpen={setActiveTab} skills={skills} kycStatus={kycStatus} walletBrands={walletBrands} />}
           {isClientViewing && <section className="p-6 rounded-3xl border border-border-primary bg-bg-card"><h2 className="font-bold flex items-center gap-2"><Sparkles className="w-5 h-5 text-brand-cobalt" />{t.featuredSkills}</h2>{skillList}</section>}
         </div>}

@@ -32,23 +32,30 @@ function useBonus() {
   return { profile: free.profile_bonus_slots, kyc: free.kyc_bonus_slots };
 }
 
-export default function ProfileLevelCard({ lang, onGo, onLevelUp }: { lang: Lang; onGo: (item: ProfileLevelTarget) => void; onLevelUp?: (level: 2 | 3, bonus: number | null) => void }) {
+/**
+ * Calls onLevelUp once each time the profile level rises during this visit, never on the first load.
+ * ProfileView runs it on every tab, since the items are edited on tabs where the card is not shown.
+ */
+export function useProfileLevelUp(onLevelUp: (level: 2 | 3, bonus: number | null) => void) {
+  const profile = useMyProfile();
+  const bonus = useBonus();
+  const level = profile.data ? profileLevel(profile.data).level : undefined;
+  const reward = level === 2 ? bonus?.profile : bonus?.kyc;
+  const prev = useRef<number | null>(null);
+  useEffect(() => {
+    if (level === undefined) return;
+    if (prev.current !== null && level > prev.current) onLevelUp(level as 2 | 3, reward ?? null);
+    prev.current = level;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire on a level change only
+  }, [level]);
+}
+
+export default function ProfileLevelCard({ lang, onGo }: { lang: Lang; onGo: (item: ProfileLevelTarget) => void }) {
   const vn = lang === 'VN';
   const tr = (a: string, b: string) => (vn ? a : b);
   const profile = useMyProfile();
   const bonus = useBonus();
   const lv = profile.data ? profileLevel(profile.data) : null;
-
-  // Toast only on a rise seen in this session, never on the first load.
-  const prev = useRef<number | null>(null);
-  const level = lv?.level;
-  const reward = level === 2 ? bonus?.profile : bonus?.kyc;
-  useEffect(() => {
-    if (level === undefined) return;
-    if (prev.current !== null && level > prev.current) onLevelUp?.(level as 2 | 3, reward ?? null);
-    prev.current = level;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire on a level change only
-  }, [level]);
 
   if (!lv) return null;
   const reached = [true, lv.l2Done, lv.kyc];

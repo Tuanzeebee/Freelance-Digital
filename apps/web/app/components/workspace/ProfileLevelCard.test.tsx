@@ -1,9 +1,9 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 
 import type { MyProfile } from '../../../lib/profile';
-import ProfileLevelCard, { ProfileLevelNudge } from './ProfileLevelCard';
+import ProfileLevelCard, { ProfileLevelNudge, useProfileLevelUp } from './ProfileLevelCard';
 
 const m = vi.hoisted(() => ({
   profile: { data: undefined as Partial<MyProfile> | undefined, isPending: false },
@@ -69,27 +69,39 @@ describe('ProfileLevelCard', () => {
     const { container } = render(<ProfileLevelCard lang="EN" onGo={vi.fn()} />);
     expect(container.innerHTML).toBe('');
   });
+});
 
-  it('TestProfileLevelCard_LevelRise_CallsOnLevelUpOnce', () => {
+// The tracker runs in ProfileView on every tab: bio, headline and skills are edited on tabs where the card is not mounted.
+describe('useProfileLevelUp', () => {
+  it('TestProfileLevelUp_Rise_CallsOnce', () => {
     const onLevelUp = vi.fn();
-    const { rerender } = render(<ProfileLevelCard lang="EN" onGo={vi.fn()} onLevelUp={onLevelUp} />);
+    const { rerender } = renderHook(() => useProfileLevelUp(onLevelUp));
     expect(onLevelUp).not.toHaveBeenCalled();
     m.profile = { data: complete, isPending: false };
-    rerender(<ProfileLevelCard lang="EN" onGo={vi.fn()} onLevelUp={onLevelUp} />);
+    rerender();
     expect(onLevelUp).toHaveBeenCalledTimes(1);
     expect(onLevelUp).toHaveBeenCalledWith(2, 2);
     m.profile = { data: { ...complete }, isPending: false };
-    rerender(<ProfileLevelCard lang="EN" onGo={vi.fn()} onLevelUp={onLevelUp} />);
+    rerender();
     expect(onLevelUp).toHaveBeenCalledTimes(1);
   });
 
-  it('TestProfileLevelCard_FirstLoadAtL2_NoLevelUp', () => {
+  it('TestProfileLevelUp_FirstLoadAtL2_NoCall', () => {
     m.profile = { data: undefined, isPending: true };
     const onLevelUp = vi.fn();
-    const { rerender } = render(<ProfileLevelCard lang="EN" onGo={vi.fn()} onLevelUp={onLevelUp} />);
+    const { rerender } = renderHook(() => useProfileLevelUp(onLevelUp));
     m.profile = { data: complete, isPending: false };
-    rerender(<ProfileLevelCard lang="EN" onGo={vi.fn()} onLevelUp={onLevelUp} />);
+    rerender();
     expect(onLevelUp).not.toHaveBeenCalled();
+  });
+
+  it('TestProfileLevelUp_KycRise_PassesKycBonus', () => {
+    m.profile = { data: complete, isPending: false };
+    const onLevelUp = vi.fn();
+    const { rerender } = renderHook(() => useProfileLevelUp(onLevelUp));
+    m.profile = { data: { ...complete, kyc_status: 'approved' }, isPending: false };
+    rerender();
+    expect(onLevelUp).toHaveBeenCalledWith(3, 2);
   });
 });
 
