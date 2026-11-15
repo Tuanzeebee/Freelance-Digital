@@ -179,6 +179,13 @@ describe('homepage workspace journeys',()=>{
   act(()=>requestOpen({role:'freelancer',tab:'job-recommendations'}));
   expect(screen.getByTestId('dashboard').textContent).toMatch(/^freelancer:/);
  });
+ it('TestClientLayout_RoleRequestTheAccountLacks_IsIgnored',async()=>{
+  m.session=session('CLIENT');window.history.replaceState(null,'','/?v=dashboard&role=client&tab=spending');
+  render(<ClientLayout/>);
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('client:spending');
+  act(()=>requestOpen({role:'freelancer',tab:'my-proposals'}));
+  expect(screen.getByTestId('dashboard').textContent).toMatch(/^client:/);
+ });
  it('TestClientLayout_BrowserBack_ReopensThePreviousScreen',async()=>{
   m.session=session('CLIENT');window.history.replaceState(null,'','/?v=dashboard&role=client&tab=spending');
   render(<ClientLayout/>);

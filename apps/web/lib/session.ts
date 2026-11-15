@@ -91,6 +91,14 @@ export function canSell(s: Session | null) {
   return !!s && s.roles.some((r) => r === 'FREELANCER' || r === 'BOTH');
 }
 
+/** Whether the account may open that workspace; a role it lacks gets 403 from the API. */
+export function canUseRole(s: Session | null, role: string): role is 'client' | 'freelancer' | 'admin' {
+  if (role === 'admin') return isAdmin(s);
+  if (role === 'freelancer') return canSell(s);
+  if (role === 'client') return !!s && s.roles.some((r) => r === 'CLIENT' || r === 'BOTH');
+  return false;
+}
+
 export function isModerator(s: Session | null) {
   return isAdmin(s) || !!s?.roles?.includes('MODERATOR');
 }

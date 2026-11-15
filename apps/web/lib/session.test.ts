@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, setAccessToken } from './api';
 import { setPrivyLogout } from './privy';
-import { completeOnboarding, ensureWalletSession, getSession, isRestrictedError,loadMe, logout, privyExchange, privySync, restoreSession } from './session';
+import { canUseRole, completeOnboarding, ensureWalletSession, getSession, isRestrictedError,loadMe, logout, privyExchange, privySync, restoreSession } from './session';
 
 const ok = (data: unknown, status = 200) =>
   new Response(JSON.stringify({ success: true, data, meta: {} }), { status });
@@ -191,5 +191,19 @@ describe('admin checks (ADR-036 D12)', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('canUseRole', () => {
+  const s = (...roles: string[]) => ({ accountId: 'a', roles, wallets: [], email: '', displayName: '', createdAt: 0 }) as unknown as Parameters<typeof canUseRole>[0];
+  it('TestCanUseRole_MatchesTheAccountRoles', () => {
+    expect(canUseRole(s('CLIENT'), 'client')).toBe(true);
+    expect(canUseRole(s('CLIENT'), 'freelancer')).toBe(false);
+    expect(canUseRole(s('FREELANCER'), 'client')).toBe(false);
+    expect(canUseRole(s('BOTH'), 'client') && canUseRole(s('BOTH'), 'freelancer')).toBe(true);
+    expect(canUseRole(s('BOTH'), 'admin')).toBe(false);
+    expect(canUseRole(s('ADMIN'), 'admin')).toBe(true);
+    expect(canUseRole(null, 'client')).toBe(false);
+    expect(canUseRole(s('BOTH'), 'owner')).toBe(false);
   });
 });

@@ -18,7 +18,7 @@ import LoadingOverlay from './LoadingOverlay';
 import type { OnboardingData } from '../auth/OnboardingPageView';
 import { toAuthUserData, type AuthUserData } from '../auth/authUserData';
 import PrivyLoginGate from '../auth/PrivyLoginGate';
-import { type Session, canSell, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
+import { type Session, canUseRole, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
 import { PRIVY_ENABLED } from '@/lib/privy';
 import { landingRedirect, loginHandoffUrl, readLoginHandoff, readNav, useOpenRequests, workspaceHint, workspaceRedirect, writeNav, type LoginHandoff } from '@/lib/nav';
@@ -44,8 +44,7 @@ const SIGNED_IN_VIEWS: View[] = ['dashboard', 'admin', 'onboarding'];
 type WorkspaceRole = 'admin' | 'freelancer' | 'client';
 /** The URL role is a hint: an account only gets a workspace its roles allow. */
 function workspaceRole(s: Session, urlRole: string | undefined): WorkspaceRole {
-  const allowed = { admin: isAdmin(s), freelancer: canSell(s), client: s.roles.some((r) => r === 'CLIENT' || r === 'BOTH') };
-  return urlRole && allowed[urlRole as WorkspaceRole] ? (urlRole as WorkspaceRole) : (legacyProfile(s).role as WorkspaceRole);
+  return urlRole && canUseRole(s, urlRole) ? urlRole : (legacyProfile(s).role as WorkspaceRole);
 }
 const defaultTab = (role: WorkspaceRole) => role === 'admin' ? 'admin-dashboard' : role === 'client' ? 'spending' : 'job-recommendations';
 
@@ -286,7 +285,7 @@ export default function ClientLayout() {
   }, []);
 
   // A role switch (account menu, bell) changes the dashboard's role; the header shows it too.
-  useOpenRequests((r) => { if (r.role) setOnboardingInitialRole(r.role); });
+  useOpenRequests((r) => { if (r.role && canUseRole(getSession(), r.role)) setOnboardingInitialRole(r.role); });
 
   // Browser Back/Forward: reopen the screen that history entry names (lib/nav pushes one per
   // screen). The workspace remounts (navEpoch) so it reads its tab, job and contract from the URL.

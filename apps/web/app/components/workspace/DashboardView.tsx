@@ -36,7 +36,7 @@ import InProgressView from '../contracts/InProgressView';
 // Asset Hub NFT Marketplace views
 import UploadAssetView from '../marketplace/UploadAssetView';
 import AssetMarketplaceView from '../marketplace/AssetMarketplaceView';
-import { canSell, isModerator, useSession } from '@/lib/session';
+import { canSell, canUseRole, getSession, isModerator, useSession } from '@/lib/session';
 import AssetDetailsView from '../marketplace/AssetDetailsView';
 import CartView from '../marketplace/CartView';
 import MyOrdersView from '../marketplace/MyOrdersView';
@@ -201,7 +201,7 @@ export default function DashboardView({
     setPendingOpen({ jobId, tab });
   };
   useOpenRequests((r) => {
-    if (r.role) setUserRole(r.role);
+    if (r.role && canUseRole(getSession(), r.role)) setUserRole(r.role);
     if (r.jobId && (r.tab === 'apply-job' || r.tab === 'job-applicants' || r.tab === 'ai-matching')) openJob(r.jobId, r.tab);
     else if (r.tab === 'contracts' && r.contractId) openContract(r.contractId, r.contractTab);
     else {

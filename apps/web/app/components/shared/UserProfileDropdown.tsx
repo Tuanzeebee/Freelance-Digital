@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronDown, CheckCircle2, Sparkles, ArrowRight, LogOut } from 'lucide-react';
-import { isAdmin, useSession } from '@/lib/session';
+import { canUseRole, isAdmin, useSession } from '@/lib/session';
 import { initialsOf, useMyProfile } from '@/lib/profile';
 import { dashboardHref, requestOpen } from '@/lib/nav';
 import { planLabel, useBillingMe } from '@/lib/billing';
@@ -92,8 +92,8 @@ export default function UserProfileDropdown({
                       </div>
                     </div>
 
-                    {/* Workspace role switch (moved here from the sidebar) */}
-                    {roleSwitch && (
+                    {/* Workspace role switch, only for an account that has both workspaces */}
+                    {roleSwitch && canUseRole(session, 'client') && canUseRole(session, 'freelancer') && (
                       <div className="px-2 py-1.5">
                         <p id="workspace-role-label" className="text-[11px] font-bold text-text-muted mb-1.5">
                           {lang === 'VN' ? 'Đổi vai trò làm việc' : 'Switch workspace'}
