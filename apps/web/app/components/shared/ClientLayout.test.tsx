@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Session } from '../../../lib/session';
 import ClientLayout from './ClientLayout';
+import { requestOpen } from '../../../lib/nav';
 import workspaceBackground from '../workspace/workspace-background.module.css';
 
 const m=vi.hoisted(()=>({session:null as Session|null,restore:vi.fn(),complete:vi.fn()}));
@@ -170,6 +171,13 @@ describe('homepage workspace journeys',()=>{
   m.session=fresh('FREELANCER');window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
   expect(await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeTruthy();
   expect(screen.queryByTestId('dashboard')).toBeNull();
+ });
+ it('TestClientLayout_RoleSwitchFromTheMenu_UpdatesTheWorkspaceRole',async()=>{
+  m.session=session('BOTH');window.history.replaceState(null,'','/?v=dashboard&role=client&tab=spending');
+  render(<ClientLayout/>);
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('client:spending');
+  act(()=>requestOpen({role:'freelancer',tab:'job-recommendations'}));
+  expect(screen.getByTestId('dashboard').textContent).toMatch(/^freelancer:/);
  });
  it('TestClientLayout_BrowserBack_ReopensThePreviousScreen',async()=>{
   m.session=session('CLIENT');window.history.replaceState(null,'','/?v=dashboard&role=client&tab=spending');

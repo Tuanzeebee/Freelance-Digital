@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Check, ChevronDown, CheckCircle2, Sparkles, ArrowRight, LogOut } from 'lucide-react';
 import { isAdmin, useSession } from '@/lib/session';
 import { initialsOf, useMyProfile } from '@/lib/profile';
-import { dashboardHref } from '@/lib/nav';
+import { dashboardHref, requestOpen } from '@/lib/nav';
 import { planLabel, useBillingMe } from '@/lib/billing';
 
 type Role = 'client' | 'freelancer' | 'admin';
@@ -15,12 +15,11 @@ interface Props {
   currentUser?: { fullName: string; email: string; role?: string } | null;
   onNavigate?: (tab: string) => void;
   onLogout?: () => void;
-  setUserRole?: (role: Role) => void;
-  setActiveSidebar?: (tab: string) => void;
+  /** Workspace header: show the Client/Freelancer switch (it opens the role's home through requestOpen). */
+  roleSwitch?: boolean;
 }
 export default function UserProfileDropdown({
-  lang, userRole: selectedRole, currentUser, onNavigate, onLogout,
-  setUserRole, setActiveSidebar,
+  lang, userRole: selectedRole, currentUser, onNavigate, onLogout, roleSwitch,
 }: Props) {
   const session = useSession();
   const sessionRole: Role = isAdmin(session) ? 'admin'
@@ -94,7 +93,7 @@ export default function UserProfileDropdown({
                     </div>
 
                     {/* Workspace role switch (moved here from the sidebar) */}
-                    {setUserRole && (
+                    {roleSwitch && (
                       <div className="px-2 py-1.5">
                         <p id="workspace-role-label" className="text-[11px] font-bold text-text-muted mb-1.5">
                           {lang === 'VN' ? 'Đổi vai trò làm việc' : 'Switch workspace'}
@@ -112,7 +111,7 @@ export default function UserProfileDropdown({
                                 role="radio"
                                 aria-checked={on}
                                 onClick={() => {
-                                  if (!on) { setUserRole(role); setActiveSidebar?.(tab); }
+                                  if (!on) requestOpen({ role, tab });
                                   setIsProfileMenuOpen(false);
                                 }}
                                 className={`relative aspect-square flex flex-col justify-end p-3 rounded-lg border text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-cobalt ${on

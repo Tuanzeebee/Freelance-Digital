@@ -21,7 +21,7 @@ import PrivyLoginGate from '../auth/PrivyLoginGate';
 import { type Session, canSell, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
 import { PRIVY_ENABLED } from '@/lib/privy';
-import { landingRedirect, loginHandoffUrl, readLoginHandoff, readNav, workspaceHint, workspaceRedirect, writeNav, type LoginHandoff } from '@/lib/nav';
+import { landingRedirect, loginHandoffUrl, readLoginHandoff, readNav, useOpenRequests, workspaceHint, workspaceRedirect, writeNav, type LoginHandoff } from '@/lib/nav';
 import { dropWalletParam, LOGIN_WALLET_PARAM, walletFromUrl } from '@/lib/wallets';
 import workspaceBackground from '../workspace/workspace-background.module.css';
 
@@ -284,6 +284,9 @@ export default function ClientLayout() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A role switch (account menu, bell) changes the dashboard's role; the header shows it too.
+  useOpenRequests((r) => { if (r.role) setOnboardingInitialRole(r.role); });
 
   // Browser Back/Forward: reopen the screen that history entry names (lib/nav pushes one per
   // screen). The workspace remounts (navEpoch) so it reads its tab, job and contract from the URL.

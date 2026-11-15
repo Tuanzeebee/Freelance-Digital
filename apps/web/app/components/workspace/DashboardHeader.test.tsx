@@ -28,4 +28,17 @@ describe('account menu links',()=>{
   fireEvent.click(link);expect(opened).toHaveBeenCalledWith({tab});
   expect(screen.queryByText('KYC Verified')).toBeNull();expect(screen.queryByText('2.500 USDC')).toBeNull();
  });
+ it('TestDashboardHeader_RoleSwitch_ShownAsClientLayoutRendersIt_OpensTheRoleHome',()=>{
+  // ClientLayout passes no role setter: the switch must still show and work through requestOpen
+  const opened=vi.fn();function Page(){useOpenRequests(opened);return <DashboardHeader lang="VN" theme="light" userRole="client" onHomeClick={vi.fn()} onLogout={vi.fn()}/>;}
+  render(<Page/>);fireEvent.click(screen.getByText('Real User'));
+  expect(screen.getByRole('radio',{name:/Client/}).getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(screen.getByRole('radio',{name:/Freelancer/}));
+  expect(opened).toHaveBeenCalledWith({role:'freelancer',tab:'job-recommendations'});
+ });
+ it('TestDashboardHeader_Admin_HasNoRoleSwitch',()=>{
+  render(<DashboardHeader lang="VN" theme="light" userRole="admin" onHomeClick={vi.fn()} onLogout={vi.fn()}/>);
+  fireEvent.click(screen.getByText('Real User'));
+  expect(screen.queryByRole('radiogroup')).toBeNull();
+ });
 });
