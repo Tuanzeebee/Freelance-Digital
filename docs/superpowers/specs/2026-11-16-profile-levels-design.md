@@ -80,3 +80,9 @@ Job Detail → Apply Now → FreelancerApplyJobView
   - Thanh kéo: phím mũi tên đổi cấp và năm, "20+", giá trị cũ > 20 giữ nguyên.
   - Cổng Apply: thiếu thì khối hiện và nút tắt; lưu xong thì nút bật và thư đã nhập còn nguyên; đủ thì không có khối.
 - Tên test theo quy ước `TestX_Scenario_Expected`.
+
+## Sửa đổi 16/11/2026 (owner)
+
+- **Cổng Apply là modal bắt buộc** (thay khối nằm trên form ở §4): vào màn ứng tuyển mà thiếu headline hoặc kỹ năng thì modal "Bổ sung hồ sơ để ứng tuyển" mở ngay. Đóng, Esc hoặc bấm nền thì quay về job, không ứng tuyển được. Lưu đủ thì modal tự đóng. Nút Gửi vẫn tắt khi còn thiếu.
+- **Modal "Hồ sơ cơ bản" sau onboarding:** hiện một lần ngay sau khảo sát, gồm tên hiển thị (điền sẵn), headline, và kỹ năng nếu tài khoản là freelancer. Lưu qua `PATCH /profiles/me` (đồng bộ session khi đổi tên) và `PUT /profiles/me/skills`. Có nút "Để sau". Không có avatar và username.
+- Cả hai dùng chung `ProfileBasicsDialog` (`apps/web/app/components/workspace/`), theo mẫu dialog có sẵn (`useDialogFocus`).

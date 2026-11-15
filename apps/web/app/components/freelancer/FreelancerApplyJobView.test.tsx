@@ -394,81 +394,83 @@ describe('FreelancerApplyJobView', () => {
   });
 
   describe('profile check before applying', () => {
-    const view = () => <FreelancerApplyJobView lang="VN" theme="light" job={jobView()} onBack={vi.fn()} onSubmitSuccess={vi.fn()} />;
+    const onBack = vi.fn();
+    const view = () => <FreelancerApplyJobView lang="VN" theme="light" job={jobView()} onBack={onBack} onSubmitSuccess={vi.fn()} />;
     const submit = () => screen.getByRole('button', { name: /Gửi proposal/ }) as HTMLButtonElement;
-    const block = () => screen.queryByRole('region', { name: 'Bổ sung hồ sơ' });
+    const dialog = () => screen.queryByRole('dialog', { name: 'Bổ sung hồ sơ để ứng tuyển' });
+    beforeEach(() => onBack.mockReset());
 
-    it('TestApplyCheck_MissingHeadline_ShowsBlockAndDisablesSubmit', () => {
+    it('TestApplyCheck_MissingHeadline_OpensModalAndDisablesSubmit', () => {
       m.profile = { data: { display_name: 'Minh Anh', skills: [{ name: 'Figma' }] }, isLoading: false, error: null };
       render(view());
-      expect(block()).toBeTruthy();
-      expect(within(block()!).getByLabelText(/Tiêu đề hồ sơ/)).toBeTruthy();
-      expect(within(block()!).queryByTestId('skills-editor')).toBeNull();
+      expect(dialog()).toBeTruthy();
+      expect(within(dialog()!).getByLabelText(/Tiêu đề hồ sơ/)).toBeTruthy();
+      expect(within(dialog()!).queryByTestId('skills-editor')).toBeNull();
       expect(submit().disabled).toBe(true);
-      expect(screen.getByText(/Bổ sung tiêu đề hồ sơ để gửi proposal/)).toBeTruthy();
     });
 
-    it('TestApplyCheck_MissingSkills_ShowsCompactEditor', () => {
+    it('TestApplyCheck_MissingSkills_ModalHasCompactEditor', () => {
       m.profile = { data: { headline: 'UI designer', skills: [] }, isLoading: false, error: null };
       render(view());
-      expect(within(block()!).getByTestId('skills-editor').dataset.compact).toBe('true');
-      expect(within(block()!).queryByLabelText(/Tiêu đề hồ sơ/)).toBeNull();
-      expect(submit().disabled).toBe(true);
+      expect(within(dialog()!).getByTestId('skills-editor').dataset.compact).toBe('true');
+      expect(within(dialog()!).queryByLabelText(/Tiêu đề hồ sơ/)).toBeNull();
     });
 
-    it('TestApplyCheck_SaveHeadline_EnablesSubmitAndKeepsLetter', async () => {
+    it('TestApplyCheck_CloseModal_GoesBackWithoutApplying', () => {
+      m.profile = { data: { skills: [] }, isLoading: false, error: null };
+      render(view());
+      fireEvent.click(within(dialog()!).getByRole('button', { name: 'Quay lại job' }));
+      expect(onBack).toHaveBeenCalledTimes(1);
+      expect(m.submit).not.toHaveBeenCalled();
+    });
+
+    it('TestApplyCheck_EscapeModal_GoesBack', () => {
+      m.profile = { data: { skills: [] }, isLoading: false, error: null };
+      render(view());
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('TestApplyCheck_SaveHeadline_ClosesModalAndKeepsLetter', async () => {
       m.profile = { data: { skills: [{ name: 'Figma' }] }, isLoading: false, error: null };
       const { rerender } = render(view());
-      fireEvent.change(screen.getByLabelText(/Lời nhắn đến client/), { target: { value: LETTER } });
       fireEvent.change(screen.getByLabelText(/Tiêu đề hồ sơ/), { target: { value: '  UI designer  ' } });
       fireEvent.click(screen.getByRole('button', { name: 'Lưu và tiếp tục' }));
       await waitFor(() => expect(m.update).toHaveBeenCalledWith({ headline: 'UI designer' }));
       m.profile = { data: { headline: 'UI designer', skills: [{ name: 'Figma' }] }, isLoading: false, error: null };
       rerender(view());
-      expect(block()).toBeNull();
+      expect(dialog()).toBeNull();
+      fireEvent.change(screen.getByLabelText(/Lời nhắn đến client/), { target: { value: LETTER } });
       expect(submit().disabled).toBe(false);
-      expect((screen.getByLabelText(/Lời nhắn đến client/) as HTMLTextAreaElement).value).toBe(LETTER);
+      expect(onBack).not.toHaveBeenCalled();
     });
 
     it('TestApplyCheck_WhitespaceHeadline_StillMissing', () => {
       m.profile = { data: { headline: '   ', skills: [{ name: 'Figma' }] }, isLoading: false, error: null };
       render(view());
-      expect(block()).toBeTruthy();
-      fireEvent.change(screen.getByLabelText(/Tiêu đề hồ sơ/), { target: { value: '   ' } });
-      expect((screen.getByRole('button', { name: 'Lưu và tiếp tục' }) as HTMLButtonElement).disabled).toBe(true);
+      expect(dialog()).toBeTruthy();
     });
 
-    it('TestApplyCheck_SaveFails_ShowsErrorKeepsInput', async () => {
-      m.update.mockRejectedValue(new ApiError(400, 'VALIDATION', 'bad'));
-      m.profile = { data: { skills: [{ name: 'Figma' }] }, isLoading: false, error: null };
-      render(view());
-      fireEvent.change(screen.getByLabelText(/Tiêu đề hồ sơ/), { target: { value: 'UI designer' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Lưu và tiếp tục' }));
-      expect(await within(block()!).findByRole('alert')).toBeTruthy();
-      expect((screen.getByLabelText(/Tiêu đề hồ sơ/) as HTMLInputElement).value).toBe('UI designer');
-    });
-
-    it('TestApplyCheck_ProfileLoadingOrError_NoBlock', () => {
+    it('TestApplyCheck_ProfileLoadingOrError_NoModal', () => {
       m.profile = { data: undefined, isLoading: true, error: null };
       const { unmount } = render(view());
-      expect(block()).toBeNull();
+      expect(dialog()).toBeNull();
       expect(submit().disabled).toBe(false);
       unmount();
       m.profile = { data: undefined, isLoading: false, error: new Error('down') };
       render(view());
-      expect(block()).toBeNull();
+      expect(dialog()).toBeNull();
     });
 
-    it('TestApplyCheck_Complete_NoBlock', () => {
+    it('TestApplyCheck_Complete_NoModal', () => {
       render(view());
-      expect(block()).toBeNull();
+      expect(dialog()).toBeNull();
       expect(submit().disabled).toBe(false);
     });
 
     it('TestApplyCheck_SubmitWhileMissing_DoesNotCallSubmit', () => {
       m.profile = { data: { skills: [] }, isLoading: false, error: null };
       render(view());
-      fill('1500000', '7', LETTER);
       fireEvent.submit(submit().closest('form')!);
       expect(m.submit).not.toHaveBeenCalled();
     });

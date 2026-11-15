@@ -34,6 +34,7 @@ const ProductPage = dynamic(() => import('../landing/ProductPage'));
 const DocsView = dynamic(() => import('../landing/DocsView'));
 const PricingPage = dynamic(() => import('../landing/PricingPage'));
 const OnboardingPageView = dynamic(() => import('../auth/OnboardingPageView'));
+const ProfileBasicsDialog = dynamic(() => import('../workspace/ProfileBasicsDialog'));
 const DashboardHeader = dynamic(() => import('../workspace/DashboardHeader'));
 
 type View = 'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding';
@@ -386,10 +387,13 @@ export default function ClientLayout() {
     );
   };
 
+  const [askBasics, setAskBasics] = useState(false);
   const handleOnboardingComplete = async (data: OnboardingData) => {
     // Saved once server-side (it also sets the persona, which gates selling).
     // A failure throws back to the survey, which shows it and stays put.
     await completeOnboarding(data);
+    // Once, right after the survey: a short basic profile (skippable; Apply Now asks again if needed).
+    setAskBasics(true);
 
     if (pendingLandingAction.current && pendingLandingAction.current !== 'get-started') {
       await enterWorkspace(pendingLandingAction.current);
@@ -706,6 +710,9 @@ export default function ClientLayout() {
       <main className="flex-grow">
         {renderContent()}
       </main>
+      {askBasics && currentView === 'dashboard' && <ProfileBasicsDialog lang={lang} mode="onboarding"
+        fields={{ name: true, headline: true, skills: canUseRole(getSession(), 'freelancer') }}
+        onClose={() => setAskBasics(false)} onDone={() => setAskBasics(false)} />}
 
       {/* Centered Focused Login Modal with Blurred Backdrop */}
       {PRIVY_ENABLED ? (

@@ -39,10 +39,9 @@ import {
   type Attachment,
   type JobView,
 } from '../../../lib/jobs';
-import { useQueryClient } from '@tanstack/react-query';
-import { MY_PROFILE_KEY, updateMyProfile, useMyProfile } from '../../../lib/profile';
+import { useMyProfile } from '../../../lib/profile';
 import { applyMissing } from '../../../lib/profileLevel';
-import ProfileSkillsEditor from '../workspace/ProfileSkillsEditor';
+import ProfileBasicsDialog from '../workspace/ProfileBasicsDialog';
 import { ChoiceChips } from '../project-ui';
 import NdaGate from './NdaGate';
 import { JobLogo } from '../shared/JobLogo';
@@ -114,7 +113,6 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
   const priceValue = parseVND(proposedPrice);
   // Apply Now needs a headline and one skill; only checked once the profile has loaded.
   const missing = me ? applyMissing(me) : [];
-  const checkRef = useRef<HTMLElement>(null);
 
   const triggerToast = (msg: string, tone: 'success' | 'error' = 'success') => {
     setToastMsg(msg);
@@ -329,7 +327,7 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
         {locked ? <div className={styles.gate}><NdaGate lang={lang} view={view} /></div> : <section className={`${styles.panel} ${styles.proposal}`} aria-label={t.yourProposal}>
           <h2>{t.yourProposal}</h2>
           <p className={styles.formIntro}>{isVN ? 'Hãy đưa ra đề xuất chi tiết, rõ ràng và thuyết phục để tăng cơ hội được chọn.' : 'Make your proposal clear and specific to help the client choose.'}</p>
-          {missing.length > 0 && <ApplyProfileCheck lang={lang} missing={missing} sectionRef={checkRef} />}
+          {missing.length > 0 && <ProfileBasicsDialog lang={lang} mode="apply" fields={{ headline: missing.includes('headline'), skills: missing.includes('skills') }} onClose={onBack} />}
           <form onSubmit={handleApply} className={styles.form}>
             <div className={styles.field}>
               <label htmlFor="proposal-price">{t.priceLabel}<span aria-hidden="true"> *</span></label>
@@ -350,10 +348,6 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
               <label htmlFor="proposal-letter">{t.letterLabel}<span aria-hidden="true"> *</span></label>
               <div className={styles.letter}><textarea id="proposal-letter" aria-required="true" value={coverLetter} onChange={e => setCoverLetter(e.target.value)} placeholder={t.letterPlaceholder} rows={6} maxLength={MAX_LETTER} /><p aria-live="polite">{[...coverLetter.trim()].length}/{MAX_LETTER}</p></div>
             </div>
-            {missing.length > 0 && <p className={styles.checkReason}>{isVN
-              ? `Bổ sung ${missing.length === 2 ? 'tiêu đề và kỹ năng' : missing[0] === 'headline' ? 'tiêu đề hồ sơ' : 'kỹ năng'} để gửi proposal.`
-              : `Add ${missing.length === 2 ? 'a headline and a skill' : missing[0] === 'headline' ? 'a profile headline' : 'a skill'} to send the proposal.`}{' '}
-              <button type="button" onClick={() => { checkRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); checkRef.current?.querySelector<HTMLElement>('input, button')?.focus(); }}>{isVN ? 'Bổ sung ngay' : 'Add it now'}</button></p>}
             <div className={styles.actions}><button type="button" onClick={onBack}>{t.btnCancel}</button><button type="submit" disabled={submitProposal.isPending || missing.length > 0} data-blocked={missing.length > 0 || undefined} className={styles.submit}><Send aria-hidden="true" />{t.btnSubmit}</button></div>
           </form>
         </section>}
@@ -426,41 +420,4 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
       </AnimatePresence>
     </div>
   );
-}
-
-/** Fills what Apply Now needs (headline, one skill) in place; the proposal being typed stays in the parent. */
-function ApplyProfileCheck({ lang, missing, sectionRef }: { lang: 'VN' | 'EN'; missing: ('headline' | 'skills')[]; sectionRef: React.RefObject<HTMLElement | null> }) {
-  const isVN = lang === 'VN';
-  const qc = useQueryClient();
-  const [headline, setHeadline] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const saveHeadline = async () => {
-    const value = headline.trim();
-    if (!value || saving) return;
-    setSaving(true); setError('');
-    try {
-      await updateMyProfile({ headline: value });
-      await qc.invalidateQueries({ queryKey: MY_PROFILE_KEY });
-    } catch (err) {
-      setError(errorMessage(err, lang)); // the typed headline stays
-    } finally {
-      setSaving(false);
-    }
-  };
-  return <section ref={sectionRef} aria-labelledby="apply-check-title" className={styles.check}>
-    <h3 id="apply-check-title">{isVN ? 'Bổ sung hồ sơ' : 'Complete your profile'}</h3>
-    <p>{isVN ? 'Client đọc tiêu đề và kỹ năng của bạn đầu tiên. Bổ sung một lần, những lần sau ứng tuyển ngay.' : 'Clients read your headline and skills first. Add them once and apply straight away next time.'}</p>
-    {missing.includes('headline') && <div className={styles.field}>
-      <label htmlFor="apply-check-headline">{isVN ? 'Tiêu đề hồ sơ' : 'Profile headline'}</label>
-      <div className={styles.checkRow}>
-        <div className={styles.inputWrap}><input id="apply-check-headline" type="text" maxLength={160} value={headline} onChange={e => setHeadline(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void saveHeadline(); } }}
-          placeholder={isVN ? 'VD: UI designer cho ứng dụng SaaS' : 'e.g. UI designer for SaaS apps'} /></div>
-        <button type="button" onClick={saveHeadline} disabled={saving || !headline.trim()} aria-busy={saving || undefined}>{isVN ? 'Lưu và tiếp tục' : 'Save and continue'}</button>
-      </div>
-      {error && <p role="alert" className={styles.error}>{error}</p>}
-    </div>}
-    {missing.includes('skills') && <ProfileSkillsEditor lang={lang} compact />}
-  </section>;
 }

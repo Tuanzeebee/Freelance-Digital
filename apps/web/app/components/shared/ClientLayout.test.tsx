@@ -27,6 +27,7 @@ vi.mock('../landing/ShowcaseSection',()=>({default:()=>null}));
 vi.mock('../landing/TrustSection',()=>({default:()=>null}));
 vi.mock('../landing/Footer',()=>({default:()=>null}));
 vi.mock('../landing/HeroGallery',()=>({default:()=>null}));
+vi.mock('../workspace/ProfileBasicsDialog',()=>({default:(p:{mode:string;fields:{skills:boolean};onClose:()=>void;onDone?:()=>void})=><div role="dialog" aria-label="Hồ sơ cơ bản" data-mode={p.mode} data-skills={String(p.fields.skills)}><button onClick={p.onClose}>Để sau</button><button onClick={p.onDone}>Lưu hồ sơ</button></div>}));
 
 // A returning account by default; fresh() is one the server has not seen finish the survey.
 const session=(role:string):Session=>({accountId:'self',email:'',displayName:'Real User',roles:[role],wallets:[],createdAt:Date.now(),onboardingCompletedAt:Date.now()});
@@ -76,6 +77,29 @@ describe('homepage workspace journeys',()=>{
   fireEvent.click(await screen.findByRole('button',{name:/Hoàn tất thiết lập/}));
   expect((await screen.findByTestId('dashboard')).textContent).toBe('freelancer:asset-marketplace');
   expect(sessionStorage.getItem('prova_landing_action')).toBeNull();
+ });
+ it.each([
+  [/Freelancer \/ Chuyên gia độc lập/,'FREELANCER','true'],
+  [/Khách hàng \/ Nhà tuyển dụng/,'CLIENT','false'],
+ ] as const)('TestClientLayout_AfterOnboarding_AsksForTheBasicProfile (%s)',async(label,role,skills)=>{
+  m.session=fresh(role);resumeWorkspaceEntry();
+  await screen.findByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'},{timeout:3000});
+  fireEvent.click(screen.getByRole('button',{name:label}));
+  for(let i=0;i<4;i++)fireEvent.click(screen.getByRole('button',{name:'Tiếp tục'}));
+  m.complete.mockImplementation(async()=>{m.session=session(role);});
+  fireEvent.click(await screen.findByRole('button',{name:/Hoàn tất thiết lập/}));
+  await screen.findByTestId('dashboard');
+  const basics=await screen.findByRole('dialog',{name:'Hồ sơ cơ bản'});
+  expect(basics.dataset.mode).toBe('onboarding');
+  expect(basics.dataset.skills).toBe(skills);
+  fireEvent.click(screen.getByRole('button',{name:'Để sau'}));
+  expect(screen.queryByRole('dialog',{name:'Hồ sơ cơ bản'})).toBeNull();
+ });
+ it('TestClientLayout_ReturningAccount_NoBasicProfileModal',async()=>{
+  m.session=session('FREELANCER');window.history.replaceState(null,'','/?v=dashboard&role=freelancer&tab=job-recommendations');
+  render(<ClientLayout/>);
+  await screen.findByTestId('dashboard');
+  expect(screen.queryByRole('dialog',{name:'Hồ sơ cơ bản'})).toBeNull();
  });
  it('restores the requested Marketplace destination after a full-page OAuth return',async()=>{
   const first=render(<ClientLayout/>);
