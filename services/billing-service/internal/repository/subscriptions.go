@@ -35,12 +35,12 @@ func (t *Tx) LockLiveSubscription(ctx context.Context, account uuid.UUID) (*enti
 	return &s, nil
 }
 
-// InsertSubscription writes a new active subscription.
+// InsertSubscription writes a new active subscription (renew as given: paid plans renew, granted ones do not).
 func (t *Tx) InsertSubscription(ctx context.Context, s entity.Subscription) error {
 	if _, err := t.tx.Exec(ctx, `INSERT INTO billing.subscriptions (id, account_id, plan_code, rail, status,
 		current_period_start, current_period_end, renew, stripe_subscription_id)
-		VALUES ($1,$2,$3,$4,'active',$5,$6,true,NULLIF($7,''))`,
-		s.ID, s.AccountID, s.PlanCode, s.Rail, s.CurrentPeriodStart, s.CurrentPeriodEnd, s.StripeSubscriptionID); err != nil {
+		VALUES ($1,$2,$3,$4,'active',$5,$6,$8,NULLIF($7,''))`,
+		s.ID, s.AccountID, s.PlanCode, s.Rail, s.CurrentPeriodStart, s.CurrentPeriodEnd, s.StripeSubscriptionID, s.Renew); err != nil {
 		return fmt.Errorf("Tx.InsertSubscription: %w", err)
 	}
 	return nil

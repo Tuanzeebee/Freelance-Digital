@@ -2,6 +2,7 @@
 package entity
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -35,7 +36,7 @@ type AIAction struct {
 	LongCost           int    `json:"long_cost"`
 	LongThresholdChars int    `json:"long_threshold_chars"`
 	MaxInputChars      int    `json:"max_input_chars"`
-	Enabled            bool   `json:"-"`
+	Enabled            bool   `json:"enabled"`
 }
 
 // Account is billing's projection of a user-service account.
@@ -66,6 +67,7 @@ const (
 
 	RailVietQR = "vietqr"
 	RailStripe = "stripe"
+	RailManual = "manual" // granted by an admin: no invoice, no payer
 )
 
 // Subscription is one row of billing.subscriptions.
@@ -173,4 +175,17 @@ type Generation struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	FinishedAt *time.Time `json:"finished_at"`
 	InputHash  []byte     `json:"-"`
+}
+
+// AuditEntry is one billing.admin_audit row: an admin write with its reason and before/after state.
+type AuditEntry struct {
+	ID        int64           `json:"id"`
+	AdminID   uuid.UUID       `json:"admin_id"`
+	Action    string          `json:"action"`
+	AccountID *uuid.UUID      `json:"account_id"`
+	Target    string          `json:"target"`
+	Before    json.RawMessage `json:"before"`
+	After     json.RawMessage `json:"after"`
+	Reason    string          `json:"reason"`
+	CreatedAt time.Time       `json:"created_at"`
 }

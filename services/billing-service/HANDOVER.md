@@ -1,6 +1,6 @@
 # billing-service — Gói dịch vụ, AI Credit, giới hạn dự án: Handover
 
-> **Trạng thái:** code xong Part A → G trên nhánh `feature/subscription` (15/11/2026), các checkpoint A → F owner đã duyệt. Chưa merge.
+> **Trạng thái:** code xong Part A → G + admin Phần A (backend, 15/11) trên nhánh `feature/subscription` (15/11/2026), các checkpoint A → F owner đã duyệt. Chưa merge.
 > **Đọc file này trước** khi sửa bất cứ gì liên quan tới gói Free/Plus/Pro, hoá đơn gói, ví AI Credit hay giới hạn số dự án, dù người sửa là người hay AI.
 > - Quyết định: [ADR-048](../../docs/decisions/048-subscription-ai-credits.md) (D1–D17, D12; D18 đã bỏ). ADR thắng mọi tài liệu khác.
 > - Plan đã chạy: [2026-11-14-subscription-ai-credits.md](../../docs/superpowers/plans/2026-11-14-subscription-ai-credits.md); UI: [spec](../../docs/superpowers/specs/2026-11-14-subscription-ui-design.md).
@@ -47,7 +47,8 @@ AI: POST /billing/ai/generations ─► giữ Credit ─► outbox ai.generate.r
 
 | Muốn sửa | File |
 |---|---|
-| Giá, giới hạn, Credit mỗi gói, giá mỗi lần AI | migration mới trên `billing.plans` / `billing.ai_actions` (không sửa code, web đọc từ API) |
+| Giá, giới hạn, Credit mỗi gói, giá mỗi lần AI | SUPER_ADMIN sửa ở Prova Admin → "Cấu hình gói" (`PUT /billing/admin/plans/:code`, `/ai-actions/:code`); giá trị gốc nằm trong migration 0001 |
+| Thao tác admin (tặng/gia hạn gói, cộng/trừ Credit, tắt gia hạn, sửa gói), audit | `internal/usecase/admin_usecase.go`, `internal/repository/admin.go`, `internal/handler/admin_handler.go`; spec `docs/superpowers/specs/2026-11-15-billing-admin-design.md` |
 | Luật thuần (giá hoá đơn, giới hạn có thưởng KYC/hồ sơ, giá Credit theo độ dài) | `internal/usecase/rules.go` (+ `rules_test.go`) |
 | Mở hoá đơn, kind/rail được phép, mã PVS, tạo mã mới | `internal/usecase/subscription_usecase.go` |
 | Nhận tiền, kích hoạt, gia hạn, nâng cấp, mismatch | `internal/usecase/payment_usecase.go` |
@@ -81,6 +82,8 @@ AI: POST /billing/ai/generations ─► giữ Credit ─► outbox ai.generate.r
 | `GET /billing/credits/transactions`, `GET /billing/invoices`, `GET /billing/history` | `?page=1&size=20(≤100)&from=YYYY-MM-DD&to=YYYY-MM-DD&order=desc` hoặc `asc`, ngày theo giờ VN (to gồm cả ngày đó); trả `{items, page, size, total}` |
 | `GET /billing/ai/quote`, `POST /billing/ai/generations`, `GET /billing/ai/generations/:id` | 402 `INSUFFICIENT_CREDITS`, 409 `COST_CHANGED` kèm `{cost, balance}`; 202 khi đã nhận |
 | `GET /billing/admin/mismatches`, `POST /billing/admin/mismatches/:id/resolve` | chỉ ADMIN |
+| `GET /billing/admin/accounts/:id`, `POST /billing/admin/accounts/:id/{grant,credits,renew-off}` | ADMIN, `reason` bắt buộc; không làm cho chính mình (400 `CANNOT_ACT_ON_SELF`); 409 `STRIPE_MANAGED`, `PLAN_CONFLICT`, `INSUFFICIENT_CREDITS`, `NO_LIVE_PLAN`; trả trạng thái như `/billing/me` |
+| `GET /billing/admin/plans`, `PUT /billing/admin/plans/:code`, `PUT /billing/admin/ai-actions/:code` | GET: ADMIN; PUT: SUPER_ADMIN. Đổi `project_limit` phát lại `entitlement.changed` cho mọi tài khoản của gói (`republished`) |
 | `POST /billing/webhook/stripe` | chữ ký Stripe, API version phải khớp stripe-go (`2026-10-28.endive`) |
 
 Event ra: `billing.entitlement.changed` (có `version`, bên nhận bỏ bản cũ), `billing.subscription.activated|expired`, `billing.renewal_due`, `billing.payment_mismatch`, `ai.generate.requested`. Event vào: `billing.payment.received`, `ai.generate.completed`, `auth.account.registered`, `profile.kyc_reviewed`, `profile.completeness`. Không event nào phát mandatory (§6, bẫy 5).
@@ -104,6 +107,8 @@ scripts/go-test.sh billing-service ./... -cover
 7. **Ràng buộc `current_period_end > current_period_start`:** test lùi thời gian phải lùi cả hai mốc.
 8. **Gateway chuyển nguyên đường dẫn `/api/v1/...`** sang service (`base + OriginalURL`), nên mọi route của billing đăng ký dưới `/api/v1` như các service khác. Bản đầu thiếu tiền tố: E2E gọi thẳng service nên không lộ, chỉ lộ khi đi qua gateway (sửa 15/11).
 9. ai-service: không có `OPENAI_MODEL` mặc định; thiếu key hoặc model thì consumer không chạy và billing hoàn Credit sau 3 phút. `OPENAI_TIMEOUT` 40 s để 4 lần thử vẫn nằm trong cửa sổ 3 phút.
+10. **Gói `manual` (admin tặng)** không có hoá đơn, `renew=false`, không bị nhắc gia hạn (sweep chỉ nhắc `vietqr`), vẫn đi qua ân hạn → Free. Admin không gia hạn được gói Stripe (`STRIPE_MANAGED`): Stripe tự tính kỳ.
+11. **Đổi giá chỉ áp dụng hoá đơn mới:** hoá đơn đang mở giữ số tiền đã chốt; Stripe tự tạo Price mới theo lookup key giá. Báo trước cho người dùng là việc của admin.
 
 ## 8. Việc còn mở
 

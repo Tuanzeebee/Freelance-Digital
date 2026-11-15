@@ -125,40 +125,43 @@ func expire(ctx context.Context, tx *repository.Tx, s entity.Subscription, now t
 
 // SetRenew turns the renewal reminder of the caller's plan on or off; unchanged is a no-op.
 func (u *SubscriptionUsecase) SetRenew(ctx context.Context, acct uuid.UUID, renew bool) error {
-	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
-		s, err := tx.LockLiveSubscription(ctx, acct)
-		if err != nil {
-			return err
-		}
-		if s == nil {
-			return ErrNoLivePlan
-		}
-		if s.Renew == renew {
-			return nil
-		}
-		if s.Rail == entity.RailStripe && s.StripeSubscriptionID != "" {
-			if u.Stripe == nil {
-				return ErrRailUnavailable
-			}
-			if err := u.Stripe.SetCancelAtPeriodEnd(ctx, s.StripeSubscriptionID, !renew); err != nil {
-				return fmt.Errorf("%w: %v", ErrProvider, err)
-			}
-		}
-		if err := tx.SetRenew(ctx, s.ID, renew); err != nil {
-			return err
-		}
-		kind := "renew_off"
-		if renew {
-			kind = "renew_on"
-		}
-		_, err = tx.InsertSubTx(ctx, repository.SubTx{AccountID: &acct, SubscriptionID: &s.ID, Kind: kind,
-			PlanFrom: s.PlanCode, Actor: "user"})
-		return err
-	})
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error { return u.setRenew(ctx, tx, acct, renew, "user", "") })
 	if err != nil {
 		return fmt.Errorf("SubscriptionUsecase.SetRenew: %w", err)
 	}
 	return nil
+}
+
+// setRenew is SetRenew inside tx for actor ("user" or "admin"), with an optional history note.
+func (u *SubscriptionUsecase) setRenew(ctx context.Context, tx *repository.Tx, acct uuid.UUID, renew bool, actor, note string) error {
+	s, err := tx.LockLiveSubscription(ctx, acct)
+	if err != nil {
+		return err
+	}
+	if s == nil {
+		return ErrNoLivePlan
+	}
+	if s.Renew == renew {
+		return nil
+	}
+	if s.Rail == entity.RailStripe && s.StripeSubscriptionID != "" {
+		if u.Stripe == nil {
+			return ErrRailUnavailable
+		}
+		if err := u.Stripe.SetCancelAtPeriodEnd(ctx, s.StripeSubscriptionID, !renew); err != nil {
+			return fmt.Errorf("%w: %v", ErrProvider, err)
+		}
+	}
+	if err := tx.SetRenew(ctx, s.ID, renew); err != nil {
+		return err
+	}
+	kind := "renew_off"
+	if renew {
+		kind = "renew_on"
+	}
+	_, err = tx.InsertSubTx(ctx, repository.SubTx{AccountID: &acct, SubscriptionID: &s.ID, Kind: kind,
+		PlanFrom: s.PlanCode, Actor: actor, Note: note})
+	return err
 }
 
 // HistoryPageSize is the page size of the subscription history.

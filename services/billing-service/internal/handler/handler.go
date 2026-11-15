@@ -25,6 +25,7 @@ type Handler struct {
 	rails    []string // payment rails this deployment accepts ("vietqr", "stripe")
 	Subs     *usecase.SubscriptionUsecase
 	Credits  *usecase.CreditUsecase
+	Admin    *usecase.AdminUsecase // Prova Admin writes; nil leaves only the mismatch queue
 }
 
 // New returns a Handler.
@@ -53,9 +54,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	me.Get("/ai/quote", h.aiQuote)
 	me.Post("/ai/generations", h.aiGenerate)
 	me.Get("/ai/generations/:id", h.aiGeneration)
-	admin := me.Group("/admin", requireAdmin)
-	admin.Get("/mismatches", h.mismatches)
-	admin.Post("/mismatches/:id/resolve", h.resolveMismatch)
+	h.registerAdmin(me.Group("/admin", requireAdmin))
 }
 
 func (h *Handler) plans(c *fiber.Ctx) error {

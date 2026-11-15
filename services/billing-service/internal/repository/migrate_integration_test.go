@@ -103,3 +103,21 @@ func TestMigration_Seed_PlansAndActionsPresent(t *testing.T) {
 		t.Errorf("entitlement_version_seq: n=%d err=%v", n, err)
 	}
 }
+
+func TestMigration_AdminOps_ManualRailAndAuditView(t *testing.T) {
+	pool := newPool(t)
+	ctx := context.Background()
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_constraint WHERE conname = 'subscriptions_rail_check'
+		AND pg_get_constraintdef(oid) LIKE '%manual%'`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("subscriptions rail accepts manual: n=%d err=%v", n, err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.views
+		WHERE table_schema = 'admin_read' AND table_name = 'billing_admin_audit'`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("admin_read.billing_admin_audit: n=%d err=%v", n, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO billing.admin_audit (admin_id, action, reason)
+		VALUES (gen_random_uuid(), 'drop_tables', 'x')`); err == nil {
+		t.Error("admin_audit accepted an unknown action")
+	}
+}

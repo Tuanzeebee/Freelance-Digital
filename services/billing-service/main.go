@@ -94,6 +94,7 @@ func main() {
 	})
 	h := handler.New(accounts, cfg.Rails())
 	h.Subs, h.Credits = subs, credits
+	h.Admin = usecase.NewAdminUsecase(store, time.Now, subs, accounts)
 	h.Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
 
 	go func() {

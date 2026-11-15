@@ -125,7 +125,7 @@ func (u *SubscriptionUsecase) activate(ctx context.Context, tx *repository.Tx, i
 		subID, start = uuid.New(), at
 		if err := tx.InsertSubscription(ctx, entity.Subscription{ID: subID, AccountID: inv.AccountID, PlanCode: plan.Code,
 			Rail: inv.Rail, CurrentPeriodStart: start, CurrentPeriodEnd: start.AddDate(0, 0, days),
-			StripeSubscriptionID: stripeSub}); err != nil {
+			StripeSubscriptionID: stripeSub, Renew: true}); err != nil {
 			return err
 		}
 		hist.Kind, hist.PlanFrom = "activated", entity.PlanFree
