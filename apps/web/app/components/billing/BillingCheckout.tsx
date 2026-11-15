@@ -10,7 +10,7 @@ import {
 } from '@/lib/billing';
 import { formatDay, formatVND } from '@/lib/format';
 
-import { Button, ErrorBox, Field, input, Lang, Segmented, Shimmer, t } from '../marketplace/ui';
+import { BackLink, Button, ErrorBox, Field, input, Lang, Segmented, Shimmer, t } from '../marketplace/ui';
 import SandboxBanner from '../shared/SandboxBanner';
 import PaymentQR from './PaymentQR';
 
@@ -45,15 +45,34 @@ export default function BillingCheckout(props: Props) {
   return <Checkout {...props} planRow={plan} rails={plans.data.rails} me={me.data} />;
 }
 
+type BuyerType = 'personal' | 'business';
+
 interface Buyer {
+  type: BuyerType;
   name: string;
   taxCode: string;
   address: string;
 }
 
+const taxCodeRe = /^[0-9]{10}(-[0-9]{3})?$/; // billing-service checks the same: 10 digits, branch -NNN
+
+/** A business invoice names the company and its tax code; a personal one needs neither. */
+function buyerErrors(lang: Lang, b: Buyer): { name?: string; taxCode?: string } {
+  if (b.type === 'personal') return {};
+  const tax = b.taxCode.trim();
+  return {
+    name: b.name.trim() ? undefined : t(lang, 'Nhập tên công ty', 'Enter the company name'),
+    taxCode: !tax ? t(lang, 'Nhập mã số thuế', 'Enter the tax code')
+      : taxCodeRe.test(tax) ? undefined : t(lang, 'Mã số thuế gồm 10 chữ số, chi nhánh thêm -001', 'A tax code is 10 digits, a branch adds -001'),
+  };
+}
+
 function Checkout({ lang, kind, planRow, rails, me, onChangePlan, onDone }: Props & { planRow: Plan; rails: Rail[]; me: BillingMe }) {
-  const [buyer, setBuyer] = useState<Buyer>({ name: '', taxCode: '', address: '' });
+  const [buyer, setBuyer] = useState<Buyer>({ type: 'personal', name: '', taxCode: '', address: '' });
   const [confirmed, setConfirmed] = useState(false);
+  const [tried, setTried] = useState(false);
+  const errors = tried ? buyerErrors(lang, buyer) : {};
+  const business = buyer.type === 'business';
   const [rail, setRail] = useState<Rail>('vietqr');
   // One key per opened checkout: a double click opens one invoice. Editing the details starts over.
   const [key, setKey] = useState(newIdempotencyKey);
@@ -74,7 +93,7 @@ function Checkout({ lang, kind, planRow, rails, me, onChangePlan, onDone }: Prop
   };
   const pay = (r: Rail) =>
     checkout.mutate(
-      { plan: planRow.code, kind, rail: r, key, buyer_name: buyer.name.trim() || undefined, buyer_tax_code: buyer.taxCode.trim() || undefined, buyer_address: buyer.address.trim() || undefined },
+      { plan: planRow.code, kind, rail: r, key, buyer_name: buyer.name.trim() || undefined, buyer_tax_code: (business && buyer.taxCode.trim()) || undefined, buyer_address: buyer.address.trim() || undefined },
       {
         onSuccess: (res) => {
           if (res.checkout_url) window.location.assign(res.checkout_url);
@@ -97,11 +116,9 @@ function Checkout({ lang, kind, planRow, rails, me, onChangePlan, onDone }: Prop
   return (
     <div className="space-y-8">
       <SandboxBanner lang={lang} />
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <div className="space-y-3">
+        <BackLink onClick={onChangePlan}>{t(lang, 'Quay lại', 'Back')}</BackLink>
         <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-text-primary">{kindTitle(lang, kind, title)}</h1>
-        <button type="button" onClick={onChangePlan} className="text-sm font-semibold text-brand-cobalt underline underline-offset-[3px] cursor-pointer">
-          {t(lang, 'Đổi gói', 'Change plan')}
-        </button>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
@@ -117,7 +134,7 @@ function Checkout({ lang, kind, planRow, rails, me, onChangePlan, onDone }: Prop
                 <p className="font-bold text-sm text-text-primary">{t(lang, 'Thông tin hoá đơn', 'Invoice details')}</p>
                 <p className="text-sm text-text-muted break-words">
                   {buyer.name.trim()
-                    ? <>{buyer.name.trim()}{buyer.taxCode.trim() && <>, {t(lang, 'MST', 'Tax code')} <span className="font-mono">{buyer.taxCode.trim()}</span></>}</>
+                    ? <>{buyer.name.trim()}{business && buyer.taxCode.trim() && <>, {t(lang, 'MST', 'Tax code')} <span className="font-mono">{buyer.taxCode.trim()}</span></>}</>
                     : t(lang, 'Hoá đơn đứng tên tài khoản của bạn', 'Invoice in your account name')}
                 </p>
               </div>
@@ -126,17 +143,36 @@ function Checkout({ lang, kind, planRow, rails, me, onChangePlan, onDone }: Prop
           ) : (
             <form
               className="rounded-2xl border border-border-primary bg-bg-card p-6 space-y-4"
-              onSubmit={(e) => { e.preventDefault(); setConfirmed(true); }}
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                const errs = buyerErrors(lang, buyer);
+                setTried(true);
+                if (!errs.name && !errs.taxCode) setConfirmed(true);
+              }}
             >
               <StepHead n={1} text={t(lang, 'Thông tin hoá đơn', 'Invoice details')} />
-              <p className="text-sm text-text-muted">{t(lang, 'Không bắt buộc. Điền khi cần hoá đơn đứng tên công ty.', 'Optional. Fill in when the invoice should name a company.')}</p>
+              <Segmented<BuyerType> id="billing-buyer" ariaLabel={t(lang, 'Hoá đơn cho', 'Invoice for')} value={buyer.type}
+                onChange={(type) => { setBuyer({ ...buyer, type }); setTried(false); }}
+                options={[{ value: 'personal', label: t(lang, 'Cá nhân', 'Personal') }, { value: 'business', label: t(lang, 'Doanh nghiệp', 'Business') }]} />
+              <p className="text-sm text-text-muted">
+                {business
+                  ? t(lang, 'Hoá đơn đứng tên công ty. Tên công ty và mã số thuế là bắt buộc.', 'The invoice names your company. Company name and tax code are required.')
+                  : t(lang, 'Không bắt buộc. Để trống thì hoá đơn đứng tên tài khoản của bạn.', 'Optional. Left empty, the invoice uses your account name.')}
+              </p>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label={t(lang, 'Tên người mua hoặc công ty', 'Buyer or company name')}>
-                  <input className={input} value={buyer.name} maxLength={200} autoComplete="organization" onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} />
+                <Field label={business ? t(lang, 'Tên công ty', 'Company name') : t(lang, 'Họ và tên', 'Full name')} error={errors.name} className={business ? '' : 'sm:col-span-2'}>
+                  <input className={input} value={buyer.name} maxLength={200} autoComplete={business ? 'organization' : 'name'}
+                    aria-invalid={errors.name ? true : undefined} required={business}
+                    onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} />
                 </Field>
-                <Field label={t(lang, 'Mã số thuế', 'Tax code')}>
-                  <input className={`${input} font-mono`} value={buyer.taxCode} maxLength={14} inputMode="numeric" onChange={(e) => setBuyer({ ...buyer, taxCode: e.target.value })} />
-                </Field>
+                {business && (
+                  <Field label={t(lang, 'Mã số thuế', 'Tax code')} error={errors.taxCode}>
+                    <input className={`${input} font-mono`} value={buyer.taxCode} maxLength={14} inputMode="numeric" required
+                      aria-invalid={errors.taxCode ? true : undefined}
+                      onChange={(e) => setBuyer({ ...buyer, taxCode: e.target.value })} />
+                  </Field>
+                )}
                 <Field label={t(lang, 'Địa chỉ', 'Address')} className="sm:col-span-2">
                   <input className={input} value={buyer.address} maxLength={300} autoComplete="street-address" onChange={(e) => setBuyer({ ...buyer, address: e.target.value })} />
                 </Field>
@@ -246,7 +282,11 @@ function Summary({ lang, planRow, kind, amount, me }: { lang: Lang; planRow: Pla
           </div>
         )}
         <div className="flex justify-between gap-4 border-t border-border-primary pt-3 text-base font-extrabold text-text-primary">
-          <dt>{t(lang, 'Cần thanh toán', 'To pay')}</dt><dd>{formatVND(amount)}</dd>
+          <dt>{t(lang, 'Cần thanh toán', 'To pay')}</dt>
+          <dd className="text-right">
+            {discount > 0 && <s className="mr-2 text-sm font-semibold text-text-muted">{formatVND(planRow.price_vnd)}</s>}
+            {formatVND(amount)}
+          </dd>
         </div>
       </dl>
       <ul className="mt-5 text-sm space-y-2 text-text-primary">

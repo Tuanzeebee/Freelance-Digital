@@ -22,9 +22,11 @@ describe('PricingPlans', () => {
   it('reads the three prices from the API', async () => {
     renderWithQuery(<PricingPlans lang="VN" onChoose={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Plus' });
-    within(card('Plus')).getByText(/^130\.000/);
+    // First month: the full price struck through, the intro price in its place.
+    within(card('Plus')).getByText(/^130\.000/, { selector: 's' });
+    within(card('Plus')).getByText(/^26\.000/);
+    within(card('Plus')).getByText(/Từ tháng thứ hai 130\.000/);
     within(card('Pro')).getByText(/^520\.000/);
-    within(card('Plus')).getByText(/^Tháng đầu 26\.000/);
     within(card('Free')).getByText('3 đến 6 dự án mỗi loại');
     within(card('Pro')).getByText('Không giới hạn dự án');
     // Signed out: the intro price is the call to action.
@@ -35,7 +37,9 @@ describe('PricingPlans', () => {
     const choose = vi.fn();
     renderWithQuery(<PricingPlans lang="VN" me={{ ...freeMe, intro_available: false }} onChoose={choose} />);
     await screen.findByRole('heading', { name: 'Plus' });
-    expect(within(card('Plus')).queryByText(/Tháng đầu/)).toBeNull();
+    expect(within(card('Plus')).queryByText(/tháng đầu/i)).toBeNull();
+    expect(card('Plus').querySelector('s')).toBeNull();
+    within(card('Plus')).getByText(/^130\.000/);
     fireEvent.click(within(card('Plus')).getByRole('button', { name: 'Chọn Plus' }));
     expect(choose).toHaveBeenCalledWith({ plan: 'plus', kind: 'new' });
     expect((within(card('Free')).getByRole('button', { name: 'Gói hiện tại của bạn' }) as HTMLButtonElement).disabled).toBe(true);

@@ -40,6 +40,8 @@ function Cards({ lang, catalog, me, onChoose }: Props & { catalog: Catalog }) {
   const plus = plan('plus');
   const pro = plan('pro');
   const current = me?.plan;
+  const intro = plus?.intro_price_vnd != null && (!me || me.intro_available) ? plus.intro_price_vnd : null;
+  const month = t(lang, '/tháng', '/month');
   return (
     <div className="grid gap-4 lg:grid-cols-3 items-stretch">
       {free && (
@@ -54,9 +56,14 @@ function Cards({ lang, catalog, me, onChoose }: Props & { catalog: Catalog }) {
         />
       )}
       {plus && (
-        <PlanCard lang={lang} title="Plus" dark price={formatVND(plus.price_vnd)} per
-          badge={plus.intro_price_vnd != null && (!me || me.intro_available) ? t(lang, `Tháng đầu ${formatVND(plus.intro_price_vnd)}`, `First month ${formatVND(plus.intro_price_vnd)}`) : undefined}
-          sub={t(lang, 'Giá tháng đầu áp dụng một lần mỗi tài khoản', 'The first-month price applies once per account')}
+        <PlanCard lang={lang} title="Plus" dark
+          price={formatVND(intro ?? plus.price_vnd)}
+          was={intro != null ? formatVND(plus.price_vnd) : undefined}
+          per={intro != null ? t(lang, '/tháng đầu', '/first month') : month}
+          badge={intro != null ? t(lang, 'Ưu đãi tháng đầu', 'First-month offer') : undefined}
+          sub={intro != null
+            ? t(lang, `Từ tháng thứ hai ${formatVND(plus.price_vnd)}/tháng. Ưu đãi một lần mỗi tài khoản`, `${formatVND(plus.price_vnd)}/month from the second month. Once per account`)
+            : t(lang, 'Cho người mới bán và tuyển dụng đều đặn', 'For people starting to sell and hire')}
           credits={plus.period_credits} extra={t(lang, 'Mọi quyền lợi của Free', 'Everything in Free')}
           slots={<Slots lang={lang} limit={plus.project_limit} dark />}
           action={current === 'plus' ? <Locked lang={lang} dark /> : current === 'pro'
@@ -65,7 +72,7 @@ function Cards({ lang, catalog, me, onChoose }: Props & { catalog: Catalog }) {
         />
       )}
       {pro && (
-        <PlanCard lang={lang} title="Pro" price={formatVND(pro.price_vnd)} per
+        <PlanCard lang={lang} title="Pro" price={formatVND(pro.price_vnd)} per={month}
           sub={t(lang, 'Cho người bán và nhà tuyển dụng thường xuyên', 'For people who sell and hire often')}
           credits={pro.period_credits} extra={t(lang, 'Mọi quyền lợi của Plus', 'Everything in Plus')}
           slots={<Slots lang={lang} limit={pro.project_limit} />}
@@ -88,8 +95,8 @@ function plusLabel(lang: Lang, plus: Plan, me?: BillingMe): string {
     : t(lang, 'Chọn Plus', 'Choose Plus');
 }
 
-function PlanCard({ lang, title, price, per, badge, sub, slots, credits, extra, action, dark }: {
-  lang: Lang; title: string; price: string; per?: boolean; badge?: string; sub: string; slots: React.ReactNode;
+function PlanCard({ lang, title, price, was, per, badge, sub, slots, credits, extra, action, dark }: {
+  lang: Lang; title: string; price: string; was?: string; per?: string; badge?: string; sub: string; slots: React.ReactNode;
   credits: number; extra: string; action: React.ReactNode; dark?: boolean;
 }) {
   const muted = dark ? 'text-white/70' : 'text-text-muted';
@@ -100,8 +107,9 @@ function PlanCard({ lang, title, price, per, badge, sub, slots, credits, extra, 
         {badge && <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-white text-[#0A2540]">{badge}</span>}
       </div>
       <p className="mt-4 text-3xl font-extrabold tabular-nums">
+        {was && <s className={`block text-base font-semibold ${muted}`}>{was}</s>}
         <span>{price}</span>
-        {per && <span className={`text-sm font-semibold ${muted}`}>{t(lang, '/tháng', '/month')}</span>}
+        {per && <span className={`text-sm font-semibold ${muted}`}>{per}</span>}
       </p>
       <p className={`text-sm mt-1 ${muted}`}>{sub}</p>
       <div className={`mt-6 border-t pt-5 ${dark ? 'border-white/15' : 'border-border-primary'}`}>{slots}</div>

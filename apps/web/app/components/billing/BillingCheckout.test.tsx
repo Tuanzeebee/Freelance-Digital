@@ -87,6 +87,47 @@ describe('BillingCheckout', () => {
     screen.getByRole('button', { name: 'Thanh toán bằng thẻ' });
   });
 
+  it('goes back to the plans from the back button', async () => {
+    const back = vi.fn();
+    renderWithQuery(<BillingCheckout lang="VN" plan="plus" kind="renewal" onChangePlan={back} onDone={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Quay lại' }));
+    expect(back).toHaveBeenCalled();
+  });
+
+  it('strikes the full price next to the first-month price', async () => {
+    open();
+    await screen.findByRole('heading', { name: 'Thông tin hoá đơn' });
+    expect(screen.getByText(/^130\.000/, { selector: 's' })).toBeTruthy();
+  });
+
+  it('asks a person for no tax code', async () => {
+    open();
+    await screen.findByRole('tab', { name: 'Cá nhân' });
+    expect(screen.queryByLabelText('Mã số thuế')).toBeNull();
+    screen.getByLabelText('Họ và tên');
+  });
+
+  it('requires a company name and a valid tax code for a business', async () => {
+    open();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Doanh nghiệp' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    screen.getByText('Nhập tên công ty');
+    screen.getByText('Nhập mã số thuế');
+    expect(screen.queryByRole('button', { name: /Lấy mã VietQR/ })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/^Tên công ty/), { target: { value: 'Công ty ABC' } });
+    fireEvent.change(screen.getByLabelText(/^Mã số thuế/), { target: { value: '12345' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    screen.getByText(/10 chữ số/);
+
+    fireEvent.change(screen.getByLabelText(/^Mã số thuế/), { target: { value: '0123456789' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    fireEvent.click(screen.getByRole('button', { name: /Lấy mã VietQR/ }));
+    await screen.findByAltText('Mã VietQR cho hoá đơn PVS-2026-000001');
+    const call = h.api.mock.calls.find((c) => c[0] === '/billing/checkout')!;
+    expect((call[1] as { body: Record<string, unknown> }).body).toMatchObject({ buyer_name: 'Công ty ABC', buyer_tax_code: '0123456789' });
+  });
+
   it('says the plan is active once billing reports the invoice paid', async () => {
     h.invoiceStatus = 'paid';
     h.me = plusMe();
