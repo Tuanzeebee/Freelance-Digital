@@ -2,15 +2,22 @@
 package handler
 
 import (
+	"errors"
 	"log"
 	"strconv"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/usecase"
 )
+
+// vnTime is the day boundary of the ledger's date filter: people pick calendar days in Vietnam
+// (UTC+7, no daylight saving), whatever zone the server runs in.
+var vnTime = time.FixedZone("ICT", 7*3600)
 
 // Handler serves billing-service's routes.
 type Handler struct {
@@ -68,25 +75,57 @@ func (h *Handler) me(c *fiber.Ctx) error {
 	return OK(c, me)
 }
 
+// creditTransactions: ?page=1&size=20&from=YYYY-MM-DD&to=YYYY-MM-DD&order=desc|asc. Both days are
+// inclusive Vietnam calendar days.
 func (h *Handler) creditTransactions(c *fiber.Ctx) error {
 	ident, _ := goauth.IdentityFromContext(c)
-	var before int64
-	if v := c.Query("cursor"); v != "" {
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil || n <= 0 {
-			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid cursor")
-		}
-		before = n
+	q, ok := creditQuery(c)
+	if !ok {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid page, size, from, to or order")
 	}
-	items, next, err := h.accounts.CreditHistory(c.Context(), ident.AccountID, before)
+	items, total, err := h.accounts.CreditHistory(c.Context(), ident.AccountID, q)
+	if errors.Is(err, usecase.ErrValidation) {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid page, size or date range")
+	}
 	if err != nil {
 		return internal(c, "credit transactions", err)
 	}
-	var cursor any // null on the last page
-	if next > 0 {
-		cursor = strconv.FormatInt(next, 10)
+	return OK(c, fiber.Map{"items": items, "page": q.Page, "size": q.Size, "total": total})
+}
+
+func creditQuery(c *fiber.Ctx) (entity.CreditTxQuery, bool) {
+	q := entity.CreditTxQuery{Page: 1, Size: usecase.CreditPageSize}
+	num := func(key string, dst *int) bool {
+		v := c.Query(key)
+		if v == "" {
+			return true
+		}
+		n, err := strconv.Atoi(v)
+		*dst = n
+		return err == nil
 	}
-	return OK(c, fiber.Map{"items": items, "next_cursor": cursor})
+	day := func(key string, next bool) (*time.Time, bool) {
+		v := c.Query(key)
+		if v == "" {
+			return nil, true
+		}
+		d, err := time.ParseInLocation("2006-01-02", v, vnTime)
+		if next {
+			d = d.AddDate(0, 0, 1) // "to" includes its whole day
+		}
+		return &d, err == nil
+	}
+	var okFrom, okTo bool
+	q.From, okFrom = day("from", false)
+	q.To, okTo = day("to", true)
+	switch c.Query("order", "desc") {
+	case "desc":
+	case "asc":
+		q.Asc = true
+	default:
+		return q, false
+	}
+	return q, num("page", &q.Page) && num("size", &q.Size) && okFrom && okTo
 }
 
 // internal logs err (never request bodies) and answers 500.

@@ -66,20 +66,31 @@ func (t *Tx) Wallet(ctx context.Context, id uuid.UUID) (entity.Wallet, error) {
 	return w, nil
 }
 
-// CreditTxPage lists an account's ledger, newest first, with ids below before (0 = first page).
-func (s *Store) CreditTxPage(ctx context.Context, id uuid.UUID, before int64, limit int) ([]entity.CreditTx, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, kind, amount, generation_id, COALESCE(reason, ''), created_at
-		FROM billing.credit_transactions WHERE account_id = $1 AND ($2 = 0 OR id < $2)
-		ORDER BY id DESC LIMIT $3`, id, before, limit)
+const creditTxWhere = ` FROM billing.credit_transactions
+	WHERE account_id = $1 AND ($2::timestamptz IS NULL OR created_at >= $2) AND ($3::timestamptz IS NULL OR created_at < $3)`
+
+// CreditTxPage returns one page of an account's ledger and how many rows the filter matches. The id
+// breaks ties between rows written in the same instant.
+func (s *Store) CreditTxPage(ctx context.Context, id uuid.UUID, q entity.CreditTxQuery) ([]entity.CreditTx, int, error) {
+	var total int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*)`+creditTxWhere, id, q.From, q.To).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("Store.CreditTxPage: count: %w", err)
+	}
+	order := ` ORDER BY created_at DESC, id DESC`
+	if q.Asc {
+		order = ` ORDER BY created_at ASC, id ASC`
+	}
+	rows, err := s.pool.Query(ctx, `SELECT id, kind, amount, generation_id, COALESCE(reason, ''), created_at`+creditTxWhere+
+		order+` LIMIT $4 OFFSET $5`, id, q.From, q.To, q.Size, (q.Page-1)*q.Size)
 	if err != nil {
-		return nil, fmt.Errorf("Store.CreditTxPage: %w", err)
+		return nil, 0, fmt.Errorf("Store.CreditTxPage: %w", err)
 	}
 	txs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (entity.CreditTx, error) {
 		var c entity.CreditTx
 		return c, r.Scan(&c.ID, &c.Kind, &c.Amount, &c.GenerationID, &c.Reason, &c.CreatedAt)
 	})
 	if err != nil {
-		return nil, fmt.Errorf("Store.CreditTxPage: %w", err)
+		return nil, 0, fmt.Errorf("Store.CreditTxPage: %w", err)
 	}
-	return txs, nil
+	return txs, total, nil
 }

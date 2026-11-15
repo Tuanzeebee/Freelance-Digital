@@ -71,19 +71,20 @@ func (u *AccountUsecase) Me(ctx context.Context, id uuid.UUID) (Me, error) {
 	return me, nil
 }
 
-// CreditPageSize is the page size of the credit ledger.
-const CreditPageSize = 20
+// CreditPageSize is the default page size of the credit ledger; MaxCreditPageSize caps a request.
+const (
+	CreditPageSize    = 20
+	MaxCreditPageSize = 100
+)
 
-// CreditHistory pages the caller's credit ledger newest first; next is 0 on the last page.
-func (u *AccountUsecase) CreditHistory(ctx context.Context, id uuid.UUID, before int64) ([]entity.CreditTx, int64, error) {
-	txs, err := u.store.CreditTxPage(ctx, id, before, CreditPageSize+1)
+// CreditHistory returns one numbered page of the caller's credit ledger and the matching row count.
+func (u *AccountUsecase) CreditHistory(ctx context.Context, id uuid.UUID, q entity.CreditTxQuery) ([]entity.CreditTx, int, error) {
+	if q.Page < 1 || q.Size < 1 || q.Size > MaxCreditPageSize || (q.From != nil && q.To != nil && !q.From.Before(*q.To)) {
+		return nil, 0, fmt.Errorf("AccountUsecase.CreditHistory: %w: page, size or date range", ErrValidation)
+	}
+	txs, total, err := u.store.CreditTxPage(ctx, id, q)
 	if err != nil {
 		return nil, 0, fmt.Errorf("AccountUsecase.CreditHistory: %w", err)
 	}
-	var next int64
-	if len(txs) > CreditPageSize {
-		txs = txs[:CreditPageSize]
-		next = txs[len(txs)-1].ID
-	}
-	return txs, next, nil
+	return txs, total, nil
 }

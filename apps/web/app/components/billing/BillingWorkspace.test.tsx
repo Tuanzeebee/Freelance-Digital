@@ -26,7 +26,7 @@ beforeEach(() => {
     '/billing/me': plusMe(),
     '/me/assets/limit': { active: 2, limit: 10 },
     '/me/jobs/limit': { active: 3, limit: 10 },
-    '/billing/credits/transactions': { items: [], next_cursor: null },
+    '/billing/credits/transactions?page=1&size=20&order=desc': { items: [], page: 1, size: 20, total: 0 },
     '/billing/invoices': { items: [] },
     '/billing/history': { items: [], next_cursor: null },
     '/me/jobs?status=open': { items: [job('j1', 'Logo cho quán cà phê'), job('j2', 'Landing page'), job('j3', 'App đặt lịch')], next_cursor: '' },

@@ -93,6 +93,14 @@ type CreditTx struct {
 	CreatedAt    time.Time  `json:"created_at"`
 }
 
+// CreditTxQuery selects one numbered page of an account's credit ledger. From is inclusive, To
+// exclusive; nil leaves that side open. Asc lists the oldest first.
+type CreditTxQuery struct {
+	Page, Size int
+	From, To   *time.Time
+	Asc        bool
+}
+
 // Invoice kinds and statuses.
 const (
 	InvoiceNew     = "new"

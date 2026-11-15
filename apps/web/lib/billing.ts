@@ -3,7 +3,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, ApiError } from './api';
 import { useSession } from './session';
@@ -204,9 +204,34 @@ function usePaged<T>(key: readonly unknown[], path: string, enabled: boolean) {
   });
 }
 
-export function useCreditTransactions() {
+export const CREDIT_PAGE_SIZE = 20;
+
+/** One numbered page of the ledger; from/to are inclusive calendar days (YYYY-MM-DD, Vietnam time). */
+export interface CreditTxFilter {
+  page: number;
+  from?: string;
+  to?: string;
+  order: 'desc' | 'asc';
+}
+
+export interface CreditTxPage {
+  items: CreditTx[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export function useCreditTransactions(f: CreditTxFilter, enabled = true) {
   const id = useAccountId();
-  return usePaged<CreditTx>(billingKeys.credits(id), '/billing/credits/transactions', !!id);
+  const qs = new URLSearchParams({ page: String(f.page), size: String(CREDIT_PAGE_SIZE), order: f.order });
+  if (f.from) qs.set('from', f.from);
+  if (f.to) qs.set('to', f.to);
+  return useQuery({
+    queryKey: [...billingKeys.credits(id), f],
+    enabled: !!id && enabled,
+    queryFn: () => api<CreditTxPage>(`/billing/credits/transactions?${qs}`),
+    placeholderData: keepPreviousData, // the old page stays on screen while the next one loads
+  });
 }
 
 export function useBillingHistory() {

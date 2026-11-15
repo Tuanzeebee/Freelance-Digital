@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/queue"
 )
 
@@ -60,7 +62,7 @@ func TestAccountUsecase_Me_PlusActive_Limit10IntroUsed(t *testing.T) {
 	}
 }
 
-func TestAccountUsecase_CreditHistory_Pages20NewestFirst(t *testing.T) {
+func TestAccountUsecase_CreditHistory_NumberedPagesNewestFirst(t *testing.T) {
 	store, pool := newTestStore(t)
 	u := NewAccountUsecase(store, fixedClock(t0))
 	id := uuid.New()
@@ -73,19 +75,64 @@ func TestAccountUsecase_CreditHistory_Pages20NewestFirst(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	page1, next, err := u.CreditHistory(context.Background(), id, 0)
+	page1, total, err := u.CreditHistory(context.Background(), id, entity.CreditTxQuery{Page: 1, Size: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(page1) != 20 || next == 0 || page1[0].Amount != 24 || page1[0].ID <= page1[19].ID {
-		t.Fatalf("page1 len=%d next=%d first=%+v", len(page1), next, page1[0])
+	if total != 25 || len(page1) != 20 || page1[0].Amount != 24 || page1[0].ID <= page1[19].ID {
+		t.Fatalf("page1 len=%d total=%d first=%+v", len(page1), total, page1[0])
 	}
-	page2, next2, err := u.CreditHistory(context.Background(), id, next)
+	page2, _, err := u.CreditHistory(context.Background(), id, entity.CreditTxQuery{Page: 2, Size: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(page2) != 5 || next2 != 0 || page2[4].Kind != "grant" {
-		t.Fatalf("page2 len=%d next=%d last=%+v", len(page2), next2, page2[len(page2)-1])
+	if len(page2) != 5 || page2[4].Kind != "grant" {
+		t.Fatalf("page2 len=%d last=%+v", len(page2), page2[len(page2)-1])
+	}
+	oldest, _, err := u.CreditHistory(context.Background(), id, entity.CreditTxQuery{Page: 1, Size: 20, Asc: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if oldest[0].Kind != "grant" || oldest[0].ID >= oldest[1].ID {
+		t.Fatalf("oldest first=%+v", oldest[0])
+	}
+}
+
+func TestAccountUsecase_CreditHistory_DateRange_FromInclusiveToExclusive(t *testing.T) {
+	store, pool := newTestStore(t)
+	u := NewAccountUsecase(store, fixedClock(t0))
+	id := uuid.New()
+	if _, err := u.Me(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC)
+	for i, at := range []time.Time{day.Add(-time.Second), day, day.Add(23 * time.Hour), day.Add(24 * time.Hour)} {
+		if _, err := pool.Exec(context.Background(), `INSERT INTO billing.credit_transactions (account_id, kind, amount, reason, created_at)
+			VALUES ($1,'adjust',$2,'test',$3)`, id, i+1, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	from, to := day, day.Add(24*time.Hour)
+	got, total, err := u.CreditHistory(context.Background(), id, entity.CreditTxQuery{Page: 1, Size: 20, From: &from, To: &to})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 2 || len(got) != 2 || got[0].Amount != 3 || got[1].Amount != 2 {
+		t.Fatalf("total=%d got=%+v", total, got)
+	}
+}
+
+func TestAccountUsecase_CreditHistory_BadQuery_ErrValidation(t *testing.T) {
+	store, _ := newTestStore(t)
+	u := NewAccountUsecase(store, fixedClock(t0))
+	a, b := t0, t0.Add(-time.Hour)
+	for name, q := range map[string]entity.CreditTxQuery{
+		"page 0": {Page: 0, Size: 20}, "size 0": {Page: 1, Size: 0}, "size 101": {Page: 1, Size: 101},
+		"from after to": {Page: 1, Size: 20, From: &a, To: &b},
+	} {
+		if _, _, err := u.CreditHistory(context.Background(), uuid.New(), q); !errors.Is(err, ErrValidation) {
+			t.Errorf("%s: err=%v, want ErrValidation", name, err)
+		}
 	}
 }
 

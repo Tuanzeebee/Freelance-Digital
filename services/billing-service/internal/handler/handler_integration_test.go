@@ -142,15 +142,33 @@ func TestCreditTransactions_NewAccount_OneGrant(t *testing.T) {
 	call(t, app, "/api/v1/billing/me", signed(id))
 	st, env := call(t, app, "/api/v1/billing/credits/transactions", signed(id))
 	items, _ := data(env)["items"].([]any)
-	if st != 200 || len(items) != 1 || items[0].(map[string]any)["kind"] != "grant" || data(env)["next_cursor"] != nil {
+	if st != 200 || len(items) != 1 || items[0].(map[string]any)["kind"] != "grant" || data(env)["total"] != float64(1) ||
+		data(env)["page"] != float64(1) || data(env)["size"] != float64(20) {
 		t.Fatalf("status %d data %v", st, data(env))
 	}
 }
 
-func TestCreditTransactions_BadCursor_400(t *testing.T) {
+func TestCreditTransactions_BadQuery_400(t *testing.T) {
 	app, _ := newTestApp(t, nil)
-	if st, _ := call(t, app, "/api/v1/billing/credits/transactions?cursor=abc", signed(uuid.NewString())); st != 400 {
-		t.Fatalf("status %d, want 400", st)
+	for _, q := range []string{"page=abc", "page=0", "size=500", "from=15/11/2026", "to=2026-13-01", "order=up",
+		"from=2026-11-15&to=2026-11-01"} {
+		if st, _ := call(t, app, "/api/v1/billing/credits/transactions?"+q, signed(uuid.NewString())); st != 400 {
+			t.Errorf("%s: status %d, want 400", q, st)
+		}
+	}
+}
+
+func TestCreditTransactions_DateRangeAndOrder_200(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	id := uuid.NewString()
+	call(t, app, "/api/v1/billing/me", signed(id))
+	today := time.Now().In(time.FixedZone("ICT", 7*3600)).Format("2006-01-02")
+	st, env := call(t, app, "/api/v1/billing/credits/transactions?from="+today+"&to="+today+"&order=asc&size=10", signed(id))
+	if items, _ := data(env)["items"].([]any); st != 200 || len(items) != 1 || data(env)["size"] != float64(10) {
+		t.Fatalf("status %d data %v", st, data(env))
+	}
+	if st, env := call(t, app, "/api/v1/billing/credits/transactions?to=2020-01-01", signed(id)); st != 200 || data(env)["total"] != float64(0) {
+		t.Fatalf("status %d data %v", st, data(env))
 	}
 }
 
