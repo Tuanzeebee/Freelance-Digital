@@ -128,12 +128,13 @@ describe('BillingCheckout', () => {
     expect((call[1] as { body: Record<string, unknown> }).body).toMatchObject({ buyer_name: 'Công ty ABC', buyer_tax_code: '0123456789' });
   });
 
-  it('says the plan is active once billing reports the invoice paid', async () => {
+  it('goes back to the plan once billing reports the invoice paid', async () => {
     h.invoiceStatus = 'paid';
     h.me = plusMe();
-    open();
+    const done = vi.fn();
+    renderWithQuery(<BillingCheckout lang="VN" plan="plus" kind="new" onChangePlan={vi.fn()} onDone={done} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }));
     fireEvent.click(screen.getByRole('button', { name: /Lấy mã VietQR/ }));
-    await screen.findByRole('heading', { name: 'Gói Plus đã kích hoạt' });
+    await waitFor(() => expect(done).toHaveBeenCalled());
   });
 });

@@ -1,8 +1,8 @@
 'use client';
 // Plan checkout in two steps (UI spec §3): confirm the plan and the invoice details, then pay by
 // VietQR or card. The page never decides a plan is paid; it shows what billing-service reports.
-import React, { useState } from 'react';
-import { Check, CheckCircle2, CreditCard, RotateCcw } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, CreditCard, RotateCcw } from 'lucide-react';
 
 import {
   type BillingMe, type CheckoutResult, type InvoiceKind, newIdempotencyKey, type Plan, planLabel, type PlanCode, type Rail,
@@ -102,16 +102,10 @@ function Checkout({ lang, kind, planRow, rails, me, onChangePlan, onDone }: Prop
       },
     );
 
-  if (status === 'paid') {
-    return (
-      <div className="max-w-xl rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-6" role="status">
-        <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400" strokeWidth={2} aria-hidden />
-        <h1 className="mt-3 text-xl font-extrabold text-text-primary">{t(lang, `Gói ${title} đã kích hoạt`, `${title} is active`)}</h1>
-        <p className="mt-1 text-sm text-text-muted">{t(lang, 'Ngân hàng đã báo nhận tiền. Số dự án và Credit mới đã áp dụng.', 'The bank reported the payment. Your new limits and Credits apply now.')}</p>
-        <Button className="mt-5 h-11" onClick={onDone}>{t(lang, 'Xem gói của tôi', 'See my plan')}</Button>
-      </div>
-    );
-  }
+  // Paid: back to the plan; PlanActivatedDialog says so once the activation notification lands.
+  useEffect(() => {
+    if (status === 'paid') onDone();
+  }, [status, onDone]);
 
   return (
     <div className="space-y-8">

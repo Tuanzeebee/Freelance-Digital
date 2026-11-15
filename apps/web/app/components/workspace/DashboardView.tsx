@@ -12,6 +12,7 @@ import SettingsView from '../shared/SettingsView';
 import BillingWorkspace, { type BillingView } from '../billing/BillingWorkspace';
 import LimitBanner from '../billing/LimitBanner';
 import LimitReachedDialog from '../billing/LimitReachedDialog';
+import PlanActivatedDialog from '../billing/PlanActivatedDialog';
 import ClientPostJobView from '../client/ClientPostJobView';
 import ClientAIMatchingView from '../client/ClientAIMatchingView';
 import FreelancerJobListView from '../freelancer/FreelancerJobListView';
@@ -535,6 +536,7 @@ export default function DashboardView({
       mainClassName={activeSidebar === 'asset-details' ? 'max-w-[1600px]' : 'max-w-[1280px]'}
     >
           <LimitReachedDialog lang={lang} onOpen={openBilling} />
+          <PlanActivatedDialog lang={lang} onOpen={openBilling} />
           {activeSidebar !== 'billing' && <LimitBanner lang={lang} seller={seller} onOpen={() => openBilling('limits')} />}
           <AnimatePresence mode="wait">
             
