@@ -48,15 +48,22 @@ func TestCreditCost_Disabled_Err(t *testing.T) {
 func intp(n int) *int { return &n }
 
 var (
-	freePlan = entity.Plan{Code: "free", ProjectLimit: intp(3), KYCBonusSlots: 2, ProfileBonusSlots: 1}
+	freePlan = entity.Plan{Code: "free", ProjectLimit: intp(3), KYCBonusSlots: 2, ProfileBonusSlots: 2}
 	plusPlan = entity.Plan{Code: "plus", ProjectLimit: intp(10)}
 	proPlan  = entity.Plan{Code: "pro"}
 )
 
-func TestEffectiveLimit_FreeKYCAndProfile_6(t *testing.T) {
+func TestEffectiveLimit_FreeKYCAndProfile_7(t *testing.T) {
 	got := EffectiveLimit(freePlan, entity.Account{KYCVerified: true, ProfileComplete: true})
-	if got == nil || *got != 6 {
-		t.Fatalf("got %v, want 6", got)
+	if got == nil || *got != 7 {
+		t.Fatalf("got %v, want 7", got)
+	}
+}
+
+func TestEffectiveLimit_FreeProfileOnly_5(t *testing.T) {
+	got := EffectiveLimit(freePlan, entity.Account{ProfileComplete: true})
+	if got == nil || *got != 5 {
+		t.Fatalf("got %v, want 5", got)
 	}
 }
 

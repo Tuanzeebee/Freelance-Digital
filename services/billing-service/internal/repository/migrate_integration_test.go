@@ -63,7 +63,7 @@ func TestMigration_Seed_PlansAndActionsPresent(t *testing.T) {
 	}
 	free, plus, pro := got[0], got[1], got[2]
 	if free.code != "free" || free.price != 0 || free.intro != nil || free.limit == nil || *free.limit != 3 ||
-		free.credits != 50 || free.kycBonus != 2 || free.profBonus != 1 {
+		free.credits != 50 || free.kycBonus != 2 || free.profBonus != 2 {
 		t.Errorf("free = %+v", free)
 	}
 	if plus.code != "plus" || plus.price != 130000 || plus.intro == nil || *plus.intro != 26000 ||

@@ -16,7 +16,7 @@
 | D1 | AI Generate dùng OpenAI (ChatGPT) API. Owner cấp key; key nằm trong Vault/biến môi trường, không commit. |
 | D2 | Giá tính bằng VND. Plus: $1 tháng đầu, $5 các tháng sau. Pro: $20/tháng. Số VND chốt ở D15. |
 | D3 | Chỉ trừ Credit khi người dùng bấm xác nhận "Tối ưu brief" / "Tối ưu mô tả". Xem trước và huỷ không trừ. Bỏ việc tự sinh mô tả hiện tại. |
-| D4 | Plus: 10 dự án (cấu hình được). Pro: không giới hạn. Free: 3 + 2 (KYC) + 1 (Profile) = tối đa 6. |
+| D4 | Plus: 10 dự án (cấu hình được). Pro: không giới hạn. Free: 3 + 2 (KYC) + 2 (Profile) = tối đa 7 (sửa 16/11/2026: thưởng hồ sơ 1 → 2, cấp hồ sơ L2; migration billing 0006). |
 | D5 | Credit cấp mỗi kỳ: Free 50/tháng, Plus 300/kỳ, Pro 800/kỳ. |
 | D6 | Không chuyển Credit dư sang kỳ sau. Giá tháng đầu Plus chỉ dùng một lần mỗi tài khoản (CCCD đã duy nhất theo tài khoản nhờ `kyc_doc_numbers`, nên tài khoản đã KYC cũng là một danh tính). |
 | D7 | Giá mỗi thao tác theo độ dài đầu vào: ngắn 10, dài 15 Credit, tối đa 15. Ngưỡng cấu hình được (đề xuất 1.000 ký tự). |
@@ -83,7 +83,7 @@ CREATE TABLE billing.plans (
     project_limit       INT    CHECK (project_limit > 0),       -- NULL = không giới hạn
     overflow_grace_days INT    NOT NULL DEFAULT 7 CHECK (overflow_grace_days > 0), -- D18 đã bỏ: còn trong event, bên nhận bỏ qua
     kyc_bonus_slots     INT    NOT NULL DEFAULT 0,              -- free: 2
-    profile_bonus_slots INT    NOT NULL DEFAULT 0,              -- free: 1
+    profile_bonus_slots INT    NOT NULL DEFAULT 0,              -- free: 2 (0006)
     period_credits      INT    NOT NULL CHECK (period_credits >= 0),
     stripe_price_id     TEXT,
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()

@@ -154,7 +154,7 @@ func TestAccountUsecase_OnKYCReviewed_VerifiedTwice_OneEvent(t *testing.T) {
 	}
 }
 
-func TestAccountUsecase_OnProfileCompleteness_AfterKYC_PublishesLimit6(t *testing.T) {
+func TestAccountUsecase_OnProfileCompleteness_AfterKYC_PublishesLimit7(t *testing.T) {
 	store, pool := newTestStore(t)
 	u := NewAccountUsecase(store, fixedClock(t0))
 	id := uuid.New()
@@ -164,8 +164,8 @@ func TestAccountUsecase_OnProfileCompleteness_AfterKYC_PublishesLimit6(t *testin
 		t.Fatal(err)
 	}
 	ev := entitlementEvents(t, pool, id)
-	if ev[len(ev)-1]["project_limit"] != float64(6) {
-		t.Fatalf("last limit = %v, want 6", ev[len(ev)-1]["project_limit"])
+	if ev[len(ev)-1]["project_limit"] != float64(7) {
+		t.Fatalf("last limit = %v, want 7", ev[len(ev)-1]["project_limit"])
 	}
 	// Losing completeness takes the bonus back.
 	_ = u.HandleProfileCompleteness(context.Background(), body(t, map[string]any{"account_id": id, "complete": false}))
