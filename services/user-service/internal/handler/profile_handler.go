@@ -45,6 +45,7 @@ func (h *ProfileHandler) Register(r fiber.Router, requireIdentity, optionalIdent
 	p.Patch("/me", requireIdentity, h.updateOwn)
 	p.Post("/me/avatar", requireIdentity, h.uploadAvatar)
 	p.Put("/me/skills", requireIdentity, h.putSkills)
+	p.Post("/me/skills/proposals", requireIdentity, h.postSkillProposal) // ADR-049
 	p.Get("/me/review-eligibility", requireIdentity, h.myEligibility)
 	p.Get("/me/kyc", requireIdentity, h.getKYC)
 	p.Post("/me/kyc", requireIdentity, h.postKYC)
@@ -277,6 +278,34 @@ func (h *ProfileHandler) putSkills(c *fiber.Ctx) error {
 		return mapProfileError(c, err)
 	}
 	return OK(c, fiber.Map{"skills": skills})
+}
+
+// ---- ADR-049: POST /profiles/me/skills/proposals {name, category} ----
+
+type skillProposalRequest struct {
+	Name     string `json:"name"`
+	Category string `json:"category"`
+}
+
+// postSkillProposal answers 201 for a new pending skill, 200 when the name resolves to an existing one.
+func (h *ProfileHandler) postSkillProposal(c *fiber.Ctx) error {
+	ident, err := identity(c)
+	if ident == nil {
+		return err
+	}
+	var req skillProposalRequest
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "malformed JSON")
+	}
+	s, created, err := h.uc.ProposeSkill(c.Context(), ident.AccountID, ident.Roles, req.Name, req.Category)
+	if err != nil {
+		return mapProfileError(c, err)
+	}
+	data := fiber.Map{"id": s.ID, "name": s.Name, "category": s.Category, "status": s.Status}
+	if created {
+		return Created(c, data)
+	}
+	return OK(c, data)
 }
 
 // ---- internal: GET /internal/profile-skills?profile_ids=a,b (ai-service) ----
@@ -593,6 +622,8 @@ func mapProfileError(c *fiber.Ctx, err error) error {
 		return Fail(c, fiber.StatusBadRequest, "SKILL_LIMIT_EXCEEDED", "max 20 skills per profile")
 	case errors.Is(err, usecase.ErrSkillUnknown):
 		return Fail(c, fiber.StatusBadRequest, "SKILL_UNKNOWN", "skill id not in the active catalog")
+	case errors.Is(err, usecase.ErrSkillProposalLimit):
+		return Fail(c, fiber.StatusTooManyRequests, "SKILL_PROPOSAL_LIMIT", "5 skill proposals are already waiting for review")
 	case errors.Is(err, usecase.ErrReviewNotEligible):
 		return Fail(c, fiber.StatusForbidden, "REVIEW_NOT_ELIGIBLE", "no completed escrow between you and this party")
 	case errors.Is(err, usecase.ErrReviewAlreadySubmitted):
