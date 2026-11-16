@@ -282,9 +282,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminWorkspaceView.tsx": {
-    "mtime": 1794728844.0380528,
-    "seen": 1794730307.6215894,
-    "ast_hash": "8fe1a3cab21c5ca3de8c6bea24850ff2",
+    "mtime": 1794822572.7338116,
+    "seen": 1794822962.2678177,
+    "ast_hash": "a3e612395722affe35fae2a351ec9c98",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/DisputeView.tsx": {
@@ -1458,9 +1458,9 @@
     "semantic_hash": ""
   },
   "services/api-gateway/internal/proxy/proxy.go": {
-    "mtime": 1794713039.7367392,
-    "seen": 1794730307.6225893,
-    "ast_hash": "b5405e87dac1c3e5093a5156ae404174",
+    "mtime": 1794822016.6214674,
+    "seen": 1794822962.3845985,
+    "ast_hash": "3f7305172b2b5f26a37f0477ed7a6337",
     "semantic_hash": ""
   },
   "services/api-gateway/main.go": {
@@ -1746,9 +1746,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/entity/profile.go": {
-    "mtime": 1793190863.5108056,
-    "seen": 1794730307.623236,
-    "ast_hash": "98a88e2489177c71def5ca72ace5963f",
+    "mtime": 1794821117.7515445,
+    "seen": 1794822962.539796,
+    "ast_hash": "8d8c722360b7e00206dd20e8c7dee319",
     "semantic_hash": ""
   },
   "services/user-service/internal/entity/rbac.go": {
@@ -1800,9 +1800,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/contract_test.go": {
-    "mtime": 1793610236.5966544,
-    "seen": 1794730307.623236,
-    "ast_hash": "63c87a82f779df208f9c8b1cf8678422",
+    "mtime": 1794822109.2507014,
+    "seen": 1794822962.5424275,
+    "ast_hash": "7f38c71992ef49ffdfc7385e3b701e09",
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/me_handler.go": {
@@ -1824,9 +1824,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/profile_handler.go": {
-    "mtime": 1793610236.5976613,
-    "seen": 1794730307.623236,
-    "ast_hash": "c3cca2d8f1ed4c38b2932ad8d67641fd",
+    "mtime": 1794821906.0060403,
+    "seen": 1794822962.5434763,
+    "ast_hash": "c8cef70ba4f60ac6fa1a89b2260b074f",
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/rbac_handler.go": {
@@ -1974,9 +1974,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/repository/skill_repository.go": {
-    "mtime": 1784389711.6300423,
-    "seen": 1794730307.623236,
-    "ast_hash": "21bf5096e6819cc1e6ce26c89bb9a33b",
+    "mtime": 1794821785.77293,
+    "seen": 1794822962.554505,
+    "ast_hash": "6827f7216c182106b074d688cefa0eec",
     "semantic_hash": ""
   },
   "services/user-service/internal/repository/totp_repository.go": {
@@ -2130,15 +2130,15 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/profile_usecase.go": {
-    "mtime": 1794713039.7732916,
-    "seen": 1794730307.623236,
-    "ast_hash": "bbbf9e32ba4ca5b1b38d35179c79ce3f",
+    "mtime": 1794821666.8950706,
+    "seen": 1794822962.5701609,
+    "ast_hash": "e02901dc4f1b8173ff06194397d54d34",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/profile_usecase_test.go": {
-    "mtime": 1792040135.1176836,
-    "seen": 1794730307.623236,
-    "ast_hash": "9bc1e1094417be81223c909e11870828",
+    "mtime": 1794821785.7829323,
+    "seen": 1794822962.5701609,
+    "ast_hash": "9c8ec966ac58104ec7c4df8508015386",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/rbac_usecase.go": {
@@ -2166,9 +2166,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/skills_test.go": {
-    "mtime": 1792040135.1187081,
-    "seen": 1794730307.623236,
-    "ast_hash": "3c2a1d39025ffd76b2980ab3e8fedcc1",
+    "mtime": 1794821785.77993,
+    "seen": 1794822962.5711606,
+    "ast_hash": "70bf40fa011b49e02337df62d4ef4ecf",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/wallet_auth.go": {
@@ -2190,9 +2190,9 @@
     "semantic_hash": ""
   },
   "services/user-service/main.go": {
-    "mtime": 1793776254.9756365,
-    "seen": 1794730307.623236,
-    "ast_hash": "b3f4f53b8a86e038d7ed417681105510",
+    "mtime": 1794821925.7636502,
+    "seen": 1794822962.5721595,
+    "ast_hash": "3fbf5986038686195eea026e0977b01e",
     "semantic_hash": ""
   },
   "services/user-service/scripts/auth_demo.sh": {
@@ -4878,9 +4878,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/profile.ts": {
-    "mtime": 1793287094.2494638,
-    "seen": 1794730307.6225893,
-    "ast_hash": "641d5bf9d549924024e2f62e1fab9796",
+    "mtime": 1794822313.9568279,
+    "seen": 1794822962.327478,
+    "ast_hash": "2d6c831ff61bc5f11337d2e802f18bd5",
     "semantic_hash": ""
   },
   "packages/go-filescan/clamd.go": {
@@ -5142,9 +5142,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/match_card.go": {
-    "mtime": 1792040135.1166823,
-    "seen": 1794730307.623236,
-    "ast_hash": "f51a8dab11c0a2a03cf9333fd9bb9aaf",
+    "mtime": 1794821666.8950706,
+    "seen": 1794822962.562683,
+    "ast_hash": "40bb0a0f93c421875ee299dbf15a2ef8",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/match_card_test.go": {
@@ -6186,9 +6186,9 @@
     "semantic_hash": ""
   },
   "services/api-gateway/internal/proxy/proxy_dot1_test.go": {
-    "mtime": 1793610236.5951493,
-    "seen": 1794730307.6225893,
-    "ast_hash": "5e900b7577733763b77ae50bdd5d23d7",
+    "mtime": 1794821962.6002676,
+    "seen": 1794822962.3845985,
+    "ast_hash": "8ba334b4bf4668394ca259846b046996",
     "semantic_hash": ""
   },
   "services/job-service/internal/entity/invitation.go": {
@@ -7134,9 +7134,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileSkillsEditor.tsx": {
-    "mtime": 1794770561.2497528,
-    "seen": 1794771150.9174104,
-    "ast_hash": "c2a804ec27a67b221e58cf90bd923554",
+    "mtime": 1794822313.9269562,
+    "seen": 1794822962.3044217,
+    "ast_hash": "5168fcc364c3b051e0a72cde9d0f950a",
     "semantic_hash": ""
   },
   "apps/web/lib/chat.test.ts": {
@@ -7794,9 +7794,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileSkillsEditor.test.tsx": {
-    "mtime": 1794770545.5262055,
-    "seen": 1794771150.9174104,
-    "ast_hash": "707bf504fe0db7da0eb3a503c2173d3c",
+    "mtime": 1794822251.4918728,
+    "seen": 1794822962.3044217,
+    "ast_hash": "244f4a381229a05957696df53242d2ee",
     "semantic_hash": ""
   },
   "apps/web/app/kyc-selfie/page.tsx": {
@@ -10620,9 +10620,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminWorkspaceView.test.tsx": {
-    "mtime": 1794728941.5322335,
-    "seen": 1794730307.6215894,
-    "ast_hash": "92bfcbb28ebee871fa48a8c67958b66a",
+    "mtime": 1794822552.406486,
+    "seen": 1794822962.2678177,
+    "ast_hash": "f009a2d24c93c5d7aabf405bb6610506",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/WorkspaceShell.test.tsx": {
@@ -24975,6 +24975,114 @@
     "mtime": 1794770484.489762,
     "seen": 1794771150.9254436,
     "ast_hash": "f6a45e3fab19eee2963f6abf4c735f26",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/SkillProposalsView.test.tsx": {
+    "mtime": 1794822491.3740861,
+    "seen": 1794822962.269791,
+    "ast_hash": "e6cc937581200445c09c51456c1c1046",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/admin/SkillProposalsView.tsx": {
+    "mtime": 1794822527.904548,
+    "seen": 1794822962.269791,
+    "ast_hash": "7dd3a171f3e331f91954c2749f91b7f5",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/skillProposals.test.ts": {
+    "mtime": 1794822215.847261,
+    "seen": 1794822962.3310447,
+    "ast_hash": "390a8e5921a539ce88b0b8f49fd60e53",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/skillProposals.ts": {
+    "mtime": 1794822216.7036548,
+    "seen": 1794822962.3310447,
+    "ast_hash": "7c3cc8d0e9314a2bbdc6cbc6ff0894d0",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/handler/skill_admin_handler.go": {
+    "mtime": 1794821894.5826402,
+    "seen": 1794822962.5434763,
+    "ast_hash": "aa37e235b3c6877a9acd873830b393ea",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/handler/skill_admin_handler_test.go": {
+    "mtime": 1794821915.4976933,
+    "seen": 1794822962.5434763,
+    "ast_hash": "8c5a23d9eeb2f1abcdd6d483a9931c14",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/handler/skill_proposal_handler_test.go": {
+    "mtime": 1794821489.341198,
+    "seen": 1794822962.5434763,
+    "ast_hash": "51606d1bb6cd405977bacd6d9a046197",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/repository/skill_proposals_integration_test.go": {
+    "mtime": 1794821785.7739308,
+    "seen": 1794822962.554505,
+    "ast_hash": "59eff192621475edbde163230045dc19",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/usecase/skill_proposal.go": {
+    "mtime": 1794821666.8960829,
+    "seen": 1794822962.5711606,
+    "ast_hash": "44482f78d5107ca85d465147cd719997",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/usecase/skill_proposal_test.go": {
+    "mtime": 1794821380.4007275,
+    "seen": 1794822962.5711606,
+    "ast_hash": "37b82ad7b6bfb6d0b9967136cd3eb531",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/usecase/skill_reads_test.go": {
+    "mtime": 1794821634.3237252,
+    "seen": 1794822962.5711606,
+    "ast_hash": "bcac13532cf8964da709038986f32762",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/usecase/skill_review.go": {
+    "mtime": 1794821841.0699048,
+    "seen": 1794822962.5711606,
+    "ast_hash": "4c336ddb1be734f338fc9b5d144a7f2f",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/usecase/skill_review_test.go": {
+    "mtime": 1794821855.8436174,
+    "seen": 1794822962.5711606,
+    "ast_hash": "4383ea2cb440004109007791185bfc4e",
+    "semantic_hash": ""
+  },
+  "services/user-service/migrations/0018_skill_proposals.down.sql": {
+    "mtime": 1794820981.7149441,
+    "seen": 1794822962.5826247,
+    "ast_hash": "c0eba82af26e74f6a675c36ba8b383e1",
+    "semantic_hash": ""
+  },
+  "services/user-service/migrations/0018_skill_proposals.up.sql": {
+    "mtime": 1794820972.9331095,
+    "seen": 1794822962.5826247,
+    "ast_hash": "045862f12b258e3b0ba506f2d42e2811",
+    "semantic_hash": ""
+  },
+  "docs/decisions/049-skill-proposals.md": {
+    "mtime": 1794822044.9096298,
+    "seen": 1794822962.6839976,
+    "ast_hash": "04e71322f9c5df0f40c77ecae3fb62b8",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-11-16-skill-proposals.md": {
+    "mtime": 1794820856.0166597,
+    "seen": 1794822962.7034335,
+    "ast_hash": "cfe2aeb540b3d218793aa012345f74df",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/specs/2026-11-16-skill-proposals-design.md": {
+    "mtime": 1794771323.8286638,
+    "seen": 1794822962.7074325,
+    "ast_hash": "521f51028e12187cda1000ef495fd311",
     "semantic_hash": ""
   },
   "package-lock.json": {
