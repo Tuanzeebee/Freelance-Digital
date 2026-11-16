@@ -724,6 +724,27 @@ paths:
         "200": {description: Full replaced skill set}
         "400": {description: SKILL_UNKNOWN / SKILL_LIMIT_EXCEEDED / VALIDATION_ERROR}
         "403": {description: FREELANCER_ONLY}
+  /api/v1/profiles/me/skills/proposals:
+    post:
+      tags: [module02-profile]
+      summary: Add a skill missing from the catalog — pending until an admin reviews it (ADR-049)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, category]
+              properties:
+                name: {type: string, minLength: 2, maxLength: 40}
+                category: {type: string}
+      responses:
+        "201": {description: New pending skill {id, name, category, status}}
+        "200": {description: The name matched an approved skill or a pending proposal; that row}
+        "400": {description: VALIDATION_ERROR / SKILL_UNKNOWN (rejected or switched-off skill)}
+        "403": {description: FREELANCER_ONLY}
+        "429": {description: SKILL_PROPOSAL_LIMIT (5 pending per account)}
   /api/v1/profiles/me/review-eligibility:
     get:
       tags: [module02-profile]
