@@ -55,7 +55,7 @@ describe('ProfileSkillsEditor', () => {
     expect(chip('Vue.js')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'React' })).toBeNull();
     fireEvent.change(screen.getByLabelText('Search skills'), { target: { value: 'zzz' } });
-    expect(screen.getByText('No matching skills.')).toBeTruthy();
+    expect(screen.getByText(/"zzz" isn't in the list yet/)).toBeTruthy(); // ADR-049: offered as a new skill
   });
 
   it('saves each skill with its level and years, then reports success', async () => {
@@ -164,7 +164,7 @@ describe('ProfileSkillsEditor', () => {
 
 describe('ProfileSkillsEditor new skill (ADR-049)', () => {
   const search = (text: string) => fireEvent.change(screen.getByLabelText('Search skills'), { target: { value: text } });
-  const addButton = (name: string) => screen.queryByRole('button', { name: `Add new skill: "${name}"` });
+  const addButton = (name: string) => screen.queryByRole('button', { name: `Add "${name}" to my profile` });
   const proposeWith = (reply: () => Promise<unknown>) => {
     const base = vi.mocked(api).getMockImplementation()!;
     vi.mocked(api).mockImplementation(async (path, opts) => (path === '/profiles/me/skills/proposals' ? reply() : base(path, opts)));
@@ -176,15 +176,27 @@ describe('ProfileSkillsEditor new skill (ADR-049)', () => {
     await screen.findByRole('button', { name: 'React' });
     search('Tailwind CSS');
     expect(addButton('Tailwind CSS')).toBeTruthy();
+    // Nothing in the catalog matches: one line says the skill can be added, not a dead end.
+    expect(screen.getByText(/isn't in the list yet\. You can add it to your profile/)).toBeTruthy();
+    expect(screen.queryByText('No matching skills.')).toBeNull();
+  });
+
+  it('TestSkillProposal_PartialMatch_OffersToAddTheExactName', async () => {
+    mount();
+    await screen.findByRole('button', { name: 'React' });
+    search('Reac');
+    expect(screen.getByRole('button', { name: 'React' })).toBeTruthy();
+    expect(screen.getByText(/Not the skill you need\?/)).toBeTruthy();
+    expect(addButton('Reac')).toBeTruthy();
   });
 
   it('TestSkillProposal_ExactMatchIgnoringCase_NoAddButton', async () => {
     mount();
     await screen.findByRole('button', { name: 'React' });
     search('  figma ');
-    expect(screen.queryByRole('button', { name: /Add new skill/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /to my profile/ })).toBeNull();
     search('a');
-    expect(screen.queryByRole('button', { name: /Add new skill/ })).toBeNull(); // too short to propose
+    expect(screen.queryByRole('button', { name: /to my profile/ })).toBeNull(); // too short to propose
   });
 
   it('TestSkillProposal_Add_PicksWithPendingBadge', async () => {
@@ -222,7 +234,7 @@ describe('ProfileSkillsEditor new skill (ADR-049)', () => {
     search('Tailwind CSS');
     fireEvent.click(addButton('Tailwind CSS')!);
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('5 skills waiting for review');
+    expect((await screen.findByRole('alert')).textContent).toContain('5 skills under review');
     expect((screen.getByLabelText('Search skills') as HTMLInputElement).value).toBe('Tailwind CSS');
   });
 
@@ -238,5 +250,6 @@ describe('ProfileSkillsEditor new skill (ADR-049)', () => {
     await screen.findByRole('button', { name: 'React' });
     search('Tailwind CSS');
     expect(addButton('Tailwind CSS')).toBeNull();
+    expect(screen.getByText('No matching skills.')).toBeTruthy();
   });
 });

@@ -79,7 +79,7 @@ export default function ProfileSkillsEditor({ lang, onSaved, compact = false }: 
       setQuery('');
     } catch (e) {
       setProposeError(e instanceof ApiError && e.code === 'SKILL_PROPOSAL_LIMIT'
-        ? tr('Bạn đang có 5 kỹ năng chờ duyệt. Chờ admin duyệt bớt rồi thêm tiếp.', 'You have 5 skills waiting for review. Add more once an admin reviews some.')
+        ? tr('Bạn đang có 5 kỹ năng chờ duyệt. Hãy đợi Prova xem xong rồi thêm tiếp nhé.', 'You have 5 skills under review. You can add more once Prova has checked them.')
         : errorMessage(e, lang)); // the typed name stays
     } finally {
       setProposing(false);
@@ -156,12 +156,17 @@ export default function ProfileSkillsEditor({ lang, onSaved, compact = false }: 
                 {proposing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{tr('Thêm', 'Add')}
               </button>
               <button type="button" onClick={() => { setAdding(false); setProposeError(''); }} className="px-2 py-1.5 text-xs font-bold text-text-muted hover:text-text-primary cursor-pointer">{tr('Huỷ', 'Cancel')}</button>
-              <p className="w-full text-[11px] text-text-muted">{tr('Kỹ năng mới hiện ngay trên hồ sơ của bạn và chờ admin duyệt trước khi dùng cho AI Matching.', 'The new skill shows on your profile right away and waits for an admin before AI Matching uses it.')}</p>
+              <p className="w-full text-[11px] text-text-muted">{tr('Kỹ năng hiện ngay trên hồ sơ của bạn với nhãn "Chờ duyệt". Prova xem lại trước khi dùng kỹ năng này để gợi ý việc làm cho bạn.', 'It shows on your profile right away, marked "Pending review". Prova checks it before using it to suggest jobs to you.')}</p>
               {proposeError && <p role="alert" className="w-full text-xs font-bold text-rose-600">{proposeError}</p>}
             </div>
-          : <button type="button" onClick={startAdding} className="inline-flex items-center gap-1.5 text-xs font-extrabold text-brand-cobalt hover:underline underline-offset-4 cursor-pointer">
-              <Plus className="w-3.5 h-3.5" aria-hidden />{tr(`Thêm kỹ năng mới: "${query.trim()}"`, `Add new skill: "${query.trim()}"`)}
-            </button>)}
+          : <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2.5 rounded-xl bg-bg-secondary">
+              <p className="text-xs text-text-muted">{groups.length
+                ? tr('Không thấy đúng kỹ năng bạn cần?', 'Not the skill you need?')
+                : tr(`"${query.trim()}" chưa có trong danh sách. Bạn có thể thêm kỹ năng này vào hồ sơ của mình.`, `"${query.trim()}" isn't in the list yet. You can add it to your profile.`)}</p>
+              <button type="button" onClick={startAdding} className="inline-flex items-center gap-1.5 text-xs font-extrabold text-brand-cobalt hover:underline underline-offset-4 cursor-pointer">
+                <Plus className="w-3.5 h-3.5" aria-hidden />{tr(`Thêm "${query.trim()}" vào hồ sơ`, `Add "${query.trim()}" to my profile`)}
+              </button>
+            </div>)}
         <div role="group" aria-label={tr('Lọc theo nhóm', 'Filter by category')} className="flex flex-wrap gap-2">
           {['all', ...categories].map(c => <button key={c} onClick={() => setCategory(c)} aria-pressed={category === c} className={pill(category === c)}>{c === 'all' ? tr('Tất cả', 'All') : labelOf(c)}</button>)}
         </div>
@@ -169,7 +174,7 @@ export default function ProfileSkillsEditor({ lang, onSaved, compact = false }: 
 
         {catalog.isPending && <div role="status" aria-label={tr('Đang tải danh mục', 'Loading catalog')} className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="h-16 rounded-2xl bg-bg-secondary motion-safe:animate-pulse" />)}</div>}
         {catalog.isError && <button onClick={() => catalog.refetch()} className="inline-flex items-center gap-2 text-sm font-bold text-brand-cobalt cursor-pointer"><RefreshCw className="w-4 h-4" />{tr('Không tải được danh mục. Thử lại', 'Could not load the catalog. Retry')}</button>}
-        {catalog.data && !groups.length && <p className="text-sm text-text-muted py-6 text-center">{tr('Không tìm thấy kỹ năng phù hợp.', 'No matching skills.')}</p>}
+        {catalog.data && !groups.length && !canPropose && <p className="text-sm text-text-muted py-6 text-center">{tr('Không tìm thấy kỹ năng phù hợp.', 'No matching skills.')}</p>}
         {groups.map(g => <div key={g.category}>
           <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-text-muted mb-2">{labelOf(g.category)}</h3>
           <div className="flex flex-wrap gap-2">
