@@ -28,7 +28,7 @@ export interface MyProfile {
   /** NUMERIC(3,2) as a string, e.g. "4.80". */
   rating_avg?: string;
   rating_count?: number;
-  skills?: { name?: string; skill_id?: string; level?: string; years?: number }[];
+  skills?: { name?: string; skill_id?: string; level?: string; years?: number; status?: 'approved' | 'pending' }[];
 }
 
 /** GET /profiles/:username, the public view (user-service PublicProfile). */

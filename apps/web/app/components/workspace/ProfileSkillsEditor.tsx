@@ -3,11 +3,12 @@
 // level and years of experience (PUT /profiles/me/skills). AI Matching reads the same rows.
 import React, { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Loader2, RefreshCw, RotateCcw, Save, Search, Sparkles, Tags, X } from 'lucide-react';
-import { api, errorMessage } from '../../../lib/api';
+import { Check, Clock, Loader2, Plus, RefreshCw, RotateCcw, Save, Search, Sparkles, Tags, X } from 'lucide-react';
+import { ApiError, api, errorMessage } from '../../../lib/api';
 import { canSell, useSession } from '../../../lib/session';
 import { MY_PROFILE_KEY, useMyProfile } from '../../../lib/profile';
 import { CATEGORY_LABELS } from '../../../lib/skillCategories';
+import { proposeSkill, skillKey, type SkillStatus } from '../../../lib/skillProposals';
 
 interface Skill { id: string; name: string; category: string }
 type Level = 'beginner' | 'intermediate' | 'expert';
@@ -34,6 +35,12 @@ export default function ProfileSkillsEditor({ lang, onSaved, compact = false }: 
   const [category, setCategory] = useState('all');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // A skill missing from the catalog (ADR-049): proposed, then held here until the profile reloads it.
+  const [adding, setAdding] = useState(false);
+  const [newCategory, setNewCategory] = useState('');
+  const [proposing, setProposing] = useState(false);
+  const [proposeError, setProposeError] = useState('');
+  const [proposed, setProposed] = useState<Record<string, { name: string; status: SkillStatus }>>({});
   const editable = canSell(session);
 
   const saved = useMemo<Picked[]>(() => (profile.data?.skills ?? [])
@@ -43,7 +50,9 @@ export default function ProfileSkillsEditor({ lang, onSaved, compact = false }: 
   const dirty = !sameSkills(picked, saved);
   const full = picked.length >= MAX_SKILLS;
   const byId = useMemo(() => new Map((catalog.data ?? []).map(s => [s.id, s])), [catalog.data]);
-  const nameOf = (id: string) => byId.get(id)?.name ?? profile.data?.skills?.find(s => s.skill_id === id)?.name ?? id;
+  const savedSkill = (id: string) => profile.data?.skills?.find(s => s.skill_id === id);
+  const nameOf = (id: string) => byId.get(id)?.name ?? proposed[id]?.name ?? savedSkill(id)?.name ?? id;
+  const pendingReview = (id: string) => !byId.has(id) && (proposed[id]?.status ?? savedSkill(id)?.status) === 'pending';
 
   // Known categories in a fixed order, then any new ones the catalog adds.
   const categories = useMemo(() => {
@@ -54,8 +63,28 @@ export default function ProfileSkillsEditor({ lang, onSaved, compact = false }: 
   const needle = query.trim().toLowerCase();
   const visible = (catalog.data ?? []).filter(s => (category === 'all' || s.category === category) && (!needle || s.name.toLowerCase().includes(needle)));
   const groups = categories.map(c => ({ category: c, skills: visible.filter(s => s.category === c) })).filter(g => g.skills.length);
+  const typedKey = skillKey(query);
+  const canPropose = editable && !full && !!catalog.data && typedKey.length >= 2 && !(catalog.data ?? []).some(s => skillKey(s.name) === typedKey);
 
   const update = (next: Picked[]) => { setDraft(next); setError(''); };
+  const startAdding = () => { setAdding(true); setProposeError(''); setNewCategory(category !== 'all' ? category : categories[0] ?? ''); };
+  const addProposed = async () => {
+    if (proposing || !newCategory) return;
+    setProposing(true); setProposeError('');
+    try {
+      const skill = await proposeSkill(query.trim(), newCategory);
+      setProposed(prev => ({ ...prev, [skill.id]: { name: skill.name, status: skill.status } }));
+      if (!picked.some(p => p.skill_id === skill.id)) update([...picked, { skill_id: skill.id, level: 'beginner', years: 0 }]);
+      setAdding(false);
+      setQuery('');
+    } catch (e) {
+      setProposeError(e instanceof ApiError && e.code === 'SKILL_PROPOSAL_LIMIT'
+        ? tr('Bạn đang có 5 kỹ năng chờ duyệt. Chờ admin duyệt bớt rồi thêm tiếp.', 'You have 5 skills waiting for review. Add more once an admin reviews some.')
+        : errorMessage(e, lang)); // the typed name stays
+    } finally {
+      setProposing(false);
+    }
+  };
   const toggle = (id: string) => {
     if (picked.some(p => p.skill_id === id)) update(picked.filter(p => p.skill_id !== id));
     else if (!full) update([...picked, { skill_id: id, level: 'beginner', years: 0 }]);
@@ -116,6 +145,23 @@ export default function ProfileSkillsEditor({ lang, onSaved, compact = false }: 
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder={tr('Tìm kỹ năng…', 'Search skills…')} aria-label={tr('Tìm kỹ năng', 'Search skills')} className="flex-1 min-w-0 bg-transparent text-sm text-text-primary outline-none" />
           {query && <button onClick={() => setQuery('')} aria-label={tr('Xoá tìm kiếm', 'Clear search')} className="text-text-muted cursor-pointer"><X className="w-4 h-4" /></button>}
         </label>
+        {canPropose && (adding
+          ? <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl border border-dashed border-brand-cobalt/40 bg-brand-cobalt/[0.04]">
+              <span className="text-xs font-bold text-text-primary min-w-0 truncate">{tr(`Thêm "${query.trim()}" vào nhóm`, `Add "${query.trim()}" to`)}</span>
+              <select value={newCategory} onChange={e => setNewCategory(e.target.value)} aria-label={tr('Nhóm của kỹ năng mới', 'Category of the new skill')}
+                className="px-2 py-1.5 rounded-lg bg-bg-card border border-border-primary text-xs font-bold text-text-primary cursor-pointer">
+                {categories.map(c => <option key={c} value={c}>{labelOf(c)}</option>)}
+              </select>
+              <button type="button" onClick={addProposed} disabled={proposing || !newCategory} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold bg-brand-cobalt text-white hover:opacity-90 disabled:opacity-40 cursor-pointer">
+                {proposing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{tr('Thêm', 'Add')}
+              </button>
+              <button type="button" onClick={() => { setAdding(false); setProposeError(''); }} className="px-2 py-1.5 text-xs font-bold text-text-muted hover:text-text-primary cursor-pointer">{tr('Huỷ', 'Cancel')}</button>
+              <p className="w-full text-[11px] text-text-muted">{tr('Kỹ năng mới hiện ngay trên hồ sơ của bạn và chờ admin duyệt trước khi dùng cho AI Matching.', 'The new skill shows on your profile right away and waits for an admin before AI Matching uses it.')}</p>
+              {proposeError && <p role="alert" className="w-full text-xs font-bold text-rose-600">{proposeError}</p>}
+            </div>
+          : <button type="button" onClick={startAdding} className="inline-flex items-center gap-1.5 text-xs font-extrabold text-brand-cobalt hover:underline underline-offset-4 cursor-pointer">
+              <Plus className="w-3.5 h-3.5" aria-hidden />{tr(`Thêm kỹ năng mới: "${query.trim()}"`, `Add new skill: "${query.trim()}"`)}
+            </button>)}
         <div role="group" aria-label={tr('Lọc theo nhóm', 'Filter by category')} className="flex flex-wrap gap-2">
           {['all', ...categories].map(c => <button key={c} onClick={() => setCategory(c)} aria-pressed={category === c} className={pill(category === c)}>{c === 'all' ? tr('Tất cả', 'All') : labelOf(c)}</button>)}
         </div>
@@ -147,7 +193,10 @@ export default function ProfileSkillsEditor({ lang, onSaved, compact = false }: 
             const name = nameOf(p.skill_id);
             return <li key={p.skill_id} className="p-3 rounded-2xl bg-bg-secondary/60 border border-border-primary/60 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-extrabold text-text-primary truncate">{name}</span>
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="text-sm font-extrabold text-text-primary truncate">{name}</span>
+                  {pendingReview(p.skill_id) && <span className="inline-flex items-center gap-1 shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400"><Clock className="w-3 h-3" aria-hidden />{tr('Chờ duyệt', 'Pending review')}</span>}
+                </span>
                 {editable && <button onClick={() => toggle(p.skill_id)} disabled={busy} aria-label={`${tr('Bỏ', 'Remove')} ${name}`} className="p-1 rounded-lg text-text-muted hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer disabled:opacity-40"><X className="w-4 h-4" /></button>}
               </div>
               <div className="space-y-3 pt-1">

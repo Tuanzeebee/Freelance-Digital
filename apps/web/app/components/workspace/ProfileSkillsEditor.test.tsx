@@ -17,7 +17,7 @@ const catalog = [
   { id: 'figma', name: 'Figma', category: 'design' },
   { id: 'rust', name: 'Rust', category: 'systems' },
 ];
-let mySkills: { skill_id: string; name: string; level?: string; years?: number }[] = [];
+let mySkills: { skill_id: string; name: string; level?: string; years?: number; status?: string }[] = [];
 
 function mount(onSaved = vi.fn()) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ProfileSkillsEditor lang="EN" onSaved={onSaved} /></QueryClientProvider>);
@@ -159,5 +159,84 @@ describe('ProfileSkillsEditor', () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ProfileSkillsEditor lang="EN" compact /></QueryClientProvider>);
     await screen.findByRole('button', { name: 'React' });
     expect(screen.queryByText(/AI Matching uses skill/)).toBeNull();
+  });
+});
+
+describe('ProfileSkillsEditor new skill (ADR-049)', () => {
+  const search = (text: string) => fireEvent.change(screen.getByLabelText('Search skills'), { target: { value: text } });
+  const addButton = (name: string) => screen.queryByRole('button', { name: `Add new skill: "${name}"` });
+  const proposeWith = (reply: () => Promise<unknown>) => {
+    const base = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation(async (path, opts) => (path === '/profiles/me/skills/proposals' ? reply() : base(path, opts)));
+  };
+  const postBody = () => vi.mocked(api).mock.calls.find(([path]) => path === '/profiles/me/skills/proposals')?.[1]?.body;
+
+  it('TestSkillProposal_NoMatch_ShowsAddButton', async () => {
+    mount();
+    await screen.findByRole('button', { name: 'React' });
+    search('Tailwind CSS');
+    expect(addButton('Tailwind CSS')).toBeTruthy();
+  });
+
+  it('TestSkillProposal_ExactMatchIgnoringCase_NoAddButton', async () => {
+    mount();
+    await screen.findByRole('button', { name: 'React' });
+    search('  figma ');
+    expect(screen.queryByRole('button', { name: /Add new skill/ })).toBeNull();
+    search('a');
+    expect(screen.queryByRole('button', { name: /Add new skill/ })).toBeNull(); // too short to propose
+  });
+
+  it('TestSkillProposal_Add_PicksWithPendingBadge', async () => {
+    proposeWith(async () => ({ id: 'tw', name: 'Tailwind CSS', category: 'frontend', status: 'pending' }));
+    const onSaved = mount();
+    await screen.findByRole('button', { name: 'React' });
+    search('Tailwind CSS');
+    fireEvent.click(addButton('Tailwind CSS')!);
+    fireEvent.change(screen.getByLabelText('Category of the new skill'), { target: { value: 'frontend' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByText('Pending review');
+    expect(postBody()).toEqual({ name: 'Tailwind CSS', category: 'frontend' });
+    const selected = screen.getByText('Tailwind CSS', { selector: 'span' }).closest('li')!;
+    expect(within(selected).getByText('Pending review')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save skills' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(putBody()).toEqual({ skills: [{ skill_id: 'solidity', level: 'expert', years: 4 }, { skill_id: 'tw', level: 'beginner', years: 0 }] });
+  });
+
+  it('TestSkillProposal_ServerReturnsApproved_NoBadge', async () => {
+    proposeWith(async () => ({ id: 'react', name: 'React', category: 'frontend', status: 'approved' }));
+    mount();
+    await screen.findByRole('button', { name: 'React' });
+    search('React.js');
+    fireEvent.click(addButton('React.js')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'React' }).getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.queryByText('Pending review')).toBeNull();
+  });
+
+  it('TestSkillProposal_Limit_ShowsMessageKeepsQuery', async () => {
+    proposeWith(async () => { throw new ApiError(429, 'SKILL_PROPOSAL_LIMIT', 'limit'); });
+    mount();
+    await screen.findByRole('button', { name: 'React' });
+    search('Tailwind CSS');
+    fireEvent.click(addButton('Tailwind CSS')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('5 skills waiting for review');
+    expect((screen.getByLabelText('Search skills') as HTMLInputElement).value).toBe('Tailwind CSS');
+  });
+
+  it('TestSkillsEditor_SavedPending_ShowsBadge', async () => {
+    mySkills = [{ skill_id: 'tw', name: 'Tailwind CSS', level: 'beginner', years: 1, status: 'pending' }];
+    mount();
+    expect(await screen.findByText('Pending review')).toBeTruthy();
+  });
+
+  it('TestSkillProposal_ReadOnly_NoAddButton', async () => {
+    s.seller = false;
+    mount();
+    await screen.findByRole('button', { name: 'React' });
+    search('Tailwind CSS');
+    expect(addButton('Tailwind CSS')).toBeNull();
   });
 });
