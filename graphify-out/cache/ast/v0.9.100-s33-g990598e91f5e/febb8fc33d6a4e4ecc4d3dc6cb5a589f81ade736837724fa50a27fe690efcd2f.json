@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_services_asset_service_internal_repository_queries_licenses_sql", "label": "licenses.sql", "file_type": "code", "source_file": "services/asset-service/internal/repository/queries/licenses.sql", "source_location": null}], "edges": []}

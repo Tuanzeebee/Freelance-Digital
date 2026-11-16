@@ -126,6 +126,16 @@ Mở rộng là quyền rộng nhất **trong phạm vi giấy phép**, không p
 | P4 | web: modal và giá của người bán, bộ chọn và modal của người mua, checkout, giỏ, đơn của tôi, `/verify`, trang in chứng nhận | vitest + Playwright luồng mua |
 | P5 | Hồi quy E2E toàn bộ, HANDOVER asset + escrow, `graphify update .` | toàn bộ xanh |
 
+### Kết quả (16/11/2026, nhánh `feature/asset-licenses`, chờ owner duyệt)
+
+| Phase | Commit | Kiểm chứng đã chạy |
+|---|---|---|
+| P1 | `268d0fb4` | unit + integration asset-service (trong docker) xanh. Không backfill: tài sản cũ bán qua `EffectiveLicenses` (D4) |
+| P2 | `16a88d37` | integration escrow 9/9 (tranh suất cuối, độc quyền huỷ đơn chờ, hoàn tiền `license_unavailable`) |
+| P3 | `0debb088` | unit + integration asset-service xanh |
+| P4 | `a8199035` | vitest 1644/1644, typecheck, lint 0 lỗi. Playwright luồng mua **chưa** viết: thay bằng test component (bộ chọn, checkout gửi đúng `license`/`project_name`/`accept_terms`) và `e2e_licenses.py` cho phần server |
+| P5 | (commit này) | `e2e_licenses.py` 29/29 (chạy 3 lần), `e2e_cart.py` 23/23, `e2e_p5.py` 31/31 trên stack p3e2e. `e2e_escrow.py` 85/86: check còn lại hỏng vì DB E2E giữ 204 payout SCHEDULED từ các lần chạy trước, mà `/admin/payouts` chỉ trả 200 cái cũ nhất (`ListPayouts` ORDER BY created_at LIMIT 200). Payout mới vẫn được tạo đúng (SCHEDULED 248 400). Nhánh này không đụng tới phần đó |
+
 ## Consequences
 
 - Người bán định giá theo mức quyền, người mua có bằng chứng xác minh được bởi bên thứ ba.
