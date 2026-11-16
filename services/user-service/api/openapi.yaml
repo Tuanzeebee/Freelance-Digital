@@ -967,11 +967,11 @@ paths:
       summary: On-chain portfolio from the materialized table, never RPC (profile-3) — Phase 5
       parameters:
         - {name: username, in: path, required: true, schema: {type: string}}
-        - {name: kind, in: query, required: false, schema: {type: string, enum: [nft_owned, asset_sold, asset_listed]}, description: "Only this kind (filtered in SQL, so each kind pages on its own); omit for every kind"}
+        - {name: kind, in: query, required: false, schema: {type: string, enum: [nft_owned, asset_sold, asset_listed, asset_registered]}, description: "Only this kind (filtered in SQL, so each kind pages on its own); omit for every kind"}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
         - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
       responses:
-        "200": {description: "{items, counts: {nft_owned, asset_sold, asset_listed}, kind, limit, offset}; counts are totals per kind, zero included"}
+        "200": {description: "{items, counts: {nft_owned, asset_sold, asset_listed, asset_registered}, kind, limit, offset}; counts are totals per kind, zero included"}
         "400": {description: VALIDATION_ERROR (unknown kind)}
         "404": {description: PROFILE_NOT_FOUND (unknown, or private to another viewer)}
         "501": {description: Not implemented yet (Phase 5)}

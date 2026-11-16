@@ -62,7 +62,7 @@ export function updateMyProfile(body: ProfileUpdate) {
 
 export interface ProfileActivity { id: string; kind: string; title: string; at: string; tx_hash?: string; chain_id?: number }
 export interface ProfileOverview {
- rating_average: string; review_count: number; completed_projects: number; nfts_owned: number;
+ rating_average: string; review_count: number; completed_projects: number; nfts_owned: number; assets_registered: number;
  linked_wallets: number; totp_enabled: boolean; reputation_score: number | null;
  reputation_method: string; reputation_history: { at: string; score: number }[];
  earnings: { currency: string; amount: string }[]; unknown_earnings: number;

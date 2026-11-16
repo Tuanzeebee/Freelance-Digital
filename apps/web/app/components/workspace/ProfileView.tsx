@@ -177,7 +177,7 @@ export default function ProfileView({
 
   const portfolioProjectsList = profileData?.portfolioProjects || [];
   const walletCount = ownOverview?.linked_wallets ?? linkedWallets.length;
-  const portfolioCount = ownOverview?.nfts_owned;
+  const portfolioCount = ownOverview?.assets_registered;
 
   // Hero facts: "Hà Nội, Việt Nam", "UTC+07:00 · 14:05", and the networks as links.
   const place = [profile.location, countryName(profile.country, lang)].filter(Boolean).join(', ');
@@ -701,7 +701,7 @@ export default function ProfileView({
                     title={lang === 'VN' ? "Xem các sản phẩm trong Portfolio" : "View Portfolio projects"}
                   >
                     <Award className="w-3.5 h-3.5 text-amber-500" />
-                    <span>{portfolioCount === undefined ? t.portfolioOnChain : `${portfolioCount} ${lang === 'VN' ? 'NFT trong portfolio' : 'Portfolio NFTs'}`}</span>
+                    <span>{portfolioCount === undefined ? t.portfolioOnChain : `${portfolioCount} ${lang === 'VN' ? 'tài sản đã chứng nhận' : 'certified assets'}`}</span>
                   </button>
 
                   <button

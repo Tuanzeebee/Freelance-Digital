@@ -94,8 +94,8 @@ export default function ProfileOverviewPanel({ account, lang, onOpen, skills = [
       value: data.earnings.map(e => formatProfileMoney(e.currency, e.amount)).join(' · ') || (data.unknown_earnings ? '—' : '0'), small: false,
     },
     {
-      title: vn ? 'NFT trong ví' : 'NFTs in wallets', Icon: ImageIcon, color: 'text-emerald-500 bg-emerald-500/10',
-      value: String(data.nfts_owned), small: false,
+      title: vn ? 'Tài sản đã chứng nhận' : 'Certified assets', Icon: ImageIcon, color: 'text-emerald-500 bg-emerald-500/10',
+      value: String(data.assets_registered ?? 0), small: false,
     },
   ];
   const labels: Record<string, string> = {

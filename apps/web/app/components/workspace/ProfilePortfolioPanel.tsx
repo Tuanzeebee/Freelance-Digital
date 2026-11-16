@@ -3,13 +3,13 @@
 // its own kind, so it pages through all of its items; `counts` are the totals per kind.
 import React, { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { BadgeCheck, ExternalLink, Image as ImageIcon, LayoutGrid, Loader2, MessageSquareQuote, PlusCircle, RefreshCw, ShoppingBag, Star, Store, Tag } from 'lucide-react';
+import { BadgeCheck, ExternalLink, Image as ImageIcon, LayoutGrid, Loader2, MessageSquareQuote, PlusCircle, RefreshCw, ShieldCheck, ShoppingBag, Star, Store, Tag } from 'lucide-react';
 import { api } from '../../../lib/api';
 import { requestOpen } from '../../../lib/nav';
 import { initialsOf, profileExplorer } from '../../../lib/profile';
 import { canSell, useSession } from '../../../lib/session';
 
-type Kind = 'nft_owned' | 'asset_sold' | 'asset_listed';
+type Kind = 'asset_registered' | 'nft_owned' | 'asset_sold' | 'asset_listed';
 type Tab = 'all' | Kind | 'reviews';
 interface Item { id: string; kind: string; title?: string; thumbnail_url?: string; token_id?: string; tx_hash?: string; chain_id?: number; occurred_at?: string }
 interface Page { items: Item[]; counts?: Partial<Record<Kind, number>> }
@@ -17,6 +17,8 @@ interface Review { id: string; reviewer_username?: string; reviewer_display_name
 
 const PAGE = 12;
 const KINDS: Record<Kind, { vi: string; en: string; Icon: typeof Tag; badge: string; tile: string }> = {
+  // Registered on chain (AssetRegistry records the content hash; no NFT is minted).
+  asset_registered: { vi: 'Đã chứng nhận', en: 'Certified', Icon: ShieldCheck, badge: 'bg-indigo-600 text-white', tile: 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10' },
   nft_owned: { vi: 'NFT', en: 'NFT', Icon: BadgeCheck, badge: 'bg-purple-600 text-white', tile: 'text-purple-600 dark:text-purple-400 bg-purple-500/10' },
   asset_sold: { vi: 'Đã bán', en: 'Sold', Icon: ShoppingBag, badge: 'bg-emerald-600 text-white', tile: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10' },
   asset_listed: { vi: 'Đang niêm yết', en: 'Listed', Icon: Store, badge: 'bg-blue-600 text-white', tile: 'text-blue-600 dark:text-blue-400 bg-blue-500/10' },
@@ -61,7 +63,7 @@ export default function ProfilePortfolioPanel({ username, account, lang, isOwn =
   const items = kind ? byKind : all;
   const query = tab === 'reviews' ? reviews : items;
   const counts = all.data?.pages[0]?.counts ?? {};
-  const total = (counts.nft_owned ?? 0) + (counts.asset_sold ?? 0) + (counts.asset_listed ?? 0);
+  const total = (counts.asset_registered ?? 0) + (counts.nft_owned ?? 0) + (counts.asset_sold ?? 0) + (counts.asset_listed ?? 0);
   const list = items.data?.pages.flatMap(p => p.items) ?? [];
   const reviewList = reviews.data?.pages.flatMap(p => p.reviews) ?? [];
   const average = reviewCount > 0 && rating ? Number(rating) : undefined;
@@ -69,16 +71,19 @@ export default function ProfilePortfolioPanel({ username, account, lang, isOwn =
 
   const tabs: { key: Tab; label: string; count?: number }[] = [
     { key: 'all', label: tr('Tất cả', 'All'), count: all.data ? total : undefined },
-    ...(Object.keys(KINDS) as Kind[]).map(k => ({ key: k as Tab, label: vn ? KINDS[k].vi : KINDS[k].en, count: all.data ? counts[k] ?? 0 : undefined })),
+    // Wallet NFTs only get a tab once there are some: the platform mints none itself.
+    ...(Object.keys(KINDS) as Kind[]).filter(k => k !== 'nft_owned' || (counts.nft_owned ?? 0) > 0)
+      .map(k => ({ key: k as Tab, label: vn ? KINDS[k].vi : KINDS[k].en, count: all.data ? counts[k] ?? 0 : undefined })),
     { key: 'reviews', label: tr('Đánh giá', 'Reviews'), count: reviewCount },
   ];
   const stats = [
-    { key: 'nft_owned' as Tab, label: tr('NFT trong ví', 'NFTs in wallets'), value: counts.nft_owned, ...KINDS.nft_owned },
+    { key: 'asset_registered' as Tab, label: tr('Tài sản đã chứng nhận', 'Certified assets'), value: counts.asset_registered, ...KINDS.asset_registered },
     { key: 'asset_sold' as Tab, label: tr('Tài sản đã bán', 'Assets sold'), value: counts.asset_sold, ...KINDS.asset_sold },
     { key: 'asset_listed' as Tab, label: tr('Đang niêm yết', 'Listed now'), value: counts.asset_listed, ...KINDS.asset_listed },
   ];
   const empty: Record<Tab, string> = {
     all: tr('Chưa có tài sản nào trong portfolio.', 'No assets in this portfolio yet.'),
+    asset_registered: tr('Chưa có tài sản nào được chứng nhận trên blockchain.', 'No assets certified on the blockchain yet.'),
     nft_owned: tr('Chưa có NFT nào trong ví đã liên kết.', 'No NFTs in the linked wallets yet.'),
     asset_sold: tr('Chưa bán tài sản nào.', 'No assets sold yet.'),
     asset_listed: tr('Không có tài sản đang niêm yết.', 'No assets listed right now.'),

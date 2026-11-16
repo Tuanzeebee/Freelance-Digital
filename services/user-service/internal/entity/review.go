@@ -52,6 +52,8 @@ const (
 	PortfolioNFTOwned    = "nft_owned"
 	PortfolioAssetSold   = "asset_sold"
 	PortfolioAssetListed = "asset_listed"
+	// PortfolioAssetRegistered is an asset registered on chain (asset.registered); it stays.
+	PortfolioAssetRegistered = "asset_registered"
 )
 
 // PortfolioItem is one materialized on-chain/platform fact about a profile

@@ -38,7 +38,7 @@ func TestListPortfolio_Kind_FiltersAndPagesWithinThatKind(t *testing.T) {
 			t.Fatalf("kind filter leaked %s", it.Kind)
 		}
 	}
-	want := map[string]int{entity.PortfolioNFTOwned: 5, entity.PortfolioAssetSold: 3, entity.PortfolioAssetListed: 0}
+	want := map[string]int{entity.PortfolioNFTOwned: 5, entity.PortfolioAssetSold: 3, entity.PortfolioAssetListed: 0, entity.PortfolioAssetRegistered: 0}
 	if fmt.Sprint(page.Counts) != fmt.Sprint(want) {
 		t.Fatalf("counts = %v, want %v (zero kinds included)", page.Counts, want)
 	}
@@ -52,7 +52,7 @@ func TestListPortfolio_Kind_FiltersAndPagesWithinThatKind(t *testing.T) {
 func TestListPortfolio_EmptyProfile_ReturnsEmptyItemsAndZeroCounts(t *testing.T) {
 	fx := newPortfolioFixture(t)
 	page, err := fx.uc.ListPortfolio(context.Background(), "nft-holder", uuid.Nil, entity.PortfolioAssetListed, 20, 0)
-	if err != nil || page.Items == nil || len(page.Items) != 0 || page.Counts[entity.PortfolioAssetListed] != 0 || len(page.Counts) != 3 {
+	if err != nil || page.Items == nil || len(page.Items) != 0 || page.Counts[entity.PortfolioAssetListed] != 0 || len(page.Counts) != 4 {
 		t.Fatalf("page = %+v, err = %v", page, err)
 	}
 }
