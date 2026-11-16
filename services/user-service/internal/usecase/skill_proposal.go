@@ -140,6 +140,17 @@ func (u *ProfileUsecase) knownCategory(ctx context.Context, category string) (bo
 	return false, nil
 }
 
+// approvedIDs lists the approved ids among catalog rows (profile.skills_updated feeds matching).
+func approvedIDs(in []entity.Skill) []uuid.UUID {
+	out := make([]uuid.UUID, 0, len(in))
+	for _, s := range in {
+		if s.Status == entity.SkillApproved {
+			out = append(out, s.ID)
+		}
+	}
+	return out
+}
+
 // approvedOnly drops pending skills: matching, cards and other people's views see only approved ones.
 func approvedOnly(in []entity.ProfileSkill) []entity.ProfileSkill {
 	out := make([]entity.ProfileSkill, 0, len(in))
