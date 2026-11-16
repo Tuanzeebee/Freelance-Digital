@@ -10,12 +10,12 @@ import {
 } from '@/lib/assets';
 import { formatBytes } from '@/lib/format';
 import {
-  TIERS, blankDrafts, cheapestTier, draftError, draftsFromAsset, draftsToInput, sanitizeDrafts, type LicenseDrafts,
+  blankDrafts, cheapestTier, draftError, draftsFromAsset, draftsToInput, sanitizeDrafts, type LicenseDrafts,
 } from '@/lib/licenses';
 import { canSell, selectRole, useSession } from '@/lib/session';
 import type { AssistInput } from '@/lib/assist';
 
-import { AIDescriptionField, CategoryCombobox, MAX_TAGS, PriceRecommendationPanel, TagCombobox, normalizeTag } from './AssetAssist';
+import { AIDescriptionField, CategoryCombobox, MAX_TAGS, TagCombobox, normalizeTag } from './AssetAssist';
 
 import {
   BackLink, Button, EmptyState, ErrorBox, Field, Lang, PageHeader, ReasonCard, Shimmer, StatusBadge, WalletGate,
@@ -765,7 +765,7 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
     lang, title: form.title, asset_type: form.asset_type, category: form.category,
     categoryName: form.customCategory || (cat ? (lang === 'VN' ? cat.name_vi : cat.name_en) : undefined),
     tags: finalTags(form), description: form.description,
-    license: TIERS.some((x) => form.licenses[x].on) ? cheapestTier(form.licenses) : undefined, fileSize: file?.size,
+    fileSize: file?.size, // license: set per tier by the license dialog
   };
   const after = [
     { title: t(lang, 'Quét & kiểm tra cấu trúc', 'Scan & structure check'), body: t(lang, 'ClamAV + chặn zip-bomb, đường dẫn độc hại.', 'ClamAV plus zip-bomb and path-traversal guards.') },
@@ -922,8 +922,8 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
               <Section n={2} title={t(lang, 'Giấy phép & giá bán', 'Licenses & prices')}>
               <p className={styles.sectionIntro} data-required={!!draftError(lang, form.licenses) || !form.warranty}>
                 {t(lang,
-                  'Bắt buộc: bật ít nhất một giấy phép, mỗi gói một giá. Người mua chọn đúng một gói khi mua.',
-                  'Required: offer at least one license, each with its own price. Buyers pick exactly one.')}
+                  'Bắt buộc: bật ít nhất một giấy phép, mỗi gói một giá. Người mua chọn đúng một gói khi mua. Trong từng gói có nút gợi ý giá bằng AI.',
+                  'Required: offer at least one license, each with its own price. Buyers pick exactly one. Each license has an AI price suggestion.')}
               </p>
               <LicensesEditor
                 lang={lang}
@@ -932,27 +932,8 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
                 warranty={form.warranty}
                 onWarranty={(warranty) => setForm((f) => ({ ...f, warranty }))}
                 disabled={busy}
+                assist={assist}
               />
-              </Section>
-              <Section n={3} title={t(lang, 'Gợi ý giá', 'Price suggestion')}>
-              <p className={styles.sectionIntro}>
-                {t(lang, 'Gợi ý áp vào gói Cá nhân; các gói khác thường cao hơn theo quyền được cấp.',
-                  'The suggestion applies to the Personal license; other tiers usually cost more for the rights they add.')}
-              </p>
-              <div className={styles.assist}>
-                <PriceRecommendationPanel
-                  lang={lang}
-                  assist={assist}
-                  onApply={(p) => setForm((f) => ({
-                    ...f,
-                    licenses: { ...f.licenses, personal: { ...f.licenses.personal, on: true, price_vnd: p.vnd, price_avax: p.avax || f.licenses.personal.price_avax } },
-                  }))}
-                />
-              </div>
-              <p className="text-xs text-slate-500">
-                {t(lang, 'Người mua trả bằng VietQR theo giá VND. Giá AVAX chỉ dùng cho bản demo ví trên Fuji.',
-                  'Buyers pay by VietQR at the VND price. AVAX prices only serve the Fuji wallet demo.')}
-              </p>
               </Section>
             </fieldset>
             <div className={styles.afterUpload}>

@@ -130,6 +130,7 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
             onChange={(licenses) => setF({ ...f, licenses })}
             warranty={f.warranty}
             onWarranty={(warranty) => setF({ ...f, warranty })}
+            assist={{ lang, title: f.title, asset_type: asset.asset_type, category: f.category, tags: f.tags, description: f.description, fileSize: asset.size_bytes }}
           />
           {asset.sale_status === 'LISTED' && (
             <p className="text-xs text-slate-500">{t(lang, 'Giá mới áp dụng ngay cho người mua tiếp theo; đơn đã thanh toán giữ nguyên giá cũ.', 'New prices apply to the next buyer; paid orders keep their price.')}</p>

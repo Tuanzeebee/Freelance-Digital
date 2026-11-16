@@ -5,12 +5,14 @@ import React, { useState } from 'react';
 import { Box, Building2, Check, ChevronRight, Minus, Plus, ShieldCheck, TriangleAlert, UserRound, X } from 'lucide-react';
 
 import type { License } from '../../../lib/assets';
+import type { AssistInput } from '../../../lib/assist';
 import { formatVND, parseVND } from '../../../lib/format';
 import {
   blankDrafts, draftError, MAX_PRIOR_NOTE, MAX_SLOTS, rights, slotLabel, TIERS, tierName,
   type LicenseDraft, type LicenseDrafts,
 } from '../../../lib/licenses';
 import { DIALOG_BTN, Dialog } from '../project-ui';
+import { PriceRecommendationPanel } from './AssetAssist';
 import { heading, input, Lang, licenseDetail, PriceFields, t } from './ui';
 
 export const TIER_ICON: Record<License, React.ElementType> = { personal: UserRound, commercial: Building2, extended: Box };
@@ -50,9 +52,11 @@ function summary(lang: Lang, tier: License, d: LicenseDraft): string {
 }
 
 export function LicensesEditor({
-  lang, value, onChange, warranty, onWarranty, disabled,
+  lang, value, onChange, warranty, onWarranty, disabled, assist,
 }: {
   lang: Lang;
+  /** Asset details for the AI price suggestion inside each license dialog; none = no suggestion. */
+  assist?: AssistInput;
   value: LicenseDrafts;
   onChange: (d: LicenseDrafts) => void;
   warranty: boolean;
@@ -115,6 +119,7 @@ export function LicensesEditor({
           lang={lang}
           tier={open}
           draft={value[open]}
+          assist={assist}
           returnFocusTo={opener}
           onClose={() => setOpen(null)}
           onApply={(d) => { onChange({ ...value, [open]: d }); setOpen(null); }}
@@ -125,9 +130,10 @@ export function LicensesEditor({
 }
 
 function LicenseDialog({
-  lang, tier, draft, onApply, onClose, returnFocusTo,
+  lang, tier, draft, assist, onApply, onClose, returnFocusTo,
 }: {
-  lang: Lang; tier: License; draft: LicenseDraft; onApply: (d: LicenseDraft) => void; onClose: () => void; returnFocusTo: HTMLElement | null;
+  lang: Lang; tier: License; draft: LicenseDraft; assist?: AssistInput;
+  onApply: (d: LicenseDraft) => void; onClose: () => void; returnFocusTo: HTMLElement | null;
 }) {
   const [d, setD] = useState<LicenseDraft>({ ...draft, on: true });
   const [error, setError] = useState<string | null>(null);
@@ -168,6 +174,18 @@ function LicenseDialog({
         <div className="space-y-2 pt-1">
           <p className={`text-xs font-bold ${heading}`}>{t(lang, 'Giá của gói này', 'Price of this license')}</p>
           <PriceFields lang={lang} required vnd={d.price_vnd} avax={d.price_avax} onChange={(p) => set({ price_vnd: p.vnd, price_avax: p.avax })} />
+          {/* Suggested for this tier: the AI scales its price by the rights the license grants. */}
+          {assist && (
+            <PriceRecommendationPanel
+              lang={lang}
+              assist={{ ...assist, license: tier }}
+              onApply={(p) => set({ price_vnd: p.vnd, price_avax: p.avax || d.price_avax })}
+            />
+          )}
+          <p className="text-[11px] text-slate-500">
+            {t(lang, 'Người mua trả bằng VietQR theo giá VND. Giá AVAX chỉ dùng cho bản demo ví trên Fuji.',
+              'Buyers pay by VietQR at the VND price. AVAX prices only serve the Fuji wallet demo.')}
+          </p>
         </div>
 
         {tier === 'commercial' && (
