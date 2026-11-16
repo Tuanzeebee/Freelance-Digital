@@ -133,7 +133,7 @@ Mở rộng là quyền rộng nhất **trong phạm vi giấy phép**, không p
 | P1 | `268d0fb4` | unit + integration asset-service (trong docker) xanh. Không backfill: tài sản cũ bán qua `EffectiveLicenses` (D4) |
 | P2 | `16a88d37` | integration escrow 9/9 (tranh suất cuối, độc quyền huỷ đơn chờ, hoàn tiền `license_unavailable`) |
 | P3 | `0debb088` | unit + integration asset-service xanh |
-| P4 | `a8199035` | vitest 1644/1644, typecheck, lint 0 lỗi. Playwright luồng mua **chưa** viết: thay bằng test component (bộ chọn, checkout gửi đúng `license`/`project_name`/`accept_terms`) và `e2e_licenses.py` cho phần server |
+| P4 | `a8199035` | vitest 1644/1644, typecheck, lint 0 lỗi. Playwright luồng mua: `uat_web_licenses.cjs` 21/21 (tài khoản thật, Chromium thật: chọn gói, điều khoản, tên dự án, QR, trả, mã trong Đơn hàng của tôi, chứng nhận + in, `/verify` không lộ người mua, người bán thấy cùng mã) |
 | P5 | (commit này) | `e2e_licenses.py` 29/29 (chạy 3 lần), `e2e_cart.py` 23/23, `e2e_p5.py` 31/31 trên stack p3e2e. `e2e_escrow.py` 86/86 (sau khi dọn 202 payout SCHEDULED tồn trong DB E2E: `/admin/payouts` là hàng đợi cũ-trước giới hạn 200, payout mới bị đẩy khỏi trang). UI xem trên trình duyệt thật: `/verify?code=` với dữ liệu E2E, modal người bán, bộ chọn và điều khoản người mua, chứng nhận cả chế độ in (qua trang preview tạm, vì đăng nhập Privy cần email thật) |
 
 ## Consequences
