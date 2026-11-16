@@ -502,7 +502,7 @@ func (u *ProfileUsecase) SetSkills(ctx context.Context, accountID uuid.UUID, rol
 	}
 
 	// §4.5: every id must be an existing, active catalog entry.
-	known, err := u.skills.GetActiveByIDs(ctx, ids)
+	known, err := u.skills.GetUsableByIDs(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("ProfileUsecase.SetSkills: %w", err)
 	}

@@ -66,6 +66,26 @@ type Skill struct {
 	Name     string    `json:"name"`
 	Category string    `json:"category"`
 	IsActive bool      `json:"is_active"`
+	// Status is the review state (ADR-049): catalog rows are approved, user proposals start pending.
+	Status     string     `json:"status"`
+	ProposedBy *uuid.UUID `json:"-"`
+	ProposedAt *time.Time `json:"-"`
+}
+
+// Skill review states (skills.status, ADR-049).
+const (
+	SkillApproved = "approved"
+	SkillPending  = "pending"
+	SkillRejected = "rejected"
+)
+
+// SkillProposal is a pending skill as the admin review queue shows it.
+type SkillProposal struct {
+	Skill
+	ProposedBy       uuid.UUID `json:"proposed_by"`
+	ProposedAt       time.Time `json:"proposed_at"`
+	ProposerUsername string    `json:"proposer_username"`
+	UsedBy           int       `json:"used_by"`
 }
 
 // Skill levels (profile_skills.level).
@@ -86,4 +106,5 @@ type ProfileSkill struct {
 	Slug     string `json:"slug,omitempty"`
 	Name     string `json:"name,omitempty"`
 	Category string `json:"category,omitempty"`
+	Status   string `json:"status,omitempty"` // skills.status; pending shows only to the owner
 }

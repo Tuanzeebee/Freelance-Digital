@@ -5,10 +5,12 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/repository"
 )
 
 // ---- fake SkillRepository ----
@@ -24,10 +26,14 @@ func newFakeSkillRepo() *fakeSkillRepo {
 }
 
 func (f *fakeSkillRepo) addSkill(slug string, active bool) uuid.UUID {
+	return f.addSkillStatus(slug, active, entity.SkillApproved)
+}
+
+func (f *fakeSkillRepo) addSkillStatus(slug string, active bool, status string) uuid.UUID {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	id, _ := uuid.NewV7()
-	f.catalog[id] = entity.Skill{ID: id, Slug: slug, Name: slug, Category: "test", IsActive: active}
+	f.catalog[id] = entity.Skill{ID: id, Slug: slug, Name: slug, Category: "test", IsActive: active, Status: status}
 	return id
 }
 
@@ -36,23 +42,153 @@ func (f *fakeSkillRepo) ListActive(_ context.Context) ([]entity.Skill, error) {
 	defer f.mu.Unlock()
 	var out []entity.Skill
 	for _, s := range f.catalog {
-		if s.IsActive {
+		if s.IsActive && s.Status == entity.SkillApproved {
 			out = append(out, s)
 		}
 	}
 	return out, nil
 }
 
-func (f *fakeSkillRepo) GetActiveByIDs(_ context.Context, ids []uuid.UUID) ([]entity.Skill, error) {
+func (f *fakeSkillRepo) GetUsableByIDs(_ context.Context, ids []uuid.UUID) ([]entity.Skill, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []entity.Skill
 	for _, id := range ids {
-		if s, ok := f.catalog[id]; ok && s.IsActive {
+		if s, ok := f.catalog[id]; ok && s.IsActive && (s.Status == entity.SkillApproved || s.Status == entity.SkillPending) {
 			out = append(out, s)
 		}
 	}
 	return out, nil
+}
+
+func (f *fakeSkillRepo) FindBySlug(_ context.Context, slug string) (*entity.Skill, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, s := range f.catalog {
+		if s.Slug == slug {
+			cp := s
+			return &cp, nil
+		}
+	}
+	return nil, repository.ErrNotFound
+}
+
+func (f *fakeSkillRepo) CreateProposal(_ context.Context, in entity.Skill) (entity.Skill, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, s := range f.catalog {
+		if s.Slug == in.Slug {
+			return s, nil // ON CONFLICT (slug): the existing row
+		}
+	}
+	in.ID, _ = uuid.NewV7()
+	in.Status, in.IsActive = entity.SkillPending, true
+	f.catalog[in.ID] = in
+	return in, nil
+}
+
+func (f *fakeSkillRepo) CountPendingBy(_ context.Context, account uuid.UUID) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, s := range f.catalog {
+		if s.Status == entity.SkillPending && s.ProposedBy != nil && *s.ProposedBy == account {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (f *fakeSkillRepo) ListProposals(_ context.Context, limit int) ([]entity.SkillProposal, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []entity.SkillProposal
+	for _, s := range f.catalog {
+		if s.Status != entity.SkillPending || len(out) >= limit {
+			continue
+		}
+		q := entity.SkillProposal{Skill: s}
+		for _, links := range f.links {
+			for _, ps := range links {
+				if ps.SkillID == s.ID {
+					q.UsedBy++
+				}
+			}
+		}
+		out = append(out, q)
+	}
+	return out, nil
+}
+
+func (f *fakeSkillRepo) GetForUpdate(_ context.Context, id uuid.UUID) (*entity.Skill, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s, ok := f.catalog[id]
+	if !ok {
+		return nil, repository.ErrNotFound
+	}
+	return &s, nil
+}
+
+func (f *fakeSkillRepo) SetReviewed(_ context.Context, id uuid.UUID, status, name, category string, _ *uuid.UUID, _ uuid.UUID, _ time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s := f.catalog[id]
+	s.Status, s.Name, s.Category = status, name, category
+	f.catalog[id] = s
+	return nil
+}
+
+func (f *fakeSkillRepo) ProfilesUsing(_ context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []uuid.UUID
+	for pid, links := range f.links {
+		for _, ps := range links {
+			if ps.SkillID == id {
+				out = append(out, pid)
+			}
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeSkillRepo) MoveProfileSkills(_ context.Context, from, to uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for pid, links := range f.links {
+		has := false
+		for _, ps := range links {
+			has = has || ps.SkillID == to
+		}
+		next := links[:0:0]
+		for _, ps := range links {
+			if ps.SkillID == from {
+				if has {
+					continue
+				}
+				ps.SkillID, has = to, true
+			}
+			next = append(next, ps)
+		}
+		f.links[pid] = next
+	}
+	return nil
+}
+
+func (f *fakeSkillRepo) DeleteProfileSkills(_ context.Context, skillID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for pid, links := range f.links {
+		next := links[:0:0]
+		for _, ps := range links {
+			if ps.SkillID != skillID {
+				next = append(next, ps)
+			}
+		}
+		f.links[pid] = next
+	}
+	return nil
 }
 
 func (f *fakeSkillRepo) ReplaceProfileSkills(_ context.Context, profileID uuid.UUID, items []entity.ProfileSkill) error {
@@ -71,7 +207,7 @@ func (f *fakeSkillRepo) ListByProfileIDs(_ context.Context, profileIDs []uuid.UU
 	for _, id := range profileIDs {
 		for _, ps := range f.links[id] {
 			if s, ok := f.catalog[ps.SkillID]; ok {
-				ps.Slug, ps.Name, ps.Category = s.Slug, s.Name, s.Category
+				ps.Slug, ps.Name, ps.Category, ps.Status = s.Slug, s.Name, s.Category, s.Status
 			}
 			out[id] = append(out[id], ps)
 		}
