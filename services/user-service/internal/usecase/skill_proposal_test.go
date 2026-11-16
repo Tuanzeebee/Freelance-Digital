@@ -132,6 +132,17 @@ func TestProposeSkill_UnknownCategory_Validation(t *testing.T) {
 	}
 }
 
+func TestProposeSkill_OtherCategory_CreatesPending(t *testing.T) {
+	// "other" is accepted before any approved skill uses it: it is where a proposal with no fitting category goes.
+	fx := newProfileFixture(t)
+	p := fx.seed(t, "dev", entity.VisibilityPublic)
+	fx.skills.addSkill("react", true)
+	s, created, err := fx.uc.ProposeSkill(context.Background(), p.ID, freelancer, "Kế toán thuế", entity.SkillCategoryOther)
+	if err != nil || !created || s.Category != entity.SkillCategoryOther {
+		t.Fatalf("ProposeSkill = %+v, %v, %v", s, created, err)
+	}
+}
+
 func TestProposeSkill_Client_FreelancerOnly(t *testing.T) {
 	fx := newProfileFixture(t)
 	p := fx.seed(t, "dev", entity.VisibilityPublic)

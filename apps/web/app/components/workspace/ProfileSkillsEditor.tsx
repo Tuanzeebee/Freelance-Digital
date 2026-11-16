@@ -7,7 +7,7 @@ import { Check, Clock, Loader2, Plus, RefreshCw, RotateCcw, Save, Search, Sparkl
 import { ApiError, api, errorMessage } from '../../../lib/api';
 import { canSell, useSession } from '../../../lib/session';
 import { MY_PROFILE_KEY, useMyProfile } from '../../../lib/profile';
-import { CATEGORY_LABELS } from '../../../lib/skillCategories';
+import { CATEGORY_LABELS, OTHER_CATEGORY } from '../../../lib/skillCategories';
 import { proposeSkill, skillKey, type SkillStatus } from '../../../lib/skillProposals';
 
 interface Skill { id: string; name: string; category: string }
@@ -67,7 +67,7 @@ export default function ProfileSkillsEditor({ lang, onSaved, compact = false }: 
   const canPropose = editable && !full && !!catalog.data && typedKey.length >= 2 && !(catalog.data ?? []).some(s => skillKey(s.name) === typedKey);
 
   const update = (next: Picked[]) => { setDraft(next); setError(''); };
-  const startAdding = () => { setAdding(true); setProposeError(''); setNewCategory(category !== 'all' ? category : categories[0] ?? ''); };
+  const startAdding = () => { setAdding(true); setProposeError(''); setNewCategory(category !== 'all' ? category : OTHER_CATEGORY); };
   const addProposed = async () => {
     if (proposing || !newCategory) return;
     setProposing(true); setProposeError('');
@@ -150,7 +150,7 @@ export default function ProfileSkillsEditor({ lang, onSaved, compact = false }: 
               <span className="text-xs font-bold text-text-primary min-w-0 truncate">{tr(`Thêm "${query.trim()}" vào nhóm`, `Add "${query.trim()}" to`)}</span>
               <select value={newCategory} onChange={e => setNewCategory(e.target.value)} aria-label={tr('Nhóm của kỹ năng mới', 'Category of the new skill')}
                 className="px-2 py-1.5 rounded-lg bg-bg-card border border-border-primary text-xs font-bold text-text-primary cursor-pointer">
-                {categories.map(c => <option key={c} value={c}>{labelOf(c)}</option>)}
+                {[...categories.filter(c => c !== OTHER_CATEGORY), OTHER_CATEGORY].map(c => <option key={c} value={c}>{labelOf(c)}</option>)}
               </select>
               <button type="button" onClick={addProposed} disabled={proposing || !newCategory} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold bg-brand-cobalt text-white hover:opacity-90 disabled:opacity-40 cursor-pointer">
                 {proposing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{tr('Thêm', 'Add')}

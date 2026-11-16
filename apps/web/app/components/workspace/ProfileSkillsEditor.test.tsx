@@ -216,6 +216,20 @@ describe('ProfileSkillsEditor new skill (ADR-049)', () => {
     expect(putBody()).toEqual({ skills: [{ skill_id: 'solidity', level: 'expert', years: 4 }, { skill_id: 'tw', level: 'beginner', years: 0 }] });
   });
 
+  it('TestSkillProposal_NoFittingCategory_DefaultsToOther', async () => {
+    proposeWith(async () => ({ id: 'tax', name: 'Tax accounting', category: 'other', status: 'pending' }));
+    mount();
+    await screen.findByRole('button', { name: 'React' });
+    search('Tax accounting');
+    fireEvent.click(addButton('Tax accounting')!);
+    const select = screen.getByLabelText('Category of the new skill') as HTMLSelectElement;
+    expect(select.value).toBe('other');
+    expect([...select.options].at(-1)?.textContent).toBe('Other');
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByText('Pending review');
+    expect(postBody()).toEqual({ name: 'Tax accounting', category: 'other' });
+  });
+
   it('TestSkillProposal_ServerReturnsApproved_NoBadge', async () => {
     proposeWith(async () => ({ id: 'react', name: 'React', category: 'frontend', status: 'approved' }));
     mount();

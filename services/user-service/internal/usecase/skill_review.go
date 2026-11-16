@@ -151,7 +151,7 @@ func (u *ProfileUsecase) approvedFields(ctx context.Context, r repository.Repos,
 		if err != nil {
 			return "", "", "", err
 		}
-		known := false
+		known := in.Category == entity.SkillCategoryOther
 		for _, c := range catalog {
 			known = known || c.Category == in.Category
 		}

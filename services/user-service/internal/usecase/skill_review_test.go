@@ -85,6 +85,16 @@ func TestReviewSkill_ApproveUnknownCategory_Validation(t *testing.T) {
 	}
 }
 
+func TestReviewSkill_ApproveIntoOther_Allowed(t *testing.T) {
+	fx, _, id := proposalReviewFixture(t)
+	if err := fx.uc.ReviewSkill(context.Background(), admin, id, SkillReview{Action: "approve", Category: entity.SkillCategoryOther}); err != nil {
+		t.Fatalf("ReviewSkill: %v", err)
+	}
+	if got := fx.skills.catalog[id]; got.Status != entity.SkillApproved || got.Category != entity.SkillCategoryOther {
+		t.Fatalf("row %+v", got)
+	}
+}
+
 func TestReviewSkill_Merge_IntoSkillTheProfileHas_OneRow(t *testing.T) {
 	fx, p, id := proposalReviewFixture(t)
 	target := fx.skills.addSkill("tailwindcss-approved", true)

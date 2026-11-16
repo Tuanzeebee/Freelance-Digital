@@ -7,4 +7,8 @@ export const CATEGORY_LABELS: Record<string, [string, string]> = {
   mobile: ['Di động', 'Mobile'],
   'data-ai': ['Dữ liệu & AI', 'Data & AI'],
   content: ['Nội dung', 'Content'],
+  other: ['Khác', 'Other'],
 };
+
+/** Where a proposed skill goes when no category fits (user-service entity.SkillCategoryOther); an admin can move it. */
+export const OTHER_CATEGORY = 'other';

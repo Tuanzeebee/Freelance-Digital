@@ -19,6 +19,7 @@ Kỹ năng mới vào danh mục dưới dạng **đề xuất chờ duyệt**. 
   - Trùng một đề xuất đang chờ thì dùng chung đề xuất ấy.
   - Trùng một kỹ năng đã bị từ chối hoặc đã bị tắt thì bị từ chối (`SKILL_UNKNOWN`).
 - **Ai thấy kỹ năng đang chờ:** chỉ chủ hồ sơ, kèm `status`. Danh mục public, hồ sơ người khác xem, thẻ hồ sơ, `/internal/profile-skills`, `profile.match_card` và `profile.skills_updated` chỉ mang kỹ năng đã duyệt.
+- **Nhóm:** người đề xuất chọn một nhóm đang có, hoặc nhóm cố định `other` ("Khác") khi không nhóm nào hợp. Không cho tự gõ tên nhóm, để danh sách nhóm không bị lặp. Khi duyệt, admin có thể chuyển kỹ năng sang nhóm đúng hoặc giữ ở "Khác".
 - **Cấp hồ sơ (D8):** kỹ năng đang chờ vẫn được tính, để người dùng không bị chặn vì phải chờ admin.
 - **Giới hạn:** mỗi tài khoản có tối đa 5 đề xuất đang chờ (`429 SKILL_PROPOSAL_LIMIT`). Gateway giới hạn thêm 30 yêu cầu mỗi phút trên mỗi tài khoản.
 - **Duyệt:** cần quyền RBAC `SKILL_CATALOG_MANAGE_ALL` (ADMIN, SUPER_ADMIN) và có ghi audit, theo cùng mẫu với KYC review.

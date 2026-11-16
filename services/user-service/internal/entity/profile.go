@@ -77,6 +77,9 @@ const (
 	SkillApproved = "approved"
 	SkillPending  = "pending"
 	SkillRejected = "rejected"
+
+	// SkillCategoryOther takes a proposal that fits no catalog category; the reviewer can move it.
+	SkillCategoryOther = "other"
 )
 
 // SkillProposal is a pending skill as the admin review queue shows it.

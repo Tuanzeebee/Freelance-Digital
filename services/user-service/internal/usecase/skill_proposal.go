@@ -128,6 +128,9 @@ func usableOrUnknown(s entity.Skill) (entity.Skill, bool, error) {
 }
 
 func (u *ProfileUsecase) knownCategory(ctx context.Context, category string) (bool, error) {
+	if category == entity.SkillCategoryOther {
+		return true, nil
+	}
 	catalog, err := u.skills.ListActive(ctx)
 	if err != nil {
 		return false, err
