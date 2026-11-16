@@ -298,6 +298,12 @@ func toEntity(r sqlcdb.AssetRow, err error, op string) (*entity.Asset, error) {
 			return nil, fmt.Errorf("pgAssetRepository.%s: images: %w", op, err)
 		}
 	}
+	licenses := []entity.AssetLicense{}
+	if len(r.Licenses) > 0 {
+		if err := json.Unmarshal(r.Licenses, &licenses); err != nil {
+			return nil, fmt.Errorf("pgAssetRepository.%s: licenses: %w", op, err)
+		}
+	}
 	return &entity.Asset{
 		ID: r.ID, OwnerID: r.OwnerID,
 		ContentHash: str(r.ContentHash), CID: str(r.Cid), Title: str(r.Title),
@@ -311,7 +317,7 @@ func toEntity(r sqlcdb.AssetRow, err error, op string) (*entity.Asset, error) {
 		DetectionVerdict: str(r.DetectionVerdict), DetectionLevel: str(r.DetectionLevel),
 		DetectionReport: r.DetectionReport, Preview: r.Preview,
 		TxHash: str(r.TxHash), OnchainAssetID: str(r.OnchainAssetID), RegisteredAt: r.RegisteredAt,
-		Images:    images,
+		Images: images, Licenses: licenses,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, DeletedAt: r.DeletedAt,
 		StagingKey: str(r.StagingKey), OriginalKey: str(r.OriginalKey),
 		DEKEncrypted: r.DekEncrypted, Attestation: r.Attestation, Popularity: r.Popularity,

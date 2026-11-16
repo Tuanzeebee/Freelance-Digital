@@ -81,7 +81,7 @@ func (q *Queries) DeleteFreeze(ctx context.Context, arg DeleteFreezeParams) ([]b
 }
 
 const getAsset = `-- name: GetAsset :one
-SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images FROM asset_rows WHERE id = $1 AND deleted_at IS NULL
+SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetAsset(ctx context.Context, id uuid.UUID) (AssetRow, error) {
@@ -126,12 +126,13 @@ func (q *Queries) GetAsset(ctx context.Context, id uuid.UUID) (AssetRow, error) 
 		&i.Attestation,
 		&i.Popularity,
 		&i.Images,
+		&i.Licenses,
 	)
 	return i, err
 }
 
 const getAssetByContentHash = `-- name: GetAssetByContentHash :one
-SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images FROM asset_rows WHERE content_hash = $1 AND deleted_at IS NULL
+SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows WHERE content_hash = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetAssetByContentHash(ctx context.Context, contentHash *string) (AssetRow, error) {
@@ -176,6 +177,7 @@ func (q *Queries) GetAssetByContentHash(ctx context.Context, contentHash *string
 		&i.Attestation,
 		&i.Popularity,
 		&i.Images,
+		&i.Licenses,
 	)
 	return i, err
 }
@@ -341,7 +343,7 @@ func (q *Queries) IsFrozen(ctx context.Context, assetID uuid.UUID) (bool, error)
 }
 
 const listAllListed = `-- name: ListAllListed :many
-SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images FROM asset_rows
+SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL AND id > $1
 ORDER BY id
 LIMIT $2
@@ -401,6 +403,7 @@ func (q *Queries) ListAllListed(ctx context.Context, arg ListAllListedParams) ([
 			&i.Attestation,
 			&i.Popularity,
 			&i.Images,
+			&i.Licenses,
 		); err != nil {
 			return nil, err
 		}
@@ -413,7 +416,7 @@ func (q *Queries) ListAllListed(ctx context.Context, arg ListAllListedParams) ([
 }
 
 const listAssetsWithPendingImages = `-- name: ListAssetsWithPendingImages :many
-SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images FROM asset_rows
+SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE deleted_at IS NULL AND images @> '[{"status":"pending"}]'::jsonb
 ORDER BY id
 LIMIT $1
@@ -468,6 +471,7 @@ func (q *Queries) ListAssetsWithPendingImages(ctx context.Context, batchSize int
 			&i.Attestation,
 			&i.Popularity,
 			&i.Images,
+			&i.Licenses,
 		); err != nil {
 			return nil, err
 		}
@@ -516,7 +520,7 @@ func (q *Queries) ListCategories(ctx context.Context) ([]ListCategoriesRow, erro
 }
 
 const listHoldAssets = `-- name: ListHoldAssets :many
-SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images FROM asset_rows WHERE status = 'HOLD' AND deleted_at IS NULL
+SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows WHERE status = 'HOLD' AND deleted_at IS NULL
 ORDER BY updated_at, id LIMIT $1
 `
 
@@ -569,6 +573,7 @@ func (q *Queries) ListHoldAssets(ctx context.Context, pageSize int32) ([]AssetRo
 			&i.Attestation,
 			&i.Popularity,
 			&i.Images,
+			&i.Licenses,
 		); err != nil {
 			return nil, err
 		}
@@ -581,7 +586,7 @@ func (q *Queries) ListHoldAssets(ctx context.Context, pageSize int32) ([]AssetRo
 }
 
 const listListedNewest = `-- name: ListListedNewest :many
-SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images FROM asset_rows
+SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
   AND ($1::text IS NULL OR category = $1)
   AND ($2::text IS NULL OR asset_type = $2)
@@ -653,6 +658,7 @@ func (q *Queries) ListListedNewest(ctx context.Context, arg ListListedNewestPara
 			&i.Attestation,
 			&i.Popularity,
 			&i.Images,
+			&i.Licenses,
 		); err != nil {
 			return nil, err
 		}
@@ -665,7 +671,7 @@ func (q *Queries) ListListedNewest(ctx context.Context, arg ListListedNewestPara
 }
 
 const listListedPopular = `-- name: ListListedPopular :many
-SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images FROM asset_rows
+SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
   AND ($1::text IS NULL OR category = $1)
   AND ($2::text IS NULL OR asset_type = $2)
@@ -737,6 +743,7 @@ func (q *Queries) ListListedPopular(ctx context.Context, arg ListListedPopularPa
 			&i.Attestation,
 			&i.Popularity,
 			&i.Images,
+			&i.Licenses,
 		); err != nil {
 			return nil, err
 		}
@@ -749,7 +756,7 @@ func (q *Queries) ListListedPopular(ctx context.Context, arg ListListedPopularPa
 }
 
 const listListedPriceAsc = `-- name: ListListedPriceAsc :many
-SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images FROM asset_rows
+SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
   AND ($1::text IS NULL OR category = $1)
   AND ($2::text IS NULL OR asset_type = $2)
@@ -821,6 +828,7 @@ func (q *Queries) ListListedPriceAsc(ctx context.Context, arg ListListedPriceAsc
 			&i.Attestation,
 			&i.Popularity,
 			&i.Images,
+			&i.Licenses,
 		); err != nil {
 			return nil, err
 		}
@@ -833,7 +841,7 @@ func (q *Queries) ListListedPriceAsc(ctx context.Context, arg ListListedPriceAsc
 }
 
 const listListedPriceDesc = `-- name: ListListedPriceDesc :many
-SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images FROM asset_rows
+SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
   AND ($1::text IS NULL OR category = $1)
   AND ($2::text IS NULL OR asset_type = $2)
@@ -905,6 +913,7 @@ func (q *Queries) ListListedPriceDesc(ctx context.Context, arg ListListedPriceDe
 			&i.Attestation,
 			&i.Popularity,
 			&i.Images,
+			&i.Licenses,
 		); err != nil {
 			return nil, err
 		}
@@ -917,7 +926,7 @@ func (q *Queries) ListListedPriceDesc(ctx context.Context, arg ListListedPriceDe
 }
 
 const listOwnerAssets = `-- name: ListOwnerAssets :many
-SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images FROM asset_rows
+SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE owner_id = $1 AND deleted_at IS NULL
   AND ($2::text IS NULL OR status = $2)
   AND ($3::timestamptz IS NULL
@@ -988,6 +997,7 @@ func (q *Queries) ListOwnerAssets(ctx context.Context, arg ListOwnerAssetsParams
 			&i.Attestation,
 			&i.Popularity,
 			&i.Images,
+			&i.Licenses,
 		); err != nil {
 			return nil, err
 		}
@@ -1000,7 +1010,7 @@ func (q *Queries) ListOwnerAssets(ctx context.Context, arg ListOwnerAssetsParams
 }
 
 const listStaleAssets = `-- name: ListStaleAssets :many
-SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images FROM asset_rows
+SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE status = $1 AND updated_at < $2 AND deleted_at IS NULL
 ORDER BY updated_at
 LIMIT $3
@@ -1060,6 +1070,7 @@ func (q *Queries) ListStaleAssets(ctx context.Context, arg ListStaleAssetsParams
 			&i.Attestation,
 			&i.Popularity,
 			&i.Images,
+			&i.Licenses,
 		); err != nil {
 			return nil, err
 		}

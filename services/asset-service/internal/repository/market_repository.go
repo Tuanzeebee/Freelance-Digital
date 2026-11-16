@@ -27,6 +27,8 @@ type MetadataPatch struct {
 	Tags                                  []string // nil = unchanged
 	PriceVND                              *int64
 	PriceAVAXWei                          *string
+	// Licenses replaces the whole asset_licenses set (ADR-050); nil = unchanged.
+	Licenses []entity.AssetLicense
 }
 
 // ListQuery is one keyset page of LISTED assets. The After* fields come from
@@ -53,6 +55,11 @@ func (r *pgAssetRepository) UpdateMetadata(ctx context.Context, id, ownerID uuid
 		}
 		if n == 0 {
 			return ErrStaleState
+		}
+		if p.Licenses != nil {
+			if err := replaceLicenses(ctx, q, id, p.Licenses); err != nil {
+				return err
+			}
 		}
 		return insertEvents(ctx, q, events)
 	})
@@ -232,4 +239,30 @@ func toEntities(rows []sqlcdb.AssetRow, err error, op string) ([]*entity.Asset, 
 		out = append(out, a)
 	}
 	return out, nil
+}
+
+// replaceLicenses swaps an asset's license set inside the caller's transaction.
+func replaceLicenses(ctx context.Context, q *sqlcdb.Queries, assetID uuid.UUID, ls []entity.AssetLicense) error {
+	if err := q.DeleteAssetLicenses(ctx, assetID); err != nil {
+		return fmt.Errorf("replaceLicenses: %w", err)
+	}
+	for _, l := range ls {
+		var slots *int16
+		if l.Slots != nil {
+			s := int16(*l.Slots)
+			slots = &s
+		}
+		if l.WarrantyAt == nil {
+			return errors.New("replaceLicenses: license without warranty")
+		}
+		err := q.InsertAssetLicense(ctx, sqlcdb.InsertAssetLicenseParams{
+			AssetID: assetID, Tier: l.Tier, PriceVnd: l.PriceVND, PriceAvaxWei: l.PriceAVAXWei, Slots: slots,
+			AttributionRequired: l.AttributionRequired, PriorLicenses: l.PriorLicenses,
+			PriorLicensesNote: l.PriorLicensesNote, WarrantyAt: *l.WarrantyAt,
+		})
+		if err != nil {
+			return fmt.Errorf("replaceLicenses: %s: %w", l.Tier, err)
+		}
+	}
+	return nil
 }

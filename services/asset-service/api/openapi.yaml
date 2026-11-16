@@ -458,6 +458,7 @@ paths:
               required: [asset_id]
               properties:
                 asset_id: { type: string, format: uuid }
+                license: { type: string, enum: [personal, commercial, extended], description: "ADR-050: the license to buy; omitted = the asset's cheapest. Re-adding with another license switches the line (also when the cart is full)" }
       responses:
         "201": { $ref: "#/components/responses/CartCount" }
         "200": { $ref: "#/components/responses/CartCount" }
@@ -614,9 +615,13 @@ components:
         category: { type: string }
         asset_type: { $ref: "#/components/schemas/AssetType" }
         tags: { type: array, items: { type: string } }
-        license: { type: string, enum: [personal, commercial, extended] }
-        price_vnd: { type: integer, format: int64, nullable: true }
-        price_avax_wei: { type: string, nullable: true, description: decimal string, never a float }
+        license: { type: string, enum: [personal, commercial, extended], description: "ADR-050: the cheapest tier once licenses are set" }
+        price_vnd: { type: integer, format: int64, nullable: true, description: "ADR-050: the lowest (\"from\") price once licenses are set" }
+        price_avax_wei: { type: string, nullable: true, description: decimal string, never a float; the lowest AVAX price once licenses are set }
+        licenses:
+          type: array
+          description: "ADR-050: the license rows the owner set; empty for a legacy asset, which sells `license` at its prices"
+          items: { $ref: "#/components/schemas/AssetLicense" }
         sale_status: { type: string, enum: [DRAFT, LISTED, PAUSED] }
         status: { $ref: "#/components/schemas/Status" }
         status_reason: { type: string, nullable: true, description: owner only }
@@ -678,6 +683,35 @@ components:
               id: { type: string, format: uuid }
               w: { type: integer }
               h: { type: integer }
+        licenses:
+          type: array
+          description: "ADR-050: what a buyer can pick, cheapest rights first; a legacy asset shows its single license"
+          items: { $ref: "#/components/schemas/AssetLicense" }
+
+    AssetLicense:
+      type: object
+      description: One license an asset sells (ADR-050)
+      properties:
+        tier: { type: string, enum: [personal, commercial, extended] }
+        price_vnd: { type: integer, format: int64 }
+        price_avax_wei: { type: string, description: decimal string; demo only (ADR-011) }
+        slots: { type: integer, nullable: true, minimum: 1, maximum: 10, description: "extended only: 1 = exclusive, 2-10 = limited; null = unlimited" }
+        attribution_required: { type: boolean, description: commercial only }
+        prior_licenses: { type: string, nullable: true, enum: [none, some], description: exclusive only - licenses granted outside Prova }
+        prior_licenses_note: { type: string, nullable: true, maxLength: 500 }
+        warranty_at: { type: string, format: date-time, nullable: true, description: "when the seller warranted the right to license; null for a legacy license" }
+
+    LicenseInput:
+      type: object
+      required: [tier, price_vnd, price_avax_wei]
+      properties:
+        tier: { type: string, enum: [personal, commercial, extended] }
+        price_vnd: { type: integer, format: int64, minimum: 1 }
+        price_avax_wei: { type: string, pattern: "^[1-9][0-9]{0,77}$" }
+        slots: { type: integer, minimum: 1, maximum: 10, description: required for extended, forbidden otherwise }
+        attribution_required: { type: boolean, default: false, description: commercial only }
+        prior_licenses: { type: string, enum: [none, some], description: required for an exclusive (1 slot) extended license, forbidden otherwise }
+        prior_licenses_note: { type: string, maxLength: 500, description: "required with prior_licenses=some, forbidden otherwise" }
 
     Preview:
       type: object
@@ -734,9 +768,16 @@ components:
         description: { type: string, maxLength: 5000 }
         category: { type: string }
         tags: { type: array, maxItems: 10, items: { type: string, maxLength: 32 } }
-        license: { type: string, enum: [personal, commercial, extended] }
-        price_vnd: { type: integer, format: int64, minimum: 1 }
-        price_avax_wei: { type: string, pattern: "^[1-9][0-9]{0,77}$" }
+        license: { type: string, enum: [personal, commercial, extended], description: "legacy single license; refused (400 field licenses) once the asset has license rows" }
+        price_vnd: { type: integer, format: int64, minimum: 1, description: legacy single price, as license }
+        price_avax_wei: { type: string, pattern: "^[1-9][0-9]{0,77}$", description: legacy single price, as license }
+        licenses:
+          type: array
+          minItems: 1
+          maxItems: 3
+          description: "ADR-050: replaces the whole license set (one per tier) and sets license/price_vnd/price_avax_wei to the cheapest; not combinable with them"
+          items: { $ref: "#/components/schemas/LicenseInput" }
+        rights_warranty: { type: boolean, description: "must be true with licenses: the seller owns the asset or may license it (ADR-050 D7.2)" }
 
     RegisterParams:
       type: object
@@ -791,9 +832,10 @@ components:
         asset_type: { type: string }
         cover_image_id: { type: string, format: uuid, nullable: true, description: first approved image }
         seller_id: { type: string, format: uuid }
-        price_vnd: { type: integer, nullable: true }
+        license: { type: string, enum: [personal, commercial, extended], description: the license the buyer picked (ADR-050) }
+        price_vnd: { type: integer, nullable: true, description: current price of the picked license; null when it is no longer offered }
         available: { type: boolean }
-        unavailable_reason: { type: string, nullable: true, enum: [DELETED, OWNED, FROZEN, UNLISTED] }
+        unavailable_reason: { type: string, nullable: true, enum: [DELETED, OWNED, FROZEN, UNLISTED, LICENSE_UNAVAILABLE] }
         added_at: { type: string, format: date-time }
     DailyStats:
       type: object

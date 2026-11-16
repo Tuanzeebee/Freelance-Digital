@@ -45,7 +45,10 @@ func (u *CartUsecase) List(ctx context.Context, buyerID uuid.UUID) ([]entity.Car
 	for _, r := range rows {
 		a := r.Asset
 		item := entity.CartItem{AssetID: a.ID, Title: a.Title, Category: a.Category, AssetType: a.AssetType,
-			SellerID: a.OwnerID, PriceVND: a.PriceVND, AddedAt: r.AddedAt}
+			SellerID: a.OwnerID, License: r.License, AddedAt: r.AddedAt}
+		if l := a.LicenseFor(r.License); l != nil {
+			item.PriceVND = &l.PriceVND
+		}
 		if imgs := a.PublicImages(); len(imgs) > 0 {
 			item.CoverImageID = &imgs[0].ID
 		}
@@ -69,13 +72,16 @@ func unavailable(r repository.CartRow) string {
 		return entity.CartFrozen
 	case r.Asset.SaleStatus != entity.SaleListed:
 		return entity.CartUnlisted
+	case r.Asset.LicenseFor(r.License) == nil:
+		return entity.CartLicenseUnavailable
 	}
 	return ""
 }
 
-// Add puts a LISTED asset that the buyer neither sells nor owns in the cart;
-// false when it was already there.
-func (u *CartUsecase) Add(ctx context.Context, buyerID, assetID uuid.UUID) (bool, error) {
+// Add puts a LISTED asset that the buyer neither sells nor owns in the cart
+// with the picked license ("" = the cheapest one), or switches its line to
+// that license; false when it was already there with it.
+func (u *CartUsecase) Add(ctx context.Context, buyerID, assetID uuid.UUID, license string) (bool, error) {
 	a, err := u.assets.GetByID(ctx, assetID)
 	if err != nil {
 		return false, fmt.Errorf("usecase.CartUsecase.Add: %w", err)
@@ -86,6 +92,14 @@ func (u *CartUsecase) Add(ctx context.Context, buyerID, assetID uuid.UUID) (bool
 	case a.SaleStatus != entity.SaleListed:
 		return false, ErrNotForSale
 	}
+	if license == "" {
+		license = a.License // the cheapest tier once licenses are priced (ADR-050 D4)
+	}
+	if a.LicenseFor(license) == nil {
+		return false, &ValidationError{"license", "this asset does not offer that license"}
+	}
+	// ponytail: any active entitlement still blocks the cart (ADR-047); P3 of
+	// ADR-050 narrows it to licenses that make a repurchase pointless.
 	owned, err := u.assets.HasEntitlement(ctx, assetID, buyerID)
 	if err != nil {
 		return false, fmt.Errorf("usecase.CartUsecase.Add: %w", err)
@@ -93,7 +107,7 @@ func (u *CartUsecase) Add(ctx context.Context, buyerID, assetID uuid.UUID) (bool
 	if owned {
 		return false, ErrAlreadyOwned
 	}
-	added, err := u.cart.AddToCart(ctx, buyerID, assetID, CartLimit)
+	added, err := u.cart.AddToCart(ctx, buyerID, assetID, license, CartLimit)
 	if err != nil {
 		return false, fmt.Errorf("usecase.CartUsecase.Add: %w", err)
 	}
