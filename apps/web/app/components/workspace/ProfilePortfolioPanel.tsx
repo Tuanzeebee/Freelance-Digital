@@ -73,13 +73,13 @@ export default function ProfilePortfolioPanel({ username, account, lang, isOwn =
     { key: 'reviews', label: tr('Đánh giá', 'Reviews'), count: reviewCount },
   ];
   const stats = [
-    { key: 'nft_owned' as Tab, label: tr('NFT sở hữu', 'NFTs owned'), value: counts.nft_owned, ...KINDS.nft_owned },
+    { key: 'nft_owned' as Tab, label: tr('NFT trong ví', 'NFTs in wallets'), value: counts.nft_owned, ...KINDS.nft_owned },
     { key: 'asset_sold' as Tab, label: tr('Tài sản đã bán', 'Assets sold'), value: counts.asset_sold, ...KINDS.asset_sold },
     { key: 'asset_listed' as Tab, label: tr('Đang niêm yết', 'Listed now'), value: counts.asset_listed, ...KINDS.asset_listed },
   ];
   const empty: Record<Tab, string> = {
     all: tr('Chưa có tài sản nào trong portfolio.', 'No assets in this portfolio yet.'),
-    nft_owned: tr('Chưa sở hữu NFT nào.', 'No NFTs owned yet.'),
+    nft_owned: tr('Chưa có NFT nào trong ví đã liên kết.', 'No NFTs in the linked wallets yet.'),
     asset_sold: tr('Chưa bán tài sản nào.', 'No assets sold yet.'),
     asset_listed: tr('Không có tài sản đang niêm yết.', 'No assets listed right now.'),
     reviews: isOwn ? tr('Chưa có đánh giá. Hoàn tất giao dịch Escrow để nhận đánh giá đầu tiên.', 'No reviews yet. Complete an escrow transaction to get your first one.') : tr('Chưa có đánh giá.', 'No reviews yet.'),

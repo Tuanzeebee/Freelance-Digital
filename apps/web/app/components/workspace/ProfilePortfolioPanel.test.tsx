@@ -39,7 +39,7 @@ describe('on-chain portfolio', () => {
   it('shows the server counts on the summary and the tabs', async () => {
     serve();
     mount({ rating: '4.50', reviewCount: 3 });
-    expect(await screen.findByRole('button', { name: 'NFTs owned: 1' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'NFTs in wallets: 1' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Assets sold: 2' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Listed now: 0' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reviews: 4.5' })).toBeTruthy();
@@ -56,7 +56,7 @@ describe('on-chain portfolio', () => {
     await screen.findByText('UI kit');
     expect(paths()).toContain('/profiles/alice/portfolio?limit=12&offset=0&kind=asset_sold');
     expect(screen.queryByText('Logo pack')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /NFTs owned/ }));
+    fireEvent.click(screen.getByRole('button', { name: /NFTs in wallets/ }));
     expect(screen.getByRole('tab', { name: /NFT/, selected: true })).toBeTruthy();
   });
 
