@@ -10,6 +10,8 @@ import DashboardView from './DashboardView';
 const s = vi.hoisted(() => ({ mounts: 0 }));
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../../lib/api', async (orig) => ({ ...(await orig<typeof import('../../../lib/api')>()), api }));
+// Role requests are checked against the signed-in account; this one has both workspaces.
+vi.mock('@/lib/session', async (orig) => ({ ...(await orig<typeof import('@/lib/session')>()), getSession: () => ({ accountId: 'self', roles: ['BOTH'], wallets: [], email: '', displayName: '', createdAt: 0 }) }));
 vi.mock('../freelancer/FreelancerJobListView', () => ({ default: () => <div data-testid="job-list" /> }));
 
 const render = (ui: React.ReactElement) =>
@@ -35,8 +37,9 @@ vi.mock('../client/ClientPostJobView', async () => {
 });
 const listed = { job: { id: 'j5', title: 'Brief mật', status: 'open', visibility: 'nda' }, attachments: [], applicants_count: 2, access: 'full' } as unknown as JobView;
 vi.mock('../client/ClientManageJobs', () => ({
-  default: (p: { onEditJob: (v: { job: Job }) => void; onOpenApplicants: (v: JobView, tab?: string) => void }) => (
+  default: (p: { onEditJob: (v: { job: Job }) => void; onOpenApplicants: (v: JobView, tab?: string) => void; onNavigateToPostJob: () => void }) => (
     <div data-testid="manage-jobs">
+      <button onClick={p.onNavigateToPostJob}>stub-new-job</button>
       <button onClick={() => p.onEditJob({ job: { id: 'd1', title: 'Nháp logo', status: 'draft' } as Job })}>stub-edit-draft</button>
       <button onClick={() => p.onEditJob({ job: { id: 'o1', title: 'Logo đang tuyển', status: 'open' } as Job })}>stub-edit-open</button>
       <button onClick={() => p.onOpenApplicants(listed, 'viewers')}>stub-open-viewers</button>
@@ -99,7 +102,7 @@ describe('DashboardView post-job wiring', () => {
     expect(workspace?.getAttribute('data-workspace-page')).toBe('client/manage-jobs');
     expect(workspace?.getAttribute('data-workspace-surface')).toBe('canvas');
     expect(container.querySelector('aside')?.getAttribute('data-workspace-surface')).toBe('nav');
-    await tab('Đăng Job mới');
+    await tab('stub-new-job');
     await wizardIs(/new/);
     expect(workspace?.getAttribute('data-workspace-page')).toBe('client/post-job');
   });
@@ -125,6 +128,52 @@ describe('DashboardView post-job wiring', () => {
       const nav=new URLSearchParams(window.location.search);
       expect(nav.get('role')).toBe('client');expect(nav.get('tab')).toBe('messages');expect(nav.get('conversation')).toBe('chat-123');
     });
+  });
+  it('TestDashboard_History_ReloadAddsNoEntry_EachTabClickAddsOne', async () => {
+    window.history.replaceState(null, '', '/?v=dashboard&role=client&tab=manage-jobs');
+    await new Promise((r) => setTimeout(r, 0));
+    const before = window.history.length;
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="manage-jobs" />);
+    await screen.findByTestId('manage-jobs');
+    expect(window.history.length).toBe(before);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hợp đồng' })[0]);
+    await waitFor(() => expect(window.location.search).toContain('tab=contracts'));
+    expect(window.history.length).toBe(before + 1);
+  });
+  it('TestDashboard_RoleSwitchFromTheMenu_KeepsTheRequestedTab', async () => {
+    // the account menu sends requestOpen; ClientLayout then passes the new role down as a prop
+    const ui = (role: 'client' | 'freelancer') => <DashboardView lang="VN" theme="light" initialUserRole={role} initialActiveSidebar="job-list" />;
+    const { container, rerender } = render(ui('freelancer'));
+    act(() => requestOpen({ role: 'client', tab: 'manage-jobs' }));
+    rerender(<QueryClientProvider client={new QueryClient()}>{ui('client')}</QueryClientProvider>);
+    await waitFor(() => expect(container.querySelector('[data-workspace-page]')?.getAttribute('data-workspace-page')).toBe('client/manage-jobs'));
+  });
+  it('TestDashboard_Sidebar_LeavesActionsToTheirOwnScreens', () => {
+    const { container } = render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="post-job" />);
+    const sidebar = container.querySelector('aside')!;
+    for (const gone of ['Đăng Job mới', 'Đóng / Xóa Job', 'Quên mật khẩu', 'Đăng bán tài sản', 'Client', 'Free']) expect(sidebar.textContent).not.toContain(gone);
+    // posting a job is a Manage Jobs sub-page, so that entry stays lit
+    expect(screen.getAllByRole('button', { name: 'Quản lý Job' })[0].className).toContain('bg-brand-cobalt');
+  });
+  it('TestDashboard_FreelancerSidebar_HasNoPortfolioOrProfileEntry', () => {
+    const { container } = render(<DashboardView lang="VN" theme="light" initialUserRole="freelancer" initialActiveSidebar="job-list" />);
+    // both open from the account menu / the profile page
+    expect(container.querySelector('aside')!.textContent).not.toContain('Portfolio');
+    expect(container.querySelector('aside')!.textContent).not.toContain('Hồ sơ của tôi');
+    expect(screen.queryByRole('button', { name: 'Profile' })).toBeNull(); // mobile tab
+  });
+  it('TestDashboard_AssetSearch_KeepsTheQueryInTheUrl', async () => {
+    window.history.replaceState(null, '', '/?v=dashboard&role=client&tab=asset-search&q=nextjs');
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="asset-search" />);
+    const box = await screen.findByRole('textbox', { name: 'Tìm kiếm' });
+    expect((box as HTMLInputElement).value).toBe('nextjs');
+    fireEvent.change(box, { target: { value: ' flutter ' } });
+    fireEvent.submit(box.closest('form')!);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('q')).toBe('flutter'));
+  });
+  it('TestDashboard_Contracts_ShowsNoPlaceholder', () => {
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="contracts" />);
+    expect(screen.queryByText(/đang được phát triển/)).toBeNull();
   });
   it('keeps duplicate theme and account widgets out of the desktop sidebar', () => {
     const {container}=render(<DashboardView lang="EN" theme="dark" initialUserRole="client" initialActiveSidebar="settings" />);
@@ -215,9 +264,10 @@ describe('DashboardView post-job wiring', () => {
     await tab('stub-edit'); // the only way into edit mode
     await wizardIs(/^edit:j1/);
 
-    // "Đăng Job mới" while editing: a fresh, remounted, empty wizard (not the published job)
+    // a new post from Manage Jobs while editing: a fresh, remounted, empty wizard (not the published job)
     const before = s.mounts;
-    fireEvent.click(screen.getAllByText('Đăng Job mới')[0]);
+    await tab('Manage Jobs');
+    await tab('stub-new-job');
     await wizardIs(/^new/);
     expect(s.mounts).toBe(before + 1);
 
@@ -226,9 +276,10 @@ describe('DashboardView post-job wiring', () => {
     await tab('stub-edit');
     await wizardIs(/^edit:j1/);
     await tab('AI Match');
-    await tab('Post Job');
+    await tab('Manage Jobs');
+    await tab('stub-new-job');
     await wizardIs(/^new/);
-  });
+  }, 15_000); // several AnimatePresence screen swaps; slow under a parallel run
 
   it('TestDashboard_ManageJobsEdit_OpensTheDraftInTheWizard', async () => {
     render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="manage-jobs" />);

@@ -106,12 +106,39 @@ describe('nav (screen mirrored in the URL so a reload lands on it)', () => {
     expect(window.location.search).toBe('');
   });
 
-  it('keeps unrelated params and replaces the history entry instead of adding one', () => {
+  // Each test waits a task first: writes in one task share one history entry.
+  const nextTask = () => new Promise((r) => setTimeout(r, 0));
+
+  it('TestWriteNav_NewScreen_PushesOneEntryAndKeepsUnrelatedParams', async () => {
+    await nextTask();
     window.history.replaceState(null, '', '/?ref=mail');
     const before = window.history.length;
     writeNav({ v: 'pricing' });
     expect(window.location.search).toBe('?ref=mail&v=pricing');
+    expect(window.history.length).toBe(before + 1);
+  });
+
+  it('TestWriteNav_OneNavigation_IsOneBackStep', async () => {
+    await nextTask();
+    const before = window.history.length;
+    writeNav({ role: 'client', tab: 'spending' }); // the dashboard's write
+    writeNav({ v: 'dashboard' }); // then ClientLayout's, same task
+    expect(window.history.length).toBe(before + 1);
+    expect(readNav()).toEqual({ v: 'dashboard', role: 'client', tab: 'spending' });
+    await nextTask();
+    writeNav({ tab: 'wallet' });
+    expect(window.history.length).toBe(before + 2);
+  });
+
+  it('TestWriteNav_FixUpOrSameScreen_ReplacesTheEntry', async () => {
+    await nextTask();
+    writeNav({ tab: 'messages', conversation: 'c-1' });
+    await nextTask();
+    const before = window.history.length;
+    writeNav({ cctx: 'job:j-1' }); // refines the open conversation
+    writeNav({ tab: 'manage-jobs', conversation: '' }, { replace: true }); // a stale link falling back
     expect(window.history.length).toBe(before);
+    expect(readNav()).toEqual({ tab: 'manage-jobs', cctx: 'job:j-1' });
   });
 });
 

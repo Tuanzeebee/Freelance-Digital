@@ -13,11 +13,11 @@ const asset = {
   file_count: 12, size_bytes: 2048, seller_id: 's1', seller_wallet: '0x1234567890abcdef1234567890abcdef12345678', version: 1,
 };
 
-function renderView(onSelectAsset = vi.fn(), options: { canSell?: boolean; onSearch?: (q: string) => void; onUpload?: () => void } = {}) {
+function renderView(onSelectAsset = vi.fn(), options: { onSearch?: (q: string) => void; onUpload?: () => void } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <AssetMarketplaceView lang="VN" canSell={options.canSell} onSelectAsset={onSelectAsset} onNavigateToSearch={options.onSearch ?? vi.fn()} onNavigateToUpload={options.onUpload ?? vi.fn()} />
+      <AssetMarketplaceView lang="VN" onSelectAsset={onSelectAsset} onNavigateToSearch={options.onSearch ?? vi.fn()} onNavigateToUpload={options.onUpload ?? vi.fn()} />
     </QueryClientProvider>,
   );
   return onSelectAsset;
@@ -26,16 +26,16 @@ function renderView(onSelectAsset = vi.fn(), options: { canSell?: boolean; onSea
 describe('AssetMarketplaceView', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-  it('keeps trimmed search and seller-only upload navigation', async () => {
+  it('keeps trimmed search and upload navigation open to every account', async () => {
     vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.startsWith('/api/v1/categories') ? ok([]) : ok({ items: [asset] }))));
     const onSearch = vi.fn();
     const onUpload = vi.fn();
-    renderView(vi.fn(), { canSell: true, onSearch, onUpload });
+    renderView(vi.fn(), { onSearch, onUpload });
     await screen.findByText(asset.title);
     fireEvent.change(screen.getByRole('textbox', { name: 'Tìm kiếm' }), { target: { value: '  Next.js  ' } });
     fireEvent.submit(screen.getByRole('search'));
     expect(onSearch).toHaveBeenCalledWith('Next.js');
-    fireEvent.click(screen.getByRole('button', { name: /Bạn có sản phẩm/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng bán tài sản' }));
     expect(onUpload).toHaveBeenCalledTimes(1);
   });
 
@@ -53,7 +53,6 @@ describe('AssetMarketplaceView', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Xem thêm tài sản' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([u]) => u.includes('cursor=next'))).toBe(true));
     expect(screen.queryByRole('img')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Đăng bán tài sản/ })).toBeNull();
   });
 
   it('clears an empty type filter without fabricating assets or seller ratings', async () => {

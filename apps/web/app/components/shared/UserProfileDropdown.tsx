@@ -3,9 +3,9 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronDown, CheckCircle2, Sparkles, ArrowRight, LogOut } from 'lucide-react';
-import { isAdmin, useSession } from '@/lib/session';
+import { canUseRole, isAdmin, useSession } from '@/lib/session';
 import { initialsOf, useMyProfile } from '@/lib/profile';
-import { dashboardHref } from '@/lib/nav';
+import { dashboardHref, requestOpen } from '@/lib/nav';
 import { planLabel, useBillingMe } from '@/lib/billing';
 
 type Role = 'client' | 'freelancer' | 'admin';
@@ -15,12 +15,11 @@ interface Props {
   currentUser?: { fullName: string; email: string; role?: string } | null;
   onNavigate?: (tab: string) => void;
   onLogout?: () => void;
-  setUserRole?: (role: Role) => void;
-  setActiveSidebar?: (tab: string) => void;
+  /** Workspace header: show the Client/Freelancer switch (it opens the role's home through requestOpen). */
+  roleSwitch?: boolean;
 }
 export default function UserProfileDropdown({
-  lang, userRole: selectedRole, currentUser, onNavigate, onLogout,
-  setUserRole, setActiveSidebar,
+  lang, userRole: selectedRole, currentUser, onNavigate, onLogout, roleSwitch,
 }: Props) {
   const session = useSession();
   const sessionRole: Role = isAdmin(session) ? 'admin'
@@ -93,33 +92,36 @@ export default function UserProfileDropdown({
                       </div>
                     </div>
 
-                    {/* Switch Roles quick selector */}
-                    {setUserRole && (
+                    {/* Workspace role switch, only for an account that has both workspaces */}
+                    {roleSwitch && canUseRole(session, 'client') && canUseRole(session, 'freelancer') && (
                       <div className="px-2 py-1.5">
-                        <p className="text-[10px] font-extrabold uppercase text-text-muted tracking-wider mb-1.5">
-                          {lang === 'VN' ? 'Đổi vai trò làm việc' : 'Switch Workspace'}
+                        <p id="workspace-role-label" className="text-[11px] font-bold text-text-muted mb-1.5">
+                          {lang === 'VN' ? 'Đổi vai trò làm việc' : 'Switch workspace'}
                         </p>
-                        <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-900/60 p-1 rounded-xl">
-                          <button
-                            onClick={() => {
-                              setUserRole('client');
-                              if (setActiveSidebar) setActiveSidebar('post-job');
-                              setIsProfileMenuOpen(false);
-                            }}
-                            className={`py-1 rounded-lg text-[9px] font-extrabold uppercase transition-all cursor-pointer ${userRole === 'client' ? 'bg-blue-600 text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
-                          >
-                            Client
-                          </button>
-                          <button
-                            onClick={() => {
-                              setUserRole('freelancer');
-                              if (setActiveSidebar) setActiveSidebar('job-recommendations');
-                              setIsProfileMenuOpen(false);
-                            }}
-                            className={`py-1 rounded-lg text-[9px] font-extrabold uppercase transition-all cursor-pointer ${userRole === 'freelancer' ? 'bg-blue-600 text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
-                          >
-                            Free
-                          </button>
+                        <div role="radiogroup" aria-labelledby="workspace-role-label" className="grid grid-cols-2 gap-2">
+                          {([
+                            ['client', 'spending', 'Client'],
+                            ['freelancer', 'job-recommendations', 'Freelancer'],
+                          ] as const).map(([role, tab, label]) => {
+                            const on = userRole === role;
+                            return (
+                              <button
+                                key={role}
+                                type="button"
+                                role="radio"
+                                aria-checked={on}
+                                onClick={() => {
+                                  if (!on) requestOpen({ role, tab });
+                                  setIsProfileMenuOpen(false);
+                                }}
+                                className={`h-11 flex items-center justify-center rounded-md border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-cobalt ${on
+                                  ? 'border-brand-cobalt bg-brand-cobalt/[0.06] dark:bg-brand-cobalt/15'
+                                  : 'border-border-primary/70 bg-white dark:bg-slate-900/40 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                              >
+                                <span className={`text-xs font-extrabold ${on ? 'text-brand-cobalt' : 'text-text-primary'}`}>{label}</span>
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                     )}

@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import MyWalletView from '../wallet/MyWalletView';
 import ChatMessagesView from './ChatMessagesView';
 import CallLayer from './chat/CallLayer';
 import { useConversations } from '@/lib/chat';
 import MyProfileView from './MyProfileView';
-import PortfolioView from './PortfolioView';
 import SettingsView from '../shared/SettingsView';
 import BillingWorkspace, { type BillingView } from '../billing/BillingWorkspace';
 import LimitBanner from '../billing/LimitBanner';
@@ -37,7 +36,7 @@ import InProgressView from '../contracts/InProgressView';
 // Asset Hub NFT Marketplace views
 import UploadAssetView from '../marketplace/UploadAssetView';
 import AssetMarketplaceView from '../marketplace/AssetMarketplaceView';
-import { canSell, isModerator, useSession } from '@/lib/session';
+import { canSell, canUseRole, getSession, isModerator, useSession } from '@/lib/session';
 import AssetDetailsView from '../marketplace/AssetDetailsView';
 import CartView from '../marketplace/CartView';
 import MyOrdersView from '../marketplace/MyOrdersView';
@@ -50,7 +49,6 @@ import AssetPreviewWatermarkView from '../presentation/AssetPreviewWatermarkView
 import VerifyNFTOwnershipView from '../marketplace/VerifyNFTOwnershipView';
 import AssetAnalyticsView from '../marketplace/AssetAnalyticsView';
 import AssetDuplicateForkView from '../marketplace/AssetDuplicateForkView';
-import ForgotPasswordView from '../auth/ForgotPasswordView';
 
 // Financial & Management Views
 import SpendingDashboardView from './SpendingDashboardView';
@@ -63,7 +61,6 @@ import {
   FolderGit, 
   MessageSquare, 
   Wallet, 
-  Award, 
   ShoppingBag, 
   Settings, 
   Gem,
@@ -72,13 +69,11 @@ import {
   Clock, 
   ShieldCheck,
   Zap,
-  User,
   PlusCircle,
   Brain,
   List,
   FileCheck,
   Star,
-  Trash2,
   ShieldAlert,
   Gavel,
   KeyRound,
@@ -113,11 +108,12 @@ export default function DashboardView({
   const [userRole, setUserRole] = useState<'client' | 'freelancer'>(initialUserRole || 'client');
   
   // Active sub-page tab state. Default depends on the active role
-  const [activeSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'post-job'));
+  const [activeSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'spending'));
   const [conversationId, setConversationId] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().conversation : undefined);
   const [chatContext, setChatContext] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().cctx : undefined);
   // Asset Hub selection; declared before the open-request handler, which can set it.
-  const [selectedAssetId, setSelectedAssetId] = useState<string>('');
+  const [assetSearchQuery, setAssetSearchQuery] = useState<string>(() => (initialActiveSidebar === 'asset-search' ? readNav().q ?? '' : ''));
+  const [selectedAssetId, setSelectedAssetId] = useState<string>(() => (initialActiveSidebar === 'asset-details' ? readNav().asset ?? '' : ''));
   /** Cart item to preselect when the cart tab opens from one item's Buy button. */
   const [cartPreselect, setCartPreselect] = useState<string | undefined>();
   // true only after "Edit job" on the matching screen: the wizard re-opens createdJob instead of an empty form.
@@ -146,10 +142,11 @@ export default function DashboardView({
   const [prevProps, setPrevProps] = useState({ initialActiveSidebar, initialUserRole });
   if (prevProps.initialActiveSidebar !== initialActiveSidebar || prevProps.initialUserRole !== initialUserRole) {
     setPrevProps({ initialActiveSidebar, initialUserRole });
-    if (initialActiveSidebar) {
+    // Only the prop that changed: a role switch from the account menu has already opened its tab.
+    if (initialActiveSidebar && initialActiveSidebar !== prevProps.initialActiveSidebar) {
       setActiveSidebar(initialActiveSidebar);
     }
-    if (initialUserRole) {
+    if (initialUserRole && initialUserRole !== prevProps.initialUserRole) {
       setUserRole(initialUserRole);
     }
   }
@@ -204,7 +201,7 @@ export default function DashboardView({
     setPendingOpen({ jobId, tab });
   };
   useOpenRequests((r) => {
-    if (r.role) setUserRole(r.role);
+    if (r.role && canUseRole(getSession(), r.role)) setUserRole(r.role);
     if (r.jobId && (r.tab === 'apply-job' || r.tab === 'job-applicants' || r.tab === 'ai-matching')) openJob(r.jobId, r.tab);
     else if (r.tab === 'contracts' && r.contractId) openContract(r.contractId, r.contractTab);
     else {
@@ -231,11 +228,16 @@ export default function DashboardView({
     : activeSidebar === 'ai-matching' || activeSidebar === 'ai-suggest' || (activeSidebar === 'post-job' && editingJob) ? createdJob?.id
     : undefined;
   const navReady = !pendingOpen;
+  // Opened from a URL that already names a tab (reload, Back): the first write only tidies that URL.
+  const tidyFirstWrite = useRef(true);
   useEffect(() => {
+    if (!navReady) return;
     const contract = activeSidebar === 'contracts' ? contractId ?? '' : '';
     const ctab = contract && contractTab !== 'doc' ? contractTab : '';
-    if (navReady) writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '', contract, ctab, conversation: activeSidebar === 'messages' ? conversationId ?? '' : '', cctx: activeSidebar === 'messages' ? chatContext ?? '' : '' });
-  }, [navReady, userRole, activeSidebar, navJobId, contractId, contractTab, conversationId, chatContext]);
+    const replace = tidyFirstWrite.current && !!readNav().tab;
+    tidyFirstWrite.current = false;
+    writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '', contract, ctab, conversation: activeSidebar === 'messages' ? conversationId ?? '' : '', cctx: activeSidebar === 'messages' ? chatContext ?? '' : '', asset: activeSidebar === 'asset-details' ? selectedAssetId : '', q: activeSidebar === 'asset-search' ? assetSearchQuery : '' }, { replace });
+  }, [navReady, userRole, activeSidebar, navJobId, contractId, contractTab, conversationId, chatContext, selectedAssetId, assetSearchQuery]);
 
 
   // Asset Hub (asset-service): views load their own data; only the selection lives here.
@@ -254,7 +256,6 @@ export default function DashboardView({
   ] : [];
   const [openCase, setOpenCase] = useState<{ no: string; n: number }>();
   const showCase = (no: string) => { setOpenCase((o) => ({ no, n: (o?.n ?? 0) + 1 })); setActiveSidebar('disputes'); };
-  const [assetSearchQuery, setAssetSearchQuery] = useState<string>('');
 
   // Translations matching Vietnamese exactly from mockup and high quality English equivalents
   const t = {
@@ -428,33 +429,9 @@ export default function DashboardView({
     }
   }[lang];
 
-  const roleSwitch = (mobile: boolean) => (
-    <div className={mobile
-      ? 'bg-slate-100/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-1 flex items-center gap-1'
-      : 'bg-slate-50 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-800 rounded-xl p-1 relative flex items-center gap-1'}>
-      {([['client', 'post-job', '🏢 Client'], ['freelancer', 'job-list', '💻 Free']] as const).map(([role, tab, label]) => (
-        <button
-          key={role}
-          onClick={() => {
-            setUserRole(role);
-            setActiveSidebar(tab);
-          }}
-          className={`flex-1 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer text-center ${
-            userRole === role
-              ? (mobile ? 'bg-blue-600 text-white shadow-xs' : 'bg-blue-600 text-white shadow-sm')
-              : (mobile ? 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200' : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200')
-          }`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
   const roleItems = userRole === 'client' ? [
-    { id: 'post-job', label: lang === 'VN' ? "Đăng Job mới" : "Post Job", icon: PlusCircle },
     { id: 'manage-jobs', label: lang === 'VN' ? "Quản lý Job" : "Manage Jobs", icon: List },
     { id: 'ai-matching', label: lang === 'VN' ? "AI Matching Engine" : "AI Match Engine", icon: Brain },
-    { id: 'close-job', label: lang === 'VN' ? "Đóng / Xóa Job" : "Close / Delete Job", icon: Trash2 },
     { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
     { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
     { id: 'spending', label: lang === 'VN' ? "Spending Dashboard" : "Spending Dashboard", icon: DollarSign },
@@ -474,8 +451,6 @@ export default function DashboardView({
     { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
     { id: 'in-progress', label: lang === 'VN' ? "Đang làm" : "In progress", icon: ListChecks },
     { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
-    { id: 'profile', label: lang === 'VN' ? "Hồ sơ của tôi" : "My Profile", icon: User },
-    { id: 'portfolio', label: lang === 'VN' ? "Portfolio" : "Portfolio", icon: Award },
     { id: 'wallet', label: lang === 'VN' ? "Thu nhập & Ví" : "Earnings & Wallet", icon: Wallet },
     { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
     { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
@@ -490,22 +465,20 @@ export default function DashboardView({
     { id: 'asset-orders', label: lang === 'VN' ? "Đơn hàng của tôi" : "My orders", icon: FileText },
     ...(seller ? [
     { id: 'asset-unlist', label: lang === 'VN' ? "Tài sản của tôi" : "My assets", icon: FolderGit },
-    { id: 'asset-upload', label: lang === 'VN' ? "Đăng bán tài sản" : "Sell an asset", icon: PlusCircle },
     { id: 'asset-update', label: lang === 'VN' ? "Sửa thông tin & giá" : "Edit details & price", icon: FileCheck },
     { id: 'asset-preview-watermark', label: lang === 'VN' ? "Xem trước như người mua" : "Buyer preview", icon: Eye },
     { id: 'asset-analytics', label: lang === 'VN' ? "Thống kê tài sản" : "Asset analytics", icon: TrendingUp },
     { id: 'asset-duplicate-fork', label: lang === 'VN' ? "Phiên bản mới" : "New version", icon: PlusCircle },
     ] : []),
-    { id: 'asset-verify-ownership', label: lang === 'VN' ? "Xác minh sở hữu" : "Verify ownership", icon: ShieldCheck },
-    { id: 'forgot-password', label: lang === 'VN' ? "Quên mật khẩu" : "Forgot Password", icon: Clock }
+    { id: 'asset-verify-ownership', label: lang === 'VN' ? "Xác minh sở hữu" : "Verify ownership", icon: ShieldCheck }
   ];
   const mobileTabs = (userRole === 'client'
-    ? [['post-job', 'Post Job'], ['ai-matching', 'AI Match'], ['contracts', 'Contracts'], ['wallet', 'Wallet'], ['transactions', 'Tx History']]
-    : [['job-list', 'Job Board'], ['contracts', 'Contracts'], ['profile', 'Profile'], ['wallet', 'Earnings'], ['transactions', 'Tx History']]
+    ? [['manage-jobs', 'Manage Jobs'], ['ai-matching', 'AI Match'], ['contracts', 'Contracts'], ['wallet', 'Wallet'], ['transactions', 'Tx History']]
+    : [['job-list', 'Job Board'], ['contracts', 'Contracts'], ['wallet', 'Earnings'], ['transactions', 'Tx History']]
   ).map(([id, label]) => ({ id, label, icon: List }));
-  // A sub-page keeps its menu entry lit: applicants / edit under Manage Jobs, apply under the Job Board.
+  // A sub-page keeps its menu entry lit: applicants / edit / post / close under Manage Jobs, apply under the Job Board.
   const isActive = (id: string) => activeSidebar === id
-    || (id === 'manage-jobs' && (activeSidebar === 'job-applicants' || activeSidebar === 'edit-job'))
+    || (id === 'manage-jobs' && ['job-applicants', 'edit-job', 'post-job', 'close-job'].includes(activeSidebar))
     || (id === 'job-list' && activeSidebar === 'apply-job');
 
   // Class .dark chỉ nằm trên <html> (do ClientLayout + inline script quản lý).
@@ -518,8 +491,6 @@ export default function DashboardView({
       roleLabel={userRole}
       // calls ring on every tab, not only while the messages tab is open (ADR-034)
       before={session && <CallLayer lang={lang} />}
-      top={roleSwitch(false)}
-      mobileTop={roleSwitch(true)}
       headerRight={
         <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold">
           <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -959,19 +930,6 @@ export default function DashboardView({
               </motion.div>
             )}
 
-            {/* PORTFOLIO VIEW */}
-            {activeSidebar === 'portfolio' && (
-              <motion.div
-                key="portfolio-screen"
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -15 }}
-                transition={{ duration: 0.35 }}
-              >
-                <PortfolioView lang={lang} theme={theme} />
-              </motion.div>
-            )}
-
             {/* PLAN & AI CREDITS (ADR-048) */}
             {activeSidebar === 'billing' && (
               <motion.div
@@ -1015,7 +973,6 @@ export default function DashboardView({
                 <AssetMarketplaceView
                   lang={lang}
                   theme={theme}
-                  canSell={seller}
                   onSelectAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
                   onNavigateToSearch={(q) => { setAssetSearchQuery(q); setActiveSidebar('asset-search'); }}
                   onNavigateToUpload={() => setActiveSidebar('asset-upload')}
@@ -1073,6 +1030,7 @@ export default function DashboardView({
                   lang={lang}
                   theme={theme}
                   initialQuery={assetSearchQuery}
+                  onQueryChange={setAssetSearchQuery}
                   onSelectAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
                 />
               </motion.div>
@@ -1193,23 +1151,6 @@ export default function DashboardView({
               </motion.div>
             )}
 
-            {/* FORGOT PASSWORD VIEW */}
-            {activeSidebar === 'forgot-password' && (
-              <motion.div
-                key="forgot-password-screen"
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -15 }}
-                transition={{ duration: 0.35 }}
-              >
-                <ForgotPasswordView 
-                  lang={lang} 
-                  theme={theme} 
-                  onBack={() => setActiveSidebar('asset-marketplace')}
-                />
-              </motion.div>
-            )}
-
             {/* SPENDING DASHBOARD (CLIENT) */}
             {activeSidebar === 'spending' && (
               <motion.div
@@ -1266,7 +1207,7 @@ export default function DashboardView({
             )}
 
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'profile', 'portfolio', 'settings', 'billing', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'cart', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'forgot-password', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'stake-overview', 'financial-report'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'contracts', 'in-progress', 'profile', 'settings', 'billing', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'cart', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'stake-overview', 'financial-report'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}
@@ -1288,7 +1229,7 @@ export default function DashboardView({
                   </p>
                 </div>
                 <button 
-                  onClick={() => setActiveSidebar(userRole === 'client' ? 'post-job' : 'job-list')}
+                  onClick={() => setActiveSidebar(userRole === 'client' ? 'manage-jobs' : 'job-list')}
                   className="px-5 py-2.5 bg-brand-cobalt text-white hover:bg-[#0042D0] text-xs font-extrabold rounded-xl shadow-md shadow-[#0052FF]/10 transition-transform active:scale-95 cursor-pointer"
                 >
                   {lang === 'VN' ? 'Về Bảng điều khiển' : 'Go to Dashboard'}

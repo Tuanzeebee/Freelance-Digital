@@ -14,8 +14,6 @@ import styles from './marketplace.module.css';
 interface AssetMarketplaceViewProps {
   lang: Lang;
   theme?: 'light' | 'dark';
-  /** Show the "sell an asset" entry point (FREELANCER/BOTH). */
-  canSell?: boolean;
   onSelectAsset: (assetId: string) => void;
   onNavigateToSearch: (query: string) => void;
   onNavigateToUpload: () => void;
@@ -24,7 +22,7 @@ interface AssetMarketplaceViewProps {
 const TYPES: AssetType[] = ['source_code', 'template_web', 'mobile_app', 'workflow'];
 
 export default function AssetMarketplaceView({
-  lang, canSell, onSelectAsset, onNavigateToSearch, onNavigateToUpload,
+  lang, onSelectAsset, onNavigateToSearch, onNavigateToUpload,
 }: AssetMarketplaceViewProps) {
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState<BrowseFilters>({ sort: 'newest', category: '', asset_type: '' });
@@ -73,13 +71,14 @@ export default function AssetMarketplaceView({
             </Button>
           </form>
 
-          {canSell && (
-            <button onClick={onNavigateToUpload} className={styles.sell}>
+          {/* everyone sees it: a buyer-only account gets the become-a-seller step on the upload screen */}
+          <div className={styles.sell}>
+            <Button variant="dark" size="lg" onClick={onNavigateToUpload}>
               <PlusCircle className="w-4 h-4" strokeWidth={2} />
-              {t(lang, 'Bạn có sản phẩm? Đăng bán tài sản', 'Have something to sell? List an asset')}
-              <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={2} />
-            </button>
-          )}
+              {t(lang, 'Đăng bán tài sản', 'Sell an asset')}
+            </Button>
+            <p className={styles.sellHint}>{t(lang, 'Mã nguồn, template hoặc workflow của bạn', 'Your source code, templates or workflows')}</p>
+          </div>
         </div>
 
         <aside className={styles.trust} aria-label={t(lang, 'Cam kết kiểm định', 'Verification guarantees')}>
@@ -153,7 +152,7 @@ export default function AssetMarketplaceView({
               : t(lang, 'Tài sản xuất hiện ở đây sau khi hoàn tất kiểm định và đăng ký on-chain.', 'Assets appear here once verified and registered on-chain.')}
             action={filtered
               ? <Button variant="secondary" onClick={() => setFilters({ ...filters, asset_type: '', category: '' })}>{t(lang, 'Xoá bộ lọc', 'Clear filters')}</Button>
-              : canSell && <Button onClick={onNavigateToUpload}><PlusCircle className="w-4 h-4" /> {t(lang, 'Đăng tài sản đầu tiên', 'List the first asset')}</Button>}
+              : <Button onClick={onNavigateToUpload}><PlusCircle className="w-4 h-4" /> {t(lang, 'Đăng tài sản đầu tiên', 'List the first asset')}</Button>}
           />
         ) : (
           <Stagger key={`${filters.asset_type}|${filters.category}|${filters.sort}`} className={styles.grid}>
