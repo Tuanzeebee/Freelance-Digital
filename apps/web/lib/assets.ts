@@ -26,6 +26,21 @@ export interface AssetImage {
   requested_at?: string;
 }
 
+/** One license an asset sells (ADR-050). */
+export interface AssetLicense {
+  tier: License;
+  price_vnd: number;
+  price_avax_wei: string;
+  /** Extended only: 1 = exclusive, 2-10 = limited; null = unlimited (legacy). */
+  slots: number | null;
+  attribution_required: boolean;
+  /** Exclusive only: licenses granted outside Prova before. */
+  prior_licenses: 'none' | 'some' | null;
+  prior_licenses_note: string | null;
+  /** When the seller warranted the right to license; null for a legacy license. */
+  warranty_at: string | null;
+}
+
 /** What anyone sees of a LISTED asset. */
 export interface PublicAsset {
   id: string;
@@ -49,6 +64,8 @@ export interface PublicAsset {
   version: number;
   parent_asset_id?: string | null;
   images?: AssetImage[];
+  /** What a buyer can pick, cheapest rights first (ADR-050). Detail and browse carry it. */
+  licenses?: AssetLicense[];
 }
 
 /** The owner's full view. */
@@ -271,6 +288,80 @@ export interface AssetPatch {
   license?: License;
   price_vnd?: number;
   price_avax_wei?: string;
+  /** ADR-050: replaces the whole license set; not combinable with license/prices. */
+  licenses?: LicenseInput[];
+  rights_warranty?: boolean;
+}
+
+export interface LicenseInput {
+  tier: License;
+  price_vnd: number;
+  price_avax_wei: string;
+  slots?: number;
+  attribution_required?: boolean;
+  prior_licenses?: 'none' | 'some';
+  prior_licenses_note?: string;
+}
+
+/** A license certificate as its buyer or seller sees it (ADR-050 D5). */
+export interface IssuedLicense {
+  code: string;
+  order_id: string;
+  asset_id: string;
+  asset_title: string;
+  asset_version: number;
+  content_hash?: string;
+  onchain_asset_id?: string;
+  tx_hash?: string;
+  buyer_id: string;
+  seller_id: string;
+  tier: License;
+  slots: number | null;
+  exclusive: boolean;
+  project_name: string | null;
+  attribution_required: boolean;
+  terms_version: string | null;
+  terms_accepted_at: string | null;
+  prior_on_prova?: Record<string, number>;
+  prior_declared: 'none' | 'some' | null;
+  prior_note: string | null;
+  issued_at: string;
+  revoked_at: string | null;
+}
+
+/** GET /licenses/:code: what anyone holding a code sees (no buyer data). */
+export interface LicenseVerification {
+  code: string;
+  status: 'ACTIVE' | 'REVOKED';
+  asset_title: string;
+  asset_version: number;
+  content_hash?: string;
+  onchain_asset_id?: string;
+  tx_hash?: string;
+  tier: License;
+  exclusive: boolean;
+  project_name: string | null;
+  attribution_required: boolean;
+  terms_version: string | null;
+  issued_at: string;
+  revoked_at: string | null;
+}
+
+export function useMyLicenses(role: 'buyer' | 'seller' = 'buyer', enabled = true) {
+  return useQuery({
+    queryKey: [...assetKeys.all, 'licenses', role],
+    enabled,
+    queryFn: async () => (await api<{ items: IssuedLicense[] }>(`/me/licenses?role=${role}`)).items,
+  });
+}
+
+export function useLicenseVerification(code: string | undefined) {
+  return useQuery({
+    queryKey: ['license-verification', code ?? ''],
+    enabled: !!code,
+    retry: false,
+    queryFn: () => api<LicenseVerification>(`/licenses/${encodeURIComponent(code ?? '')}`),
+  });
 }
 
 /** Every write invalidates the asset caches it can affect. */

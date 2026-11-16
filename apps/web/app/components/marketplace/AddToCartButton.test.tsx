@@ -7,7 +7,7 @@ import AddToCartButton from './AddToCartButton';
 
 const h = vi.hoisted(() => ({
   session: null as null | { accountId: string },
-  items: [] as { asset_id: string }[],
+  items: [] as { asset_id: string; license?: string }[],
   add: { mutate: vi.fn(), isPending: false, error: null as unknown },
   open: vi.fn(),
 }));
@@ -37,7 +37,7 @@ describe('AddToCartButton', () => {
   it('adds the asset to the cart', () => {
     render(<AddToCartButton lang="VN" assetId="a1" />);
     fireEvent.click(screen.getByRole('button', { name: /Thêm vào giỏ/ }));
-    expect(h.add.mutate).toHaveBeenCalledWith('a1');
+    expect(h.add.mutate).toHaveBeenCalledWith({ assetId: 'a1', license: undefined });
   });
 
   it('opens the cart when the asset is already in it', () => {
@@ -46,6 +46,13 @@ describe('AddToCartButton', () => {
     fireEvent.click(screen.getByRole('button', { name: /Đã trong giỏ · Xem giỏ/ }));
     expect(h.add.mutate).not.toHaveBeenCalled();
     expect(h.open).toHaveBeenCalledWith({ tab: 'cart' });
+  });
+
+  it('switches the cart line when another license is picked (ADR-050)', () => {
+    h.items = [{ asset_id: 'a1', license: 'personal' }];
+    render(<AddToCartButton lang="VN" assetId="a1" license="commercial" />);
+    fireEvent.click(screen.getByRole('button', { name: /Thêm vào giỏ/ }));
+    expect(h.add.mutate).toHaveBeenCalledWith({ assetId: 'a1', license: 'commercial' });
   });
 
   it('shows why the server refused', () => {
@@ -58,7 +65,7 @@ describe('AddToCartButton', () => {
     const outer = vi.fn();
     render(<div onClick={outer}><AddToCartButton lang="VN" assetId="a1" variant="icon" /></div>);
     fireEvent.click(screen.getByRole('button', { name: 'Thêm vào giỏ' }));
-    expect(h.add.mutate).toHaveBeenCalledWith('a1');
+    expect(h.add.mutate).toHaveBeenCalledWith({ assetId: 'a1', license: undefined });
     expect(outer).not.toHaveBeenCalled();
   });
 });

@@ -5,7 +5,8 @@ import React from 'react';
 import Link from 'next/link';
 import { Check, ShoppingCart } from 'lucide-react';
 
-import { inCart, useCart, useCartMutations } from '@/lib/cart';
+import type { License } from '@/lib/assets';
+import { useCart, useCartMutations } from '@/lib/cart';
 import { requestOpen } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 
@@ -14,13 +15,16 @@ import { Button, ErrorBox, t, type Lang } from './ui';
 const iconBtn =
   'inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/90 dark:bg-[#0A2540]/90 border border-slate-200 dark:border-white/10 text-[#0A2540] dark:text-white shadow-sm hover:text-brand-cobalt hover:border-brand-cobalt transition-colors cursor-pointer';
 
-export default function AddToCartButton({ lang, assetId, variant = 'full' }: {
-  lang: Lang; assetId: string; variant?: 'full' | 'icon';
+/** `license`: the tier picked on the asset page (ADR-050); the card icon adds the cheapest. */
+export default function AddToCartButton({ lang, assetId, license, variant = 'full' }: {
+  lang: Lang; assetId: string; license?: License; variant?: 'full' | 'icon';
 }) {
   const session = useSession();
   const cart = useCart();
   const { add } = useCartMutations();
-  const added = inCart(cart.data, assetId);
+  const line = cart.data?.find((i) => i.asset_id === assetId);
+  // Picking another tier on the asset page switches the cart line (the server upserts).
+  const added = !!line && (!license || !line.license || line.license === license);
   const label = added ? t(lang, 'Đã trong giỏ · Xem giỏ', 'In cart · View cart') : t(lang, 'Thêm vào giỏ', 'Add to cart');
   const Icon = added ? Check : ShoppingCart;
   const stop = (e: React.MouseEvent) => e.stopPropagation(); // the card behind opens the asset
@@ -40,7 +44,7 @@ export default function AddToCartButton({ lang, assetId, variant = 'full' }: {
   const onClick = (e: React.MouseEvent) => {
     stop(e);
     if (added) requestOpen({ tab: 'cart' });
-    else add.mutate(assetId);
+    else add.mutate({ assetId, license });
   };
 
   if (variant === 'icon') {

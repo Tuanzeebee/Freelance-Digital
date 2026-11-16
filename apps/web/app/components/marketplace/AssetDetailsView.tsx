@@ -9,18 +9,21 @@ import {
 import { isFull, shownImages, track, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
 import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 import { formatBytes, formatDate, shortAddress } from '@/lib/format';
-import { currentOrder, orderStep, useMyOrders } from '@/lib/orders';
+import type { License } from '@/lib/assets';
+import { offeredLicenses, slotLabel, tierName } from '@/lib/licenses';
+import { currentOrder, orderStep, useLicenseAvailability, useMyOrders } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
 import { AssetImageGrid } from './AssetImages';
 import AddToCartButton from './AddToCartButton';
 import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
+import { LicensePicker } from './LicensePicker';
 import { OwnershipCard } from './VerifyNFTOwnershipView';
 import styles from './AssetDetailsView.module.css';
 import {
   BackLink, Button, Chip, CopyValue, ErrorBox, Lang, PipelineTrack, PreviewPanel, Price, ReasonCard, RegisterOnChain, Shimmer, StatusBadge, WalletAvatar,
-  TypeIcon, assetTypeLabel, card, heading, licenseDetail, licenseText, t, trustChecks,
+  TypeIcon, assetTypeLabel, card, heading, licenseDetail, t, trustChecks,
 } from './ui';
 
 interface AssetDetailsViewProps {
@@ -99,6 +102,8 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
   const categories = useCategories();
   const { list, unlist } = useAssetMutations();
   const myOrders = useMyOrders('buyer', assetId, !!useSession());
+  const availability = useLicenseAvailability(assetId);
+  const [picked, setPicked] = useState<License | null>(null);
 
   useEffect(() => {
     track(assetId, 'view'); // server ignores owners and dedupes per viewer
@@ -116,10 +121,20 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
   const saleErr = list.error ?? unlist.error;
   const explorer = CHAIN.blockExplorers?.default.url;
   const registered = owner ? owner.status === 'REGISTERED' : !!a.onchain_asset_id;
+  const offered = offeredLicenses(a);
+  const sellable = (tier: License) => availability.data?.licenses.find((x) => x.tier === tier)?.available !== false;
+  // Default: the cheapest license still for sale (offeredLicenses keeps tier order; the server sets price_vnd = cheapest).
+  const chosenTier = picked ?? offered.filter((l) => sellable(l.tier)).sort((x, y) => x.price_vnd - y.price_vnd)[0]?.tier ?? null;
+  const chosen = offered.find((l) => l.tier === chosenTier) ?? null;
+  const soldOut = !!availability.data?.exclusive_sold || (offered.length > 0 && !chosen);
 
   const includes = [
     { icon: FileArchive, title: t(lang, 'Gói mã nguồn đầy đủ (.zip)', 'Full source bundle (.zip)'), body: `${a.file_count} file, ${formatBytes(a.size_bytes)}` },
-    { icon: KeyRound, title: `${t(lang, 'Giấy phép', 'License')} ${licenseText(lang, a.license)}`, body: licenseDetail(lang, a.license) },
+    ...(offered.length ? offered : [{ tier: a.license, slots: null }]).map((l) => ({
+      icon: KeyRound,
+      title: `${t(lang, 'Giấy phép', 'License')} ${tierName(lang, l.tier)}${l.tier === 'extended' && l.slots ? ` · ${slotLabel(lang, l.slots)}` : ''}`,
+      body: licenseDetail(lang, l.tier),
+    })),
     { icon: Download, title: t(lang, 'Tải xuống bảo mật, có thời hạn', 'Secure, time-limited download'), body: t(lang, 'Liên kết riêng dùng trong 5 phút, giải mã khi tải', 'Private link valid for 5 minutes, decrypted as it streams') },
     { icon: Link2, title: t(lang, 'Bản ghi sở hữu công khai', 'Public ownership record'), body: t(lang, 'Đăng ký trên blockchain Avalanche', 'Registered on the Avalanche blockchain') },
   ];
@@ -191,22 +206,25 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
         <aside className={styles.sidebar} aria-label={t(lang, 'Mua và thông tin tài sản', 'Purchase and asset information')}>
           <div className={`${card} ${styles.priceCard}`}>
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-medium text-slate-500">{t(lang, 'Giá', 'Price')}</p>
+              <p className="text-sm font-medium text-slate-500">{owner || offered.length < 2 ? t(lang, 'Giá', 'Price') : t(lang, 'Chọn giấy phép', 'Choose a license')}</p>
               {registered && (
                 <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                   <BadgeCheck className="w-3.5 h-3.5" strokeWidth={2} /> {t(lang, 'Sở hữu đã xác minh', 'Verified ownership')}
                 </span>
               )}
             </div>
-            <div className={styles.priceValue}><Price vnd={a.price_vnd} wei={a.price_avax_wei} size="lg" /></div>
+            <div className={styles.priceValue}><Price vnd={chosen?.price_vnd ?? a.price_vnd} wei={chosen ? chosen.price_avax_wei || null : a.price_avax_wei} size="lg" /></div>
+            {!owner && offered.length > 0 && (
+              <LicensePicker lang={lang} licenses={offered} availability={availability.data} value={chosenTier} onChange={setPicked} />
+            )}
 
             {/* Buyers download through their paid order; the owner always can. */}
             {owner ? (
               owner.status === 'REGISTERED' && <DownloadButton lang={lang} assetId={a.id} />
             ) : (
               <>
-                <CheckoutPanel lang={lang} assetId={a.id} priceVnd={a.price_vnd} priceWei={a.price_avax_wei} />
-                {!bought && <AddToCartButton lang={lang} assetId={a.id} />}
+                {(!soldOut || bought) && <CheckoutPanel lang={lang} assetId={a.id} priceVnd={a.price_vnd} priceWei={a.price_avax_wei} license={chosen} />}
+                {!bought && !soldOut && <AddToCartButton lang={lang} assetId={a.id} license={chosenTier ?? undefined} />}
               </>
             )}
             {a.preview && (

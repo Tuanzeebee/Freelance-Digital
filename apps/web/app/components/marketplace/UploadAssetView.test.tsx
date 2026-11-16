@@ -37,10 +37,14 @@ function fill() {
   const category = screen.getByRole('combobox', { name: 'Danh mục' });
   fireEvent.change(category, { target: { value: 'Web' } });
   fireEvent.keyDown(category, { key: 'Enter' });
+  // ADR-050: a license is a row whose dialog sets its price.
+  fireEvent.click(screen.getByRole('button', { name: /^Thương mại/ }));
   fireEvent.change(screen.getByLabelText(/^Giá \(VND\)/), { target: { value: '1.500.000' } });
   fireEvent.change(screen.getByLabelText(/^Giá \(AVAX\)/), { target: { value: '0.5' } });
-  fireEvent.click(screen.getByRole('radio', { name: /^Thương mại/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Bán gói này' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /Tôi cam kết/ }));
 }
+const COMMERCIAL = [{ tier: 'commercial', price_vnd: 1500000, price_avax_wei: '500000000000000000' }];
 const pickFile = (file: File) => fireEvent.change(screen.getByLabelText('Gói mã nguồn ZIP'), { target: { files: [file] } });
 const submit = () => fireEvent.click(screen.getByRole('button', { name: /Tải lên & kiểm định/ }));
 
@@ -77,8 +81,8 @@ describe('UploadAssetView', () => {
     expect(screen.getByRole('region', { name: 'Thông tin tài sản' })).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'Thiết lập bán tài sản' })).toBeTruthy();
     expect(screen.getByRole('list', { name: 'Các bước' }).children).toHaveLength(4);
-    expect((screen.getAllByRole('radio') as HTMLInputElement[]).filter((r) => r.name === 'license' && r.checked)).toHaveLength(0);
-    expect(screen.getByText(/Bắt buộc: chọn cách người mua/)).toBeTruthy();
+    expect(screen.getAllByText('Chưa bán — bấm để thiết lập')).toHaveLength(3);
+    expect(screen.getByText(/Bắt buộc: bật ít nhất một giấy phép/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại marketplace' }));
     expect(back).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('alert')).toBeNull();
@@ -212,15 +216,14 @@ describe('UploadAssetView', () => {
   it('submits the same metadata, VND/AVAX prices, ETag and ZIP upload sequence', async () => {
     renderView();
     fill();
-    fireEvent.click(screen.getByRole('radio', { name: /Cá nhân/ }));
     const tag = screen.getByRole('textbox', { name: 'Tags' });
     fireEvent.change(tag, { target: { value: 'Next.js' } });
     fireEvent.keyDown(tag, { key: 'Enter' });
     pickFile(new File(['zip'], 'source.zip'));
     submit();
     await waitFor(() => expect(m.complete).toHaveBeenCalledWith({ id: 'created', parts: [{ n: 1, etag: 'part' }] }));
-    expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Bộ dashboard Next.js', category: 'web', asset_type: 'source_code', license: 'personal', tags: ['next.js'], file_name: 'source.zip', sha256: 'abc123' }));
-    expect(m.api).toHaveBeenCalledWith('/assets/created', { method: 'PATCH', headers: { 'If-Match': 'v1' }, body: { price_vnd: 1500000, price_avax_wei: '500000000000000000' } });
+    expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Bộ dashboard Next.js', category: 'web', asset_type: 'source_code', license: 'commercial', tags: ['next.js'], file_name: 'source.zip', sha256: 'abc123' }));
+    expect(m.api).toHaveBeenCalledWith('/assets/created', { method: 'PATCH', headers: { 'If-Match': 'v1' }, body: { licenses: COMMERCIAL, rights_warranty: true } });
     expect(m.remove).not.toHaveBeenCalled();
   });
 
@@ -300,7 +303,9 @@ describe('UploadAssetView', () => {
       expect(localStorage.getItem(KEY)).toBeNull();
     });
 
-    const FORM = { title: 'Bộ dashboard Next.js', description: '', category: 'web', asset_type: 'source_code', license: 'commercial', tags: [], customCategory: '', price_vnd: '1.500.000', price_avax: '0.5' };
+    const off = { on: false, price_vnd: '', price_avax: '', slots: 3, attribution: false, prior: '', note: '' };
+    const FORM = { title: 'Bộ dashboard Next.js', description: '', category: 'web', asset_type: 'source_code', tags: [], customCategory: '', warranty: true,
+      licenses: { personal: off, commercial: { ...off, on: true, price_vnd: '1.500.000', price_avax: '0.5' }, extended: off } };
     /** A draft whose bundle (hash abc123) was uploaded as asset "created", now in `status`. */
     function seed(status: string, extra: Record<string, unknown> = {}) {
       localStorage.setItem(KEY, JSON.stringify({ v: 1, savedAt: Date.now(), assetId: 'created', bundle: { name: 'source.zip', size: 3, lastModified: 1, hash: 'abc123' }, form: FORM }));
@@ -360,7 +365,7 @@ describe('UploadAssetView', () => {
       step(1, 'Thông tin');
       fireEvent.change(screen.getByLabelText(/Tiêu đề/), { target: { value: 'Dashboard đã sửa' } });
       fireEvent.click(screen.getByRole('button', { name: /Lưu & tiếp tục/ }));
-      await waitFor(() => expect(m.update).toHaveBeenCalledWith({ id: 'created', etag: 'v2', patch: expect.objectContaining({ title: 'Dashboard đã sửa', price_vnd: 1500000, price_avax_wei: '500000000000000000' }) }));
+      await waitFor(() => expect(m.update).toHaveBeenCalledWith({ id: 'created', etag: 'v2', patch: expect.objectContaining({ title: 'Dashboard đã sửa', licenses: COMMERCIAL, rights_warranty: true }) }));
       expect(await screen.findByRole('region', { name: 'Kiểm định tài sản' })).toBeTruthy();
       expect(m.create).not.toHaveBeenCalled();
       expect(m.remove).not.toHaveBeenCalled();
@@ -538,7 +543,7 @@ describe('UploadAssetView', () => {
       fireEvent.keyDown(category, { key: 'Enter' });
       pickFile(new File(['zip'], 'source.zip'));
       submit();
-      expect((await screen.findByRole('alert')).textContent).toContain('Hãy chọn giấy phép sử dụng');
+      expect((await screen.findByRole('alert')).textContent).toContain('Bật ít nhất một giấy phép');
       expect(m.create).not.toHaveBeenCalled();
     });
 

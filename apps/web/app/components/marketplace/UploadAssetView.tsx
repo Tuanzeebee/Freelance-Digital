@@ -1,26 +1,30 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Building2, Check, CheckCircle2, Clock, Box, FileArchive, FileLock2, History, Info, Link2, Loader2, Lock, RotateCcw, ShieldCheck, Store, Trash2, UploadCloud, UserRound, X } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Clock, Box, FileArchive, FileLock2, History, Info, Link2, Loader2, Lock, RotateCcw, ShieldCheck, Store, Trash2, UploadCloud, X } from 'lucide-react';
 
 import { ApiError, api, request } from '@/lib/api';
 import { DraftBundle, assetDraftKey, clearAssetDraft, loadAssetDraft, sameBundle, saveAssetDraft } from '@/lib/assetDraft';
 import {
-  Asset, AssetType, License, isFull, isZipFile, sha256Hex, uploadParts, useAsset, useAssetMutations, useCategories,
+  Asset, AssetType, isFull, isZipFile, sha256Hex, uploadParts, useAsset, useAssetMutations, useCategories,
 } from '@/lib/assets';
-import { formatBytes, parseAVAX, parseVND } from '@/lib/format';
+import { formatBytes } from '@/lib/format';
+import {
+  TIERS, blankDrafts, cheapestTier, draftError, draftsFromAsset, draftsToInput, sanitizeDrafts, type LicenseDrafts,
+} from '@/lib/licenses';
 import { canSell, selectRole, useSession } from '@/lib/session';
 import type { AssistInput } from '@/lib/assist';
 
 import { AIDescriptionField, CategoryCombobox, MAX_TAGS, PriceRecommendationPanel, TagCombobox, normalizeTag } from './AssetAssist';
 
 import {
-  BackLink, Button, EmptyState, ErrorBox, Field, Lang, PageHeader, PriceFields, ReasonCard, Shimmer, StatusBadge, WalletGate,
-  assetTypeIcon, assetTypeLabel, card, heading, input, licenseDetail, licenseText, t, trustChecks,
+  BackLink, Button, EmptyState, ErrorBox, Field, Lang, PageHeader, ReasonCard, Shimmer, StatusBadge, WalletGate,
+  assetTypeIcon, assetTypeLabel, card, heading, input, t, trustChecks,
 } from './ui';
 import styles from './upload-asset.module.css';
 import progressStyles from './upload-progress.module.css';
 import UploadRegistration from './UploadRegistration';
+import { LicensesEditor } from './LicensesEditor';
 import { DIALOG_BTN, Dialog } from '../project-ui';
 import { AssetImagesManager, ImagePicker } from './AssetImages';
 
@@ -34,7 +38,6 @@ interface UploadAssetViewProps {
 }
 
 const TYPES: AssetType[] = ['source_code', 'template_web', 'mobile_app', 'workflow'];
-const LICENSES: License[] = ['personal', 'commercial', 'extended'];
 const MAX_BYTES = 500 << 20;
 const FAILED = ['REJECTED', 'UPLOAD_FAILED', 'FAILED', 'ABANDONED'];
 
@@ -43,13 +46,13 @@ interface Form {
   description: string;
   category: string;
   asset_type: AssetType;
-  /** '' until the seller picks one: never preselected, so it can't be skipped by accident. */
-  license: License | '';
   tags: string[];
   /** Typed category that isn't in the server list: saved as "other" + a tag. */
   customCategory: string;
-  price_vnd: string;
-  price_avax: string;
+  /** ADR-050: every tier starts off; the seller turns on what to sell, each with its price. */
+  licenses: LicenseDrafts;
+  /** The seller's rights warranty (ADR-050 D7.2), sent as rights_warranty. */
+  warranty: boolean;
 }
 
 /** Tags actually sent: the chosen ones plus a custom category name, max 10. */
@@ -60,7 +63,8 @@ function finalTags(f: Pick<Form, 'tags' | 'customCategory'>): string[] {
 }
 
 const BLANK: Form = {
-  title: '', description: '', category: '', asset_type: 'source_code', license: '', tags: [], customCategory: '', price_vnd: '', price_avax: '',
+  title: '', description: '', category: '', asset_type: 'source_code', tags: [], customCategory: '',
+  licenses: blankDrafts(), warranty: false,
 };
 /** How long "Tải lên thành công" stays on the bundle before the checks open. */
 const SUCCESS_HOLD_MS = 1200;
@@ -75,11 +79,11 @@ function validate(lang: Lang, f: Form, file: File | null, needFile = true): stri
   if (title.length < 5 || title.length > 120) return t(lang, 'Tiêu đề cần 5–120 ký tự.', 'Title must be 5–120 characters.');
   if (f.description.length > 5000) return t(lang, 'Mô tả tối đa 5000 ký tự.', 'Description is at most 5000 characters.');
   if (!f.category) return t(lang, 'Hãy chọn danh mục.', 'Choose a category.');
-  if (!f.license) return t(lang, 'Hãy chọn giấy phép sử dụng.', 'Choose a usage license.');
+  const licenseError = draftError(lang, f.licenses);
+  if (licenseError) return licenseError;
+  if (!f.warranty) return t(lang, 'Hãy xác nhận cam kết về quyền cấp phép tài sản.', 'Confirm you may license this asset.');
   const tags = finalTags(f);
   if (tags.length > MAX_TAGS || tags.some((x) => !x || x.length > 32)) return t(lang, 'Tối đa 10 tag, mỗi tag ≤ 32 ký tự.', 'Up to 10 tags, 32 characters each.');
-  if (!parseVND(f.price_vnd)) return t(lang, 'Giá VND không hợp lệ.', 'Invalid VND price.');
-  if (!parseAVAX(f.price_avax)) return t(lang, 'Giá AVAX không hợp lệ.', 'Invalid AVAX price.');
   if (!needFile) return null;
   if (!file) return t(lang, 'Hãy chọn file .zip.', 'Choose a .zip file.');
   if (!file.name.toLowerCase().endsWith('.zip')) return t(lang, 'Chỉ nhận file .zip.', 'Only .zip files are accepted.');
@@ -422,7 +426,7 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
     const d = loadAssetDraft(draftKey, BLANK);
     if (!d) return null;
     const f = d.form; // the loader only checks these are strings
-    return { ...d, form: { ...f, asset_type: TYPES.includes(f.asset_type) ? f.asset_type : BLANK.asset_type, license: LICENSES.includes(f.license as License) ? f.license : BLANK.license } };
+    return { ...d, form: { ...f, asset_type: TYPES.includes(f.asset_type) ? f.asset_type : BLANK.asset_type, licenses: sanitizeDrafts(f.licenses) } };
   });
   const [showRestored, setShowRestored] = useState(!!restored && !restored.assetId);
   useEffect(() => {
@@ -503,8 +507,8 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
     setPrefilled(p.id);
     setForm((f) => ({
       ...f,
-      title: p.title, description: p.description ?? '', category: p.category, asset_type: p.asset_type, license: p.license,
-      tags: p.tags,
+      title: p.title, description: p.description ?? '', category: p.category, asset_type: p.asset_type,
+      licenses: draftsFromAsset(p), tags: p.tags,
     }));
   }
 
@@ -632,8 +636,8 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
       await update.mutateAsync({
         id: assetId, etag,
         patch: {
-          title: form.title.trim(), description: form.description.trim(), category: form.category, tags: finalTags(form), license: form.license as License,
-          price_vnd: parseVND(form.price_vnd) ?? undefined, price_avax_wei: parseAVAX(form.price_avax) ?? undefined,
+          title: form.title.trim(), description: form.description.trim(), category: form.category, tags: finalTags(form),
+          licenses: draftsToInput(form.licenses), rights_warranty: form.warranty,
         },
       });
       toProgress(2);
@@ -644,10 +648,12 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
     }
   }
 
-  /** A missing license is the field people skip: bring it into view. */
+  /** Licenses are the part people skip: bring them into view when they are the problem. */
   function showInvalid(message: string) {
     setError(new Error(message));
-    if (!form.license) document.querySelector('[data-section="2"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    if (draftError(lang, form.licenses) || !form.warranty) {
+      document.querySelector('[data-section="2"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    }
   }
 
   async function submit(e: React.FormEvent) {
@@ -702,7 +708,7 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
         description: form.description.trim() || undefined,
         category: form.category,
         asset_type: form.asset_type,
-        license: form.license as License, // validate() ensured one was picked
+        license: cheapestTier(form.licenses), // validate() ensured one is offered; PATCH below sets them all
         tags: finalTags(form),
         file_name: file.name,
         file_size: file.size,
@@ -710,12 +716,12 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
         parent_asset_id: parentAssetId,
       });
       draftRef.current = asset.id;
-      // Prices are metadata (PATCH, needs the ETag); set them now so listing is one click later.
+      // Licenses and prices are metadata (PATCH, needs the ETag); set them now so listing is one click later.
       const { headers } = await request(`/assets/${asset.id}`);
       await api(`/assets/${asset.id}`, {
         method: 'PATCH',
         headers: { 'If-Match': headers.get('ETag') ?? '' },
-        body: { price_vnd: parseVND(form.price_vnd), price_avax_wei: parseAVAX(form.price_avax) },
+        body: { licenses: draftsToInput(form.licenses), rights_warranty: form.warranty },
       });
       setPhase('uploading');
       const parts = await uploadParts(file, upload, setProgress, abort.current.signal);
@@ -758,7 +764,8 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
   const assist: AssistInput = {
     lang, title: form.title, asset_type: form.asset_type, category: form.category,
     categoryName: form.customCategory || (cat ? (lang === 'VN' ? cat.name_vi : cat.name_en) : undefined),
-    tags: finalTags(form), description: form.description, license: form.license || undefined, fileSize: file?.size,
+    tags: finalTags(form), description: form.description,
+    license: TIERS.some((x) => form.licenses[x].on) ? cheapestTier(form.licenses) : undefined, fileSize: file?.size,
   };
   const after = [
     { title: t(lang, 'Quét & kiểm tra cấu trúc', 'Scan & structure check'), body: t(lang, 'ClamAV + chặn zip-bomb, đường dẫn độc hại.', 'ClamAV plus zip-bomb and path-traversal guards.') },
@@ -912,36 +919,39 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
 
           <aside className={styles.sidebar} aria-label={t(lang, 'Thiết lập bán tài sản', 'Sale settings')}>
             <fieldset disabled={busy} className={styles.sideFields}>
-              <Section n={2} title={t(lang, 'Giấy phép sử dụng', 'Usage license')}>
-              <p className={styles.sectionIntro} data-required={!form.license}>{t(lang, 'Bắt buộc: chọn cách người mua được sử dụng tài sản của bạn.', 'Required: choose how buyers can use your asset.')}</p>
-              <div>
-                <Tiles
-                  name="license"
-                  cols="grid-cols-1"
-                  value={form.license}
-                  onChange={(v) => setForm({ ...form, license: v })}
-                  options={LICENSES.map((l, i) => ({ value: l, title: licenseText(lang, l), body: licenseDetail(lang, l), icon: [UserRound, Building2, Box][i] }))}
-                />
-              </div>
-              </Section>
-              <Section n={3} title={t(lang, 'Thiết lập giá bán', 'Sale price')}>
-              <p className={styles.sectionIntro}>{t(lang, 'Đặt giá bằng Việt Nam Đồng (VND) và AVAX.', 'Set your price in Vietnamese Dong (VND) and AVAX.')}</p>
-              <PriceFields
+              <Section n={2} title={t(lang, 'Giấy phép & giá bán', 'Licenses & prices')}>
+              <p className={styles.sectionIntro} data-required={!!draftError(lang, form.licenses) || !form.warranty}>
+                {t(lang,
+                  'Bắt buộc: bật ít nhất một giấy phép, mỗi gói một giá. Người mua chọn đúng một gói khi mua.',
+                  'Required: offer at least one license, each with its own price. Buyers pick exactly one.')}
+              </p>
+              <LicensesEditor
                 lang={lang}
-                required
-                vnd={form.price_vnd}
-                avax={form.price_avax}
-                onChange={(p) => setForm((f) => ({ ...f, price_vnd: p.vnd, price_avax: p.avax }))}
+                value={form.licenses}
+                onChange={(licenses) => setForm((f) => ({ ...f, licenses }))}
+                warranty={form.warranty}
+                onWarranty={(warranty) => setForm((f) => ({ ...f, warranty }))}
+                disabled={busy}
               />
+              </Section>
+              <Section n={3} title={t(lang, 'Gợi ý giá', 'Price suggestion')}>
+              <p className={styles.sectionIntro}>
+                {t(lang, 'Gợi ý áp vào gói Cá nhân; các gói khác thường cao hơn theo quyền được cấp.',
+                  'The suggestion applies to the Personal license; other tiers usually cost more for the rights they add.')}
+              </p>
               <div className={styles.assist}>
                 <PriceRecommendationPanel
                   lang={lang}
                   assist={assist}
-                  onApply={(p) => setForm((f) => ({ ...f, price_vnd: p.vnd, price_avax: p.avax || f.price_avax }))}
+                  onApply={(p) => setForm((f) => ({
+                    ...f,
+                    licenses: { ...f.licenses, personal: { ...f.licenses.personal, on: true, price_vnd: p.vnd, price_avax: p.avax || f.licenses.personal.price_avax } },
+                  }))}
                 />
               </div>
               <p className="text-xs text-slate-500">
-                {t(lang, 'Người mua trả bằng VNPay (giá VND) hoặc escrow on-chain (giá AVAX).', 'Buyers pay via VNPay (VND price) or on-chain escrow (AVAX price).')}
+                {t(lang, 'Người mua trả bằng VietQR theo giá VND. Giá AVAX chỉ dùng cho bản demo ví trên Fuji.',
+                  'Buyers pay by VietQR at the VND price. AVAX prices only serve the Fuji wallet demo.')}
               </p>
               </Section>
             </fieldset>

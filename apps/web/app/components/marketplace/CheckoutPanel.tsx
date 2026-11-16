@@ -5,11 +5,12 @@
 // reports (webhook / chain verifier).
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Clock, Download, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Download, Eye, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
 import { useSendTransaction } from 'wagmi';
 
 import { ApiError } from '@/lib/api';
-import { track, useAssetMutations } from '@/lib/assets';
+import { track, useAssetMutations, type AssetLicense } from '@/lib/assets';
+import { MAX_PROJECT_NAME, projectNameError, TERMS_VERSION, tierName } from '@/lib/licenses';
 import { formatAVAX, formatDate, formatVND, shortAddress } from '@/lib/format';
 import {
   currentOrder, DEV_PAYMENTS, isQRPayment, isWalletPayment, Order, orderStatusLabel, orderStep,
@@ -47,8 +48,8 @@ export function DownloadButton({ lang, assetId }: { lang: Lang; assetId: string 
 
 const box = 'rounded-xl border border-slate-200 dark:border-white/[0.08]';
 
-/** Re-renders every second while `on`. */
-type CheckoutProps = { lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null };
+/** `license`: the tier the buyer picked (ADR-050); its price replaces the asset's "from" price. */
+type CheckoutProps = { lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null; license?: Pick<AssetLicense, 'tier' | 'price_vnd' | 'price_avax_wei'> | null };
 
 /** The checkout, under the N5 banner wherever money is simulated. */
 export function CheckoutPanel(props: CheckoutProps) {
@@ -60,7 +61,7 @@ export function CheckoutPanel(props: CheckoutProps) {
   );
 }
 
-function Checkout({ lang, assetId, priceVnd, priceWei }: CheckoutProps) {
+function Checkout({ lang, assetId, priceVnd, priceWei, license }: CheckoutProps) {
   const session = useSession();
   const mine = useMyOrders('buyer', assetId, !!session);
   const [picked, setPicked] = useState<string | null>(null); // order id chosen in this visit
@@ -85,8 +86,17 @@ function Checkout({ lang, assetId, priceVnd, priceWei }: CheckoutProps) {
   // unless a late wallet tx is still being verified against it.
   const verifying = order?.chain_submission?.status === 'PENDING';
   const over = order && TERMINAL.includes(order.status) && order.status !== 'COMPLETED' && !verifying;
-  if (!order || (over && restart)) {
-    return <RailChooser lang={lang} assetId={assetId} priceVnd={priceVnd} priceWei={priceWei} onOrder={(id) => { setPicked(id); setRestart(false); }} />;
+  // restart also opens a second purchase after a paid order (another Commercial product, ADR-050).
+  if (!order || (restart && (over || orderStep(order.status) >= 1))) {
+    return (
+      <div className="space-y-2">
+        <RailChooser lang={lang} assetId={assetId} priceVnd={license?.price_vnd ?? priceVnd} priceWei={license ? license.price_avax_wei || null : priceWei}
+          license={license ?? null} onOrder={(id) => { setPicked(id); setRestart(false); }} />
+        {order && !over && (
+          <Button variant="ghost" size="sm" className="w-full" onClick={() => setRestart(false)}>{t(lang, 'Quay lại đơn đã mua', 'Back to my order')}</Button>
+        )}
+      </div>
+    );
   }
   if (over) {
     return (
@@ -101,12 +111,17 @@ function Checkout({ lang, assetId, priceVnd, priceWei }: CheckoutProps) {
   if (order.status === 'AWAITING_PAYMENT' || verifying) {
     return order.payment_rail === 'FIAT_QR' ? <QRPay lang={lang} order={order} /> : <WalletPay lang={lang} order={order} />;
   }
-  return <AfterPayment lang={lang} order={order} />;
+  return <AfterPayment lang={lang} order={order} onBuyAnother={license ? () => setRestart(true) : undefined} />;
 }
 
-function RailChooser({ lang, assetId, priceVnd, priceWei, onOrder }: {
-  lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null; onOrder: (id: string) => void;
+function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
+  lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null; license: CheckoutProps['license']; onOrder: (id: string) => void;
 }) {
+  const [project, setProject] = useState('');
+  const [accepted, setAccepted] = useState(false);
+  const tier = license?.tier;
+  const nameErr = tier ? projectNameError(lang, tier, project) : null;
+  const blocked = !accepted || !!nameErr;
   const { create } = useOrderMutations();
   const gate = useWalletGate();
   // Unknown (loading / failed) counts as off: QR always works.
@@ -121,7 +136,8 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, onOrder }: {
     try {
       // The wallet rail needs the wallet inside the access token (SIWE).
       if (method === 'avalanche_fuji_native') await gate.ensure();
-      onOrder((await create.mutateAsync({ assetId, method })).order_id);
+      const choice = tier ? { license: tier, projectName: tier === 'personal' ? '' : project.trim(), acceptTerms: accepted } : undefined;
+      onOrder((await create.mutateAsync({ assetId, method, choice })).order_id);
     } catch (e) {
       // An unpaid order on the other rail: open it instead of a dead end.
       const other = e instanceof ApiError && e.code === 'ORDER_OPEN' ? (e.details as { order_id?: string })?.order_id : undefined;
@@ -146,12 +162,33 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, onOrder }: {
   ];
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t(lang, 'Chọn cách thanh toán', 'Choose how to pay')}</p>
+      {tier && tier !== 'personal' && (
+        <div className="space-y-1">
+          <label htmlFor="license-project" className="block text-xs font-semibold text-[#0A2540] dark:text-white">
+            {tier === 'commercial' ? t(lang, 'Tên sản phẩm / dự án dùng tài sản', 'Product / project using the asset') : t(lang, 'Tên dự án (không bắt buộc)', 'Project name (optional)')}
+          </label>
+          <input id="license-project" className={input} value={project} maxLength={MAX_PROJECT_NAME}
+            onChange={(e) => setProject(e.target.value)} aria-describedby="license-project-hint" />
+          <p id="license-project-hint" className="flex gap-1.5 text-[11px] leading-snug text-amber-700 dark:text-amber-400">
+            <Eye className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden />
+            {t(lang, 'Tên này hiện công khai trên trang xác minh giấy phép. Tên và email của bạn thì không.', 'This name is shown publicly on the license verification page. Your name and email are not.')}
+          </p>
+        </div>
+      )}
+      <label className="flex gap-2.5 items-start cursor-pointer">
+        <input type="checkbox" className="mt-0.5 w-4 h-4 accent-[#0052FF] shrink-0" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+        <span className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+          {tier
+            ? t(lang, `Tôi đồng ý điều khoản giấy phép ${tierName(lang, tier)} (phiên bản ${TERMS_VERSION}).`, `I accept the ${tierName(lang, tier)} license terms (version ${TERMS_VERSION}).`)
+            : t(lang, `Tôi đồng ý điều khoản giấy phép (phiên bản ${TERMS_VERSION}).`, `I accept the license terms (version ${TERMS_VERSION}).`)}
+        </span>
+      </label>
+      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-1">{t(lang, 'Chọn cách thanh toán', 'Choose how to pay')}</p>
       {rails.map((r) => (
         <button
           key={r.method}
           type="button"
-          disabled={r.off || !!busy}
+          disabled={r.off || !!busy || blocked}
           onClick={() => start(r.method)}
           className={`${box} w-full p-4 grid grid-cols-[auto_1fr_auto] gap-3 items-center text-left transition-colors enabled:hover:border-brand-cobalt enabled:cursor-pointer disabled:opacity-50`}
         >
@@ -296,7 +333,7 @@ function StatusLine({ lang, order }: { lang: Lang; order: Order }) {
   );
 }
 
-function AfterPayment({ lang, order }: { lang: Lang; order: Order }) {
+function AfterPayment({ lang, order, onBuyAnother }: { lang: Lang; order: Order; onBuyAnother?: () => void }) {
   const { confirm, dispute } = useOrderMutations();
   const [disputing, setDisputing] = useState(false);
   const [reason, setReason] = useState('');
@@ -306,6 +343,12 @@ function AfterPayment({ lang, order }: { lang: Lang; order: Order }) {
   return (
     <div className="space-y-4">
       <StatusLine lang={lang} order={order} />
+      {order.license_tier && (
+        <p className="text-xs text-slate-500">
+          {t(lang, 'Giấy phép', 'License')} <strong className="text-[#0A2540] dark:text-white">{tierName(lang, order.license_tier)}</strong>
+          {order.project_name && <> · {order.project_name}</>}
+        </p>
+      )}
       {paid && order.status !== 'REFUND_PENDING' && <DownloadButton lang={lang} assetId={order.asset_id} />}
       {open && (
         <>
@@ -355,6 +398,9 @@ function AfterPayment({ lang, order }: { lang: Lang; order: Order }) {
       )}
       {order.status === 'COMPLETED' && (
         <p className="text-xs text-slate-500">{t(lang, `Hoàn tất ${formatDate(order.completed_at, lang)}. Bạn có thể đánh giá người bán.`, `Completed ${formatDate(order.completed_at, lang)}. You can now review the seller.`)}</p>
+      )}
+      {paid && onBuyAnother && (
+        <Button variant="ghost" size="sm" className="w-full" onClick={onBuyAnother}>{t(lang, 'Mua thêm một giấy phép', 'Buy another license')}</Button>
       )}
     </div>
   );
