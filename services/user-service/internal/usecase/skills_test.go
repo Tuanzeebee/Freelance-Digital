@@ -130,11 +130,11 @@ func (f *fakeSkillRepo) GetForUpdate(_ context.Context, id uuid.UUID) (*entity.S
 	return &s, nil
 }
 
-func (f *fakeSkillRepo) SetReviewed(_ context.Context, id uuid.UUID, status, name, category string, _ *uuid.UUID, _ uuid.UUID, _ time.Time) error {
+func (f *fakeSkillRepo) SetReviewed(_ context.Context, id uuid.UUID, status, slug, name, category string, _ *uuid.UUID, _ uuid.UUID, _ time.Time) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := f.catalog[id]
-	s.Status, s.Name, s.Category = status, name, category
+	s.Status, s.Slug, s.Name, s.Category = status, slug, name, category
 	f.catalog[id] = s
 	return nil
 }

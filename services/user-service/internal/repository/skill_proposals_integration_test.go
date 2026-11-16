@@ -120,7 +120,7 @@ func TestSkillRepo_GetUsableByIDs_PendingYesRejectedNo(t *testing.T) {
 	repo := NewSkillRepository(pool)
 	pending, _ := repo.CreateProposal(ctx, proposal(by, uniqueSlug()))
 	rejected, _ := repo.CreateProposal(ctx, proposal(by, uniqueSlug()))
-	if err := repo.SetReviewed(ctx, rejected.ID, entity.SkillRejected, rejected.Name, rejected.Category, nil, by, time.Now()); err != nil {
+	if err := repo.SetReviewed(ctx, rejected.ID, entity.SkillRejected, rejected.Slug, rejected.Name, rejected.Category, nil, by, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	got, err := repo.GetUsableByIDs(ctx, []uuid.UUID{pending.ID, rejected.ID})

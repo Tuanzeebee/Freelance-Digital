@@ -860,6 +860,42 @@ paths:
         "200": {description: "`{captured: true}`"}
         "400": {description: IMAGE_INVALID / KYC_CHALLENGE_INVALID}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/admin/skills/proposals:
+    get:
+      tags: [module02-profile]
+      summary: Skill proposals awaiting review, oldest first (permission SKILL_CATALOG_MANAGE_ALL, ADR-049)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, maximum: 200}}
+      responses:
+        "200": {description: "`{pending: [{id, name, slug, category, status, proposed_by, proposed_at, proposer_username, used_by}]}`"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: FORBIDDEN}
+  /api/v1/admin/skills/{id}/review:
+    post:
+      tags: [module02-profile]
+      summary: Approve (optionally renamed or recategorised), merge into an approved skill, or reject a proposal
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [approve, reject, merge]}
+                merge_into: {type: string, format: uuid, description: Required for merge; an approved skill}
+                name: {type: string, description: Approve only; a new name, its slug may not collide}
+                category: {type: string, description: Approve only; an existing category}
+      responses:
+        "200": {description: "`{id, status}`"}
+        "400": {description: VALIDATION_ERROR / SKILL_UNKNOWN (missing proposal, merge target not approved)}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: FORBIDDEN}
+        "409": {description: SKILL_NOT_PENDING}
   /api/v1/admin/kyc:
     get:
       tags: [module02-profile]

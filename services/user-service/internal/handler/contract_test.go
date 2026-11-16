@@ -53,6 +53,7 @@ func registeredRoutes() map[string]bool {
 	NewProfileHandler(nil, nil, nil, nil).Register(api, stub, stub, stub)
 	NewKYCAdminHandler(nil).Register(api, stub, stub)
 	NewKYCAdminHandler(nil).RegisterHandoff(api, noRL)
+	NewSkillAdminHandler(nil).Register(api, stub, stub)
 	app.Get("/media/*", stub) // mirrors main.go's Static("/media", ...) route shape
 
 	routes := map[string]bool{}

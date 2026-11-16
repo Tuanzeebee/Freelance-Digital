@@ -622,6 +622,8 @@ func mapProfileError(c *fiber.Ctx, err error) error {
 		return Fail(c, fiber.StatusBadRequest, "SKILL_LIMIT_EXCEEDED", "max 20 skills per profile")
 	case errors.Is(err, usecase.ErrSkillUnknown):
 		return Fail(c, fiber.StatusBadRequest, "SKILL_UNKNOWN", "skill id not in the active catalog")
+	case errors.Is(err, usecase.ErrSkillNotPending):
+		return Fail(c, fiber.StatusConflict, "SKILL_NOT_PENDING", "this skill was already reviewed")
 	case errors.Is(err, usecase.ErrSkillProposalLimit):
 		return Fail(c, fiber.StatusTooManyRequests, "SKILL_PROPOSAL_LIMIT", "5 skill proposals are already waiting for review")
 	case errors.Is(err, usecase.ErrReviewNotEligible):

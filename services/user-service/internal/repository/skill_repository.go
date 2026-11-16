@@ -29,7 +29,7 @@ type SkillRepository interface {
 	ListProposals(ctx context.Context, limit int) ([]entity.SkillProposal, error)
 	// GetForUpdate locks one row inside the caller's transaction; ErrNotFound when missing.
 	GetForUpdate(ctx context.Context, id uuid.UUID) (*entity.Skill, error)
-	SetReviewed(ctx context.Context, id uuid.UUID, status, name, category string, mergeInto *uuid.UUID, reviewer uuid.UUID, at time.Time) error
+	SetReviewed(ctx context.Context, id uuid.UUID, status, slug, name, category string, mergeInto *uuid.UUID, reviewer uuid.UUID, at time.Time) error
 	ProfilesUsing(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error)
 	// MoveProfileSkills re-points every profile row of from to to; a profile that already
 	// holds to keeps its own row.
@@ -163,10 +163,10 @@ func (r *pgSkillRepository) ListProposals(ctx context.Context, limit int) ([]ent
 	return out, rows.Err()
 }
 
-func (r *pgSkillRepository) SetReviewed(ctx context.Context, id uuid.UUID, status, name, category string, mergeInto *uuid.UUID, reviewer uuid.UUID, at time.Time) error {
+func (r *pgSkillRepository) SetReviewed(ctx context.Context, id uuid.UUID, status, slug, name, category string, mergeInto *uuid.UUID, reviewer uuid.UUID, at time.Time) error {
 	if _, err := r.db.Exec(ctx, `
-		UPDATE skills SET status = $2, name = $3, category = $4, merged_into = $5, reviewed_by = $6, reviewed_at = $7
-		WHERE id = $1`, id, status, name, category, mergeInto, reviewer, at); err != nil {
+		UPDATE skills SET status = $2, slug = $3, name = $4, category = $5, merged_into = $6, reviewed_by = $7, reviewed_at = $8
+		WHERE id = $1`, id, status, slug, name, category, mergeInto, reviewer, at); err != nil {
 		return fmt.Errorf("pgSkillRepository.SetReviewed: %w", err)
 	}
 	return nil
