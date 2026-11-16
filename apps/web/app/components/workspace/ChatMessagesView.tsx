@@ -115,7 +115,7 @@ function ChatInbox({ account, lang, conversationId, onConversationChange, chatCo
             return (
               <button key={c.id} type="button" onClick={() => selectConversation(c.id)}
                 className={`w-full p-4 flex items-start gap-3 cursor-pointer transition-colors text-left ${isActive ? 'bg-[#0052FF]/5 border-l-4 border-[#0052FF]' : 'hover:bg-slate-50/50 dark:hover:bg-[#161D2E]'}`}>
-                <ChatAvatar name={c.peer.name} url={c.peer.avatar_url} online={c.peer.online} onlineLabel={vn ? 'Đang hoạt động' : 'Active now'} />
+                <ChatAvatar id={c.peer.id} name={c.peer.name} url={c.peer.avatar_url} online={c.peer.online} onlineLabel={vn ? 'Đang hoạt động' : 'Active now'} />
                 <span className="flex-1 min-w-0 text-left">
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate font-sans">{c.peer.name}</span>
@@ -141,7 +141,7 @@ function ChatInbox({ account, lang, conversationId, onConversationChange, chatCo
               {users.isSuccess && others.length === 0 && <p className="px-4 py-2 text-xs text-slate-500">{vn ? 'Không tìm thấy người dùng.' : 'No users found.'}</p>}
               {others.map(user => (
                 <button type="button" disabled={opening} key={user.id} onClick={() => start(user.id)} className="w-full p-4 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-[#161D2E] cursor-pointer">
-                  <ChatAvatar name={user.name} url={user.avatar_url} />
+                  <ChatAvatar id={user.id} name={user.name} url={user.avatar_url} />
                   <span className="min-w-0"><span className="block text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">{user.name}</span>{user.username && <span className="block text-[11px] text-slate-500">@{user.username}</span>}</span>
                 </button>
               ))}

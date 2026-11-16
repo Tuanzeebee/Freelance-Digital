@@ -257,7 +257,7 @@ describe('JobApplicantsView', () => {
     m.cards = { f1: card('f1', '<b>Tên</b>') };
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }));
-    expect(document.querySelector('article img')).toBeNull();
+    expect(document.querySelector('article img:not([src^="https://api.dicebear.com/"])')).toBeNull();
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy();
     expect(within(cardOf('<b>Tên</b>')).getByText('<b>Tên</b>')).toBeTruthy();
   });
@@ -276,7 +276,7 @@ describe('JobApplicantsView', () => {
     expect(screen.queryByRole('article')).toBeNull();
   });
 
-  it('switches layouts and previews real profile data while absent images stay empty', () => {
+  it('switches layouts and previews real profile data and a default face when there is no photo', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Dạng lưới' }));
     expect(screen.getByRole('button', { name: 'Dạng lưới' }).getAttribute('aria-pressed')).toBe('true');
@@ -286,7 +286,7 @@ describe('JobApplicantsView', () => {
     expect(within(preview).getByText('Anh Một')).toBeTruthy();
     expect(within(preview).getByText('Designer')).toBeTruthy();
     expect(within(preview).getByText('4.50 · 2 đánh giá')).toBeTruthy();
-    expect(preview.querySelector('img')).toBeNull();
+    expect(preview.querySelector('img')?.getAttribute('src')).toMatch(/^https:\/\/api\.dicebear\.com\/7\.x\/adventurer\//);
     expect(m.createContract).not.toHaveBeenCalled();
     fireEvent.click(within(preview).getByRole('button', { name: 'Đóng xem nhanh' }));
     expect(within(preview).queryByText('Anh Một')).toBeNull();

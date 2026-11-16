@@ -2,6 +2,7 @@
 // The signed-in user's own profile (user-service GET /profiles/me). One shared query key so every
 // screen that needs it hits the same cache entry.
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { avatarOrDefault } from './avatar';
 
 import type { FreelancerProfileData } from '../app/components/workspace/ProfileView';
 import { api } from './api';
@@ -158,7 +159,7 @@ export function toProfileData(p: PublicProfile, fb: ProfileFallback): Freelancer
     role: p.headline || fb.title || '',
     bio: p.bio ?? '',
     location: p.location, country: p.country, timezone:p.timezone, email:p.contact_email, github:p.github, twitter:p.twitter, telegram:p.telegram, portfolioUrl:p.portfolio_url,
-    avatarUrl: fb.avatar_url,
+    avatarUrl: avatarOrDefault(fb.avatar_url, fb.id),
     avatarInitials: initialsOf(name),
     skills: (p.skills ?? []).map((s) => s.name ?? '').filter(Boolean),
     matchScore: fb.score != null ? Math.round(fb.score * 100) : undefined,

@@ -1,11 +1,12 @@
 "use client";
 import React, { useState } from 'react';
+import { avatarOrDefault } from '../../../../lib/avatar';
 
-/** The peer's public avatar, or their initial when there is none or it fails to load. */
-export default function ChatAvatar({ name, url, size = 'md', online, onlineLabel }: { name: string; url?: string; size?: 'sm' | 'md'; online?: boolean | null; onlineLabel?: string }) {
+/** The peer's public avatar, their default face (by account id) when there is none, or their initial when it fails to load. */
+export default function ChatAvatar({ id, name, url, size = 'md', online, onlineLabel }: { id?: string; name: string; url?: string; size?: 'sm' | 'md'; online?: boolean | null; onlineLabel?: string }) {
   const [broken, setBroken] = useState(false);
   const box = size === 'sm' ? 'w-7 h-7 text-[11px]' : 'w-10 h-10 text-sm';
-  const safe = url && /^https?:\/\//.test(url) && !broken ? url : '';
+  const safe = broken ? '' : avatarOrDefault(url, id || name);
   return (
     <span className="relative shrink-0 inline-block">
       {safe ? (

@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ChevronDown, CheckCircle2, Sparkles, ArrowRight, LogOut } from 'lucide-react';
 import { canUseRole, isAdmin, useSession } from '@/lib/session';
 import { initialsOf, useMyProfile } from '@/lib/profile';
+import { avatarOrDefault } from '@/lib/avatar';
 import { dashboardHref, requestOpen } from '@/lib/nav';
 import { planLabel, useBillingMe } from '@/lib/billing';
 
@@ -28,7 +29,7 @@ export default function UserProfileDropdown({
   const userRole = selectedRole ?? (session ? sessionRole : fallbackRole);
   const ownProfile = useMyProfile();
   const plan = useBillingMe().data?.plan;
-  const avatarUrl = session?.avatarUrl;
+  const avatarUrl = session ? avatarOrDefault(session.avatarUrl, session.accountId) : undefined;
   const [failedAvatar, setFailedAvatar] = useState<string>();
   const openMenuLink = (event: React.MouseEvent<HTMLAnchorElement>, tab: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
