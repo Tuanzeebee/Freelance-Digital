@@ -53,6 +53,8 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	api.Post("/payments/webhook/:provider", h.rateLimit("webhook", 600, time.Minute), h.webhook)
 	// Public: hashes only, so anyone holding an order id can verify its history.
 	api.Get("/orders/:id/proof", h.rateLimit("proof", 60, time.Minute), h.orderProof)
+	// ADR-050: which licenses of an asset can still be bought (public, no buyer data).
+	api.Get("/offers/:id/licenses", h.rateLimit("offers", 120, time.Minute), h.offerLicenses)
 
 	api.Post("/orders", requireIdentity, h.rateLimit("create", 10, time.Minute), h.createOrder)
 	api.Get("/orders/payment-methods", requireIdentity, read, h.paymentMethods) // before /orders/:id
@@ -128,6 +130,8 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusBadRequest, "RAIL_UNAVAILABLE", "this payment method is not available for this asset")
 	case errors.Is(err, usecase.ErrWalletRequired):
 		return Fail(c, fiber.StatusForbidden, "WALLET_REQUIRED", "connect and verify a wallet (SIWE) to pay with a wallet, or pay by QR")
+	case errors.Is(err, usecase.ErrLicenseSoldOut):
+		return Fail(c, fiber.StatusConflict, "LICENSE_SOLD_OUT", "every slot of this license is taken")
 	case errors.Is(err, usecase.ErrOfferUnavailable):
 		return Fail(c, fiber.StatusConflict, "OFFER_UNAVAILABLE", "this asset is not for sale right now")
 	case errors.Is(err, usecase.ErrAlreadyPurchased):
@@ -193,6 +197,19 @@ type orderJSON struct {
 	Payment           any             `json:"payment,omitempty"`
 	ChainSubmission   *chainJSON      `json:"chain_submission,omitempty"`
 	Now               *time.Time      `json:"now,omitempty"` // business clock; list items leave it out
+	// ADR-050 license snapshot; license_tier null = a legacy order.
+	LicenseTier     *string    `json:"license_tier"`
+	LicenseSlots    *int       `json:"license_slots"`
+	ProjectName     *string    `json:"project_name"`
+	TermsVersion    *string    `json:"terms_version"`
+	TermsAcceptedAt *time.Time `json:"terms_accepted_at"`
+}
+
+func nilIfEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 // chainJSON is a reported wallet tx and its verification status.
@@ -217,7 +234,9 @@ func toJSON(v *usecase.OrderView) orderJSON {
 		Currency: o.Currency, Amount: o.Amount.String(), VerificationLevel: o.VerificationLevel,
 		ClaimWindowDays: o.ClaimWindowDays, PaymentExpiresAt: o.PaymentExpiresAt, FundedAt: o.FundedAt,
 		ClaimWindowEndsAt: o.ClaimWindowEndsAt, CompletedAt: o.CompletedAt, CreatedAt: o.CreatedAt,
-		ChainSubmission: toChainJSON(v.ChainSubmission)}
+		ChainSubmission: toChainJSON(v.ChainSubmission),
+		LicenseTier:     nilIfEmpty(o.LicenseTier), LicenseSlots: o.LicenseSlots, ProjectName: nilIfEmpty(o.ProjectName),
+		TermsVersion: nilIfEmpty(o.TermsVersion), TermsAcceptedAt: o.TermsAcceptedAt}
 	if !v.Now.IsZero() {
 		j.Now = &v.Now
 	}
@@ -257,6 +276,11 @@ func (h *Handler) createOrder(c *fiber.Ctx) error {
 	var req struct {
 		AssetID       string `json:"asset_id"`
 		PaymentMethod string `json:"payment_method"`
+		// ADR-050: license to buy ("" = cheapest), the end product for
+		// Commercial, and the buyer's acceptance of the license terms.
+		License     string `json:"license"`
+		ProjectName string `json:"project_name"`
+		AcceptTerms bool   `json:"accept_terms"`
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
@@ -265,7 +289,8 @@ func (h *Handler) createOrder(c *fiber.Ctx) error {
 	if err != nil {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "asset_id must be a UUID")
 	}
-	o, created, err := h.Orders.Create(c.Context(), buyer, assetID, req.PaymentMethod)
+	o, created, err := h.Orders.CreateOrder(c.Context(), buyer, usecase.OrderInput{AssetID: assetID,
+		Method: req.PaymentMethod, License: req.License, ProjectName: req.ProjectName, AcceptTerms: req.AcceptTerms})
 	if err != nil {
 		return fail(c, "create order", err)
 	}
@@ -290,6 +315,17 @@ func (h *Handler) getOrder(c *fiber.Ctx) error {
 		return fail(c, "get order", err)
 	}
 	return OK(c, toJSON(v))
+}
+
+// offerLicenses: GET /offers/:id/licenses (public, ADR-050).
+func (h *Handler) offerLicenses(c *fiber.Ctx) error {
+	return withID(c, func(id uuid.UUID) error {
+		a, err := h.Orders.Availability(c.Context(), id)
+		if err != nil {
+			return fail(c, "offer licenses", err)
+		}
+		return OK(c, a)
+	})
 }
 
 // orderProof: GET /orders/:id/proof (public). Verify with scripts/verify_proof.py.

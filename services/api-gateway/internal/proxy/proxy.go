@@ -42,6 +42,7 @@ type Config struct {
 //     /dev/*                           escrow-service, require access token
 //   - POST /payments/webhook/:provider escrow-service, public (provider-signed)
 //   - GET /orders/:id/proof            escrow-service, public (hashes only)
+//   - GET /offers/:id/licenses         escrow-service, public (ADR-050 slots left)
 //   - GET /cases/:case_no/proof        dispute-service, public (hashes only)
 //   - /cases*, /me/cases, /staff/*     dispute-service, require access token
 //   - GET /evidence-links/:token       dispute-service, public (signed 60s token)
@@ -168,7 +169,8 @@ func Register(app *fiber.App, cfg Config) {
 	// The provider webhook has no JWT: escrow-service verifies the provider
 	// signature itself. Admin paths are role-checked inside escrow-service.
 	api.Post("/payments/webhook/:provider", escrow)
-	api.Get("/orders/:id/proof", escrow) // anyone can verify an order's anchored history
+	api.Get("/orders/:id/proof", escrow)    // anyone can verify an order's anchored history
+	api.Get("/offers/:id/licenses", escrow) // ADR-050: licenses still on sale, no buyer data
 	for _, p := range []string{"/orders", "/orders/*", "/me/orders", "/me/orders/*", "/me/escrow-summary",
 		"/me/payout-accounts", "/me/payout-accounts/*", "/admin/payments/*", "/admin/refunds", "/admin/refunds/*",
 		"/admin/payouts", "/admin/payouts/*", "/admin/orders/*",
@@ -191,7 +193,7 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/jobs", cfg.OptionalAuth, job)
 	api.Get("/jobs/:id", cfg.OptionalAuth, job)
 	api.Get("/jobs/:id/logo", cfg.OptionalAuth, job) // ADR-035: an <img> sends no token; public jobs only
-	api.Get("/contracts/:id/proof", job) // anyone can verify a contract's anchored history (hashes only)
+	api.Get("/contracts/:id/proof", job)             // anyone can verify a contract's anchored history (hashes only)
 	for _, p := range []string{"/jobs", "/jobs/*", "/me/jobs", "/me/jobs/*", "/me/proposals", "/me/proposals/*",
 		"/me/invitations", "/me/invitations/*", "/moderation/jobs", "/moderation/jobs/*",
 		"/contracts", "/contracts/*", "/me/contracts", "/me/contracts/*"} {

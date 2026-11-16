@@ -58,11 +58,19 @@ var (
 	txHashRe  = regexp.MustCompile(`^0x[0-9a-fA-F]{64}$`)
 )
 
-// Create opens an order for one asset on the chosen rail. The amount, seller
-// and destination come only from the server-side offer snapshot. Returns
-// created=false when the buyer's identical open order is returned instead.
+// Create opens an order for one asset's cheapest license (the API before
+// ADR-050). See CreateOrder.
 func (u *OrderUsecase) Create(ctx context.Context, buyer Viewer, assetID uuid.UUID, method string) (*entity.Order, bool, error) {
-	rail, err := u.railFor(method, buyer)
+	return u.CreateOrder(ctx, buyer, OrderInput{AssetID: assetID, Method: method})
+}
+
+// CreateOrder opens an order for one license of an asset on the chosen rail.
+// The amount, seller and destination come only from the server-side offer
+// snapshot. Returns created=false when the buyer's identical open order is
+// returned instead.
+func (u *OrderUsecase) CreateOrder(ctx context.Context, buyer Viewer, in OrderInput) (*entity.Order, bool, error) {
+	assetID := in.AssetID
+	rail, err := u.railFor(in.Method, buyer)
 	if err != nil {
 		return nil, false, err
 	}
@@ -76,23 +84,29 @@ func (u *OrderUsecase) Create(ctx context.Context, buyer Viewer, assetID uuid.UU
 	if offer.SellerID == buyer.AccountID {
 		return nil, false, ErrSelfPurchase
 	}
-	amount := offer.PriceVND
-	if rail == entity.RailOnchainWallet {
-		amount = offer.PriceAVAXWei
+	lic, err := pickLicense(offer, in, u.now().UTC().Truncate(time.Microsecond))
+	if err != nil {
+		return nil, false, err
 	}
+	amount := priceOn(offer, lic.Tier, rail)
 	if amount == nil {
 		return nil, false, ErrRailUnavailable
 	}
 
 	for attempt := 0; ; attempt++ {
-		if o, created, err := u.existing(ctx, buyer.AccountID, assetID, rail); err != nil || o != nil {
+		if o, created, err := u.existing(ctx, buyer.AccountID, assetID, rail, lic.Tier); err != nil || o != nil {
 			return o, created, err
 		}
 		o, err := u.newOrder(ctx, buyer, offer, rail, amount)
 		if err != nil {
 			return nil, false, err
 		}
+		o.LicenseTier, o.LicenseSlots, o.ProjectName = lic.Tier, lic.Slots, lic.ProjectName
+		o.TermsVersion, o.TermsAcceptedAt = lic.TermsVersion, lic.TermsAcceptedAt
 		err = u.store.InTx(ctx, func(tx *repository.Tx) error {
+			if err := u.checkLicenseFree(ctx, tx, o, o.CreatedAt); err != nil {
+				return err
+			}
 			if err := tx.InsertOrderChecked(ctx, o); err != nil {
 				return err
 			}
@@ -129,19 +143,24 @@ func (u *OrderUsecase) railFor(method string, buyer Viewer) (entity.Rail, error)
 	}
 }
 
-// existing returns the buyer's open order when it is on the same rail, and
-// refuses a second purchase or a rail switch (ADR-004 P9).
-func (u *OrderUsecase) existing(ctx context.Context, buyerID, assetID uuid.UUID, rail entity.Rail) (*entity.Order, bool, error) {
+// existing returns the buyer's open order when it is on the same rail and
+// license, and refuses a rail or license switch (ADR-004 P9) or buying a
+// license again that adds nothing: Commercial may be bought once per end
+// product (ADR-050 D1).
+func (u *OrderUsecase) existing(ctx context.Context, buyerID, assetID uuid.UUID, rail entity.Rail, tier string) (*entity.Order, bool, error) {
 	open, err := u.store.OpenOrder(ctx, buyerID, assetID)
 	switch {
-	case err == nil && open.Rail == rail:
+	case err == nil && open.Rail == rail && open.LicenseTier == tier:
 		return open, false, nil
 	case err == nil:
 		return nil, false, &OrderOpenError{OrderID: open.ID}
 	case !errors.Is(err, repository.ErrNotFound):
 		return nil, false, fmt.Errorf("OrderUsecase.existing: %w", err)
 	}
-	bought, err := u.store.HasPurchase(ctx, buyerID, assetID)
+	if tier == entity.LicenseCommercial {
+		return nil, false, nil
+	}
+	bought, err := u.store.HasPurchase(ctx, buyerID, assetID, tier)
 	if err != nil {
 		return nil, false, fmt.Errorf("OrderUsecase.existing: %w", err)
 	}
