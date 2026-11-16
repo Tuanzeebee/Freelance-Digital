@@ -58,7 +58,7 @@ export default function LicenseVerifyView() {
 
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (input.trim()) window.location.assign(verifyHref(input.trim())); }}>
           <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="PRV-XXXX-XXXX-X" aria-label="License ID" className={`${field} font-mono uppercase`} />
-          <button type="submit" className="h-10 px-4 rounded-xl bg-brand-cobalt text-white text-sm font-semibold cursor-pointer">{tr('Tra cứu', 'Check')}</button>
+          <button type="submit" className="h-10 px-4 shrink-0 whitespace-nowrap rounded-xl bg-brand-cobalt text-white text-sm font-semibold cursor-pointer">{tr('Tra cứu', 'Check')}</button>
         </form>
 
         {state.busy && <p className="flex items-center gap-2 text-sm text-text-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />{tr('Đang tra cứu…', 'Checking…')}</p>}

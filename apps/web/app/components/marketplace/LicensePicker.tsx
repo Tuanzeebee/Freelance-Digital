@@ -112,7 +112,7 @@ function TermsDialog({ lang, license: l, onClose, returnFocusTo }: {
             <p>
               {t(lang, 'Người bán khai báo giấy phép ngoài Prova: ', 'Seller’s declaration of licenses outside Prova: ')}
               <strong>{l.prior_licenses === 'some' ? l.prior_licenses_note : t(lang, 'chưa từng cấp', 'none granted')}</strong>
-              {l.warranty_at && <> · {formatDate(l.warranty_at, lang)}</>}
+              {l.warranty_at && <span className="block opacity-80">{t(lang, 'Khai báo ngày', 'Declared on')} {formatDate(l.warranty_at, lang)}</span>}
             </p>
           </div>
         )}
