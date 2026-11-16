@@ -2,8 +2,11 @@
 -- Soft-deleted assets stay in the list so the buyer sees why they cannot buy.
 SELECT sqlc.embed(asset_rows), c.added_at, c.license AS cart_license,
        EXISTS (SELECT 1 FROM asset_freezes f WHERE f.asset_id = c.asset_id) AS frozen,
-       EXISTS (SELECT 1 FROM entitlements e
-               WHERE e.asset_id = c.asset_id AND e.account_id = c.buyer_id AND e.revoked_at IS NULL) AS owned
+       -- ADR-050: owning the picked license again adds nothing; Commercial is bought per end product.
+       (c.license <> 'commercial' AND EXISTS (SELECT 1 FROM entitlements e
+               LEFT JOIN issued_licenses l ON l.order_id = e.order_id
+               WHERE e.asset_id = c.asset_id AND e.account_id = c.buyer_id AND e.revoked_at IS NULL
+                 AND coalesce(l.tier, asset_rows.license) = c.license))::bool AS owned
 FROM cart_items c
 JOIN asset_rows ON asset_rows.id = c.asset_id
 WHERE c.buyer_id = @buyer_id

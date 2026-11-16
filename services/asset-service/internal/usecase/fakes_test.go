@@ -473,6 +473,14 @@ func (f *fakeAssetRepo) GrantEntitlement(_ context.Context, g repository.Grant) 
 		return false, nil
 	}
 	f.grants[g.OrderID] = g
+	if g.License != nil && g.License.Exclusive {
+		if a, ok := f.byID[g.AssetID]; ok && a.SaleStatus == entity.SaleListed {
+			a.SaleStatus = entity.SalePaused
+			if g.Delisted != nil {
+				f.outbox = append(f.outbox, *g.Delisted)
+			}
+		}
+	}
 	return true, nil
 }
 
@@ -494,6 +502,71 @@ func (f *fakeAssetRepo) RevokeEntitlement(_ context.Context, orderID uuid.UUID) 
 	}
 	f.revoked[orderID] = true
 	return true, nil
+}
+
+// licenseOf returns the tier an order's grant licensed (legacy: the asset's).
+func (f *fakeAssetRepo) licenseOf(g repository.Grant) *entity.IssuedLicense {
+	if g.License != nil {
+		return g.License
+	}
+	tier := ""
+	if a, ok := f.byID[g.AssetID]; ok {
+		tier = a.License
+	}
+	return &entity.IssuedLicense{Tier: tier}
+}
+
+func (f *fakeAssetRepo) IssuedSummary(_ context.Context, assetID uuid.UUID) (repository.IssuedSummary, error) {
+	var s repository.IssuedSummary
+	for order, g := range f.grants {
+		l := g.License
+		if g.AssetID != assetID || f.revoked[order] || l == nil || l.Tier != entity.LicenseExtended || l.Slots == nil {
+			continue
+		}
+		s.ExtendedSold++
+		if s.MinSlots == 0 || *l.Slots < s.MinSlots {
+			s.MinSlots = *l.Slots
+		}
+		s.ExclusiveSold = s.ExclusiveSold || *l.Slots == 1
+	}
+	return s, nil
+}
+
+func (f *fakeAssetRepo) OwnsLicense(_ context.Context, assetID, accountID uuid.UUID, tier string) (bool, error) {
+	for order, g := range f.grants {
+		if g.AssetID == assetID && g.AccountID == accountID && !f.revoked[order] && f.licenseOf(g).Tier == tier {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *fakeAssetRepo) ListIssuedLicenses(_ context.Context, accountID uuid.UUID, asSeller bool) ([]entity.IssuedLicense, error) {
+	out := []entity.IssuedLicense{}
+	for order, g := range f.grants {
+		if g.License == nil || (asSeller && g.License.SellerID != accountID) || (!asSeller && g.AccountID != accountID) {
+			continue
+		}
+		l := *g.License
+		l.OrderID, l.BuyerID = order, g.AccountID
+		out = append(out, l)
+	}
+	return out, nil
+}
+
+func (f *fakeAssetRepo) GetIssuedLicense(_ context.Context, code string) (*entity.IssuedLicense, error) {
+	for order, g := range f.grants {
+		if g.License != nil && g.License.Code == code {
+			l := *g.License
+			l.OrderID, l.BuyerID = order, g.AccountID
+			if f.revoked[order] {
+				now := time.Now()
+				l.RevokedAt = &now
+			}
+			return &l, nil
+		}
+	}
+	return nil, repository.ErrNotFound
 }
 
 func (f *fakeAssetRepo) AuditDownload(_ context.Context, assetID, accountID uuid.UUID, reason string, _ *netip.Addr) error {

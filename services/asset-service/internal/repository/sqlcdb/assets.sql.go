@@ -1260,6 +1260,9 @@ UPDATE assets SET
     updated_at  = NOW()
 WHERE id = $2 AND owner_id = $3 AND sale_status = $4 AND deleted_at IS NULL
   AND ($1::text <> 'LISTED' OR NOT EXISTS (SELECT 1 FROM asset_freezes f WHERE f.asset_id = assets.id))
+  -- ADR-050 D3: an asset whose exclusive license is sold never goes back on sale.
+  AND ($1::text <> 'LISTED' OR NOT EXISTS (SELECT 1 FROM issued_licenses l
+       WHERE l.asset_id = assets.id AND l.tier = 'extended' AND l.slots = 1 AND l.revoked_at IS NULL))
 `
 
 type SetSaleStatusParams struct {

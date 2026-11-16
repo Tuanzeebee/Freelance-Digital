@@ -197,6 +197,27 @@ type Entitlement struct {
 	RevokedAt    *time.Time
 }
 
+type IssuedLicense struct {
+	Code                string
+	OrderID             uuid.UUID
+	AssetID             uuid.UUID
+	AssetVersion        int32
+	ContentHash         *string
+	BuyerID             uuid.UUID
+	SellerID            uuid.UUID
+	Tier                string
+	Slots               *int16
+	ProjectName         *string
+	AttributionRequired bool
+	TermsVersion        *string
+	TermsAcceptedAt     *time.Time
+	PriorOnProva        []byte
+	PriorDeclared       *string
+	PriorNote           *string
+	IssuedAt            time.Time
+	RevokedAt           *time.Time
+}
+
 type PlanLimit struct {
 	AccountID    uuid.UUID
 	Plan         string

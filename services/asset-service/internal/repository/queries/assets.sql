@@ -108,7 +108,10 @@ UPDATE assets SET
     listed_at   = CASE WHEN @to_status::text = 'LISTED' THEN NOW() ELSE listed_at END,
     updated_at  = NOW()
 WHERE id = @id AND owner_id = @owner_id AND sale_status = @from_status AND deleted_at IS NULL
-  AND (@to_status::text <> 'LISTED' OR NOT EXISTS (SELECT 1 FROM asset_freezes f WHERE f.asset_id = assets.id));
+  AND (@to_status::text <> 'LISTED' OR NOT EXISTS (SELECT 1 FROM asset_freezes f WHERE f.asset_id = assets.id))
+  -- ADR-050 D3: an asset whose exclusive license is sold never goes back on sale.
+  AND (@to_status::text <> 'LISTED' OR NOT EXISTS (SELECT 1 FROM issued_licenses l
+       WHERE l.asset_id = assets.id AND l.tier = 'extended' AND l.slots = 1 AND l.revoked_at IS NULL));
 
 -- name: ListListedNewest :many
 SELECT * FROM asset_rows

@@ -73,8 +73,11 @@ func (q *Queries) ClearCart(ctx context.Context, buyerID uuid.UUID) error {
 const listCart = `-- name: ListCart :many
 SELECT asset_rows.id, asset_rows.owner_id, asset_rows.content_hash, asset_rows.cid, asset_rows.title, asset_rows.status, asset_rows.version, asset_rows.parent_hash, asset_rows.size_bytes, asset_rows.file_count, asset_rows.created_at, asset_rows.updated_at, asset_rows.deleted_at, asset_rows.detection_verdict, asset_rows.detection_level, asset_rows.detection_report, asset_rows.tx_hash, asset_rows.onchain_asset_id, asset_rows.registered_at, asset_rows.seller_wallet, asset_rows.description, asset_rows.category, asset_rows.asset_type, asset_rows.tags, asset_rows.license, asset_rows.price_vnd, asset_rows.price_avax_wei, asset_rows.sale_status, asset_rows.listed_at, asset_rows.status_reason, asset_rows.staging_key, asset_rows.original_key, asset_rows.dek_encrypted, asset_rows.preview, asset_rows.parent_asset_id, asset_rows.attestation, asset_rows.popularity, asset_rows.images, asset_rows.licenses, c.added_at, c.license AS cart_license,
        EXISTS (SELECT 1 FROM asset_freezes f WHERE f.asset_id = c.asset_id) AS frozen,
-       EXISTS (SELECT 1 FROM entitlements e
-               WHERE e.asset_id = c.asset_id AND e.account_id = c.buyer_id AND e.revoked_at IS NULL) AS owned
+       -- ADR-050: owning the picked license again adds nothing; Commercial is bought per end product.
+       (c.license <> 'commercial' AND EXISTS (SELECT 1 FROM entitlements e
+               LEFT JOIN issued_licenses l ON l.order_id = e.order_id
+               WHERE e.asset_id = c.asset_id AND e.account_id = c.buyer_id AND e.revoked_at IS NULL
+                 AND coalesce(l.tier, asset_rows.license) = c.license))::bool AS owned
 FROM cart_items c
 JOIN asset_rows ON asset_rows.id = c.asset_id
 WHERE c.buyer_id = $1

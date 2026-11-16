@@ -259,6 +259,32 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { description: Original still being processed (not sealed yet) }
 
+  /licenses/{code}:
+    get:
+      security: [{}]
+      summary: "ADR-050: verify a license code (public, no buyer data)"
+      description: |
+        Accepts the code as people type it (lower case, spaces, no dashes, O for 0, I/L for 1).
+        A malformed code, a wrong check symbol and an unknown code are the same 404. Rate limited (30/min).
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string, example: PRV-7K3Q-92XD-C } }
+      responses:
+        "200":
+          description: Envelope with a LicenseVerification
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LicenseVerification" }
+        "404": { description: NOT_FOUND }
+        "429": { description: RATE_LIMITED }
+  /me/licenses:
+    get:
+      summary: "ADR-050: the caller's license certificates, as buyer (default) or as seller"
+      parameters:
+        - { name: role, in: query, schema: { type: string, enum: [buyer, seller], default: buyer } }
+      responses:
+        "200":
+          description: "Envelope with {items: [IssuedLicense]} (newest first, at most 200)"
+        "400": { description: VALIDATION_ERROR - unknown role }
   /downloads/{token}:
     get:
       x-phase: 6
@@ -822,6 +848,55 @@ components:
         name_vi: { type: string }
         name_en: { type: string }
         parent_slug: { type: string, nullable: true }
+
+    LicenseVerification:
+      type: object
+      description: What anyone holding a code may see (ADR-050 D5). No buyer, seller, price or order data.
+      properties:
+        code: { type: string }
+        status: { type: string, enum: [ACTIVE, REVOKED] }
+        asset_title: { type: string }
+        asset_version: { type: integer }
+        content_hash: { type: string }
+        onchain_asset_id: { type: string }
+        tx_hash: { type: string }
+        tier: { type: string, enum: [personal, commercial, extended] }
+        exclusive: { type: boolean }
+        project_name: { type: string, nullable: true }
+        attribution_required: { type: boolean }
+        terms_version: { type: string, nullable: true }
+        issued_at: { type: string, format: date-time, description: "also the start of exclusivity (not retroactive)" }
+        revoked_at: { type: string, format: date-time, nullable: true }
+
+    IssuedLicense:
+      type: object
+      description: A license certificate as its buyer or seller sees it (ADR-050 D5)
+      properties:
+        code: { type: string }
+        order_id: { type: string, format: uuid }
+        asset_id: { type: string, format: uuid }
+        asset_title: { type: string }
+        asset_version: { type: integer }
+        content_hash: { type: string }
+        onchain_asset_id: { type: string }
+        tx_hash: { type: string }
+        buyer_id: { type: string, format: uuid }
+        seller_id: { type: string, format: uuid }
+        tier: { type: string, enum: [personal, commercial, extended] }
+        slots: { type: integer, nullable: true }
+        exclusive: { type: boolean }
+        project_name: { type: string, nullable: true }
+        attribution_required: { type: boolean }
+        terms_version: { type: string, nullable: true }
+        terms_accepted_at: { type: string, format: date-time, nullable: true }
+        prior_on_prova:
+          type: object
+          description: "exclusive only: rights still active on Prova when it was granted, by tier (legacy = before ADR-050)"
+          additionalProperties: { type: integer }
+        prior_declared: { type: string, nullable: true, enum: [none, some], description: "exclusive only: the seller's declaration about licenses outside Prova" }
+        prior_note: { type: string, nullable: true }
+        issued_at: { type: string, format: date-time }
+        revoked_at: { type: string, format: date-time, nullable: true }
 
     CartItem:
       type: object

@@ -30,6 +30,10 @@ func (f *cartRepo) HasEntitlement(context.Context, uuid.UUID, uuid.UUID) (bool, 
 	return f.entitled, nil
 }
 
+func (f *cartRepo) OwnsLicense(context.Context, uuid.UUID, uuid.UUID, string) (bool, error) {
+	return f.entitled, nil
+}
+
 func (f *cartRepo) ListCart(context.Context, uuid.UUID) ([]repository.CartRow, error) {
 	var rows []repository.CartRow
 	for id := range f.in {

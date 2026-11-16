@@ -25,7 +25,7 @@ def meili_docs():
 
 
 # Idempotent reruns: drop rows added by earlier runs (seed titles contain '#').
-psql("DELETE FROM asset_status_history; DELETE FROM asset_licenses l USING assets a WHERE a.id = l.asset_id AND (a.title NOT LIKE '%#%' OR a.title IS NULL); DELETE FROM assets WHERE title NOT LIKE '%#%' OR title IS NULL")
+psql("DELETE FROM asset_status_history; DELETE FROM issued_licenses l USING assets a WHERE a.id = l.asset_id AND (a.title NOT LIKE '%#%' OR a.title IS NULL); DELETE FROM asset_licenses l USING assets a WHERE a.id = l.asset_id AND (a.title NOT LIKE '%#%' OR a.title IS NULL); DELETE FROM assets WHERE title NOT LIKE '%#%' OR title IS NULL")
 # Wait for the reindex tasks to land.
 for _ in range(60):
     if meili_docs() == 10000:

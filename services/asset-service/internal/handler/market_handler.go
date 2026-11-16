@@ -185,3 +185,33 @@ func (h *AssetHandler) mine(c *fiber.Ctx) error {
 	}
 	return OK(c, page)
 }
+
+// verifyLicense: GET /licenses/:code (public, ADR-050 D5). A malformed or
+// unknown code is the same 404, so codes cannot be probed by format.
+func (h *AssetHandler) verifyLicense(c *fiber.Ctx) error {
+	v, err := h.Commerce.VerifyLicense(c.Context(), c.Params("code"))
+	if err != nil {
+		return fail(c, "verify license", err)
+	}
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return OK(c, v)
+}
+
+// myLicenses: GET /me/licenses[?role=seller] — the certificates the caller
+// holds as buyer (default) or granted as seller.
+func (h *AssetHandler) myLicenses(c *fiber.Ctx) error {
+	ident, ok := goauth.IdentityFromContext(c)
+	if !ok {
+		return Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "authentication required")
+	}
+	role := c.Query("role", "buyer")
+	if role != "buyer" && role != "seller" {
+		return FailWithDetails(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "role must be buyer or seller", fiber.Map{"field": "role"})
+	}
+	ls, err := h.Commerce.MyLicenses(c.Context(), ident.AccountID, role == "seller")
+	if err != nil {
+		return fail(c, "my licenses", err)
+	}
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return OK(c, fiber.Map{"items": ls})
+}

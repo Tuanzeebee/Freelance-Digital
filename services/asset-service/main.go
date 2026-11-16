@@ -71,6 +71,7 @@ func main() {
 	buckets := usecase.Buckets{Staging: cfg.BucketStaging, Originals: cfg.BucketOriginals}
 	commerceUC := usecase.NewCommerceUsecase(assetRepo, store, buckets, cfg.KEK,
 		redisx.NewDownloadTokens(rdb), redisx.NewTracker(rdb), cfg.ExplorerBase)
+	commerceUC.Cache = redisx.NewListCache(rdb, 60*time.Second) // exclusive sales take assets off sale (ADR-050)
 	imageUC := usecase.NewImageUsecase(assetRepo, store,
 		usecase.ImageBuckets{Staging: cfg.BucketStaging, Media: cfg.BucketMedia},
 		redisx.NewListCache(rdb, 60*time.Second), cfg.ModerationRetryAfter)

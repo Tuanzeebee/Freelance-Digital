@@ -163,6 +163,8 @@ func Register(app *fiber.App, cfg Config) {
 	api.All("/me/cart", cfg.RequireAuth, asset) // marketplace cart (ADR-047)
 	api.All("/me/cart/*", cfg.RequireAuth, asset)
 	api.Get("/downloads/:token", asset)
+	api.Get("/licenses/:code", cfg.OptionalAuth, asset) // ADR-050: public verification, no buyer data
+	api.All("/me/licenses", cfg.RequireAuth, asset)
 	api.All("/moderation/assets/*", cfg.RequireAuth, asset)
 
 	// -- escrow-service (Module 05, ADR-004): orders and both payment rails.

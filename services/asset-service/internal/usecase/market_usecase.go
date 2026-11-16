@@ -117,6 +117,13 @@ func (u *MarketUsecase) validatePatch(ctx context.Context, a *entity.Asset, p *P
 		if err != nil {
 			return mp, nil, err
 		}
+		sold, err := u.assets.IssuedSummary(ctx, a.ID)
+		if err != nil {
+			return mp, nil, err
+		}
+		if err := checkSoldLicenses(sold, ls); err != nil {
+			return mp, nil, err
+		}
 		vnd, wei, tier := fromPrice(ls)
 		mp.Licenses, mp.PriceVND, mp.PriceAVAXWei, mp.License = ls, &vnd, &wei, &tier
 		changed = append(changed, "licenses")
@@ -281,6 +288,13 @@ func (u *MarketUsecase) List(ctx context.Context, ownerID, id uuid.UUID) (*entit
 	frozen, err := u.assets.IsFrozen(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("MarketUsecase.List: %w", err)
+	}
+	sold, err := u.assets.IssuedSummary(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("MarketUsecase.List: %w", err)
+	}
+	if sold.ExclusiveSold {
+		return nil, fmt.Errorf("MarketUsecase.List: %w", ErrExclusiveSold)
 	}
 	switch {
 	case frozen:

@@ -131,6 +131,12 @@ type AssetRepository interface {
 	// RevokeEntitlement ends an order's download right; false when there was
 	// no active one (unknown order or already revoked).
 	RevokeEntitlement(ctx context.Context, orderID uuid.UUID) (bool, error)
+	// IssuedSummary reports the asset's sold Extended licenses (ADR-050 D3).
+	IssuedSummary(ctx context.Context, assetID uuid.UUID) (IssuedSummary, error)
+	// OwnsLicense: the account holds this license tier of the asset already.
+	OwnsLicense(ctx context.Context, assetID, accountID uuid.UUID, tier string) (bool, error)
+	ListIssuedLicenses(ctx context.Context, accountID uuid.UUID, asSeller bool) ([]entity.IssuedLicense, error)
+	GetIssuedLicense(ctx context.Context, code string) (*entity.IssuedLicense, error)
 	AuditDownload(ctx context.Context, assetID, accountID uuid.UUID, reason string, ip *netip.Addr) error
 	UpsertTraffic(ctx context.Context, rows []DailyTraffic) error
 	// RefreshPopularity recomputes the 30-day score; returns changed ids.
