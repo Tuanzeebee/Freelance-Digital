@@ -20,7 +20,8 @@ var ErrCartFull = errors.New("cart full")
 type CartRow struct {
 	Asset   *entity.Asset // DeletedAt is set when the asset was soft-deleted
 	Frozen  bool
-	Owned   bool // the buyer holds an active entitlement
+	Owned   bool   // the buyer holds an active entitlement
+	License string // the tier the buyer picked (ADR-050)
 	AddedAt time.Time
 }
 
@@ -28,9 +29,10 @@ type CartRow struct {
 type CartRepository interface {
 	// ListCart returns the buyer's cart, newest first, deleted assets included.
 	ListCart(ctx context.Context, buyerID uuid.UUID) ([]CartRow, error)
-	// AddToCart adds an asset; false when it was already there, ErrCartFull
-	// when the cart already holds limit items.
-	AddToCart(ctx context.Context, buyerID, assetID uuid.UUID, limit int) (bool, error)
+	// AddToCart adds an asset with the picked license, or switches the line
+	// to that license; false when it was already there with it, ErrCartFull
+	// when a new line does not fit in limit items.
+	AddToCart(ctx context.Context, buyerID, assetID uuid.UUID, license string, limit int) (bool, error)
 	RemoveFromCart(ctx context.Context, buyerID, assetID uuid.UUID) error
 	ClearCart(ctx context.Context, buyerID uuid.UUID) error
 }
@@ -51,13 +53,13 @@ func (r *pgAssetRepository) ListCart(ctx context.Context, buyerID uuid.UUID) ([]
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, CartRow{Asset: a, Frozen: row.Frozen, Owned: row.Owned, AddedAt: row.AddedAt})
+		out = append(out, CartRow{Asset: a, Frozen: row.Frozen, Owned: row.Owned, License: row.CartLicense, AddedAt: row.AddedAt})
 	}
 	return out, nil
 }
 
-func (r *pgAssetRepository) AddToCart(ctx context.Context, buyerID, assetID uuid.UUID, limit int) (bool, error) {
-	n, err := r.q.AddCartItem(ctx, sqlcdb.AddCartItemParams{BuyerID: buyerID, AssetID: assetID, MaxItems: int32(limit)})
+func (r *pgAssetRepository) AddToCart(ctx context.Context, buyerID, assetID uuid.UUID, license string, limit int) (bool, error) {
+	n, err := r.q.AddCartItem(ctx, sqlcdb.AddCartItemParams{BuyerID: buyerID, AssetID: assetID, License: license, MaxItems: int32(limit)})
 	if err != nil {
 		return false, fmt.Errorf("pgAssetRepository.AddToCart: %w", err)
 	}

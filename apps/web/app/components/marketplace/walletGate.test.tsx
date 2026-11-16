@@ -1,5 +1,5 @@
-import { renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ensureWalletSession, type Session } from '../../../lib/session';
 import { useWalletGate } from './ui';
@@ -8,6 +8,9 @@ const EMBEDDED = '0xeeee000000000000000000000000000000000001';
 const METAMASK = '0xaaaa000000000000000000000000000000000002';
 const injected = { id: 'injected', name: 'Injected' };
 const privy = { id: 'privy', name: 'Prova Wallet' };
+const CORE = '0xcccc000000000000000000000000000000000003';
+// A Core extension this site was already allowed to use (eth_accounts answers without a popup).
+const core = { id: 'app.core.extension', name: 'Core', isAuthorized: vi.fn(), getAccounts: vi.fn() };
 
 const s = vi.hoisted(() => ({
   account: {} as { address?: string; chainId?: number; isConnected?: boolean; connector?: { id: string } },
@@ -15,11 +18,12 @@ const s = vi.hoisted(() => ({
   embedded: undefined as string | undefined,
   connectAsync: vi.fn(),
   switchAccountAsync: vi.fn(),
+  connectors: [] as { id: string }[],
 }));
 
 vi.mock('wagmi', () => ({
   useAccount: () => s.account,
-  useConnect: () => ({ connectAsync: s.connectAsync, connectors: [injected, privy] }),
+  useConnect: () => ({ connectAsync: s.connectAsync, connectors: s.connectors }),
   useSwitchAccount: () => ({ switchAccountAsync: s.switchAccountAsync }),
   useSwitchChain: () => ({ switchChainAsync: vi.fn() }),
   useSignMessage: () => ({ signMessageAsync: vi.fn() }),
@@ -36,10 +40,12 @@ const session = (wallet: string | undefined, wallets: string[]): Session => ({
 });
 
 describe('useWalletGate', () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
   beforeEach(() => {
     vi.clearAllMocks();
     s.account = {};
     s.embedded = undefined;
+    s.connectors = [injected, privy];
     s.connectAsync.mockImplementation(async ({ connector }) => ({ accounts: [connector.id === 'privy' ? EMBEDDED : METAMASK] }));
   });
 
@@ -82,6 +88,30 @@ describe('useWalletGate', () => {
     s.switchAccountAsync.mockResolvedValue({ accounts: [EMBEDDED] });
     expect(await renderHook(() => useWalletGate()).result.current.ensure()).toBe(EMBEDDED);
     expect(s.switchAccountAsync).toHaveBeenCalledWith({ connector: privy });
+  });
+
+  it('reconnects the primary extension wallet by itself after a reload, through its own brand', async () => {
+    s.connectors = [injected, privy, core];
+    s.session = { ...session(CORE, [CORE]), walletInfo: { [CORE]: { id: 'w1', type: 'core', primary: true } } };
+    core.isAuthorized.mockResolvedValue(true);
+    core.getAccounts.mockResolvedValue([CORE]);
+    renderHook(() => useWalletGate());
+    await waitFor(() => expect(s.connectAsync).toHaveBeenCalledWith({ connector: core, chainId: undefined }));
+  });
+
+  it('leaves a locked or untrusted wallet to the button: no popup on load', async () => {
+    s.connectors = [injected, privy, core];
+    s.session = { ...session(CORE, [CORE]), walletInfo: { [CORE]: { id: 'w1', type: 'core', primary: true } } };
+    core.isAuthorized.mockResolvedValue(false);
+    renderHook(() => useWalletGate());
+    await waitFor(() => expect(core.isAuthorized).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0)); // the first try has settled
+    core.isAuthorized.mockResolvedValue(true);
+    core.getAccounts.mockResolvedValue([METAMASK]); // trusted, but another account is selected
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(core.getAccounts).toHaveBeenCalled());
+    expect(s.connectAsync).not.toHaveBeenCalled();
   });
 
   it('is ready only when the connected wallet is the one the token carries', () => {

@@ -51,15 +51,73 @@ func (s *Store) OpenOrder(ctx context.Context, buyerID, assetID uuid.UUID) (*ent
 	return o, nil
 }
 
-// HasPurchase reports whether the buyer already paid for the asset.
-func (s *Store) HasPurchase(ctx context.Context, buyerID, assetID uuid.UUID) (bool, error) {
+// HasPurchase reports whether the buyer already paid for the asset under
+// license tier (ADR-050: buying another tier is allowed). tier "" is a
+// legacy order: any paid order of the asset counts.
+func (s *Store) HasPurchase(ctx context.Context, buyerID, assetID uuid.UUID, tier string) (bool, error) {
 	var ok bool
 	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM escrow.orders
-		WHERE buyer_id = $1 AND asset_id = $2 AND status IN `+purchasedStatuses+`)`, buyerID, assetID).Scan(&ok)
+		WHERE buyer_id = $1 AND asset_id = $2 AND status IN `+purchasedStatuses+`
+		AND ($3 = '' OR license_tier IS NOT DISTINCT FROM nullif($3,'')))`, buyerID, assetID, tier).Scan(&ok)
 	if err != nil {
 		return false, fmt.Errorf("Store.HasPurchase: %w", err)
 	}
 	return ok, nil
+}
+
+// heldStatuses keep a license granted, or about to be once paid (ADR-050):
+// they occupy an Extended slot; REFUND_PENDING too, until money is back.
+const heldStatuses = `('CLAIM_WINDOW','DISPUTED','COMPLETED','REFUND_PENDING')`
+
+const licenseStateSQL = `SELECT
+	count(*) FILTER (WHERE license_tier = 'extended'
+		AND (status IN ` + heldStatuses + ` OR (status = 'AWAITING_PAYMENT' AND payment_expires_at > $3))),
+	coalesce(bool_or(license_tier = 'extended' AND license_slots = 1 AND status IN ` + heldStatuses + `), false)
+	FROM escrow.orders WHERE asset_id = $1 AND id <> $2`
+
+// LicenseState counts an asset's Extended slots held at now and whether its
+// exclusive license is sold, leaving out order except (uuid.Nil = none).
+// Call it under LockOffer so the count cannot change before the insert.
+func (t *Tx) LicenseState(ctx context.Context, assetID, except uuid.UUID, now time.Time) (entity.LicenseState, error) {
+	var st entity.LicenseState
+	if err := t.tx.QueryRow(ctx, licenseStateSQL, assetID, except, now).Scan(&st.ExtendedHeld, &st.ExclusiveSold); err != nil {
+		return st, fmt.Errorf("Tx.LicenseState: %w", err)
+	}
+	return st, nil
+}
+
+// LicenseState is Tx.LicenseState for a read-only view (public availability).
+func (s *Store) LicenseState(ctx context.Context, assetID uuid.UUID, now time.Time) (entity.LicenseState, error) {
+	var st entity.LicenseState
+	if err := s.pool.QueryRow(ctx, licenseStateSQL, assetID, uuid.Nil, now).Scan(&st.ExtendedHeld, &st.ExclusiveSold); err != nil {
+		return st, fmt.Errorf("Store.LicenseState: %w", err)
+	}
+	return st, nil
+}
+
+// LockAwaitingForAsset locks an asset's unpaid orders other than except: an
+// exclusive sale cancels them (ADR-050 D3). Rows locked elsewhere are
+// skipped, not waited for: their holder may be waiting for this
+// transaction's offer lock.
+func (t *Tx) LockAwaitingForAsset(ctx context.Context, assetID, except uuid.UUID) ([]*entity.Order, error) {
+	rows, err := t.tx.Query(ctx, `SELECT `+orderColumns+` FROM escrow.orders
+		WHERE asset_id = $1 AND id <> $2 AND status = 'AWAITING_PAYMENT' ORDER BY id FOR UPDATE SKIP LOCKED`, assetID, except)
+	if err != nil {
+		return nil, fmt.Errorf("Tx.LockAwaitingForAsset: %w", err)
+	}
+	defer rows.Close()
+	var out []*entity.Order
+	for rows.Next() {
+		o, err := scanOrder(rows)
+		if err != nil {
+			return nil, fmt.Errorf("Tx.LockAwaitingForAsset: %w", err)
+		}
+		out = append(out, o)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("Tx.LockAwaitingForAsset: %w", err)
+	}
+	return out, nil
 }
 
 // Policy returns the escrow policy of a verification level.

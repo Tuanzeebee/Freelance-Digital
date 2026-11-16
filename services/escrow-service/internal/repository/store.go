@@ -7,6 +7,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
@@ -49,21 +50,28 @@ const orderColumns = `id, order_code, buyer_id, seller_id, asset_id, asset_versi
 	amount::text, platform_fee::text, holdback_amount::text, seller_net::text,
 	coalesce(payer_wallet,''), coalesce(chain_id,0), coalesce(destination,''), chain_ref,
 	verification_level, claim_window_days, holdback_days, status, payment_expires_at,
-	funded_at, claim_window_ends_at, completed_at, coalesce(dispute_reason,''), created_at, updated_at`
+	funded_at, claim_window_ends_at, completed_at, coalesce(dispute_reason,''), created_at, updated_at,
+	coalesce(license_tier,''), license_slots, coalesce(project_name,''), coalesce(terms_version,''), terms_accepted_at`
 
 func scanOrder(row pgx.Row) (*entity.Order, error) {
 	var o entity.Order
 	var amount, fee, hold, net string
+	var slots *int16
 	err := row.Scan(&o.ID, &o.OrderCode, &o.BuyerID, &o.SellerID, &o.AssetID, &o.AssetVersion, &o.Rail, &o.Currency,
 		&amount, &fee, &hold, &net,
 		&o.PayerWallet, &o.ChainID, &o.Destination, &o.ChainRef,
 		&o.VerificationLevel, &o.ClaimWindowDays, &o.HoldbackDays, &o.Status, &o.PaymentExpiresAt,
-		&o.FundedAt, &o.ClaimWindowEndsAt, &o.CompletedAt, &o.DisputeReason, &o.CreatedAt, &o.UpdatedAt)
+		&o.FundedAt, &o.ClaimWindowEndsAt, &o.CompletedAt, &o.DisputeReason, &o.CreatedAt, &o.UpdatedAt,
+		&o.LicenseTier, &slots, &o.ProjectName, &o.TermsVersion, &o.TermsAcceptedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
+	}
+	if slots != nil {
+		n := int(*slots)
+		o.LicenseSlots = &n
 	}
 	for _, f := range []struct {
 		dst **big.Int
@@ -83,13 +91,16 @@ func (t *Tx) InsertOrder(ctx context.Context, o *entity.Order) error {
 	_, err := t.tx.Exec(ctx, `
 		INSERT INTO escrow.orders (id, order_code, buyer_id, seller_id, asset_id, asset_version, payment_rail, currency,
 			amount, platform_fee, holdback_amount, seller_net, payer_wallet, chain_id, destination, chain_ref,
-			verification_level, claim_window_days, holdback_days, status, payment_expires_at, created_at, updated_at)
+			verification_level, claim_window_days, holdback_days, status, payment_expires_at, created_at, updated_at,
+			license_tier, license_slots, project_name, terms_version, terms_accepted_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8, $9::numeric,$10::numeric,$11::numeric,$12::numeric,
-			nullif($13,''), nullif($14,0::bigint), nullif($15,''), $16, $17,$18,$19,$20,$21,$22,$22)`,
+			nullif($13,''), nullif($14,0::bigint), nullif($15,''), $16, $17,$18,$19,$20,$21,$22,$22,
+			nullif($23,''), $24, nullif($25,''), nullif($26,''), $27)`,
 		o.ID, o.OrderCode, o.BuyerID, o.SellerID, o.AssetID, o.AssetVersion, o.Rail, o.Currency,
 		o.Amount.String(), o.PlatformFee.String(), o.HoldbackAmount.String(), o.SellerNet.String(),
 		o.PayerWallet, o.ChainID, o.Destination, o.ChainRef,
-		o.VerificationLevel, o.ClaimWindowDays, o.HoldbackDays, o.Status, o.PaymentExpiresAt, o.CreatedAt)
+		o.VerificationLevel, o.ClaimWindowDays, o.HoldbackDays, o.Status, o.PaymentExpiresAt, o.CreatedAt,
+		o.LicenseTier, o.LicenseSlots, o.ProjectName, o.TermsVersion, o.TermsAcceptedAt)
 	if err != nil {
 		return fmt.Errorf("Tx.InsertOrder: %w", err)
 	}
@@ -198,42 +209,99 @@ func (s *Store) Events(ctx context.Context, orderID uuid.UUID) ([]entity.OrderEv
 func (s *Store) UpsertOffer(ctx context.Context, o entity.Offer) (bool, error) {
 	tag, err := s.pool.Exec(ctx, `
 		INSERT INTO escrow.offers (asset_id, seller_id, asset_version, title, price_vnd, price_avax_wei,
-			verification_level, listed, occurred_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5::numeric,$6::numeric,$7,$8,$9,now())
+			verification_level, listed, occurred_at, licenses, updated_at)
+		VALUES ($1,$2,$3,$4,$5::numeric,$6::numeric,$7,$8,$9,$10,now())
 		ON CONFLICT (asset_id) DO UPDATE SET
 			seller_id = EXCLUDED.seller_id, asset_version = EXCLUDED.asset_version,
 			title = CASE WHEN EXCLUDED.title = '' THEN escrow.offers.title ELSE EXCLUDED.title END,
 			-- asset.delisted carries no prices: keep the last known ones
 			price_vnd = CASE WHEN EXCLUDED.listed THEN EXCLUDED.price_vnd ELSE escrow.offers.price_vnd END,
 			price_avax_wei = CASE WHEN EXCLUDED.listed THEN EXCLUDED.price_avax_wei ELSE escrow.offers.price_avax_wei END,
+			licenses = CASE WHEN EXCLUDED.listed THEN EXCLUDED.licenses ELSE escrow.offers.licenses END,
 			verification_level = EXCLUDED.verification_level, listed = EXCLUDED.listed,
 			occurred_at = EXCLUDED.occurred_at, updated_at = now()
 		WHERE escrow.offers.occurred_at < EXCLUDED.occurred_at`,
 		o.AssetID, o.SellerID, o.AssetVersion, o.Title, numText(o.PriceVND), numText(o.PriceAVAXWei),
-		o.VerificationLevel, o.Listed, o.OccurredAt)
+		o.VerificationLevel, o.Listed, o.OccurredAt, licensesJSON(o.Licenses))
 	if err != nil {
 		return false, fmt.Errorf("Store.UpsertOffer: %w", err)
 	}
 	return tag.RowsAffected() == 1, nil
 }
 
-// GetOffer returns the offer projection for an asset.
-func (s *Store) GetOffer(ctx context.Context, assetID uuid.UUID) (*entity.Offer, error) {
+const offerColumns = `asset_id, seller_id, asset_version, title, price_vnd::text, price_avax_wei::text,
+	verification_level, listed, occurred_at, licenses`
+
+func scanOffer(row pgx.Row) (*entity.Offer, error) {
 	var o entity.Offer
 	var vnd, wei *string
-	err := s.pool.QueryRow(ctx, `
-		SELECT asset_id, seller_id, asset_version, title, price_vnd::text, price_avax_wei::text,
-			verification_level, listed, occurred_at
-		FROM escrow.offers WHERE asset_id = $1`, assetID).
-		Scan(&o.AssetID, &o.SellerID, &o.AssetVersion, &o.Title, &vnd, &wei, &o.VerificationLevel, &o.Listed, &o.OccurredAt)
+	var ls []byte
+	err := row.Scan(&o.AssetID, &o.SellerID, &o.AssetVersion, &o.Title, &vnd, &wei, &o.VerificationLevel,
+		&o.Listed, &o.OccurredAt, &ls)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, fmt.Errorf("Store.GetOffer: %w", ErrNotFound)
+		return nil, ErrNotFound
 	}
+	if err != nil {
+		return nil, err
+	}
+	o.PriceVND, o.PriceAVAXWei = textNum(vnd), textNum(wei)
+	if o.Licenses, err = parseLicenses(ls); err != nil {
+		return nil, err
+	}
+	return &o, nil
+}
+
+// GetOffer returns the offer projection for an asset.
+func (s *Store) GetOffer(ctx context.Context, assetID uuid.UUID) (*entity.Offer, error) {
+	o, err := scanOffer(s.pool.QueryRow(ctx, `SELECT `+offerColumns+` FROM escrow.offers WHERE asset_id = $1`, assetID))
 	if err != nil {
 		return nil, fmt.Errorf("Store.GetOffer: %w", err)
 	}
-	o.PriceVND, o.PriceAVAXWei = textNum(vnd), textNum(wei)
-	return &o, nil
+	return o, nil
+}
+
+// LockOffer reads an offer FOR UPDATE: order creation and funding for one
+// asset serialize on it, so Extended slots are counted once (ADR-050).
+func (t *Tx) LockOffer(ctx context.Context, assetID uuid.UUID) (*entity.Offer, error) {
+	o, err := scanOffer(t.tx.QueryRow(ctx, `SELECT `+offerColumns+` FROM escrow.offers WHERE asset_id = $1 FOR UPDATE`, assetID))
+	if err != nil {
+		return nil, fmt.Errorf("Tx.LockOffer: %w", err)
+	}
+	return o, nil
+}
+
+// offerLicenseJSON is one escrow.offers.licenses element; money as decimal text.
+type offerLicenseJSON struct {
+	Tier                string  `json:"tier"`
+	PriceVND            *string `json:"price_vnd"`
+	PriceAVAXWei        *string `json:"price_avax_wei"`
+	Slots               *int    `json:"slots"`
+	AttributionRequired bool    `json:"attribution_required"`
+}
+
+func licensesJSON(ls []entity.OfferLicense) []byte {
+	out := make([]offerLicenseJSON, 0, len(ls))
+	for _, l := range ls {
+		out = append(out, offerLicenseJSON{Tier: l.Tier, PriceVND: numText(l.PriceVND), PriceAVAXWei: numText(l.PriceAVAXWei),
+			Slots: l.Slots, AttributionRequired: l.AttributionRequired})
+	}
+	b, _ := json.Marshal(out) // plain structs: cannot fail
+	return b
+}
+
+func parseLicenses(b []byte) ([]entity.OfferLicense, error) {
+	var in []offerLicenseJSON
+	if len(b) > 0 {
+		if err := json.Unmarshal(b, &in); err != nil {
+			return nil, fmt.Errorf("offer licenses: %w", err)
+		}
+	}
+	out := make([]entity.OfferLicense, 0, len(in))
+	for _, l := range in {
+		out = append(out, entity.OfferLicense{Tier: l.Tier, PriceVND: textNum(l.PriceVND), PriceAVAXWei: textNum(l.PriceAVAXWei),
+			Slots: l.Slots, AttributionRequired: l.AttributionRequired})
+	}
+	return out, nil
 }
 
 // numText passes a nullable big.Int as nullable text for a ::numeric cast.

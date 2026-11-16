@@ -59,6 +59,9 @@ func (h *AssetHandler) Register(app *fiber.App, requireIdentity, optionalIdentit
 	app.Delete("/api/v1/me/cart", requireIdentity, cartWrite, h.cartClear)
 	app.Delete("/api/v1/me/cart/:id", requireIdentity, cartWrite, h.cartRemove)
 	app.Get("/api/v1/downloads/:token", read, h.download)
+	// ADR-050: public license verification (no buyer data) and the caller's licenses.
+	app.Get("/api/v1/licenses/:code", optionalIdentity, h.rateLimit("verify", 30, time.Minute), h.verifyLicense)
+	app.Get("/api/v1/me/licenses", requireIdentity, read, h.myLicenses)
 	app.Get("/api/v1/moderation/assets", requireIdentity, read, h.moderationQueue)
 	app.Post("/api/v1/moderation/assets/:id/decision", requireIdentity, write, h.moderationDecision)
 
@@ -150,6 +153,8 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "ASSET_NOT_REGISTERED", "only assets registered on-chain can be listed")
 	case errors.Is(err, usecase.ErrFrozen):
 		return Fail(c, fiber.StatusConflict, "ASSET_FROZEN", "the asset is off sale while a violation report is reviewed")
+	case errors.Is(err, usecase.ErrExclusiveSold):
+		return Fail(c, fiber.StatusConflict, "EXCLUSIVE_SOLD", "the exclusive license of this asset is sold: it stays off sale and its licenses cannot change")
 	case errors.Is(err, usecase.ErrPriceRequired):
 		return Fail(c, fiber.StatusConflict, "PRICE_REQUIRED", "set both price_vnd and price_avax_wei before listing")
 	case errors.Is(err, usecase.ErrImageLimit):

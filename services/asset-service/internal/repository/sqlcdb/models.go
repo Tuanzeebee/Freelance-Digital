@@ -95,6 +95,18 @@ type AssetFreeze struct {
 	FrozenAt  time.Time
 }
 
+type AssetLicense struct {
+	AssetID             uuid.UUID
+	Tier                string
+	PriceVnd            int64
+	PriceAvaxWei        pgtype.Numeric
+	Slots               *int16
+	AttributionRequired bool
+	PriorLicenses       *string
+	PriorLicensesNote   *string
+	WarrantyAt          time.Time
+}
+
 type AssetOutbox struct {
 	ID          uuid.UUID
 	Exchange    string
@@ -144,6 +156,7 @@ type AssetRow struct {
 	Attestation      []byte
 	Popularity       int64
 	Images           []byte
+	Licenses         []byte
 }
 
 type AssetStatsDaily struct {
@@ -172,6 +185,7 @@ type CartItem struct {
 	BuyerID uuid.UUID
 	AssetID uuid.UUID
 	AddedAt time.Time
+	License string
 }
 
 type Entitlement struct {
@@ -181,6 +195,27 @@ type Entitlement struct {
 	AssetVersion int32
 	GrantedAt    time.Time
 	RevokedAt    *time.Time
+}
+
+type IssuedLicense struct {
+	Code                string
+	OrderID             uuid.UUID
+	AssetID             uuid.UUID
+	AssetVersion        int32
+	ContentHash         *string
+	BuyerID             uuid.UUID
+	SellerID            uuid.UUID
+	Tier                string
+	Slots               *int16
+	ProjectName         *string
+	AttributionRequired bool
+	TermsVersion        *string
+	TermsAcceptedAt     *time.Time
+	PriorOnProva        []byte
+	PriorDeclared       *string
+	PriorNote           *string
+	IssuedAt            time.Time
+	RevokedAt           *time.Time
 }
 
 type PlanLimit struct {

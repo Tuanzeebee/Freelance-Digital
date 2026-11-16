@@ -29,13 +29,14 @@ func (h *AssetHandler) cartAdd(c *fiber.Ctx) error {
 	}
 	var req struct {
 		AssetID string `json:"asset_id"`
+		License string `json:"license"` // optional: "" = the cheapest license (ADR-050)
 	}
 	_ = c.BodyParser(&req) // a bad body leaves AssetID empty: rejected below
 	id, err := uuid.Parse(req.AssetID)
 	if err != nil {
 		return FailWithDetails(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "asset_id must be a UUID", fiber.Map{"field": "asset_id"})
 	}
-	added, err := h.Cart.Add(c.Context(), ident.AccountID, id)
+	added, err := h.Cart.Add(c.Context(), ident.AccountID, id, req.License)
 	if err != nil {
 		return fail(c, "add to cart", err)
 	}

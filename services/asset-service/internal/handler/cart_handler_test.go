@@ -30,15 +30,19 @@ func (f *cartRepo) HasEntitlement(context.Context, uuid.UUID, uuid.UUID) (bool, 
 	return f.entitled, nil
 }
 
+func (f *cartRepo) OwnsLicense(context.Context, uuid.UUID, uuid.UUID, string) (bool, error) {
+	return f.entitled, nil
+}
+
 func (f *cartRepo) ListCart(context.Context, uuid.UUID) ([]repository.CartRow, error) {
 	var rows []repository.CartRow
 	for id := range f.in {
-		rows = append(rows, repository.CartRow{Asset: f.assets[id]})
+		rows = append(rows, repository.CartRow{Asset: f.assets[id], License: entity.LicensePersonal})
 	}
 	return rows, nil
 }
 
-func (f *cartRepo) AddToCart(_ context.Context, _, asset uuid.UUID, _ int) (bool, error) {
+func (f *cartRepo) AddToCart(_ context.Context, _, asset uuid.UUID, _ string, _ int) (bool, error) {
 	if f.in[asset] {
 		return false, nil
 	}
@@ -61,7 +65,9 @@ func (f *cartRepo) ClearCart(context.Context, uuid.UUID) error {
 
 func newCartApp(t *testing.T, sale string) (*fiber.App, *cartRepo, *entity.Asset) {
 	t.Helper()
-	a := &entity.Asset{ID: uuid.New(), OwnerID: uuid.New(), Title: "Kit", SaleStatus: sale}
+	vnd, wei := int64(250_000), "1"
+	a := &entity.Asset{ID: uuid.New(), OwnerID: uuid.New(), Title: "Kit", SaleStatus: sale,
+		License: entity.LicensePersonal, PriceVND: &vnd, PriceAVAXWei: &wei}
 	repo := &cartRepo{fakeRepo: fakeRepo{assets: map[uuid.UUID]*entity.Asset{a.ID: a}}, in: map[uuid.UUID]bool{}}
 	app := fiber.New()
 	u := usecases(repo)
@@ -195,5 +201,13 @@ func TestCart_RemoveAndClear(t *testing.T) {
 	repo.in[a.ID] = true
 	if got, _ := call(t, app, http.MethodDelete, "/api/v1/me/cart", "", buyer); got != 200 || len(repo.in) != 0 {
 		t.Fatalf("clear: %d %v", got, repo.in)
+	}
+}
+
+func TestCart_Add_LicenseNotOffered_400Validation(t *testing.T) {
+	app, _, a := newCartApp(t, entity.SaleListed)
+	got, env := call(t, app, http.MethodPost, "/api/v1/me/cart", `{"asset_id":"`+a.ID.String()+`","license":"extended"}`, uuid.New())
+	if got != fiber.StatusBadRequest || env.Error == nil || env.Error.Code != "VALIDATION_ERROR" {
+		t.Fatalf("want 400 VALIDATION_ERROR, got %d %+v", got, env.Error)
 	}
 }

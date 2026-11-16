@@ -3,15 +3,19 @@
 // from escrow-service (GET /me/orders). Paying, confirming and disputing live
 // on the asset page's checkout panel — a row opens it.
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, MessageSquare, QrCode, Receipt, ShieldCheck, Wallet } from 'lucide-react';
+import Link from 'next/link';
+import { BadgeCheck, ChevronDown, ChevronRight, FileText, MessageSquare, QrCode, Receipt, ShieldCheck, Wallet } from 'lucide-react';
 
+import { useMyLicenses, type IssuedLicense } from '@/lib/assets';
 import { formatAVAX, formatDate, formatVND } from '@/lib/format';
+import { tierName, verifyHref } from '@/lib/licenses';
 import { orderStatusLabel, useMyOrders } from '@/lib/orders';
 import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 import SandboxBanner from '../shared/SandboxBanner';
+import { LicenseCertificate } from './LicenseCertificate';
 import OrderEscrowDetail from './OrderEscrowDetail';
 
-import { Chip, EmptyState, ErrorBox, Lang, PageHeader, Segmented, Shimmer, card, heading, t } from './ui';
+import { Chip, CopyValue, EmptyState, ErrorBox, Lang, PageHeader, Segmented, Shimmer, card, heading, t } from './ui';
 
 export default function MyOrdersView({ lang, onOpenAsset, onOpenCase }: {
   lang: Lang; onOpenAsset: (assetId: string) => void; onOpenCase?: (caseNo: string) => void;
@@ -19,6 +23,8 @@ export default function MyOrdersView({ lang, onOpenAsset, onOpenCase }: {
   const [role, setRole] = useState<'buyer' | 'seller'>('buyer');
   const [open, setOpen] = useState<string>();
   const q = useMyOrders(role);
+  const licenses = useMyLicenses(role);
+  const [cert, setCert] = useState<IssuedLicense | null>(null);
   const chat = useOpenChatAbout();
 
   return (
@@ -102,12 +108,32 @@ export default function MyOrdersView({ lang, onOpenAsset, onOpenCase }: {
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open === o.order_id ? 'rotate-180' : ''}`} strokeWidth={2} />
                 </button>
                 </div>
+                <LicenseStrip lang={lang} license={licenses.data?.find((l) => l.order_id === o.order_id)} onCertificate={setCert} />
                 {open === o.order_id && <OrderEscrowDetail lang={lang} orderId={o.order_id} role={role} onOpenCase={onOpenCase} />}
               </li>
             );
           })}
         </ul>
       )}
+      {cert && <LicenseCertificate lang={lang} license={cert} onClose={() => setCert(null)} />}
+    </div>
+  );
+}
+
+/** The license an order granted (ADR-050): code, public check, printable certificate. */
+function LicenseStrip({ lang, license: l, onCertificate }: { lang: Lang; license?: IssuedLicense; onCertificate: (l: IssuedLicense) => void }) {
+  if (!l) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-3 -mt-1 text-xs">
+      <span className={`inline-flex items-center gap-1.5 font-semibold ${l.revoked_at ? 'text-slate-400 line-through' : 'text-emerald-700 dark:text-emerald-400'}`}>
+        <BadgeCheck className="w-3.5 h-3.5" aria-hidden /> {tierName(lang, l.tier)}
+        {l.project_name && <span className="font-normal text-slate-500 no-underline">· {l.project_name}</span>}
+      </span>
+      <CopyValue lang={lang} value={l.code} />
+      <Link href={verifyHref(l.code)} target="_blank" className="font-semibold text-brand-cobalt hover:underline">{t(lang, 'Trang xác minh', 'Verify page')}</Link>
+      <button type="button" onClick={() => onCertificate(l)} className="inline-flex items-center gap-1 font-semibold text-brand-cobalt hover:underline cursor-pointer">
+        <FileText className="w-3.5 h-3.5" aria-hidden /> {t(lang, 'Chứng nhận', 'Certificate')}
+      </button>
     </div>
   );
 }

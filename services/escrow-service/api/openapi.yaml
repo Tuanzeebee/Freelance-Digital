@@ -38,12 +38,20 @@ paths:
               properties:
                 asset_id: { type: string, format: uuid }
                 payment_method: { type: string, enum: [vietqr, avalanche_fuji_native] }
+                license:
+                  type: string
+                  enum: [personal, commercial, extended]
+                  description: |
+                    ADR-050: the license to buy. Omitted = the cheapest license, without recorded terms
+                    (callers before ADR-050). An extended order holds one of its slots while unpaid and unexpired.
+                project_name: { type: string, maxLength: 120, description: "required for commercial (one end product per license), optional for extended, refused for personal" }
+                accept_terms: { type: boolean, description: "required true with license: the order records terms_version and terms_accepted_at" }
       responses:
         "201": { $ref: "#/components/responses/Order" }
         "200": { $ref: "#/components/responses/Order" }
         "400": { description: "VALIDATION_ERROR | SELF_PURCHASE | RAIL_UNAVAILABLE (no price for this rail, or wallet rail disabled)" }
         "403": { description: "WALLET_REQUIRED — pay by QR, or connect and verify a wallet" }
-        "409": { description: "OFFER_UNAVAILABLE | ALREADY_PURCHASED | ORDER_OPEN (open order on the other rail; details.order_id)" }
+        "409": { description: "OFFER_UNAVAILABLE (also: the asset's exclusive license was sold) | LICENSE_SOLD_OUT (every extended slot held) | ALREADY_PURCHASED (this license again; commercial may be bought again) | ORDER_OPEN (open order on the other rail or for another license; details.order_id)" }
   /orders/payment-methods:
     get:
       summary: payment_method values POST /orders accepts in this deployment
@@ -244,7 +252,7 @@ paths:
       description: Bank account numbers are stored AES-256-GCM sealed and only the last 4 digits are ever returned.
       responses:
         "200":
-          description: Envelope with `{items: [PayoutAccount]}`
+          description: "Envelope with `{items: [PayoutAccount]}`"
     post:
       x-phase: 5
       summary: Set (replace) the payout account of a kind — needs a fresh 2FA login
@@ -417,6 +425,32 @@ paths:
       responses:
         "200": { description: "{order_id, amount, from_holdback, from_reserve}" }
         "409": { description: "INVALID_STATE (not COMPLETED) | REFUND_EXCEEDS_PAYMENT" }
+  /offers/{id}/licenses:
+    get:
+      security: [{}]
+      summary: "ADR-050: which licenses of an asset can still be bought (public, no buyer data)"
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200":
+          description: Envelope with the availability
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  asset_id: { type: string, format: uuid }
+                  listed: { type: boolean }
+                  exclusive_sold: { type: boolean, description: "an exclusive (1 slot) extended license was paid: nothing else is sold" }
+                  licenses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        tier: { type: string, enum: [personal, commercial, extended] }
+                        slots: { type: integer, nullable: true }
+                        remaining: { type: integer, nullable: true, description: extended only }
+                        available: { type: boolean }
+        "404": { description: NOT_FOUND - no offer for this asset }
   /orders/{id}/proof:
     get:
       x-phase: 6
@@ -614,6 +648,11 @@ components:
         claim_window_ends_at: { type: string, format: date-time, nullable: true }
         completed_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
+        license_tier: { type: string, nullable: true, enum: [personal, commercial, extended], description: "ADR-050; null = legacy order" }
+        license_slots: { type: integer, nullable: true, description: "extended only; 1 = exclusive" }
+        project_name: { type: string, nullable: true }
+        terms_version: { type: string, nullable: true }
+        terms_accepted_at: { type: string, format: date-time, nullable: true }
         payment:
           description: Only for the buyer while AWAITING_PAYMENT
           oneOf:
@@ -640,7 +679,7 @@ components:
         expires_at: { type: string, format: date-time }
     WalletPayment:
       type: object
-      description: Pass these unchanged to wagmi sendTransaction({ to, value: BigInt(amount_wei), data, chainId })
+      description: "Pass these unchanged to wagmi sendTransaction({ to, value: BigInt(amount_wei), data, chainId })"
       properties:
         method: { type: string, example: avalanche_fuji_native }
         chain_id: { type: integer, example: 43113 }

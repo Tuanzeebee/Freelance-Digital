@@ -60,6 +60,9 @@ type CommerceUsecase struct {
 	traffic      TrafficStore
 	explorerBase string
 	now          func() time.Time
+	// Cache is the marketplace page cache, cleared when an exclusive sale
+	// takes an asset off sale; nil = none.
+	Cache PageCache
 }
 
 // NewCommerceUsecase constructs a CommerceUsecase.
@@ -126,6 +129,12 @@ type paymentCompleted struct {
 	AmountVND    *int64  `json:"amount_vnd"`
 	AmountWei    *string `json:"amount_wei"`
 	PaidAt       string  `json:"paid_at"`
+	// ADR-050 license snapshot; absent for orders placed before it.
+	LicenseTier     string     `json:"license_tier"`
+	LicenseSlots    *int       `json:"license_slots"`
+	ProjectName     string     `json:"project_name"`
+	TermsVersion    string     `json:"terms_version"`
+	TermsAcceptedAt *time.Time `json:"terms_accepted_at"`
 }
 
 var decimalRe = regexp.MustCompile(`^[0-9]{1,78}$`)
@@ -161,9 +170,23 @@ func (u *CommerceUsecase) GrantFromPayment(ctx context.Context, payload []byte) 
 	default:
 		return fmt.Errorf("CommerceUsecase.GrantFromPayment: %w: unknown payment_rail %q", queue.ErrPermanent, evt.PaymentRail)
 	}
+	a, err := u.assets.GetByID(ctx, assetID)
+	if err != nil {
+		return fmt.Errorf("CommerceUsecase.GrantFromPayment: %w", err)
+	}
+	if g.License, err = grantLicense(a, evt); err != nil {
+		return fmt.Errorf("CommerceUsecase.GrantFromPayment: %w", err)
+	}
+	if g.License.Exclusive {
+		delisted := exclusiveDelisted(a, u.now())
+		g.Delisted = &delisted
+	}
 	granted, err := u.assets.GrantEntitlement(ctx, g)
 	if err != nil {
 		return fmt.Errorf("CommerceUsecase.GrantFromPayment: %w", err)
+	}
+	if granted && g.License.Exclusive && u.Cache != nil {
+		logErr("list cache invalidate", u.Cache.Invalidate(ctx))
 	}
 	if !granted {
 		log.Printf("payment.completed order %s already granted", orderID)

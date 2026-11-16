@@ -77,6 +77,8 @@ var refundReason = map[entity.MatchStatus]string{
 	entity.MatchWrongSender:     "wrong_sender",
 	entity.MatchLateAfterExpiry: "late_payment",
 	entity.MatchDuplicate:       "duplicate_payment",
+	// ADR-050: the license was sold out or closed by an exclusive sale.
+	entity.MatchLicenseUnavailable: "license_unavailable",
 }
 
 // Fund records one incoming payment exactly once and applies it:
@@ -101,6 +103,15 @@ func (u *FundingUsecase) Fund(ctx context.Context, in entity.IncomingPayment) (F
 			}
 		}
 		res.Match = decideMatch(o, in, lateOK)
+		if res.Match == entity.MatchMatched || res.Match == entity.MatchLateAccepted {
+			ok, err := licenseStillGrantable(ctx, tx, o, u.now().UTC())
+			if err != nil {
+				return err
+			}
+			if !ok {
+				res.Match = entity.MatchLicenseUnavailable
+			}
+		}
 		billingCode := ""
 		if res.Match == entity.MatchUnmatched && in.Rail == entity.RailFiatQR {
 			if codes := FindCodes(in.Content, BillingCodePrefix); len(codes) > 0 {
@@ -199,9 +210,9 @@ func (u *FundingUsecase) lateAcceptable(ctx context.Context, tx *repository.Tx, 
 	if err != nil {
 		return false, err
 	}
-	price := offer.PriceVND
-	if o.Rail == entity.RailOnchainWallet {
-		price = offer.PriceAVAXWei
+	price := priceOn(offer, o.LicenseTier, o.Rail)
+	if len(offer.Licenses) == 0 && o.LicenseTier != "" {
+		price = nil // a licensed order against a pre-ADR-050 projection: never late-accept
 	}
 	if !offer.Listed || price == nil || price.Cmp(o.Amount) != 0 {
 		return false, nil
@@ -229,6 +240,11 @@ func (u *FundingUsecase) fund(ctx context.Context, tx *repository.Tx, o *entity.
 	}
 	if err := enqueue(ctx, tx, TopicPaymentCompleted, newPaymentCompleted(o, paymentID, in, now)); err != nil {
 		return err
+	}
+	if o.Exclusive() {
+		if err := cancelOthers(ctx, tx, o, now); err != nil {
+			return err
+		}
 	}
 	return enqueue(ctx, tx, TopicEscrowFunded, newOrderEvent(o, now))
 }

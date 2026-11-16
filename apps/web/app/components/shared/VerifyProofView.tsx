@@ -10,6 +10,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, CircleDashed, ExternalLink, Loa
 
 import { API_BASE } from '@/lib/api';
 import { shortAddress } from '@/lib/format';
+import { verifyHref } from '@/lib/licenses';
 import { httpRpc, verifyProof, type Proof, type Verdict } from '@/lib/verifyProof';
 
 type Lang = 'VN' | 'EN';
@@ -34,6 +35,7 @@ export default function VerifyProofView() {
     const id = t.trim();
     setErr('');
     setResult(null);
+    if (/^PRV-/i.test(id)) { window.location.assign(verifyHref(id)); return; } // a license ID (ADR-050)
     const path = CASE_RE.test(id) ? `/cases/${id}/proof` : UUID_RE.test(id) ? `/orders/${id}/proof` : '';
     if (!path) { setErr(tr('Nhập mã đơn (UUID) hoặc số case (DSP-…, VIO-…).', 'Enter an order id (UUID) or a case number (DSP-…, VIO-…).')); return; }
     setBusy(true);

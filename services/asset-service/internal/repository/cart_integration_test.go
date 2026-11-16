@@ -33,13 +33,13 @@ func TestRepository_AddToCart_IdempotentAndLimited(t *testing.T) {
 	buyer := uuid.New()
 	a, b := listedAsset(t, pool, repo), listedAsset(t, pool, repo)
 
-	if added, err := cartOf(repo).AddToCart(ctx, buyer, a.ID, 1); err != nil || !added {
+	if added, err := cartOf(repo).AddToCart(ctx, buyer, a.ID, "personal", 1); err != nil || !added {
 		t.Fatalf("first add: %v %v", added, err)
 	}
-	if added, err := cartOf(repo).AddToCart(ctx, buyer, a.ID, 1); err != nil || added {
+	if added, err := cartOf(repo).AddToCart(ctx, buyer, a.ID, "personal", 1); err != nil || added {
 		t.Fatalf("second add of the same asset must be a no-op: %v %v", added, err)
 	}
-	if _, err := cartOf(repo).AddToCart(ctx, buyer, b.ID, 1); !errors.Is(err, ErrCartFull) {
+	if _, err := cartOf(repo).AddToCart(ctx, buyer, b.ID, "personal", 1); !errors.Is(err, ErrCartFull) {
 		t.Fatalf("want ErrCartFull, got %v", err)
 	}
 	rows, err := cartOf(repo).ListCart(ctx, buyer)
@@ -55,7 +55,7 @@ func TestRepository_ListCart_KeepsDeletedAndFrozenRows(t *testing.T) {
 	buyer := uuid.New()
 	removed, frozen := listedAsset(t, pool, repo), listedAsset(t, pool, repo)
 	for _, id := range []uuid.UUID{removed.ID, frozen.ID} {
-		if _, err := cartOf(repo).AddToCart(ctx, buyer, id, 50); err != nil {
+		if _, err := cartOf(repo).AddToCart(ctx, buyer, id, "personal", 50); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(5 * time.Millisecond) // distinct added_at for the order check
@@ -88,7 +88,7 @@ func TestRepository_GrantEntitlement_RemovesFromCart(t *testing.T) {
 	ctx := context.Background()
 	buyer := uuid.New()
 	a := listedAsset(t, pool, repo)
-	if _, err := cartOf(repo).AddToCart(ctx, buyer, a.ID, 50); err != nil {
+	if _, err := cartOf(repo).AddToCart(ctx, buyer, a.ID, "personal", 50); err != nil {
 		t.Fatal(err)
 	}
 	order := uuid.New()
@@ -119,7 +119,7 @@ func TestRepository_ListCart_OwnedFlag(t *testing.T) {
 		a.ID, buyer, uuid.New()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cartOf(repo).AddToCart(ctx, buyer, a.ID, 50); err != nil {
+	if _, err := cartOf(repo).AddToCart(ctx, buyer, a.ID, "personal", 50); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := cartOf(repo).ListCart(ctx, buyer)
@@ -135,11 +135,11 @@ func TestRepository_RemoveAndClearCart(t *testing.T) {
 	buyer, other := uuid.New(), uuid.New()
 	a, b := listedAsset(t, pool, repo), listedAsset(t, pool, repo)
 	for _, id := range []uuid.UUID{a.ID, b.ID} {
-		if _, err := cartOf(repo).AddToCart(ctx, buyer, id, 50); err != nil {
+		if _, err := cartOf(repo).AddToCart(ctx, buyer, id, "personal", 50); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := cartOf(repo).AddToCart(ctx, other, a.ID, 50); err != nil {
+	if _, err := cartOf(repo).AddToCart(ctx, other, a.ID, "personal", 50); err != nil {
 		t.Fatal(err)
 	}
 	if err := cartOf(repo).RemoveFromCart(ctx, buyer, a.ID); err != nil {

@@ -49,7 +49,18 @@ type catalogEvent struct {
 	PriceAVAXWei      *string `json:"price_avax_wei"`
 	VerificationLevel string  `json:"verification_level"`
 	OccurredAt        string  `json:"occurred_at"`
+	// Licenses (ADR-050): each tier's price and Extended slots. Absent from
+	// asset.delisted and from events published before ADR-050.
+	Licenses []struct {
+		Tier                string  `json:"tier"`
+		PriceVND            *int64  `json:"price_vnd"`
+		PriceAVAXWei        *string `json:"price_avax_wei"`
+		Slots               *int    `json:"slots"`
+		AttributionRequired bool    `json:"attribution_required"`
+	} `json:"licenses"`
 }
+
+var catalogTiers = map[string]bool{entity.LicensePersonal: true, entity.LicenseCommercial: true, entity.LicenseExtended: true}
 
 // ApplyListed handles asset.listed and asset.price_changed (same payload).
 func (u *OfferUsecase) ApplyListed(ctx context.Context, payload []byte) error {
@@ -107,6 +118,24 @@ func parseCatalogEvent(payload []byte, listed bool) (entity.Offer, error) {
 	}
 	if listed && o.PriceVND == nil && o.PriceAVAXWei == nil {
 		return entity.Offer{}, fmt.Errorf("listed offer without any price")
+	}
+	seen := map[string]bool{}
+	for _, l := range e.Licenses {
+		if !catalogTiers[l.Tier] || seen[l.Tier] || l.PriceVND == nil || *l.PriceVND <= 0 ||
+			(l.Slots != nil && (*l.Slots < 1 || *l.Slots > 10 || l.Tier != entity.LicenseExtended)) {
+			return entity.Offer{}, fmt.Errorf("invalid license %q", l.Tier)
+		}
+		seen[l.Tier] = true
+		ol := entity.OfferLicense{Tier: l.Tier, PriceVND: big.NewInt(*l.PriceVND), Slots: l.Slots,
+			AttributionRequired: l.AttributionRequired}
+		if l.PriceAVAXWei != nil {
+			wei, err := ParseAmount(*l.PriceAVAXWei)
+			if err != nil {
+				return entity.Offer{}, err
+			}
+			ol.PriceAVAXWei = wei
+		}
+		o.Licenses = append(o.Licenses, ol)
 	}
 	return o, nil
 }

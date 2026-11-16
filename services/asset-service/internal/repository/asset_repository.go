@@ -131,6 +131,12 @@ type AssetRepository interface {
 	// RevokeEntitlement ends an order's download right; false when there was
 	// no active one (unknown order or already revoked).
 	RevokeEntitlement(ctx context.Context, orderID uuid.UUID) (bool, error)
+	// IssuedSummary reports the asset's sold Extended licenses (ADR-050 D3).
+	IssuedSummary(ctx context.Context, assetID uuid.UUID) (IssuedSummary, error)
+	// OwnsLicense: the account holds this license tier of the asset already.
+	OwnsLicense(ctx context.Context, assetID, accountID uuid.UUID, tier string) (bool, error)
+	ListIssuedLicenses(ctx context.Context, accountID uuid.UUID, asSeller bool) ([]entity.IssuedLicense, error)
+	GetIssuedLicense(ctx context.Context, code string) (*entity.IssuedLicense, error)
 	AuditDownload(ctx context.Context, assetID, accountID uuid.UUID, reason string, ip *netip.Addr) error
 	UpsertTraffic(ctx context.Context, rows []DailyTraffic) error
 	// RefreshPopularity recomputes the 30-day score; returns changed ids.
@@ -298,6 +304,12 @@ func toEntity(r sqlcdb.AssetRow, err error, op string) (*entity.Asset, error) {
 			return nil, fmt.Errorf("pgAssetRepository.%s: images: %w", op, err)
 		}
 	}
+	licenses := []entity.AssetLicense{}
+	if len(r.Licenses) > 0 {
+		if err := json.Unmarshal(r.Licenses, &licenses); err != nil {
+			return nil, fmt.Errorf("pgAssetRepository.%s: licenses: %w", op, err)
+		}
+	}
 	return &entity.Asset{
 		ID: r.ID, OwnerID: r.OwnerID,
 		ContentHash: str(r.ContentHash), CID: str(r.Cid), Title: str(r.Title),
@@ -311,7 +323,7 @@ func toEntity(r sqlcdb.AssetRow, err error, op string) (*entity.Asset, error) {
 		DetectionVerdict: str(r.DetectionVerdict), DetectionLevel: str(r.DetectionLevel),
 		DetectionReport: r.DetectionReport, Preview: r.Preview,
 		TxHash: str(r.TxHash), OnchainAssetID: str(r.OnchainAssetID), RegisteredAt: r.RegisteredAt,
-		Images:    images,
+		Images: images, Licenses: licenses,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, DeletedAt: r.DeletedAt,
 		StagingKey: str(r.StagingKey), OriginalKey: str(r.OriginalKey),
 		DEKEncrypted: r.DekEncrypted, Attestation: r.Attestation, Popularity: r.Popularity,
