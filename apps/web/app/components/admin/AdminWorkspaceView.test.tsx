@@ -12,6 +12,7 @@ vi.mock('./MismatchQueueView', () => ({ default: () => <div data-testid="mismatc
 vi.mock('./PlanConfigView', () => ({ default: () => <div data-testid="plan-config" /> }));
 vi.mock('../../../lib/session', async (orig) => ({ ...(await orig<typeof import('../../../lib/session')>()), useSession: () => m.session }));
 vi.mock('./KycReviewView', () => ({ default: () => <div data-testid="kyc-review" /> }));
+vi.mock('./SkillProposalsView', () => ({ default: () => <div data-testid="skill-proposals" /> }));
 vi.mock('./AdminDemoFlows', () => ({ default: () => <div data-testid="demo-flows" /> }));
 vi.mock('./EntityListView', () => ({
   default: (p: { preset: { dataset: string }; onRowClick?: (row: string[], cols: { key: string; type: string }[]) => void }) => (
@@ -85,6 +86,18 @@ describe('AdminWorkspaceView (Prova Admin)', () => {
     m.session = admin(['ADMIN_VIEW_ALL']);
     render(<AdminWorkspaceView lang="EN" theme="light" />);
     for (const t of ['OVERVIEW', 'MANAGE', 'DEMO (SIMULATED)']) expect(screen.getByText(t)).toBeTruthy();
+  });
+
+  it('TestAdminWorkspace_SkillTab_OnlyWithPermission', () => {
+    m.session = admin(['ADMIN_VIEW_ALL', 'SKILL_CATALOG_MANAGE_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="skill-proposals" />);
+    expect(screen.getByTestId('skill-proposals')).toBeTruthy();
+    expect(screen.getAllByText('Kỹ năng chờ duyệt').length).toBeGreaterThan(0);
+    cleanup();
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="skill-proposals" />);
+    expect(screen.queryByTestId('skill-proposals')).toBeNull();
+    expect(screen.queryByText('Kỹ năng chờ duyệt')).toBeNull();
   });
 
   it('TestAdminWorkspace_KycTab_NeedsThePermission', () => {
