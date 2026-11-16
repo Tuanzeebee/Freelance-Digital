@@ -12,7 +12,7 @@ vi.mock('../../../lib/nav', async original => ({ ...await original<typeof import
 vi.mock('../../../lib/session', async original => ({ ...await original<typeof import('../../../lib/session')>(), useSession: () => s.session }));
 
 const tx = '0x' + 'b'.repeat(64);
-const counts = { nft_owned: 1, asset_sold: 2, asset_listed: 0 };
+const counts = { asset_registered: 0, nft_owned: 1, asset_sold: 2, asset_listed: 0 };
 const nft = { id: 'n1', kind: 'nft_owned', title: 'Logo pack', token_id: '42', tx_hash: tx, chain_id: 43113, occurred_at: '2026-10-20T00:00:00Z' };
 const sold = { id: 's1', kind: 'asset_sold', title: 'UI kit', thumbnail_url: 'https://cdn.example/ui.png', tx_hash: 'not-a-hash', chain_id: 43113 };
 const unsafe = { id: 's2', kind: 'asset_sold', title: 'Script', thumbnail_url: 'javascript:alert(1)' };
@@ -39,7 +39,8 @@ describe('on-chain portfolio', () => {
   it('shows the server counts on the summary and the tabs', async () => {
     serve();
     mount({ rating: '4.50', reviewCount: 3 });
-    expect(await screen.findByRole('button', { name: 'NFTs owned: 1' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Certified assets: 0' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /NFT/ })).toBeTruthy(); // the wallet holds one
     expect(screen.getByRole('button', { name: 'Assets sold: 2' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Listed now: 0' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reviews: 4.5' })).toBeTruthy();
@@ -56,8 +57,21 @@ describe('on-chain portfolio', () => {
     await screen.findByText('UI kit');
     expect(paths()).toContain('/profiles/alice/portfolio?limit=12&offset=0&kind=asset_sold');
     expect(screen.queryByText('Logo pack')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /NFTs owned/ }));
-    expect(screen.getByRole('tab', { name: /NFT/, selected: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Certified assets/ }));
+    expect(screen.getByRole('tab', { name: /Certified/, selected: true })).toBeTruthy();
+    expect(paths()).toContain('/profiles/alice/portfolio?limit=12&offset=0&kind=asset_registered');
+  });
+
+  it('TestPortfolio_CertifiedAsset_CountedAndVerifiable_NoEmptyNFTTab', async () => {
+    const certified = { id: 'r1', kind: 'asset_registered', title: 'ed-vision', tx_hash: tx, chain_id: 43113 };
+    vi.mocked(api).mockImplementation(async (path: string) => (path.includes('/reviews') ? { reviews: [] }
+      : { items: [certified], counts: { asset_registered: 1, nft_owned: 0, asset_sold: 0, asset_listed: 0 } }));
+    mount();
+    expect(await screen.findByRole('button', { name: 'Certified assets: 1' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: /NFT/ })).toBeNull();
+    const card = (await screen.findByText('ed-vision')).closest('article')!;
+    expect(within(card).getByText('Certified')).toBeTruthy();
+    expect(within(card).getByRole('link', { name: /Verify on Snowtrace/ }).getAttribute('href')).toBe('https://testnet.snowtrace.io/tx/' + tx);
   });
 
   it('draws artwork for items without a safe thumbnail and links only real transactions', async () => {

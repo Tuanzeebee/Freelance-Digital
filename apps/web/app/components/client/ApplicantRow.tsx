@@ -1,6 +1,7 @@
 import React from 'react';
 import Image from 'next/image';
 import type { ProfileCard } from '../../../lib/profile';
+import { avatarOrDefault } from '../../../lib/avatar';
 import type ProjectCard from '../project-ui/ProjectCard';
 import styles from './job-applicants.module.css';
 
@@ -22,7 +23,7 @@ export default function ApplicantRow({ index, card, score, summary, selected, fi
       <div className={styles.rowMain}>
         <span className={styles.number}>{index + 1}</span>
         <div className={styles.avatar}>
-          {card?.avatar_urls?.md && <Image src={card.avatar_urls.md} alt="" width={48} height={48} unoptimized />}
+          {card && <Image src={avatarOrDefault(card.avatar_urls?.md, card.account_id)} alt="" width={48} height={48} unoptimized />}
         </div>
         <div className={styles.identity}>
           <h3>{title}</h3>

@@ -14,7 +14,7 @@ vi.mock('./LinkedWalletsPanel', () => ({ default: () => 'Linked wallets panel' }
 vi.mock('./ProfileSkillsEditor', () => ({ default: ({ onSaved }: { onSaved?: (message: string) => void }) => <button onClick={() => onSaved?.('Skills saved successfully!')}>Fake skills save</button> }));
 vi.mock('wagmi', () => ({ useConnections: () => [], useAccount: () => ({}) }));
 const profile = { id: 'wallet-account', username: 'wallet-user', display_name: 'Wallet User', bio: '', headline: '', country: '', skills: [], rating_count: 0, kyc_status: 'none', updated_at: 'v1' };
-const overview = { rating_average: '0', review_count: 0, completed_projects: 0, nfts_owned: 0, linked_wallets: 1, totp_enabled: false, reputation_score: null, reputation_history: [], earnings: [], unknown_earnings: 0, activities: [] };
+const overview = { rating_average: '0', review_count: 0, completed_projects: 0, nfts_owned: 0, assets_registered: 0, linked_wallets: 1, totp_enabled: false, reputation_score: null, reputation_history: [], earnings: [], unknown_earnings: 0, activities: [] };
 function renderProfile() {
  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MyProfileView lang="EN" theme="light" /></QueryClientProvider>);
 }
@@ -22,9 +22,9 @@ beforeEach(() => { vi.clearAllMocks(); vi.mocked(api).mockImplementation(async p
 afterEach(cleanup);
 describe('own wallet profile', () => {
  it('uses real overview counts and status in the restored hero actions', async () => {
-  vi.mocked(api).mockImplementation(async path => path === '/profiles/me/overview' ? { ...overview, nfts_owned: 7, totp_enabled: true } : profile);
+  vi.mocked(api).mockImplementation(async path => path === '/profiles/me/overview' ? { ...overview, assets_registered: 7, totp_enabled: true } : profile);
   renderProfile();
-  await screen.findByRole('button', { name: '7 Portfolio NFTs' });
+  await screen.findByRole('button', { name: '7 certified assets' });
   expect(screen.getByRole('button', { name: '2FA Active' })).toBeTruthy();
   expect(screen.queryByText('Top Rated Freelancer')).toBeNull();
   expect(screen.queryByText('ON-CHAIN')).toBeNull();

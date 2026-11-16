@@ -59,6 +59,7 @@ export default function SearchSelect({ id, value, options, onChange, placeholder
       if (shown[active]) pick(shown[active]);
     } else if (e.key === 'Escape' && open) {
       e.preventDefault();
+      e.stopPropagation(); // closing the list must not also close a dialog around it (useDialogFocus listens on document)
       setOpen(false);
     }
   };

@@ -47,6 +47,7 @@ SELECT jsonb_build_object(
  'review_count',(SELECT count(*) FROM verified),
  'completed_projects',(SELECT count(*) FROM review_eligibility WHERE seller_id=$1),
  'nfts_owned',(SELECT count(*) FROM portfolio_items WHERE profile_id=$1 AND kind='nft_owned'),
+ 'assets_registered',(SELECT count(*) FROM portfolio_items WHERE profile_id=$1 AND kind='asset_registered'),
  'linked_wallets',(SELECT count(*) FROM account_wallets WHERE account_id=$1),
  'totp_enabled',a.totp_enabled,
  'earnings',COALESCE((SELECT jsonb_agg(x) FROM (SELECT currency,sum(seller_net)::text AS amount FROM review_eligibility WHERE seller_id=$1 AND seller_net IS NOT NULL AND currency IS NOT NULL GROUP BY currency ORDER BY currency)x),'[]'::jsonb),

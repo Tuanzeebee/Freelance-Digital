@@ -63,6 +63,8 @@ type Config struct {
 //     (D7, D8, D11)                    "bearer." subprotocol, 10 opens/min per account
 //   - GET /profile-cards               user-service, require access token, 120/min per account
 //   - POST /admin/query                user-service, require access token, 120/min per account (ADR-036)
+//   - POST /profiles/me/skills/proposals  user-service, require access token, 30/min per account (ADR-049)
+//   - /admin/skills, /admin/skills/*   user-service, require access token, 120/min per account (ADR-049)
 //   - GET /billing/plans               billing-service, public (ADR-048)
 //   - POST /billing/webhook/stripe     billing-service, no token (Stripe signature), 120/min per IP
 //   - POST /billing/ai/generations     billing-service, require access token, 10/min per account
@@ -123,6 +125,8 @@ func Register(app *fiber.App, cfg Config) {
 	// Before /profiles/me/*: documents are the most sensitive upload, and the usecase's
 	// 3-per-24h limit only counts accepted submissions.
 	api.Post("/profiles/me/kyc", cfg.RequireAuth, perAccountLimit(10), user)
+	// ADR-049: a proposal may add a catalog row; user-service also caps 5 pending per account.
+	api.Post("/profiles/me/skills/proposals", cfg.RequireAuth, perAccountLimit(30), user)
 	api.All("/profiles/me", cfg.RequireAuth, user)
 	api.All("/profiles/me/*", cfg.RequireAuth, user)
 	api.Get("/profiles/:username", cfg.OptionalAuth, user)
@@ -133,6 +137,9 @@ func Register(app *fiber.App, cfg Config) {
 	// KYC reviewers: user-service checks the KYC_REVIEW_ALL permission itself.
 	api.All("/admin/kyc", cfg.RequireAuth, perAccountLimit(120), user)
 	api.All("/admin/kyc/*", cfg.RequireAuth, perAccountLimit(120), user)
+	// Skill proposal review (ADR-049): user-service checks SKILL_CATALOG_MANAGE_ALL.
+	api.All("/admin/skills", cfg.RequireAuth, perAccountLimit(120), user)
+	api.All("/admin/skills/*", cfg.RequireAuth, perAccountLimit(120), user)
 	// Prova Admin (ADR-036): one call carries up to 25 queries; user-service checks ADMIN_VIEW_ALL.
 	api.Post("/admin/query", cfg.RequireAuth, perAccountLimit(120), user)
 

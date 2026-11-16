@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_services_billing_service_migrations_0006_profile_bonus_2_down_sql", "label": "0006_profile_bonus_2.down.sql", "file_type": "code", "source_file": "services/billing-service/migrations/0006_profile_bonus_2.down.sql", "source_location": null}], "edges": []}

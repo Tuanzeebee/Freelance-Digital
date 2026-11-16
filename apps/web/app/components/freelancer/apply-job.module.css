@@ -98,6 +98,7 @@
 .muted { color: var(--apply-muted); font-size: .73rem; line-height: 1.6; }
 .error { font-size: .75rem; color: #dc4457; }
 .gate { min-width: 0; }
+.actions > .submit[data-blocked] { cursor: not-allowed; }
 :global(.dark) .header::before { opacity: .4; }
 @media (max-width: 1350px) { .columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } .profile { grid-column: 1 / -1; min-height: 0; } .fullProfile { margin-top: 1.5rem; align-self: start; padding-inline: 2rem; } .profileSkills { margin-bottom: .5rem; } .proposal { padding: 1rem; } }
 @media (max-width: 800px) { .columns { grid-template-columns: 1fr; } .profile { grid-column: auto; } .header { padding-inline: .2rem; } .header::before { opacity: .2; inset-inline-start: 25%; } .header > p { font-size: .78rem; } .field [role='group'] { gap: .35rem; } .field [role='group'] button { padding: .5rem; } .details > div { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); } }

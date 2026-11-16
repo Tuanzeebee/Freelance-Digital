@@ -234,6 +234,7 @@ func main() {
 		consumer.Handle("asset.listed", portfolioUC.HandleAssetListed)
 		consumer.Handle("asset.delisted", portfolioUC.HandleAssetDelisted)
 		consumer.Handle("nft.transferred", portfolioUC.HandleNFTTransferred)
+		consumer.Handle("asset.registered", portfolioUC.HandleAssetRegistered)
 		consumer.Handle("kyc.ocr_completed", kycUC.HandleOCRCompleted)
 		// Module 06 (ADR-006 Q9): strikes reached the threshold.
 		consumer.Handle("account.suspend_requested", authUC.HandleSuspendRequested)
@@ -317,6 +318,13 @@ func main() {
 	kycAdmin := handler.NewKYCAdminHandler(kycUC)
 	kycAdmin.Register(api, requireAuth, requireKYCReview)
 	kycAdmin.RegisterHandoff(api, rl)
+	// ADR-049: admin review of skill proposals.
+	requireSkillReview := middleware.RequirePermission("SKILL_CATALOG_MANAGE_ALL", middleware.RequirePermissionOptions{
+		RBAC:   rbacUC,
+		Audit:  auditWriter,
+		Action: "SKILL_REVIEW",
+	})
+	handler.NewSkillAdminHandler(profileUC).Register(api, requireAuth, requireSkillReview)
 
 	// §6.1 TEMPORARY cron fallback for portfolio NFTs. TODO(M13): delete when
 	// the indexer publishes nft.transferred — never run both.

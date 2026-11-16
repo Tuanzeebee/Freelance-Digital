@@ -22,6 +22,7 @@ import {
   SlidersHorizontal,
   ShieldAlert,
   ShieldCheck,
+  Tags,
   Users,
 } from 'lucide-react';
 
@@ -31,6 +32,7 @@ import { readNav, writeNav } from '@/lib/nav';
 import WorkspaceShell, { type ShellNavGroup } from '../workspace/WorkspaceShell';
 import { EmptyState } from '../marketplace/ui';
 import KycReviewView from './KycReviewView';
+import SkillProposalsView from './SkillProposalsView';
 import AdminDemoFlows from './AdminDemoFlows';
 import DisputeConsoleView from './DisputeConsoleView';
 import ArbiterWalletsView from './ArbiterWalletsView';
@@ -81,6 +83,7 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
         { id: 'admin-orders', label: t('Đơn hàng & thanh toán', 'Orders & payments'), icon: Receipt },
         { id: 'admin-cases', label: t('Tranh chấp & vi phạm', 'Disputes & violations'), icon: ShieldAlert },
         ...(hasPermission(session, 'KYC_REVIEW_ALL') ? [{ id: 'kyc-review', label: t('Duyệt KYC', 'KYC review'), icon: ShieldCheck }] : []),
+        ...(hasPermission(session, 'SKILL_CATALOG_MANAGE_ALL') ? [{ id: 'skill-proposals', label: t('Kỹ năng chờ duyệt', 'Skill proposals'), icon: Tags }] : []),
       ],
     },
     {
@@ -221,6 +224,7 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
             : listPreset ? (
             <EntityListView key={visible} preset={listPreset} lang={lang} onOpenUser={openUser} onRowClick={(row, cols) => setDrawer({ row, cols })} />
           ) : visible === 'kyc-review' ? <KycReviewView lang={lang} />
+            : visible === 'skill-proposals' ? <SkillProposalsView lang={lang} />
             : visible === 'dispute-console' ? <DisputeConsoleView lang={lang} onOpenWallets={() => setTab('arbiter-wallets')} />
             : visible === 'arbiter-wallets' ? <ArbiterWalletsView lang={lang} />
             : visible === 'provider-commands' ? <ProviderCommandsView lang={lang} />

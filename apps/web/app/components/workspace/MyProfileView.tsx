@@ -7,6 +7,7 @@ import { LINK_WALLET_PARAM, walletFromUrl } from '../../../lib/wallets';
 import { initialsOf, MY_PROFILE_KEY, updateMyProfile, useMyProfile, useMyProfileOverview } from '../../../lib/profile';
 import { getSession, loadMe, syncSessionProfile, useSession } from '../../../lib/session';
 import { api } from '../../../lib/api';
+import { avatarOrDefault } from '../../../lib/avatar';
 import { useLinkedWalletBrands } from '../../../lib/useLinkedWalletBrands';
 
 const NO_WALLETS: readonly string[] = [];
@@ -28,7 +29,7 @@ export default function MyProfileView({ lang, theme }: { lang: 'VN' | 'EN'; them
     id: p.id, name, handle: '@' + p.username, role: p.headline || '', bio: p.bio || '',
     email: p.contact_email || '', location: p.location || '', country: p.country || '', walletAddress: session.wallet || session.wallets[0] || '',
     timezone: p.timezone || '', github: p.github || '', twitter: p.twitter || '', telegram: p.telegram || '', portfolioUrl: p.portfolio_url || '',
-    avatarUrl: session.avatarUrl, avatarInitials: initialsOf(name), verified: p.kyc_status === 'approved',
+    avatarUrl: avatarOrDefault(session.avatarUrl, session.accountId), avatarInitials: initialsOf(name), verified: p.kyc_status === 'approved',
     skills: p.skills?.map(s => s.name || '').filter(Boolean) || [], portfolioProjects: [],
     rating: p.rating_count ? p.rating_avg : undefined, reviewsCount: p.rating_count || undefined,
   };

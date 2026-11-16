@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -17,6 +18,8 @@ import (
 const (
 	TopicDetectionCompleted = "detection.completed"
 	TopicRegistryConfirmed  = "registry.confirmed"
+	// TopicAssetRegistered tells user-service the asset is registered on chain (profile portfolio).
+	TopicAssetRegistered = "asset.registered"
 )
 
 // DetectionCompleted is the payload subset published by ai-service.
@@ -147,8 +150,26 @@ func (u *StatusUsecase) ApplyRegistry(ctx context.Context, payload []byte) error
 	if evt.OnChainAssetID != "" {
 		t.OnchainAssetID = &evt.OnChainAssetID
 	}
+	// Read first for the event's title and cover; move re-checks the state, so a redelivered
+	// confirmation (already REGISTERED) is dropped without a second event.
+	if a, err := u.assets.GetByID(ctx, id); err == nil {
+		t.Events = []repository.OutboxEvent{platformEvent(TopicAssetRegistered, registeredPayload(a, evt))}
+	}
 	if _, err := move(ctx, u.assets, id, entity.StatusRegistered, t); err != nil {
 		return fmt.Errorf("StatusUsecase.ApplyRegistry: %w", err)
 	}
 	return nil
+}
+
+// registeredPayload is the asset.registered contract (user-service AssetRegisteredEvent). Migration
+// 0012 builds the same fields in SQL for assets registered before the event existed.
+func registeredPayload(a *entity.Asset, evt RegistryConfirmed) map[string]any {
+	var att Attestation
+	_ = json.Unmarshal(a.Attestation, &att) // chain the asset was registered on
+	now := time.Now().UTC()
+	return map[string]any{
+		"event_id": uuid.NewString(), "schema_version": 1, "asset_id": a.ID, "seller_id": a.OwnerID,
+		"title": a.Title, "thumbnail_url": thumbnailURL(a), "tx_hash": evt.TxHash,
+		"onchain_asset_id": evt.OnChainAssetID, "chain_id": att.ChainID, "at": now,
+	}
 }

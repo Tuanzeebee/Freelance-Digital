@@ -435,6 +435,9 @@ func (u *ProfileUsecase) GetPublic(ctx context.Context, username string, viewerI
 	if out.Skills, err = u.skillsOf(ctx, p.ID); err != nil {
 		return nil, fmt.Errorf("ProfileUsecase.GetPublic: %w", err)
 	}
+	if !owner {
+		out.Skills = approvedOnly(out.Skills) // a proposal shows to its owner only (ADR-049)
+	}
 	// fill the guest cache only for guest-visible states (never private)
 	if viewerID == uuid.Nil && u.cache != nil && p.Visibility != entity.VisibilityPrivate {
 		if b, err := json.Marshal(out); err == nil {
@@ -502,7 +505,7 @@ func (u *ProfileUsecase) SetSkills(ctx context.Context, accountID uuid.UUID, rol
 	}
 
 	// §4.5: every id must be an existing, active catalog entry.
-	known, err := u.skills.GetActiveByIDs(ctx, ids)
+	known, err := u.skills.GetUsableByIDs(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("ProfileUsecase.SetSkills: %w", err)
 	}
@@ -537,7 +540,7 @@ func (u *ProfileUsecase) SetSkills(ctx context.Context, accountID uuid.UUID, rol
 			return err
 		}
 		if err := r.Outbox.Insert(ctx, "profile.skills_updated", map[string]any{
-			"account_id": accountID, "skill_ids": ids, "at": u.now(),
+			"account_id": accountID, "skill_ids": approvedIDs(known), "at": u.now(),
 		}); err != nil {
 			return err
 		}
@@ -636,7 +639,7 @@ func (u *ProfileUsecase) GetCards(ctx context.Context, ids []uuid.UUID, viewerID
 	}
 	for _, p := range shown {
 		names := make([]string, 0, len(skills[p.ID]))
-		for _, s := range skills[p.ID] {
+		for _, s := range approvedOnly(skills[p.ID]) {
 			names = append(names, s.Name)
 		}
 		out = append(out, ProfileCard{AccountID: p.ID, Username: p.Username, DisplayName: p.DisplayName, Headline: p.Headline,
@@ -653,6 +656,9 @@ func (u *ProfileUsecase) ListSkillsByProfiles(ctx context.Context, profileIDs []
 	out, err := u.skills.ListByProfileIDs(ctx, profileIDs)
 	if err != nil {
 		return nil, fmt.Errorf("ProfileUsecase.ListSkillsByProfiles: %w", err)
+	}
+	for id, skills := range out { // matching reads approved skills only (ADR-049)
+		out[id] = approvedOnly(skills)
 	}
 	return out, nil
 }

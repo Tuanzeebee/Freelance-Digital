@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowLeft,
@@ -40,11 +40,16 @@ import {
   type JobView,
 } from '../../../lib/jobs';
 import { useMyProfile } from '../../../lib/profile';
+import { applyMissing } from '../../../lib/profileLevel';
+import ProfileBasicsDialog from '../workspace/ProfileBasicsDialog';
 import { ChoiceChips } from '../project-ui';
 import NdaGate from './NdaGate';
 import { JobLogo } from '../shared/JobLogo';
 import { AttachmentImages } from '../shared/AttachmentImages';
 import styles from './apply-job.module.css';
+
+/** How long the apply page shows before the profile modal opens. */
+const ASK_PROFILE_DELAY_MS = 700;
 
 interface FreelancerApplyJobViewProps {
   lang: 'VN' | 'EN';
@@ -109,6 +114,16 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
   const me = profile.data;
   const mySkills = (me?.skills ?? []).map((s) => s.name?.trim() ?? '').filter(Boolean);
   const priceValue = parseVND(proposedPrice);
+  // Apply Now needs a headline and one skill; only checked once the profile has loaded.
+  const missing = me ? applyMissing(me) : [];
+  // The page paints first and the modal follows, so opening a job does not start with a popup.
+  const [askNow, setAskNow] = useState(false);
+  const needsProfile = missing.length > 0;
+  useEffect(() => {
+    if (!needsProfile) return;
+    const id = setTimeout(() => setAskNow(true), ASK_PROFILE_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [needsProfile]);
 
   const triggerToast = (msg: string, tone: 'success' | 'error' = 'success') => {
     setToastMsg(msg);
@@ -233,7 +248,7 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitProposal.isPending) return;
+    if (submitProposal.isPending || missing.length) return;
     const v = validate();
     if (typeof v === 'string') {
       triggerToast(v, 'error');
@@ -323,6 +338,7 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
         {locked ? <div className={styles.gate}><NdaGate lang={lang} view={view} /></div> : <section className={`${styles.panel} ${styles.proposal}`} aria-label={t.yourProposal}>
           <h2>{t.yourProposal}</h2>
           <p className={styles.formIntro}>{isVN ? 'Hãy đưa ra đề xuất chi tiết, rõ ràng và thuyết phục để tăng cơ hội được chọn.' : 'Make your proposal clear and specific to help the client choose.'}</p>
+          {needsProfile && askNow && <ProfileBasicsDialog lang={lang} mode="apply" fields={{ headline: missing.includes('headline'), skills: missing.includes('skills') }} onClose={onBack} />}
           <form onSubmit={handleApply} className={styles.form}>
             <div className={styles.field}>
               <label htmlFor="proposal-price">{t.priceLabel}<span aria-hidden="true"> *</span></label>
@@ -343,7 +359,7 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
               <label htmlFor="proposal-letter">{t.letterLabel}<span aria-hidden="true"> *</span></label>
               <div className={styles.letter}><textarea id="proposal-letter" aria-required="true" value={coverLetter} onChange={e => setCoverLetter(e.target.value)} placeholder={t.letterPlaceholder} rows={6} maxLength={MAX_LETTER} /><p aria-live="polite">{[...coverLetter.trim()].length}/{MAX_LETTER}</p></div>
             </div>
-            <div className={styles.actions}><button type="button" onClick={onBack}>{t.btnCancel}</button><button type="submit" disabled={submitProposal.isPending} className={styles.submit}><Send aria-hidden="true" />{t.btnSubmit}</button></div>
+            <div className={styles.actions}><button type="button" onClick={onBack}>{t.btnCancel}</button><button type="submit" disabled={submitProposal.isPending || missing.length > 0} data-blocked={missing.length > 0 || undefined} className={styles.submit}><Send aria-hidden="true" />{t.btnSubmit}</button></div>
           </form>
         </section>}
 

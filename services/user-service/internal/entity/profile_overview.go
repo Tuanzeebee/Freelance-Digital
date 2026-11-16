@@ -23,6 +23,7 @@ type ProfileOverview struct {
 	ReviewCount       int               `json:"review_count"`
 	CompletedProjects int               `json:"completed_projects"`
 	NFTsOwned         int               `json:"nfts_owned"`
+	AssetsRegistered  int               `json:"assets_registered"`
 	LinkedWallets     int               `json:"linked_wallets"`
 	TOTPEnabled       bool              `json:"totp_enabled"`
 	ReputationScore   *int              `json:"reputation_score"`

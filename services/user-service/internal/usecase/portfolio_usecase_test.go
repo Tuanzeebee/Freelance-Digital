@@ -169,6 +169,38 @@ func TestHandleAssetListedThenDelisted(t *testing.T) {
 	}
 }
 
+// ---- asset.registered ----
+
+func TestHandleAssetRegistered_Twice_OneRowCounted(t *testing.T) {
+	fx := newPortfolioFixture(t)
+	assetID, _ := uuid.NewV7()
+	body, _ := json.Marshal(AssetRegisteredEvent{AssetID: assetID, SellerID: fx.owner.ID, Title: "Logo pack", TxHash: "0xabc", ChainID: 43113})
+	for i := 0; i < 2; i++ {
+		if err := fx.uc.HandleAssetRegistered(context.Background(), body); err != nil {
+			t.Fatalf("registered %d: %v", i+1, err)
+		}
+	}
+	page, err := fx.uc.ListPortfolio(context.Background(), fx.owner.Username, fx.owner.ID, entity.PortfolioAssetRegistered, 10, 0)
+	if err != nil {
+		t.Fatalf("ListPortfolio: %v", err)
+	}
+	if len(page.Items) != 1 || page.Counts[entity.PortfolioAssetRegistered] != 1 {
+		t.Fatalf("page = %+v, want one asset_registered row", page)
+	}
+	if it := page.Items[0]; it.TxHash != "0xabc" || it.ChainID != 43113 || it.Title != "Logo pack" {
+		t.Fatalf("row = %+v", it)
+	}
+}
+
+func TestHandleAssetRegistered_MissingSeller_Error(t *testing.T) {
+	fx := newPortfolioFixture(t)
+	assetID, _ := uuid.NewV7()
+	body, _ := json.Marshal(AssetRegisteredEvent{AssetID: assetID})
+	if err := fx.uc.HandleAssetRegistered(context.Background(), body); err == nil {
+		t.Fatal("want an error for a missing seller_id")
+	}
+}
+
 // ---- read path visibility ----
 
 func TestListPortfolio_PrivateProfile_404ForOthers(t *testing.T) {

@@ -22,7 +22,7 @@ export default function ChatInfoPanel({ lang, conversation: c, contexts, now, ar
         <button type="button" onClick={onClose} aria-label={vn ? 'Đóng' : 'Close'} className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"><X className="w-4 h-4" /></button>
       </div>
       <div className="p-5 flex flex-col items-center gap-2 border-b border-slate-100 dark:border-slate-800">
-        <ChatAvatar name={c.peer.name} url={c.peer.avatar_url} online={c.peer.online} />
+        <ChatAvatar id={c.peer.id} name={c.peer.name} url={c.peer.avatar_url} online={c.peer.online} />
         <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{c.peer.name}</h3>
         {c.peer.username && <span className="text-[11px] text-slate-500">@{c.peer.username}</span>}
         <span className={`text-[10px] font-bold ${c.peer.online === true ? 'text-emerald-500' : 'text-slate-400'}`}>{chatPresenceLabel(c.peer, lang, now)}</span>

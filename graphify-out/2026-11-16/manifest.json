@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.tsx": {
-    "mtime": 1793765115.7909195,
-    "seen": 1794730307.6215894,
-    "ast_hash": "67fc227e4866cabb0e05bdd607d4ce8e",
+    "mtime": 1794770175.2024724,
+    "seen": 1794771150.9030542,
+    "ast_hash": "4d214ea00c51391c9b1d03b1e0996ab2",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerJobListView.tsx": {
@@ -504,9 +504,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/ClientLayout.tsx": {
-    "mtime": 1794761782.4553974,
-    "seen": 1794762182.4883215,
-    "ast_hash": "c915141e218c739131fdef509dfbf5ec",
+    "mtime": 1794769517.3365824,
+    "seen": 1794769764.1692648,
+    "ast_hash": "9faa7da2ea840b771d10aebc77610ea0",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/FloatingScrollButton.tsx": {
@@ -576,9 +576,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.tsx": {
-    "mtime": 1794760204.484104,
-    "seen": 1794760586.3952658,
-    "ast_hash": "583a56fc359e118dd063e69635dc3cc1",
+    "mtime": 1794769183.310777,
+    "seen": 1794769764.172264,
+    "ast_hash": "e23a21b5e4586d56c563b976896810e7",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/EscrowView.tsx": {
@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileView.tsx": {
-    "mtime": 1793610236.240907,
-    "seen": 1794730307.6215894,
-    "ast_hash": "14e88e65ab8ad20d2cae03d542bceeb7",
+    "mtime": 1794770594.8963518,
+    "seen": 1794771150.9174104,
+    "ast_hash": "e2c97dcddcf30d5aa9320dd8f4e41e75",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/SkillTagsView.tsx": {
@@ -3420,9 +3420,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/session.ts": {
-    "mtime": 1793777996.8731773,
-    "seen": 1794730307.6225893,
-    "ast_hash": "1f53bb727121cde8c515906efaaceadd",
+    "mtime": 1794769106.7962165,
+    "seen": 1794769764.1833854,
+    "ast_hash": "8cafe5454c793c852a31a9a2f4b0c8e5",
     "semantic_hash": ""
   },
   "apps/web/lib/wagmi.ts": {
@@ -4842,9 +4842,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.test.tsx": {
-    "mtime": 1793765115.7909195,
-    "seen": 1794730307.6215894,
-    "ast_hash": "76be3a3969c7d3401986b1376ee4490f",
+    "mtime": 1794770735.770137,
+    "seen": 1794771150.9030542,
+    "ast_hash": "2d2279136e3413309497e5fd2319d306",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerJobListView.test.tsx": {
@@ -4860,9 +4860,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.test.tsx": {
-    "mtime": 1794760265.6951423,
-    "seen": 1794760586.3952658,
-    "ast_hash": "bfb0396b09bd36984e3edbde7de43511",
+    "mtime": 1794769106.7912176,
+    "seen": 1794769764.172264,
+    "ast_hash": "afb54a99a31478b7c5e8c39a8252fc9d",
     "semantic_hash": ""
   },
   "apps/web/lib/jobs.test.ts": {
@@ -5460,9 +5460,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/session.test.ts": {
-    "mtime": 1793777996.87214,
-    "seen": 1794730307.6225893,
-    "ast_hash": "6075ff4d97460034d1a73748f2ffd118",
+    "mtime": 1794769106.7942314,
+    "seen": 1794769764.1833854,
+    "ast_hash": "9d2c3a57b7cfd8043dc941978d7360c4",
     "semantic_hash": ""
   },
   "apps/web/lib/twofa.test.ts": {
@@ -7056,9 +7056,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/ClientLayout.test.tsx": {
-    "mtime": 1794761905.0936127,
-    "seen": 1794762182.4883215,
-    "ast_hash": "cc8143be84605bce539d0c162fdbaacf",
+    "mtime": 1794769472.8894618,
+    "seen": 1794769764.1692648,
+    "ast_hash": "9b4a65df520aafd10da1335e3e0aa70d",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/Header.test.tsx": {
@@ -7074,9 +7074,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/UserProfileDropdown.tsx": {
-    "mtime": 1794761782.4533956,
-    "seen": 1794762182.491324,
-    "ast_hash": "d5f73e5c097fee0fc5f87abf6b1ad0f0",
+    "mtime": 1794769106.7882173,
+    "seen": 1794769764.1703646,
+    "ast_hash": "75e3f7e33e48258850b05f571ced96bc",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ChatMessagesView.test.tsx": {
@@ -7086,9 +7086,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardHeader.test.tsx": {
-    "mtime": 1794761830.7000163,
-    "seen": 1794762182.4943233,
-    "ast_hash": "f638c17c1016e2d748b97cecfedcb0d5",
+    "mtime": 1794769106.7892163,
+    "seen": 1794769764.172264,
+    "ast_hash": "907923b62d2fec8b46bc577007be468d",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/MyProfileView.test.tsx": {
@@ -7134,9 +7134,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileSkillsEditor.tsx": {
-    "mtime": 1793287094.2472923,
-    "seen": 1794730307.6215894,
-    "ast_hash": "a1eb0d44b144155a0691a4bbbdd39d53",
+    "mtime": 1794770561.2497528,
+    "seen": 1794771150.9174104,
+    "ast_hash": "c2a804ec27a67b221e58cf90bd923554",
     "semantic_hash": ""
   },
   "apps/web/lib/chat.test.ts": {
@@ -7728,9 +7728,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/SearchSelect.tsx": {
-    "mtime": 1793287094.2422917,
-    "seen": 1794730307.6215894,
-    "ast_hash": "39fb89868034b2d50ff9e62b39dad181",
+    "mtime": 1794770812.0091102,
+    "seen": 1794771150.913602,
+    "ast_hash": "2282567434aef58f1dada0e097cbdcfd",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/WalletBrandIcon.tsx": {
@@ -7794,9 +7794,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileSkillsEditor.test.tsx": {
-    "mtime": 1793287094.2462924,
-    "seen": 1794730307.6215894,
-    "ast_hash": "dd4cb51362286f9900a721afee75b0cd",
+    "mtime": 1794770545.5262055,
+    "seen": 1794771150.9174104,
+    "ast_hash": "707bf504fe0db7da0eb3a503c2173d3c",
     "semantic_hash": ""
   },
   "apps/web/app/kyc-selfie/page.tsx": {
@@ -24144,9 +24144,9 @@
     "semantic_hash": ""
   },
   "services/billing-service/internal/repository/migrate_integration_test.go": {
-    "mtime": 1794727467.2326822,
-    "seen": 1794730307.623236,
-    "ast_hash": "61a986f2fbc0b042f4cb9f21b86f024c",
+    "mtime": 1794769183.5323038,
+    "seen": 1794769764.2205305,
+    "ast_hash": "30760d4ac019ea07603cb6fcaddb6716",
     "semantic_hash": ""
   },
   "services/billing-service/internal/repository/reads.go": {
@@ -24174,9 +24174,9 @@
     "semantic_hash": ""
   },
   "services/billing-service/internal/usecase/account_usecase_integration_test.go": {
-    "mtime": 1794713039.7531998,
-    "seen": 1794730307.623236,
-    "ast_hash": "7b4b3b0f87adbde0777e2840ffecac35",
+    "mtime": 1794769183.5333037,
+    "seen": 1794769764.221199,
+    "ast_hash": "4894542ab614c85ef6ac5b298bc6b489",
     "semantic_hash": ""
   },
   "services/billing-service/internal/usecase/read_usecase.go": {
@@ -24198,9 +24198,9 @@
     "semantic_hash": ""
   },
   "services/billing-service/internal/usecase/rules_test.go": {
-    "mtime": 1794713039.7562659,
-    "seen": 1794730307.623236,
-    "ast_hash": "c1ae0260cc5520f6e22b2e59a20badd1",
+    "mtime": 1794769183.5333037,
+    "seen": 1794769764.2223113,
+    "ast_hash": "97b0404f7d8082b92a3676e425e0df01",
     "semantic_hash": ""
   },
   "services/billing-service/internal/usecase/wallet_usecase.go": {
@@ -24246,9 +24246,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/048-subscription-ai-credits.md": {
-    "mtime": 1794713039.2689052,
-    "seen": 1794730307.6242404,
-    "ast_hash": "8592797ed4a4f1b8ed3ef79e41c67195",
+    "mtime": 1794769183.3178017,
+    "seen": 1794769764.3062658,
+    "ast_hash": "9a4abd2c6be69e7987fe32a5125a7579",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-11-14-subscription-ai-credits.md": {
@@ -24894,9 +24894,87 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/UserProfileDropdown.test.tsx": {
-    "mtime": 1794761830.7480602,
-    "seen": 1794762182.491324,
-    "ast_hash": "be2a085cfbc50a2641bca90ac22dc74e",
+    "mtime": 1794769106.7872162,
+    "seen": 1794769764.1703646,
+    "ast_hash": "d1293cff0867dd7ef53dcaf59dd8177c",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/specs/2026-11-16-profile-levels-design.md": {
+    "mtime": 1794769655.3680797,
+    "seen": 1794769764.312991,
+    "ast_hash": "0c7219853618d7863414fe9745b6acf5",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/ProfileLevelCard.test.tsx": {
+    "mtime": 1794769183.311777,
+    "seen": 1794769764.1732628,
+    "ast_hash": "05bd8885b3f04aadbfafd6dc37d38bf4",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/ProfileLevelCard.tsx": {
+    "mtime": 1794769183.3127842,
+    "seen": 1794769764.1732628,
+    "ast_hash": "d4d38b21f596fe5ac2564d5c47db2a15",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/profileLevel.test.ts": {
+    "mtime": 1794769183.3157816,
+    "seen": 1794769764.1823742,
+    "ast_hash": "903d931c634105b2e2b1b25f409e8842",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/profileLevel.ts": {
+    "mtime": 1794769183.3167863,
+    "seen": 1794769764.1823742,
+    "ast_hash": "efb3ed164baa7ce753e222048d7f91e7",
+    "semantic_hash": ""
+  },
+  "services/billing-service/migrations/0006_profile_bonus_2.down.sql": {
+    "mtime": 1794769183.534314,
+    "seen": 1794769764.2233129,
+    "ast_hash": "c6b8670d54881edffde7fe0d63308dc9",
+    "semantic_hash": ""
+  },
+  "services/billing-service/migrations/0006_profile_bonus_2.up.sql": {
+    "mtime": 1794769183.534314,
+    "seen": 1794769764.2233129,
+    "ast_hash": "f42b5a4cf016f3f249cd114cd6ceb0d3",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-11-16-profile-levels.md": {
+    "mtime": 1794769183.3178017,
+    "seen": 1794769764.3119915,
+    "ast_hash": "e67916953112d0c87bb328f83d568765",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/ProfileBasicsDialog.test.tsx": {
+    "mtime": 1794770795.9040732,
+    "seen": 1794771150.916716,
+    "ast_hash": "81812d5609e76926e5919962e15e431e",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/ProfileBasicsDialog.tsx": {
+    "mtime": 1794770447.3452218,
+    "seen": 1794771150.916716,
+    "ast_hash": "51d614c707856706b4244f948844cb63",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/HeadlineSelect.test.tsx": {
+    "mtime": 1794770766.7906272,
+    "seen": 1794771150.9157088,
+    "ast_hash": "84c4c8c65494844df6382001809534c9",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/HeadlineSelect.tsx": {
+    "mtime": 1794770719.4551177,
+    "seen": 1794771150.9157088,
+    "ast_hash": "6f93e5e1af89013bff8e0fa89e7db27a",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/skillCategories.ts": {
+    "mtime": 1794770484.489762,
+    "seen": 1794771150.9254436,
+    "ast_hash": "f6a45e3fab19eee2963f6abf4c735f26",
     "semantic_hash": ""
   },
   "package-lock.json": {
