@@ -79,8 +79,50 @@ export interface CaseDetail {
   evidence: Evidence[] | null;
   decisions: Decision[] | null;
   analyses?: Analysis[] | null;
+  /** Violations: the reports behind the case (who filed: staff only). */
+  reports?: CaseReport[] | null;
+  /** Appeals of the ruling: staff and the buyer/seller (who filed and who reviews: staff only). */
+  appeals?: Appeal[] | null;
+  /** Staff only, order disputes only: the buyer's other disputes, for a person to weigh (never acted on). */
+  buyer_history?: BuyerHistory;
   /** The server's business clock when it answered (demo clock in development/test). */
   now?: string;
+}
+
+/** A violation report as the case shows it; `id`, `reporter_id`, `guest` and `bad_faith_at` are staff only. */
+export interface CaseReport {
+  id?: string;
+  reporter_id?: string;
+  guest?: boolean;
+  bad_faith_at?: string;
+  claim_type: string;
+  is_rights_holder: boolean;
+  original_url?: string;
+  statement: string;
+  created_at: string;
+}
+
+/** One party's appeal: its argument and the evidence it added after the ruling. */
+export interface Appeal {
+  party: 'buyer' | 'seller';
+  reason: string;
+  new_evidence_ids: string[];
+  created_at: string;
+  appellant_id?: string;
+  reviewer_id?: string;
+}
+
+/** dispute-service entity.BuyerHistory: since the start of the strike lifetime, this case excluded. */
+export interface BuyerHistory {
+  since: string;
+  opened: number;
+  /** Closed for the buyer (a ruling or the seller's refund). */
+  upheld: number;
+  /** Closed for the seller by a ruling (a fix the buyer accepted is not counted). */
+  rejected: number;
+  withdrawn: number;
+  open: number;
+  abusive_strikes: number;
 }
 
 export interface TimelineEvent {
@@ -170,6 +212,21 @@ export function signActionFor(status: CaseStatus): SignAction | null {
   if (status === 'IN_APPEAL_REVIEW') return 'appeal_decide';
   if (status === 'AWAITING_APPROVAL') return 'approve';
   return null;
+}
+
+/**
+ * Where an appeal stands for this staff member (dispute-service claimAppeal):
+ * only admins review appeals, never one who made or approved the first ruling,
+ * and one admin at a time. `mine`: claimed by me, the ruling form applies.
+ */
+export type AppealStep = 'claim' | 'held' | 'mine' | 'admin_only' | 'ruled_first';
+export function appealStep(d: Pick<CaseDetail, 'case' | 'decisions' | 'your_role'>, me: string | undefined): AppealStep | null {
+  const s = d.case.status;
+  if (s !== 'APPEALED' && s !== 'IN_APPEAL_REVIEW') return null;
+  if (d.your_role !== 'admin') return 'admin_only';
+  if (me && d.decisions?.some((x) => x.stage === 'initial' && (x.decided_by === me || x.second_approver === me))) return 'ruled_first';
+  if (s === 'APPEALED') return 'claim';
+  return d.case.assigned_to === me ? 'mine' : 'held';
 }
 
 /** Disputes are signed; violations follow their own (unsigned) flow. */
@@ -321,7 +378,7 @@ export function useStaffActions(no: string) {
   return {
     claim: useMutation({ mutationFn: () => api<StaffCase>(`/staff/cases/${no}/claim`, { method: 'POST' }), onSuccess: done }),
     decide: useMutation({
-      mutationFn: (v: { outcome: Outcome | ViolationOutcome; rationale: string; signature?: SignedBody }) =>
+      mutationFn: (v: { outcome: Outcome | ViolationOutcome; rationale: string; signature?: SignedBody; bad_faith_reports?: string[] }) =>
         api<StaffCase>(`/staff/cases/${no}/decide`, { body: v }),
       onSuccess: done,
     }),
@@ -330,7 +387,69 @@ export function useStaffActions(no: string) {
         api<StaffCase>(`/staff/cases/${no}/approve`, { body: v }),
       onSuccess: done,
     }),
+    /** Violations in review: ask the reporter or the seller (AWAITING_INFO until they answer or the window ends). */
+    requestInfo: useMutation({
+      mutationFn: (v: { party: 'reporter' | 'seller'; message: string }) => api<StaffCase>(`/staff/cases/${no}/request-info`, { body: v }),
+      onSuccess: done,
+    }),
+    /** Admin, confirmed violation: propose removing the asset; a second admin approves through /approve. */
+    enforce: useMutation({
+      mutationFn: (rationale: string) => api<StaffCase>(`/staff/cases/${no}/enforce`, { body: { rationale } }),
+      onSuccess: done,
+    }),
+    /** B4.3, admin: a closed ruling for the seller recorded as a bad-faith dispute (a strike on the buyer). */
+    recordAbuse: useMutation({
+      mutationFn: (rationale: string) => api<StaffCase>(`/staff/cases/${no}/buyer-abuse`, { body: { rationale } }),
+      onSuccess: done,
+    }),
+    /** Another admin lifts it. */
+    revokeAbuse: useMutation({
+      mutationFn: (rationale: string) => api<StaffCase>(`/staff/cases/${no}/buyer-abuse/revoke`, { body: { rationale } }),
+      onSuccess: done,
+    }),
   };
+}
+
+/** dispute-service cleanBody bounds (a message, an information request). */
+export const MESSAGE_MAX = 4000;
+/** A declined four-eyes proposal needs a note of this length (runes, trimmed). */
+export const DECLINE_NOTE_MIN = 10;
+export const DECLINE_NOTE_MAX = 2000;
+
+/**
+ * The staff step on a violation outside review (C2). CONFIRMED waits for
+ * enforcement: an admin proposes it and a different admin approves it
+ * (dispute-service ProposeEnforcement / ApproveSigned); moderators only watch.
+ */
+export type ViolationStep = 'propose' | 'own_proposal' | 'approve' | 'admin_only' | 'awaiting_info';
+export function violationStep(d: Pick<CaseDetail, 'case' | 'your_role'>, me: string | undefined): ViolationStep | null {
+  const c = d.case;
+  if (c.kind !== 'violation') return null;
+  if (c.status === 'AWAITING_INFO') return 'awaiting_info';
+  if (c.status !== 'CONFIRMED') return null;
+  if (d.your_role !== 'admin') return 'admin_only';
+  if (!c.proposed_by) return 'propose';
+  return c.proposed_by === me ? 'own_proposal' : 'approve';
+}
+
+/** Only reporters with an account can be asked for more (guests have no inbox in a case). */
+export const canAskReporter = (reports: CaseReport[] | null | undefined) => !!reports?.some((r) => r.guest === false);
+
+/** dispute-service cleanRationale bounds (runes, trimmed). */
+export const RATIONALE_MIN = 50;
+export const RATIONALE_MAX = 5000;
+
+/** Where a case stands on the bad-faith record, from its timeline (the last of the two actions wins). */
+export function abuseRecord(events: TimelineEvent[] | undefined): 'none' | 'recorded' | 'revoked' {
+  const last = [...(events ?? [])].reverse().find((e) => e.action === 'buyer_abuse_recorded' || e.action === 'buyer_abuse_revoked');
+  return !last ? 'none' : last.action === 'buyer_abuse_recorded' ? 'recorded' : 'revoked';
+}
+
+/** Whether a case can be recorded as a bad-faith dispute: a closed order dispute whose ruling in force went to the seller. */
+export function canRecordAbuse(d: Pick<CaseDetail, 'case' | 'decisions' | 'your_role'>): boolean {
+  const last = d.decisions?.at(-1);
+  return d.your_role === 'admin' && d.case.kind === 'order_dispute' && (d.case.status === 'CLOSED' || d.case.status === 'FINAL')
+    && last?.outcome === 'favor_seller' && last.decided_via !== 'agreement';
 }
 
 /**

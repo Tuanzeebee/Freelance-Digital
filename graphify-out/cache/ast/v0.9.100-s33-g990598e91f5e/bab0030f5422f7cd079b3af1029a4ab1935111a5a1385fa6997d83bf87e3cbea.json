@@ -1,1 +1,0 @@
-{"nodes": [{"id": "$graphify-root$_services_escrow_service_migrations_0005_research_dataset_down_sql", "label": "0005_research_dataset.down.sql", "file_type": "code", "source_file": "services/escrow-service/migrations/0005_research_dataset.down.sql", "source_location": null}], "edges": []}

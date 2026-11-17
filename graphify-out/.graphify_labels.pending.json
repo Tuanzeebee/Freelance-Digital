@@ -1,9 +1,16 @@
 {
   "0": "auth_fakes.dart",
+<<<<<<< HEAD
   "1": "go_pkg_errors",
   "2": "service.py",
   "3": "auth_controller.dart",
   "4": "boards.ts",
+=======
+  "1": ".agents/skills/impeccable/scripts/live-browser.js",
+  "2": "service.py",
+  "3": "auth_controller.dart",
+  "4": "ReportViolationButton.tsx",
+>>>>>>> origin/main
   "5": "pending",
   "6": "clientViewer",
   "7": "fail",
@@ -11,10 +18,10 @@
   "9": "next",
   "10": "cd-staging.yml",
   "11": "DisputeConsoleView.tsx",
-  "12": "react",
+  "12": "notifications.ts",
   "13": "containers",
   "14": ".claude/skills/impeccable/scripts/live-browser.js",
-  "16": "jobs.ts",
+  "16": "NdaGate.tsx",
   "17": "ĐẶC TẢ THỰC THI ĐÃ THẨM ĐỊNH — M19/M20/M21 DUAL-RAIL CHECKOUT",
   "19": "fail",
   "20": "Lưu Trữ Kỹ Thuật & Đánh Giá Chi Phí — Tích Hợp QR Top-up",
@@ -36,7 +43,7 @@
   "42": "0001_escrow.up.sql",
   "43": "Prova — Backend Spec: Module 02 — Profile & Portfolio",
   "44": "newBoardEnv",
-  "45": "../../core/config/theme/app_colors.dart",
+  "45": "StatelessWidget",
   "46": "contract_models.dart",
   "47": "inbox_preview.dart",
   "48": "0001_dispute.up.sql",
@@ -53,16 +60,26 @@
   "63": "numpy",
   "65": "call_controller.dart",
   "66": "wallet_dashboard_screen.dart",
+<<<<<<< HEAD
   "67": "main",
   "68": "../../core/config/theme/app_typography.dart",
+=======
+  "67": "DownloadGrant",
+  "68": "kyc_settings_screen.dart",
+>>>>>>> origin/main
   "69": "deploy",
   "70": "@Riverpod",
   "71": "contracts.ts",
-  "72": "String?",
+  "72": "contract_sheets.dart",
   "73": "services",
   "74": "AssetHandler",
+  "75": "left",
   "76": "consistency.mjs",
+<<<<<<< HEAD
   "77": "mountPrint",
+=======
+  "77": "shared.js",
+>>>>>>> origin/main
   "78": "connectSSE",
   "80": "data",
   "81": "github.com/google/uuid.UUID",
@@ -78,27 +95,47 @@
   "92": "jenkins",
   "93": "rabbitmq",
   "94": "job-service/HANDOVER.md",
+<<<<<<< HEAD
   "95": "later",
+=======
+  "95": ".agents/skills/ui-ux-pro-max/scripts/design_system.py",
+>>>>>>> origin/main
   "98": "Command",
   "99": "containers",
   "100": "InternalAuth",
   "102": "AssetRegistry.test.js",
+<<<<<<< HEAD
   "103": "os",
   "104": "containers",
   "106": "marketplace_preview.dart",
   "107": ".executor",
   "108": "test_zip_check.py",
   "111": "ui.js",
+=======
+  "103": "connectSSE",
+  "104": "containers",
+  "106": "marketplace_preview.dart",
+  "107": ".executor",
+  "108": "app.py",
+  "111": "DeliveriesTab.tsx",
+>>>>>>> origin/main
   "112": "test_detection_consumer.py",
   "113": "containers",
-  "115": "jobs_scope.dart",
+  "115": "kyc_real_test.dart",
   "116": "FreelancerBM25Index",
   "118": "job-service/main.go",
   "119": "ui.tsx",
+<<<<<<< HEAD
   "120": "Quyết định",
   "121": "Prova — BÁO CÁO TỔNG HỢP",
   "122": "containers",
   "123": "Store",
+=======
+  "120": "initGlobalBar",
+  "121": "MultiWalletView.tsx",
+  "122": "containers",
+  "123": "Anchorer",
+>>>>>>> origin/main
   "124": "containers",
   "126": "job_models.dart",
   "127": "resumeSession",
@@ -112,8 +149,13 @@
   "141": "scene",
   "144": "Invoice",
   "146": "govulncheck",
+<<<<<<< HEAD
   "148": "inspect_test.go",
   "151": "MultiWalletView.tsx",
+=======
+  "148": "testing.T",
+  "151": "resumeSession",
+>>>>>>> origin/main
   "155": "pandas",
   "158": "OK",
   "160": "assets.sql.go",
@@ -125,17 +167,24 @@
   "167": "Notification",
   "169": "newBoardEnv",
   "170": "services",
-  "178": "StatelessWidget",
+  "178": "prova_logo.dart",
   "179": "new-work.md",
   "180": "env",
   "181": "data",
   "182": "assets",
+<<<<<<< HEAD
   "183": "validate_data.py",
   "184": "pipeline/ingest.py",
   "185": "Store",
+=======
+  "183": ".agents/skills/ui-ux-pro-max/scripts/validate_data.py",
+  "184": "milestoneStates",
+  "185": "Attachment",
+>>>>>>> origin/main
   "186": "newEnv",
-  "189": "onboarding_icon_tile.dart",
+  "189": ".agents/skills/ui-ux-pro-max/scripts/core.py",
   "190": "containers",
+<<<<<<< HEAD
   "191": ".licensed",
   "192": "kyc_real_test.dart",
   "193": ".claude/skills/impeccable/scripts/modern-screenshot.umd.js",
@@ -146,14 +195,31 @@
   "198": "kycdoc_test.go",
   "199": "testing.T",
   "200": "progressLevel",
+=======
+  "191": "Offer",
+  "192": "responsive.dart",
+  "193": ".claude/skills/impeccable/scripts/modern-screenshot.umd.js",
+  "194": ".agents/skills/impeccable/SKILL.md",
+  "195": "with",
+  "196": "Large-Scale Ownership Detection — Thiết kế cho 1M–100M projects",
+  "197": "test_zip_check.py",
+  "198": "kyc_checks_test.go",
+  "199": "newAuthFixture",
+  "200": "deliveryRecord",
+>>>>>>> origin/main
   "201": "environment",
   "202": "profile_models.dart",
   "205": "photo.js",
   "207": "components.json",
   "208": "photos.mjs",
   "212": "el",
+<<<<<<< HEAD
   "213": "fixedClock",
   "214": "build_features.py",
+=======
+  "213": ".agents/skills/impeccable/scripts/modern-screenshot.umd.js",
+  "214": "Billing admin Implementation Plan",
+>>>>>>> origin/main
   "215": "services",
   "217": "boardReply",
   "220": "Phần B — Technical Analysis",
@@ -161,10 +227,17 @@
   "222": "dotted-globe/effect.js",
   "223": "privy_test.go",
   "224": "icons.mjs",
+<<<<<<< HEAD
   "227": "github.com/ethereum/go-ethereum/common.Hash",
   "228": "KycReviewView.tsx",
   "230": "pubspec.yaml",
   "231": "JobManager",
+=======
+  "227": "TestAMR_GatewayToService_SignedAndBound",
+  "228": "el",
+  "230": "pubspec.yaml",
+  "231": ".agents/skills/ui-ux-pro-max/scripts/tests/test_core.py",
+>>>>>>> origin/main
   "232": "image_usecase_test.go",
   "234": "build_features.py",
   "235": "build.js",
@@ -186,16 +259,25 @@
   "277": "containers",
   "278": "go",
   "279": "0001_init_rbac.up.sql",
+<<<<<<< HEAD
   "280": "validate_test.go",
   "281": "main",
+=======
+  "280": "ValidatePublish",
+  "281": "KYCUsecase",
+>>>>>>> origin/main
   "282": "pricing/tests/test_no_leakage.py",
   "283": "3. Playbooks",
   "285": "3. Playbook",
   "286": "ref_tokens.dart",
-  "287": "newStore",
-  "289": "contract_sheets.dart",
+  "287": ".claude/skills/ui-ux-pro-max/scripts/tests/test_core.py",
+  "289": "onboarding_draft.dart",
   "290": "ref_node_fs",
+<<<<<<< HEAD
   "291": "ws_test.go",
+=======
+  "291": "math/big.Int",
+>>>>>>> origin/main
   "292": "services/ai-service.yaml",
   "293": "services/api-gateway.yaml",
   "294": "services/asset-service.yaml",
@@ -222,32 +304,46 @@
   "348": "outputs",
   "349": "backgrounds/check.mjs",
   "350": "uat_web_escrow.cjs",
-  "351": "DesignSystemGenerator",
-  "352": "stripe_integration_test.go",
+  "351": ".claude/skills/ui-ux-pro-max/scripts/design_system.py",
+  "352": "mountPrint",
   "353": "System",
   "354": "cases_repository.dart",
+<<<<<<< HEAD
   "355": "deal.mjs",
+=======
+  "355": "ui.js",
+>>>>>>> origin/main
   "356": "verifyProof.ts",
   "357": "name",
   "358": "system.js",
   "361": "github.com/rabbitmq/amqp091-go.Channel",
   "362": "FDASmart — Backend Spec: Module 05 — Escrow & Transactions",
-  "363": "twofa_demo/main.go",
+  "363": "go_pkg_strings",
   "364": "jobs_providers.dart",
   "365": "home_icons.dart",
   "366": "jobs",
   "367": "ai-service",
-  "370": "Module 3 — Source Code Similarity Detection (v2)",
+  "370": "initPageChat",
   "371": "go-services",
+<<<<<<< HEAD
   "372": "Middleware",
   "373": "Invitation",
   "374": "board_models.dart",
+=======
+  "372": "grainCSS",
+  "373": "time.Time",
+  "374": "test_assist.py",
+>>>>>>> origin/main
   "375": ".claude/skills/impeccable/reference/live.md",
   "376": "webrtc_link.dart",
   "378": "0009_contracts.up.sql",
   "379": "PROJECT_ROADMAP.md",
   "380": "IPFS/Pinata: chi phí, lựa chọn miễn phí, và nơi lưu file hiện tại",
+<<<<<<< HEAD
   "381": "AuditWriter",
+=======
+  "381": "adminApp",
+>>>>>>> origin/main
   "382": "selector",
   "383": "providers",
   "384": "moments.mjs",
@@ -258,17 +354,28 @@
   "389": "environment",
   "390": "notification-service/internal/repository/store_integration_test.go",
   "391": "kycText.ts",
+<<<<<<< HEAD
   "392": "GoogleProvider",
   "393": "SKILL: AI Service Development",
   "394": "accounts",
   "395": "VerifyChain",
+=======
+  "392": "jobs_scope.dart",
+  "393": "SKILL: AI Service Development",
+  "394": "accounts",
+  "395": "OrderEvent",
+>>>>>>> origin/main
   "396": "user-service/values.yaml",
   "397": "ArbiterWallet",
   "398": "hub_test.go",
-  "399": "Phân tích plan: Đăng Job (mockup frontend chưa chốt)",
+  "399": ".agents/skills/ui-ux-pro-max/scripts/tests/test_data_contracts.py",
   "400": "environment",
   "401": "grafana",
+<<<<<<< HEAD
   "402": "NsfwClassifier",
+=======
+  "402": ".claude/skills/ui-ux-pro-max/scripts/tests/test_data_contracts.py",
+>>>>>>> origin/main
   "403": "postgres",
   "404": "lib",
   "405": "AssetRegistry",
@@ -285,14 +392,18 @@
   "416": "0005_profile_module.up.sql",
   "417": "ports",
   "418": "Prova — Phân tích module AI/ML cho Digital Asset Marketplace",
-  "419": "e2e_admin.py",
+  "419": ".agents/skills/ui-ux-pro-max/scripts/tests/test_design_system_mode.py",
   "420": "createLiveBrowserDomHelpers",
   "421": "Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)",
   "422": "verifier_test.go",
-  "423": "left",
+  "423": "Design Audit",
   "424": "kyc_submissions",
   "425": "dispute.strikes",
+<<<<<<< HEAD
   "426": "13. Phases & CHECKPOINT",
+=======
+  "426": ".claude/skills/ui-ux-pro-max/scripts/core.py",
+>>>>>>> origin/main
   "427": "BuildQuery",
   "428": "handler_integration_test.go",
   "429": "checkFold",
@@ -300,7 +411,7 @@
   "431": "updatePendingCounter",
   "432": "DESIGN.md — Prova Mobile (`apps/mobile`)",
   "433": "meilisearch",
-  "434": "json",
+  "434": "csv",
   "435": "asset-infra.yaml",
   "436": "datasources",
   "437": "conversation_screen.dart",
@@ -317,7 +428,11 @@
   "449": "impeccable/SKILL.md",
   "450": "user-service/Chart.yaml",
   "451": "persistence",
+<<<<<<< HEAD
   "452": "scenes/lib.js",
+=======
+  "452": "sys",
+>>>>>>> origin/main
   "453": "resources",
   "454": "freelance.yaml",
   "455": "newTestApp",
@@ -344,13 +459,18 @@
   "477": "json",
   "478": "orders_preview.dart",
   "480": "analysis_options.yaml",
+<<<<<<< HEAD
   "481": "scenes.js",
+=======
+  "481": ".claude/skills/ui-ux-pro-max/scripts/tests/test_design_system_mode.py",
+>>>>>>> origin/main
   "482": "preview_contracts_repository.dart",
   "483": "profile_providers.dart",
   "484": "app_spacing.dart",
   "485": "mountSvelteComponentVariant",
   "486": "kycImage.ts",
   "487": "0001_notifications.up.sql",
+<<<<<<< HEAD
   "488": "rng",
   "489": "4. Place",
   "490": "Service clamav",
@@ -364,30 +484,64 @@
   "500": ".claude/skills/impeccable/reference/document.md",
   "501": "user-service/main.go",
   "502": "main",
+=======
+  "488": "skill_review_test.go",
+  "489": "4. Place",
+  "490": "Service clamav",
+  "491": ".agents/skills/impeccable/reference/live.md",
+  "494": "api",
+  "495": "Module 01 — Login p95 target: đo trên staging, giữ nguyên argon2id",
+  "496": "Module 2 — AI Pricing (Prova) — **v2**",
+  "497": "Contract",
+  "498": "TestApplyAIAnalysis_HighConfidence_NeverDecides",
+  "499": "backgrounds/check.mjs",
+  "500": ".claude/skills/impeccable/reference/document.md",
+  "501": "user-service/main.go",
+  "502": "s",
+>>>>>>> origin/main
   "503": "spec",
   "504": "0003_payouts.up.sql",
   "505": "imagegen-frontend-web/SKILL.md",
-  "506": "go_pkg_time",
+  "506": "go_pkg_errors",
   "507": "chat.conversations",
   "508": "labels",
+<<<<<<< HEAD
   "509": ".EscrowSummary",
   "510": "ReportUsecase",
   "511": "toPage",
+=======
+  "509": "paramID",
+  "510": "Domain",
+  "511": "more_screen.dart",
+>>>>>>> origin/main
   "512": "asset-service",
   "513": ".toBlob",
   "514": ".logSIWEConfig",
   "515": "env",
+<<<<<<< HEAD
   "516": "Task 1: Schema and repository",
   "517": "sel",
   "518": ".anchors",
   "519": "Effects beyond backgrounds",
   "520": "ADR-004: Module 05 Escrow & Transactions — thanh toán hai luồng (QR + ví) trên một state machine escrow",
+=======
+  "516": "photo",
+  "517": "sel",
+  "518": ".anchors",
+  "519": "Effects beyond backgrounds",
+  "520": "Prova — BÁO CÁO TỔNG HỢP",
+>>>>>>> origin/main
   "521": "profile_preview.dart",
   "522": "0010_profile_ui.up.sql",
   "523": "attachPrint",
   "524": ".claude/skills/impeccable/reference/critique.md",
+<<<<<<< HEAD
   "525": "kyc_settings_screen.dart",
   "526": "Android platform",
+=======
+  "525": "payout_providers.dart",
+  "526": "newPortfolioFixture",
+>>>>>>> origin/main
   "527": "ADR-041 — Bàn giao và nghiệm thu theo milestone của hợp đồng job",
   "528": "Prova landing — kiểm tra toàn trang ngày 12/11/2026",
   "529": "Impeccable Asset Producer",
@@ -395,26 +549,39 @@
   "531": "0002_auth_module.up.sql",
   "532": ".claude/skills/impeccable/reference/onboard.md",
   "533": "account_roles",
+<<<<<<< HEAD
   "534": "job-service/internal/queue/consumer.go",
+=======
+  "534": "createLiveBrowserDomHelpers",
+>>>>>>> origin/main
   "535": "job.proposals",
   "536": "animate.md",
   "537": "SKILL: AI Service Development",
   "538": "Handoff: verified escrow workflow (2026-11-05)",
-  "539": "13. Phases & CHECKPOINT",
+  "539": "updatePendingCounter",
   "540": "The Toolkit",
   "541": "captureElementToBlob",
   "542": "io.Writer",
   "543": "escrow-service/internal/usecase/anchor_integration_test.go",
   "544": "contracts_repository.dart",
+<<<<<<< HEAD
   "545": "Module 03 — Asset Management: Handover",
+=======
+  "545": "Responsive Design",
+>>>>>>> origin/main
   "546": "main.tf",
   "547": "job.invitations",
   "548": "job.job_revisions",
   "549": "0004_chat_user_search.up.sql",
   "550": "0006_outbox.up.sql",
   "551": "0008_audit_partitions.up.sql",
+<<<<<<< HEAD
   "552": "newAdmin",
   "553": "Gauge",
+=======
+  "552": "main",
+  "553": "mountSvelteComponentVariant",
+>>>>>>> origin/main
   "554": "escrow.provider_resolutions",
   "556": "imaging_test.go",
   "557": "assets.sql",
@@ -422,7 +589,7 @@
   "559": "adminQuery.ts",
   "560": "outbox.sql",
   "562": "minio",
-  "563": "Review Focus",
+  "563": "Luồng A — Job Marketplace: bảo mật, thoả thuận quyền, escrow theo milestone, hồ sơ quyền",
   "564": "0001_init_assets.down.sql",
   "565": "0002_detection_registry.down.sql",
   "566": "0002_detection_registry.up.sql",
@@ -432,14 +599,18 @@
   "570": "0006_entitlement_revocation.down.sql",
   "571": "0006_entitlement_revocation.up.sql",
   "572": "0007_asset_freezes.down.sql",
+<<<<<<< HEAD
   "573": "notification-service/internal/config/config.go",
+=======
+  "573": "Broker",
+>>>>>>> origin/main
   "574": "seed.sql",
   "575": "0001_dispute.down.sql",
   "576": "0002_evidence_access.down.sql",
   "577": "createLiveBrowserSessionState",
   "578": "0003_review.down.sql",
   "579": "0004_violation.down.sql",
-  "580": "formatters.dart",
+  "580": ".agents/skills/impeccable/reference/critique.md",
   "582": "inFixed",
   "583": "contracts_providers.dart",
   "584": "moments/lib.js",
@@ -499,7 +670,7 @@
   "641": "0016_kyc_identities.down.sql",
   "642": "backfill_match_cards.sql",
   "643": "chat.calls",
-  "644": "ui.js",
+  "644": "loop",
   "645": "UI/UX Pro Max - Design Intelligence",
   "646": "fiber.Ctx",
   "647": "Đánh giá cơ chế Detection & giảm False Positive (2026-07-06)",
@@ -509,21 +680,34 @@
   "651": "contract_rules.dart",
   "652": "with",
   "653": "02 — Workflow nghiệp vụ",
+<<<<<<< HEAD
   "654": "Prova (Next.js App Router Version)",
+=======
+  "654": "Nielsen's 10 Heuristics",
+>>>>>>> origin/main
   "655": "soft-light-bars/effect.js",
   "656": "Viewer",
   "657": "RBAC E2E Test Report — PR #5 on `main` (commit `1a3353b`)",
   "658": "New visual work",
+<<<<<<< HEAD
   "659": ".Consume",
+=======
+  "659": ".agents/skills/impeccable/reference/document.md",
+>>>>>>> origin/main
   "660": "Runbook — sự cố Privy",
   "661": "surface",
   "662": "Generate Report",
   "663": "TestAMR_GatewayToService_SignedAndBound",
   "664": "motion.js",
-  "665": "escrow-service/internal/metrics/metrics.go",
+  "665": "dispute-service/internal/metrics/metrics.go",
   "666": "CatalogRefreshTest",
+<<<<<<< HEAD
   "667": "layout.js",
   "668": "Operate mode depth (and Read notes)",
+=======
+  "667": ".agents/skills/impeccable/reference/onboard.md",
+  "668": "The Toolkit",
+>>>>>>> origin/main
   "669": "deploy-staging",
   "670": "sections-library.md",
   "671": "Copy registers",
@@ -535,7 +719,11 @@
   "677": "0008_chat_attachments.down.sql",
   "678": "0009_chat_calls.down.sql",
   "679": "mountProduct",
+<<<<<<< HEAD
   "680": "Broker",
+=======
+  "680": "github.com/ethereum/go-ethereum/common.Address",
+>>>>>>> origin/main
   "681": "dispute.case_events",
   "682": "P1 — Thiết kế: Verified Escrow Workflow (bản chốt để code)",
   "683": "ADR-042 — Matching: SBERT đa ngôn ngữ là đường chính cho query tiếng Việt",
@@ -551,7 +739,7 @@
   "693": "0012_admin_read.down.sql",
   "694": "job-service/migrations/0017_admin_read.down.sql",
   "695": "0015_job_effort_days.down.sql",
-  "696": "ruled-grounds/effect.js",
+  "696": "captureElementToBlob",
   "697": ".claude/skills/impeccable/reference/clarify.md",
   "698": ".claude/skills/impeccable/reference/polish.md",
   "699": ".claude/skills/impeccable/reference/quieter.md",
@@ -565,18 +753,28 @@
   "707": "Diagnostic Scan",
   "708": "Init flow",
   "709": "escrow.refunds",
+<<<<<<< HEAD
   "710": "KycPhotoViewer.test.tsx",
   "711": "Counter",
   "712": "dispute.evidence_access",
   "713": "dispute.violation_reports",
   "714": "e2e_p4.py",
   "715": "e2e_p5.py",
+=======
+  "710": "Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)",
+  "711": "createLiveBrowserSessionState",
+  "712": "dispute.evidence_access",
+  "713": "dispute.violation_reports",
+  "714": ".agents/skills/ui-ux-pro-max/scripts/tests/test_core_data_quality.py",
+  "715": "2026-10-18-luong-a-p0-followups.md",
+>>>>>>> origin/main
   "716": "0013_provider_commands.down.sql",
   "717": "testStore",
   "718": "iOS platform",
   "719": "Shape",
   "720": "asViewer",
   "721": "Giỏ hàng Marketplace (web trước) — Design",
+<<<<<<< HEAD
   "722": "user-service/internal/config/config.go",
   "723": "3. Bảng sửa",
   "724": "test_mismatch_guard.py",
@@ -589,27 +787,41 @@
   "731": "ADR-030: Docker memory — dev on WSL2, production on one 8 GB VPS",
   "732": "ADR-013 — Ngân sách gợi ý = đơn giá ngày công VN × khối lượng (wizard đăng job, bước 3–4)",
   "733": "2. Request / response",
+=======
+  "722": "AttachmentImages.tsx",
+  "723": "3. Bảng sửa",
+  "724": "test_mismatch_guard.py",
+  "725": "job-service/internal/handler/response.go",
+  "726": "time.Duration",
+  "727": "actOnAgentTarget",
+  "728": "deal.mjs",
+  "729": "wallet_providers.dart",
+  "730": "Copy moves",
+  "731": "ADR-030: Docker memory — dev on WSL2, production on one 8 GB VPS",
+  "732": "newEnv",
+  "733": "UI/UX Pro Max - Design Intelligence",
+>>>>>>> origin/main
   "734": "open_file.dart",
   "735": "document.md",
   "736": "Impeccable Manual Edit Applier",
   "737": ".claude/skills/impeccable/scripts/live-browser-ignores.js",
   "738": ".agents/skills/arch-review/SKILL.md",
-  "739": "JWT",
+  "739": "privy_handler_test.go",
   "740": "env",
   "741": ".agents/skills/audit-contract/SKILL.md",
   "742": "me.dart",
-  "743": "ProfileKycPanel.test.tsx",
+  "743": "auto",
   "744": "Prova interactive landing implementation plan",
   "745": "0009_signature_domain.down.sql",
   "746": "0009_signature_domain.up.sql",
   "747": "jobChanges",
   "748": "post-write-lint.sh",
   "749": "pre-tool-safety.sh",
-  "750": "dispute-service/internal/metrics/metrics.go",
+  "750": "2. Việc từng phase",
   "751": "idx_cases_assigned",
   "752": "0008_signed_decisions.down.sql",
   "753": "0015_resolution_approval.down.sql",
-  "754": "escrow-service/internal/usecase/merkle_test.go",
+  "754": "dispute_read_load.js",
   "755": "040-mobile-onboarding-review-draft.md",
   "756": "permissions",
   "757": "pre-write-check.sh",
@@ -631,7 +843,11 @@
   "773": "arch-review/SKILL.md",
   "774": "dependencies",
   "775": "audit-contract/SKILL.md",
+<<<<<<< HEAD
   "776": "orb-sphere/effect.js",
+=======
+  "776": "onAnnotDown",
+>>>>>>> origin/main
   "777": "moderation/__init__.py",
   "778": "moderation/tests/__init__.py",
   "779": "0014_job_logo.down.sql",
@@ -642,15 +858,25 @@
   "784": "security-scan/SKILL.md",
   "785": ".Fund",
   "786": "Chính sách nội dung & xử lý tranh chấp — v1-draft",
+<<<<<<< HEAD
   "787": "dot-becomes-the-full-stop/scene.js",
   "788": "2. Quyết định",
+=======
+  "787": "app_spacing.dart",
+  "788": "Common Cognitive Load Violations",
+>>>>>>> origin/main
   "789": "Handle `generate`",
   "790": "pytest",
   "791": "TestApplyAIAnalysis_HighConfidence_NeverDecides",
   "792": "Đợt 0: nền thông báo và vá xác thực WebSocket",
   "793": "2026-11-12-prova-landing-3d-design.md",
+<<<<<<< HEAD
   "794": ".Consume",
   "795": "Đề xuất kỹ năng mới, admin duyệt",
+=======
+  "794": "Handle `generate`",
+  "795": "Cards",
+>>>>>>> origin/main
   "796": "Profile",
   "797": "sectionsList",
   "798": ".getContext",
@@ -659,28 +885,45 @@
   "801": "market_providers.dart",
   "802": "Prova — kiểm tra cảnh báo và cuộn landing `/`",
   "803": "NDAVersionExistsError",
-  "804": "Effects",
+  "804": "Generate Report",
   "805": "seller_providers.dart",
   "806": "Copy",
   "807": "Copy voice",
+<<<<<<< HEAD
   "808": "Cards",
   "809": "package:flutter/widgets.dart",
   "810": "S1 — Gợi ý ngân sách theo đơn giá VN × ngày công, và ước lượng thời gian hoàn thành",
   "811": "rules/rules.go",
+=======
+  "808": "CatalogRefreshTest",
+  "809": "package.json",
+  "810": "Design System: Taste Standard",
+  "811": ".licensed",
+>>>>>>> origin/main
   "812": "_scenes/auto.js",
-  "813": "MerkleRootAndProofs",
+  "813": "layout.js",
   "814": "job.nda_versions",
   "815": "Copy tells",
   "816": "cases_providers.dart",
+<<<<<<< HEAD
   "817": "left",
   "818": "test_moderation_consumer.py",
   "819": ".oauthCallback",
+=======
+  "817": "Impeccable Asset Producer",
+  "818": "matching/router.py",
+  "819": "New visual work",
+>>>>>>> origin/main
   "820": "_print-core/auto.js",
-  "821": "Visualize: Direction Comps & Asset Production",
+  "821": "Pre-Delivery Checklist (canonical — the only one)",
   "822": "0005_admin_ops.up.sql",
   "823": ".apply",
   "824": "me_provider.dart",
+<<<<<<< HEAD
   "825": "user-service/internal/handler/response.go",
+=======
+  "825": "Quick Reference",
+>>>>>>> origin/main
   "826": "DESIGN.md — Prova",
   "827": "picture-develops/moment.js",
   "828": "Module 02 — Profile & Portfolio: Sequence Diagrams & Flow",
@@ -694,7 +937,11 @@
   "836": "Performance budget",
   "837": "color",
   "838": "2026-11-12-gallery-refinement/audit.md",
+<<<<<<< HEAD
   "839": "Region map",
+=======
+  "839": "ADR-004: Module 05 Escrow & Transactions — thanh toán hai luồng (QR + ví) trên một state machine escrow",
+>>>>>>> origin/main
   "840": "photo-chapters/moment.js",
   "841": "Module 02 — Profile & Portfolio",
   "842": "closing-lift/moment.js",
@@ -717,13 +964,18 @@
   "859": "layout-check.js",
   "860": "headline-arrives/moment.js",
   "861": "{ color, normalizePalette, readPalette, GLSL_LIB }",
-  "862": "billing-service/internal/config/config.go",
+  "862": "Simplify the Design",
   "863": "go-test.sh",
+<<<<<<< HEAD
   "864": "18. Bảng kết luận",
+=======
+  "864": "Hardening Dimensions",
+>>>>>>> origin/main
   "865": "0005_admin_ops.down.sql",
   "866": "0011_kind_segments.down.sql",
   "867": "Fail",
   "868": "env",
+<<<<<<< HEAD
   "869": "Phần 2B — Provider SePay",
   "870": "ADR-006 — Module 06 Dispute & Violation: event-only, M06 quyết định / M05 giữ tiền",
   "871": "market_repository.dart",
@@ -733,33 +985,66 @@
   "875": "ADR-051: Hướng dẫn sử dụng trong workspace web (guided product tour)",
   "876": "Phase P2 — Profile & settings",
   "877": "Gauge",
+=======
+  "869": ".agents/skills/impeccable/reference/clarify.md",
+  "870": "ADR-006 — Module 06 Dispute & Violation: event-only, M06 quyết định / M05 giữ tiền",
+  "871": "market_repository.dart",
+  "872": ".agents/skills/impeccable/reference/polish.md",
+  "873": "0011_kind_segments.up.sql",
+  "874": "PROVA_TONG_QUAN_DE_BAO_VE.md",
+  "875": "ADR-032: Trang Bảo mật và quản lý 2FA",
+  "876": ".agents/skills/impeccable/reference/quieter.md",
+  "877": "InvitationLimitError",
+>>>>>>> origin/main
   "878": "NDAFileRejectedError",
   "879": "Gallery refinement polish log",
   "880": "Impeccable Finish Reviewer",
-  "881": "3. KYC: lưu trữ",
+  "881": ".agents/skills/impeccable/scripts/impeccable",
   "882": "totp_providers.dart",
+<<<<<<< HEAD
   "883": ".Consume",
   "884": "preview_profile_repository.dart",
+=======
+  "883": "MainActivity",
+  "884": "aesgcm.go",
+>>>>>>> origin/main
   "885": "Load",
   "886": "Fail",
   "887": "direction-approved.md",
   "888": "cart.sql",
   "889": "0010_cart_items.down.sql",
+<<<<<<< HEAD
   "890": "MainActivity",
   "891": "ProposalState",
+=======
+  "890": ".claude/skills/ui-ux-pro-max/scripts/tests/test_rtl_support.py",
+  "891": "sub",
+>>>>>>> origin/main
   "892": "KYCAdminHandler",
   "893": "Exception",
   "894": "plan.md",
   "895": "0018_skill_proposals.down.sql",
   "896": "ADR-043: Public SEO pages next to the SPA",
   "897": "requireAuth",
+<<<<<<< HEAD
   "898": "unittest",
   "899": "newStripeApp",
   "901": "Effects usage",
   "902": "scripts",
   "904": "tasteskill 2.5",
+=======
+  "898": ".agents/skills/ui-ux-pro-max/scripts/tests/test_relevance_evaluator.py",
+  "899": "Init flow",
+  "900": "Đợt 2: hợp đồng, khoá NDA, hash chain + neo, bảng task",
+  "901": "package:flutter/widgets.dart",
+  "902": "scripts",
+  "903": "Responsive Design",
+  "904": "tasteskill 2.5",
+  "905": ".claude/skills/impeccable/SKILL.md",
+>>>>>>> origin/main
   "906": "app_shadows.dart",
   "908": "e2e_escrow.py",
+<<<<<<< HEAD
   "911": "Mobile ↔ Backend Integration Implementation Plan",
   "914": "print-globe/object.js",
   "915": "ADR-046: Mobile push notifications through FCM",
@@ -775,20 +1060,66 @@
   "933": "api",
   "935": "mobile",
   "936": "print3d.js",
+=======
+  "909": "S1 — Gợi ý ngân sách theo đơn giá VN × ngày công, và ước lượng thời gian hoàn thành",
+  "910": "Module 03 — Asset Management: Handover",
+  "911": "Mobile ↔ Backend Integration Implementation Plan",
+  "912": "user-service/internal/handler/response.go",
+  "913": "iOS platform",
+  "914": "Operate mode depth (and Read notes)",
+  "915": "ADR-046: Mobile push notifications through FCM",
+  "916": "Shape",
+  "917": "upgradeInvoice",
+  "918": "rbac_usecase_test.go",
+  "919": "Android platform",
+  "920": "Extract Flow",
+  "921": "Impeccable Documenter",
+  "922": "Generate Report",
+  "923": ".agents/skills/ui-ux-pro-max/scripts/tests/test_rtl_support.py",
+  "924": ".agents/skills/ui-ux-pro-max/scripts/reasoning_contract.py",
+  "925": ".claude/skills/impeccable/reference/doctor.md",
+  "926": ".claude/skills/ui-ux-pro-max/scripts/reasoning_contract.py",
+  "927": "ADR-021: Persistent user chat in notification-service",
+  "928": "GoogleProvider",
+  "929": "print-globe/object.js",
+  "930": "fiber.Ctx",
+  "931": "Generate Report",
+  "932": "Impeccable Finish Reviewer",
+  "933": "api",
+  "934": "Impeccable Manual Edit Applier",
+  "935": "mobile",
+  "936": "print3d.js",
+  "937": ".agents/skills/impeccable/scripts/live-browser-ignores.js",
+>>>>>>> origin/main
   "938": "Order",
-  "939": "render",
+  "939": "ADR-013 — Ngân sách gợi ý = đơn giá ngày công VN × khối lượng (wizard đăng job, bước 3–4)",
   "940": "3. Playbooks",
+<<<<<<< HEAD
   "941": "ADR-025: Redis presence for user chat",
   "943": "descend-through-weather/scene.js",
+=======
+  "941": ".oauthCallback",
+  "942": "Prova (Next.js App Router Version)",
+  "943": ".agents/skills/impeccable/reference/bolder.md",
+  "944": "$impeccable hooks",
+  "945": "Visualize: Direction Comps & Asset Production",
+>>>>>>> origin/main
   "946": "0006_profile_bonus_2.down.sql",
   "947": "0006_profile_bonus_2.up.sql",
-  "948": "fakeAck",
+  "948": "TestBuyerAbuse_Guards",
   "949": "escrow.chain_submissions",
+<<<<<<< HEAD
   "951": "user-service — Auth & Wallet (Module 01) + Profile & Portfolio (Module 02)",
+=======
+  "950": "interface",
+  "951": "user-service — Auth & Wallet (Module 01) + Profile & Portfolio (Module 02)",
+  "952": "auth_handler.go",
+>>>>>>> origin/main
   "953": "0014_issued_licenses.down.sql",
   "954": ".registerContracts",
   "955": "Decision",
   "956": "0017_license_tiers.down.sql",
+<<<<<<< HEAD
   "957": "Prova Admin: Handover",
   "958": "line-engraving/effect.js",
   "959": "Listener",
@@ -801,6 +1132,27 @@
   "974": "main",
   "980": "ADR-047: Marketplace cart",
   "985": "ChainUsecase",
+=======
+  "957": "ADR-023: Complete own-profile data mapping",
+  "958": "Adaptation Strategies",
+  "959": "Impeccable Documenter",
+  "960": "init",
+  "961": "Operate",
+  "962": "asset-service/internal/config/config.go",
+  "963": "orb-sphere/effect.js",
+  "964": "Persuade and Experience",
+  "965": "Read",
+  "966": ".rateLimit",
+  "967": "Identity",
+  "968": ".Register",
+  "969": "reputationScore",
+  "970": "job_fakes.dart",
+  "971": "Rà UI mobile so với web và backend (12/11/2026)",
+  "972": "Diagrams",
+  "974": "dispute-service/internal/config/config.go",
+  "980": "ADR-047: Marketplace cart",
+  "985": "job-service/internal/usecase/merkle.go",
+>>>>>>> origin/main
   "986": "job_catalog.dart",
   "987": "0010_devices.up.sql",
   "988": "apiClientProvider",
@@ -873,7 +1225,14 @@
   "1067": "0016_payments_billing.up.sql",
   "1070": "migrate",
   "1079": "go_pkg_github_com_google_uuid",
+<<<<<<< HEAD
   "1085": "assist/tests/__init__.py",
+=======
+  "1082": "module3_code/tests/test_api.py",
+  "1085": "assist/tests/__init__.py",
+  "1095": ".fail",
+  "1099": "ChainUsecase",
+>>>>>>> origin/main
   "1103": "licenses.sql",
   "1104": "0012_asset_registered_backfill.down.sql",
   "1105": "0012_asset_registered_backfill.up.sql",

@@ -357,6 +357,32 @@ func (s *Store) Decisions(ctx context.Context, caseID uuid.UUID) ([]*entity.Deci
 	return ds, nil
 }
 
+// BuyerHistory counts a buyer's other order disputes opened since `since`,
+// classified by the decision in force (an appeal's when there is one), and the
+// buyer's active abusive-dispute strikes at `now`. System disputes (R7) are
+// left out: the buyer did not open them. Uses idx_cases_buyer.
+func (s *Store) BuyerHistory(ctx context.Context, buyerID, exceptCase uuid.UUID, since, now time.Time) (*entity.BuyerHistory, error) {
+	h := entity.BuyerHistory{Since: since}
+	err := s.pool.QueryRow(ctx, `
+		SELECT count(*),
+			count(*) FILTER (WHERE c.status IN ('CLOSED','FINAL') AND d.outcome = 'favor_buyer'),
+			count(*) FILTER (WHERE c.status IN ('CLOSED','FINAL') AND d.outcome = 'favor_seller' AND d.decided_via <> 'agreement'),
+			count(*) FILTER (WHERE c.status = 'WITHDRAWN'),
+			count(*) FILTER (WHERE c.status NOT IN ('CLOSED','FINAL','WITHDRAWN')),
+			(SELECT count(*) FROM dispute.strikes s
+				WHERE s.account_id = $1 AND s.subject = 'buyer_abusive_dispute' AND s.revoked_at IS NULL AND s.expires_at > $4)
+		FROM dispute.cases c
+		LEFT JOIN LATERAL (SELECT outcome, decided_via FROM dispute.decisions
+			WHERE case_id = c.id ORDER BY created_at DESC, id DESC LIMIT 1) d ON true
+		WHERE c.buyer_id = $1 AND c.kind = 'order_dispute' AND c.id <> $2 AND c.created_at >= $3`,
+		buyerID, exceptCase, since, now).
+		Scan(&h.Opened, &h.Upheld, &h.Rejected, &h.Withdrawn, &h.Open, &h.AbusiveStrikes)
+	if err != nil {
+		return nil, fmt.Errorf("Store.BuyerHistory: %w", err)
+	}
+	return &h, nil
+}
+
 // --- evidence
 
 const evidenceColumns = `id, case_id, submitted_by, party, kind, coalesce(storage_key,''), coalesce(url,''),

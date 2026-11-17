@@ -106,6 +106,32 @@ func TestAppeal_Dispute_GuardsThenOverturnFinal(t *testing.T) {
 	e.chainIntact(d.caseNo)
 }
 
+// The admin reviewing an appeal reads its reason and new evidence in the case;
+// the parties read it too, but only staff learn who filed and who reviews.
+func TestDetail_AppealedCase_ShowsAppealToPartiesAndStaff(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	d, mod := e.decided("favor_buyer")
+	if det, err := e.cases.Detail(ctx, d.seller, d.caseNo); err != nil || len(det.Appeals) != 0 {
+		t.Fatalf("no appeal yet: %+v %v", det, err)
+	}
+	ev := e.newEvidence(d.seller, d.caseNo)
+	if _, err := e.cases.Appeal(ctx, d.seller, d.caseNo, AppealRequest{Reason: reason120, EvidenceIDs: []uuid.UUID{ev}}); err != nil {
+		t.Fatal(err)
+	}
+	for name, v := range map[string]Viewer{"seller": d.seller, "buyer": d.buyer, "moderator": mod, "admin": staff(false)} {
+		det, err := e.cases.Detail(ctx, v, d.caseNo)
+		if err != nil || len(det.Appeals) != 1 {
+			t.Fatalf("%s: %+v %v", name, det, err)
+		}
+		a := det.Appeals[0]
+		if a.Party != "seller" || a.Reason != strings.TrimSpace(reason120) || len(a.NewEvidenceIDs) != 1 || a.NewEvidenceIDs[0] != ev ||
+			a.AppellantID != d.seller.AccountID || a.ReviewerID != nil {
+			t.Fatalf("%s: %+v", name, a)
+		}
+	}
+}
+
 // enforcedWithChild is an enforced violation plus one order escrow turned
 // into an R7 system dispute.
 func (e *env) enforcedWithChild() (no, child string, seller Viewer, mod Viewer, a1, a2 Viewer) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isClosed, loserOf, partyActions, partyStep, secondsLeft } from './cases';
+import { askedForInfo, canDownload, isClosed, loserOf, partyActions, partyStep, secondsLeft } from './cases';
 
 describe('partyActions', () => {
   it('partyActions_AwaitingSeller_SellerAnswersBuyerMayWithdraw', () => {
@@ -43,5 +43,21 @@ describe('helpers', () => {
     expect(secondsLeft('2026-11-08T11:00:00Z', server, browser, browser + 60_000)).toBe(3540); // ticks on
     expect(secondsLeft('2026-11-05T11:00:00Z', undefined, browser, browser)).toBe(3600); // no server clock: browser
     expect(secondsLeft(undefined, server, browser)).toBeNull();
+  });
+});
+
+describe('party side of C3', () => {
+  it('AskedForInfo_OnlyTheAskedPartyWhileAwaitingInfo', () => {
+    expect(askedForInfo('reporter', { status: 'AWAITING_INFO', awaiting_party: 'reporter' })).toBe(true);
+    expect(askedForInfo('seller', { status: 'AWAITING_INFO', awaiting_party: 'reporter' })).toBe(false);
+    expect(askedForInfo('seller', { status: 'IN_REVIEW', awaiting_party: 'seller' })).toBe(false);
+    expect(askedForInfo('', { status: 'AWAITING_INFO', awaiting_party: '' })).toBe(false);
+  });
+  it('CanDownload_OnlyCleanFilesAndScreenshots', () => {
+    expect(canDownload({ kind: 'file', scan_status: 'clean' })).toBe(true);
+    expect(canDownload({ kind: 'screenshot', scan_status: 'clean' })).toBe(true);
+    expect(canDownload({ kind: 'file', scan_status: 'pending' })).toBe(false);
+    expect(canDownload({ kind: 'file', scan_status: 'infected' })).toBe(false);
+    expect(canDownload({ kind: 'link', scan_status: 'clean' })).toBe(false);
   });
 });

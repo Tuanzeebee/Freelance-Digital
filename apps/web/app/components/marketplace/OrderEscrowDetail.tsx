@@ -11,6 +11,7 @@ import { formatAVAX, formatDayTime, formatVND, shortAddress } from '@/lib/format
 import { formatOffset } from '@/lib/escrowAdmin';
 import { orderStep, useOrder, useOrderMutations, useOrderTimeline, type Order } from '@/lib/orders';
 import { Button, ErrorBox, Lang, Shimmer, t } from './ui';
+import DisputeForm from './DisputeForm';
 
 const STEPS = (lang: Lang) => [t(lang, 'Thanh toán', 'Payment'), t(lang, 'Đang bảo chứng', 'In escrow'), t(lang, 'Kết thúc', 'Settled')];
 
@@ -50,7 +51,6 @@ export default function OrderEscrowDetail({ lang, orderId, role, onOpenCase }: {
   const tl = useOrderTimeline(orderId);
   const cases = useMyCases(orderId, q.data?.status === 'DISPUTED');
   const { confirm, dispute } = useOrderMutations();
-  const [reason, setReason] = useState('');
   const [disputing, setDisputing] = useState(false);
 
   if (q.isPending) return <div className="p-5 space-y-2"><Shimmer className="h-10" /><Shimmer className="h-24" /></div>;
@@ -85,17 +85,8 @@ export default function OrderEscrowDetail({ lang, orderId, role, onOpenCase }: {
               <Button size="sm" variant="secondary" onClick={() => setDisputing(true)}><Gavel className="w-3.5 h-3.5" />{t(lang, 'Khiếu nại', 'Open a dispute')}</Button>
             </div>
           ) : (
-            <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); dispute.mutate({ id: o.order_id, reason: reason.trim() }, { onSuccess: () => setDisputing(false) }); }}>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[12px] font-semibold text-slate-600 dark:text-slate-300">{t(lang, 'Vấn đề với gói đã nhận (tối thiểu 10 ký tự)', 'What is wrong with the bundle (at least 10 characters)')}</span>
-                <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={2000}
-                  className="w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-[#0B111C] border border-slate-200 dark:border-white/[0.08] focus:outline-none focus:border-brand-cobalt" />
-              </label>
-              <div className="flex gap-2">
-                <Button size="sm" type="submit" variant="danger" disabled={reason.trim().length < 10} loading={dispute.isPending}>{t(lang, 'Gửi khiếu nại', 'Send dispute')}</Button>
-                <Button size="sm" type="button" variant="ghost" onClick={() => setDisputing(false)}>{t(lang, 'Huỷ', 'Cancel')}</Button>
-              </div>
-            </form>
+            <DisputeForm lang={lang} size="sm" pending={dispute.isPending} onCancel={() => setDisputing(false)}
+              onSubmit={(d) => dispute.mutate({ id: o.order_id, ...d }, { onSuccess: () => setDisputing(false) })} />
           )}
           {(confirm.error || dispute.error) && <ErrorBox lang={lang} error={confirm.error ?? dispute.error} />}
         </div>

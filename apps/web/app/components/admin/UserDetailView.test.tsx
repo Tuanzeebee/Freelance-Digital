@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { ApiError } from '../../../lib/api';
 import type { Session } from '../../../lib/session';
-import type { QuerySpec } from '../../../lib/adminQuery';
+import { roleChanges, type QuerySpec } from '../../../lib/adminQuery';
 import UserDetailView from './UserDetailView';
 
 const m = vi.hoisted(() => ({ api: vi.fn(), session: null as Session | null }));
@@ -107,5 +107,73 @@ describe('UserDetailView', () => {
     serve(base, { forbidden: true });
     renderView();
     expect((await screen.findByRole('alert')).textContent).toContain('Bạn không có quyền thực hiện thao tác này');
+  });
+});
+
+describe('UserDetailView roles', () => {
+  const openRoles = async () => {
+    renderView();
+    await screen.findByText('Nguyễn An');
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa vai trò' }));
+  };
+
+  it('TestUserDetail_Roles_AddAdminCallsAssignAndShowsIt', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    serve(base);
+    await openRoles();
+    const save = screen.getByRole('button', { name: 'Lưu' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText(/Quản trị viên/));
+    fireEvent.click(save);
+    await waitFor(() => expect(m.api).toHaveBeenCalledWith(`/admin/rbac/accounts/${ID}/roles/ADMIN`, { method: 'POST' }));
+    expect(await screen.findByText('Client (người thuê/mua), Quản trị viên')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Lưu' })).toBeNull();
+  });
+
+  it('TestUserDetail_Roles_UntickModeratorCallsRevoke', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    serve({ ...base, roles: '{CLIENT,MODERATOR}' });
+    await openRoles();
+    fireEvent.click(screen.getByLabelText(/Kiểm duyệt viên/));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(m.api).toHaveBeenCalledWith(`/admin/rbac/accounts/${ID}/roles/MODERATOR`, { method: 'DELETE' }));
+    expect(m.api).not.toHaveBeenCalledWith(expect.stringContaining('/roles/CLIENT'), expect.anything());
+  });
+
+  it('TestUserDetail_Roles_OwnAdminRoleCannotBeRemoved', async () => {
+    m.session = { ...admin(['ADMIN_VIEW_ALL']), accountId: ID };
+    serve({ ...base, roles: '{CLIENT,ADMIN}' });
+    await openRoles();
+    expect((screen.getByLabelText(/Quản trị viên/) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText(/Kiểm duyệt viên/) as HTMLInputElement).disabled).toBe(false);
+    expect(screen.getByText(/Không gỡ được vai trò quản trị của chính bạn/)).toBeTruthy();
+  });
+
+  it('TestUserDetail_Roles_NoAdminPermission_NoEditButton', async () => {
+    m.session = admin([]);
+    serve(base);
+    renderView();
+    await screen.findByText('Nguyễn An');
+    expect(screen.queryByRole('button', { name: 'Sửa vai trò' })).toBeNull();
+  });
+
+  it('TestUserDetail_Roles_ServerError_StaysOpenWithTheError', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    serve(base);
+    const fallback = m.api.getMockImplementation()!;
+    m.api.mockImplementation(async (path: string, o?: unknown) => {
+      if (path.includes('/admin/rbac/')) throw new ApiError(404, 'ROLE_NOT_FOUND', 'role not found');
+      return fallback(path, o);
+    });
+    await openRoles();
+    fireEvent.click(screen.getByLabelText(/Kiểm duyệt viên/));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText(/role not found/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeTruthy();
+  });
+
+  it('TestRoleChanges_OnlyEditableRolesDiff', () => {
+    expect(roleChanges(['CLIENT', 'GUEST'], ['FREELANCER', 'GUEST', 'ADMIN'])).toEqual({ add: ['FREELANCER', 'ADMIN'], remove: ['CLIENT'] });
+    expect(roleChanges(['GUEST'], [])).toEqual({ add: [], remove: [] });
   });
 });

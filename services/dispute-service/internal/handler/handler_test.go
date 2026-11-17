@@ -16,6 +16,7 @@ import (
 
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/usecase"
 )
 
@@ -131,6 +132,7 @@ func TestFail_MapsUsecaseErrors(t *testing.T) {
 		usecase.ErrClaimed:           409,
 		usecase.ErrNotClaimed:        409,
 		usecase.ErrUseDispute:        409,
+		usecase.ErrAlreadyRecorded:   409,
 		usecase.ErrRateLimited:       429,
 		usecase.ErrMailUnavailable:   503,
 		errors.New("db down"):        500,
@@ -210,5 +212,20 @@ func TestClientIP_FromGatewayHeader(t *testing.T) {
 		if string(body) != want {
 			t.Errorf("xff %q: %q", xff, body)
 		}
+	}
+}
+
+// The parties read an appeal's argument; who filed it and who reviews it is staff only.
+func TestAppealViews_Parties_HideWhoFiledAndReviews(t *testing.T) {
+	rev := uuid.New()
+	as := []*entity.Appeal{{AppellantID: uuid.New(), Party: "seller", Reason: "why", NewEvidenceIDs: []uuid.UUID{uuid.New()}, ReviewerID: &rev}}
+	party, _ := json.Marshal(appealViews(as, false))
+	if strings.Contains(string(party), "appellant_id") || strings.Contains(string(party), "reviewer_id") ||
+		!strings.Contains(string(party), `"reason":"why"`) || !strings.Contains(string(party), "new_evidence_ids") {
+		t.Fatalf("party view: %s", party)
+	}
+	staff := appealViews(as, true)
+	if staff[0].AppellantID == nil || *staff[0].AppellantID != as[0].AppellantID || staff[0].ReviewerID != &rev {
+		t.Fatalf("staff view: %+v", staff[0])
 	}
 }

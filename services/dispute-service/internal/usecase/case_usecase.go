@@ -469,6 +469,10 @@ type CaseDetail struct {
 	Decisions []*entity.Decision
 	Analyses  []*entity.Analysis // staff only
 	Reports   []*entity.Report   // violations; reporter identity is for staff only (handler)
+	Appeals   []*entity.Appeal   // staff and the buyer/seller, not reporters; who is staff only (handler)
+	// BuyerHistory is the buyer's other order disputes over the strike lifetime:
+	// staff only, order disputes only, for a person to read (D1).
+	BuyerHistory *entity.BuyerHistory
 	// Now is the business clock (demo clock in development/test): deadlines
 	// are on it, so the web counts down from here, not from the browser.
 	Now time.Time
@@ -515,9 +519,19 @@ func (u *CaseUsecase) Detail(ctx context.Context, v Viewer, caseNo string) (*Cas
 			return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
 		}
 	}
+	if isStaff(role) || role == roleBuyer || role == roleSeller {
+		if d.Appeals, err = u.store.Appeals(ctx, c.ID); err != nil {
+			return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
+		}
+	}
 	if isStaff(role) {
 		if d.Analyses, err = u.store.Analyses(ctx, c.ID); err != nil {
 			return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
+		}
+		if c.Kind == entity.KindOrderDispute && c.BuyerID != nil {
+			if d.BuyerHistory, err = u.store.BuyerHistory(ctx, *c.BuyerID, c.ID, d.Now.Add(-u.cfg.StrikeTTL), d.Now); err != nil {
+				return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
+			}
 		}
 	}
 	return d, nil
