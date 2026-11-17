@@ -74,6 +74,8 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/staff/cases/:case_no/approve", requireIdentity, write, h.approve)
 	api.Post("/staff/cases/:case_no/request-info", requireIdentity, write, h.requestInfo)
 	api.Post("/staff/cases/:case_no/enforce", requireIdentity, write, h.enforce)
+	api.Post("/staff/cases/:case_no/buyer-abuse", requireIdentity, write, h.buyerAbuse(true))
+	api.Post("/staff/cases/:case_no/buyer-abuse/revoke", requireIdentity, write, h.buyerAbuse(false))
 	api.Get("/staff/cases/:case_no/evidence/:id/url", requireIdentity, read, h.evidenceLink)
 	// EIP-712 signed decisions (01_DESIGN §6): payload to sign, stored signatures re-verified.
 	api.Get("/staff/cases/:case_no/typed-data", requireIdentity, read, h.decisionTypedData)
@@ -184,6 +186,8 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "EVIDENCE_LIMIT", "you reached the file limit for this case")
 	case errors.Is(err, usecase.ErrAlreadyAppealed):
 		return Fail(c, fiber.StatusConflict, "ALREADY_APPEALED", "you already appealed this case")
+	case errors.Is(err, usecase.ErrAlreadyRecorded):
+		return Fail(c, fiber.StatusConflict, "ALREADY_RECORDED", "this dispute was already recorded as abusive")
 	case errors.Is(err, usecase.ErrClaimed):
 		return Fail(c, fiber.StatusConflict, "CLAIMED", "another moderator is handling this case")
 	case errors.Is(err, usecase.ErrNotClaimed):
@@ -285,6 +289,29 @@ func decisionViews(ds []*entity.Decision, staff bool) []decisionView {
 	return out
 }
 
+// appealView is an appeal as the case shows it: the argument and its new
+// evidence for the parties and staff; who filed and who reviews, staff only.
+type appealView struct {
+	Party          string      `json:"party"`
+	Reason         string      `json:"reason"`
+	NewEvidenceIDs []uuid.UUID `json:"new_evidence_ids"`
+	CreatedAt      time.Time   `json:"created_at"`
+	AppellantID    *uuid.UUID  `json:"appellant_id,omitempty"` // staff only
+	ReviewerID     *uuid.UUID  `json:"reviewer_id,omitempty"`  // staff only
+}
+
+func appealViews(as []*entity.Appeal, staff bool) []appealView {
+	out := make([]appealView, len(as))
+	for i, a := range as {
+		out[i] = appealView{Party: a.Party, Reason: a.Reason, NewEvidenceIDs: a.NewEvidenceIDs, CreatedAt: a.CreatedAt}
+		if staff {
+			id := a.AppellantID
+			out[i].AppellantID, out[i].ReviewerID = &id, a.ReviewerID
+		}
+	}
+	return out
+}
+
 // reportView is a report as the case shows it: the claim for everyone in
 // the case, who filed it for staff only (never the email itself).
 type reportView struct {
@@ -352,9 +379,15 @@ func (h *Handler) getCase(c *fiber.Ctx) error {
 			"decisions": decisionViews(d.Decisions, isStaffRole(d.Role)), "now": d.Now}
 		if isStaffRole(d.Role) {
 			out["analyses"] = d.Analyses // AI + rules, advisory: staff only
+			if d.BuyerHistory != nil {
+				out["buyer_history"] = d.BuyerHistory // the buyer's other disputes: staff only
+			}
 		}
 		if d.Reports != nil {
 			out["reports"] = reportViews(d.Reports, isStaffRole(d.Role))
+		}
+		if d.Appeals != nil {
+			out["appeals"] = appealViews(d.Appeals, isStaffRole(d.Role))
 		}
 		return OK(c, out)
 	})
@@ -593,6 +626,29 @@ func (h *Handler) enforce(c *fiber.Ctx) error {
 		}
 		return OK(c, toStaffView(k))
 	})
+}
+
+// buyerAbuse records (or revokes) a closed order dispute as opened in bad faith (B4.3, admin only).
+func (h *Handler) buyerAbuse(record bool) fiber.Handler {
+	op, act := "revoke buyer abuse", h.Cases.RevokeBuyerAbuse
+	if record {
+		op, act = "record buyer abuse", h.Cases.RecordBuyerAbuse
+	}
+	return func(c *fiber.Ctx) error {
+		var req struct {
+			Rationale string `json:"rationale"`
+		}
+		if err := c.BodyParser(&req); err != nil {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+		}
+		return withCase(c, func(v usecase.Viewer, caseNo string) error {
+			k, err := act(c.Context(), v, caseNo, req.Rationale)
+			if err != nil {
+				return fail(c, op, err)
+			}
+			return OK(c, toStaffView(k))
+		})
+	}
 }
 
 func (h *Handler) requestInfo(c *fiber.Ctx) error {
