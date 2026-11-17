@@ -5,7 +5,8 @@
 // the main tour starts by itself and runs to "Xong"; a reload does not bring it back;
 // the first visit to Hợp đồng starts the contracts tour (skipped); the ? button opens it
 // again; Settings -> Hướng dẫn sử dụng -> Xem lại on Ví lands on the wallet screen with
-// its tour; GET /me lists the seen tours; on a 390px screen the main tour skips the
+// its tour; as client, Quản lý Job then Đăng Job mới shows the 5-step post-job tour;
+// GET /me lists the seen tours; on a 390px screen the main tour skips the
 // hidden sidebar and its card is a bottom sheet; dark theme screenshot.
 //
 // Needs: postgres rabbitmq redis mailhog minio + user-service (migration 0020),
@@ -146,6 +147,27 @@ async function waitTour(page, ms = 8000) {
   const t2 = await login(email);
   const seen = (await api('GET', '/me', undefined, t2.token)).j.data?.account?.tours_seen ?? [];
   check('GET /me tours_seen has main and contracts', seen.includes('main') && seen.includes('contracts'), JSON.stringify(seen));
+
+  // 7b. As client: Quản lý Job tour (skipped), then Đăng Job mới starts the post-job tour (5 steps).
+  await page.goto(`${WEB}/?v=dashboard&role=client&tab=manage-jobs`);
+  check('manage-jobs tour on first visit', await waitTour(page, 15000) && (await heading(page).textContent()) === 'Đăng job mới', await heading(page).textContent().catch(() => ''));
+  await page.getByRole('button', { name: 'Bỏ qua' }).click();
+  await overlay(page).waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+  await page.locator('[data-tour="jobs-post"]').click();
+  check('post-job tour on the wizard', await waitTour(page, 15000) && (await heading(page).textContent()) === 'Năm bước đăng job', await heading(page).textContent().catch(() => ''));
+  let pj = 1;
+  while (await page.getByRole('button', { name: 'Tiếp', exact: true }).isVisible()) {
+    await page.getByRole('button', { name: 'Tiếp', exact: true }).click();
+    pj++;
+    if (pj === 3) { await sleep(900); await page.screenshot({ path: path.join(OUT, '4b-post-job-visibility.png') }); }
+    await sleep(400);
+  }
+  check('post-job tour has 5 steps', pj === 5, `steps=${pj}`);
+  await page.getByRole('button', { name: 'Xong' }).click();
+  await overlay(page).waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+  const t3 = await login(email);
+  const seen3 = (await api('GET', '/me', undefined, t3.token)).j.data?.account?.tours_seen ?? [];
+  check('GET /me tours_seen has post-job', seen3.includes('post-job'), JSON.stringify(seen3));
 
   // 8. Phone width: sidebar hidden -> skipped; bottom sheet. Dark theme.
   await page.setViewportSize({ width: 390, height: 844 });
