@@ -1,5 +1,5 @@
 'use client';
-// Spotlight + step card of one product tour (ADR-051). Steps whose
+// Spotlight + step card of one product tour (ADR-052). Steps whose
 // [data-tour] element is missing or has no size (e.g. the sidebar under lg)
 // are skipped; with nothing left to show the tour closes itself.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';

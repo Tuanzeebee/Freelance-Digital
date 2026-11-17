@@ -11,7 +11,7 @@ import SettingsView from './SettingsView';
 
 afterEach(() => { cleanup(); h.start.mockReset(); });
 
-describe('SettingsView product tours (ADR-051)', () => {
+describe('SettingsView product tours (ADR-052)', () => {
   it('TestSettingsView_Guide_ListsToursAndReplaysMain', () => {
     const open = vi.fn();
     render(<SettingsView lang="VN" role="client" onOpenScreen={open} />);

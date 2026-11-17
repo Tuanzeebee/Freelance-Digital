@@ -38,7 +38,7 @@ export interface Session {
   createdAt: number;
   /** When the first-sign-in survey was saved (ms); unset = not done yet. */
   onboardingCompletedAt?: number;
-  /** Product tours finished or skipped (ADR-051), from GET /me. */
+  /** Product tours finished or skipped (ADR-052), from GET /me. */
   toursSeen?: string[];
 }
 
@@ -219,7 +219,7 @@ export async function completeOnboarding(a: OnboardingAnswers): Promise<Session>
 }
 
 /**
- * Records a finished or skipped product tour (ADR-051). The session updates
+ * Records a finished or skipped product tour (ADR-052). The session updates
  * first, so a failed save still keeps the tour from starting again this
  * session; the next sign-in offers it once more.
  */

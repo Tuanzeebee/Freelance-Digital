@@ -170,4 +170,4 @@ layout hay hành vi của chúng.
 2. Web lõi: `tours.ts`, session, Provider, Overlay, test.
 3. Nối vào workspace: tự bật sau hồ sơ, nút ?, Cài đặt, `data-tour` cho tour chính.
 4. 8 tour màn: `data-tour` + nội dung.
-5. E2E, ADR-051, cập nhật CLAUDE.md/AGENTS.md (dòng user-service), graphify update.
+5. E2E, ADR-052, cập nhật CLAUDE.md/AGENTS.md (dòng user-service), graphify update.

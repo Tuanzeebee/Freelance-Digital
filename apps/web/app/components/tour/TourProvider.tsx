@@ -1,5 +1,5 @@
 'use client';
-// Decides when a product tour runs (ADR-051). One rule covers every case:
+// Decides when a product tour runs (ADR-052). One rule covers every case:
 // every POLL_MS, while no tour is open, take the tour asked for by ? or
 // Settings (for PENDING_MS) or else the one pickAutoTour offers, and start it
 // only once no other modal dialog is open and one of its targets is on screen.

@@ -208,7 +208,7 @@ describe('canUseRole', () => {
   });
 });
 
-describe('product tours (ADR-051)', () => {
+describe('product tours (ADR-052)', () => {
   const fetchMock = vi.fn();
   beforeEach(() => vi.stubGlobal('fetch', fetchMock));
   afterEach(() => { fetchMock.mockReset(); vi.unstubAllGlobals(); });

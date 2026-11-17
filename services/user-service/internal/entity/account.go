@@ -50,7 +50,7 @@ type Account struct {
 	// Nil until the first-sign-in survey is submitted (accounts created before
 	// it existed were backfilled with created_at).
 	OnboardingCompletedAt *time.Time `json:"onboarding_completed_at,omitempty"`
-	// Product tours finished or skipped (entity.TourIDs, ADR-051); never nil once read.
+	// Product tours finished or skipped (entity.TourIDs, ADR-052); never nil once read.
 	ToursSeen []string `json:"tours_seen"`
 }
 

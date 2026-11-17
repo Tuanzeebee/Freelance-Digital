@@ -41,7 +41,7 @@ type AccountRepository interface {
 	// MarkOnboarded records the first-sign-in survey as done; false when it
 	// already was (a second submit, or another tab won the race).
 	MarkOnboarded(ctx context.Context, id uuid.UUID, at time.Time) (bool, error)
-	// MarkTourSeen adds a product tour id to tours_seen once and returns the list (ADR-051).
+	// MarkTourSeen adds a product tour id to tours_seen once and returns the list (ADR-052).
 	MarkTourSeen(ctx context.Context, id uuid.UUID, tour string) ([]string, error)
 }
 

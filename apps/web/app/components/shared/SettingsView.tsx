@@ -14,7 +14,7 @@ interface SettingsViewProps {
   theme?: 'light' | 'dark';
   setTheme?: (theme: 'light' | 'dark') => void;
   onNavigateToProfile?: () => void;
-  /** Workspace role: which product tours to list (ADR-051). */
+  /** Workspace role: which product tours to list (ADR-052). */
   role?: TourRole;
   /** Opens a workspace screen before replaying its tour. */
   onOpenScreen?: (screen: string) => void;
@@ -368,7 +368,7 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
   );
 }
 
-/** Every product tour for the role, each replayable (ADR-051). */
+/** Every product tour for the role, each replayable (ADR-052). */
 function ToursPanel({ lang, role, onOpenScreen }: { lang: 'VN' | 'EN'; role: TourRole; onOpenScreen?: (screen: string) => void }) {
   const vn = lang === 'VN';
   const L = vn ? 0 : 1;

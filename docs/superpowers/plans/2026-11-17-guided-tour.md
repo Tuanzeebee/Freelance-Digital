@@ -190,11 +190,11 @@ A target that does not exist on that screen today is dropped from the table, not
 
 **Files:**
 - Create: `apps/web/e2e/uat_web_tour.cjs` (same style and runner as `services/asset-service/test/e2e/uat_web_licenses.cjs`: `playwright-core` Chromium against the local stack, numbered PASS/FAIL lines, non-zero exit on failure)
-- Create: `docs/decisions/051-guided-product-tour.md` (Status: Proposed; context, decision = spec "Quyết định đã chốt" + polling deviation, consequences incl. existing accounts see the main tour once)
-- Modify: `CLAUDE.md` + `AGENTS.md` (copy): Web stack line gets "Guided tour tự viết (motion), trạng thái đã xem ở user-service `accounts.tours_seen` (ADR-051)"
+- Create: `docs/decisions/052-guided-product-tour.md` (Status: Proposed; context, decision = spec "Quyết định đã chốt" + polling deviation, consequences incl. existing accounts see the main tour once)
+- Modify: `CLAUDE.md` + `AGENTS.md` (copy): Web stack line gets "Guided tour tự viết (motion), trạng thái đã xem ở user-service `accounts.tours_seen` (ADR-052)"
 - Run: `graphify update .`
 
 - [ ] **Step 1:** write the E2E covering: new account → onboarding → profile "Để sau" → main tour visible, click through to "Xong" → reload: no overlay within 3 s → open Hợp đồng: contracts tour visible → Skip → ? button reopens it → Settings → Hướng dẫn sử dụng → Replay `wallet` lands on Ví and shows the wallet tour → `GET /me` `tours_seen` contains `main` and `contracts`.
 - [ ] **Step 2:** run it on the local stack → all PASS (paste the PASS lines in the commit body).
-- [ ] **Step 3:** ADR-051, CLAUDE.md/AGENTS.md line, `graphify update .`.
-- [ ] **Step 4:** commits `test(web): drive the product tours in a real browser`, `docs: ADR-051 guided product tour`, `chore(graphify): update graph`. **STOP for owner approval** (then owner decides push/PR).
+- [ ] **Step 3:** ADR-052, CLAUDE.md/AGENTS.md line, `graphify update .`.
+- [ ] **Step 4:** commits `test(web): drive the product tours in a real browser`, `docs: ADR-052 guided product tour`, `chore(graphify): update graph`. **STOP for owner approval** (then owner decides push/PR).

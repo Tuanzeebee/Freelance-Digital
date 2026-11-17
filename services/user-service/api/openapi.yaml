@@ -617,7 +617,7 @@ paths:
   /api/v1/me/tours/{id}:
     put:
       tags: [profile]
-      summary: Mark a web product tour as finished or skipped (ADR-051); idempotent
+      summary: Mark a web product tour as finished or skipped (ADR-052); idempotent
       security: [{bearerAuth: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, enum: [main, manage-jobs, post-job, post-job-scope, post-job-budget, post-job-pricing, post-job-review, ai-matching, job-list, my-proposals, contracts, messages, wallet, asset-marketplace, asset-upload]}}

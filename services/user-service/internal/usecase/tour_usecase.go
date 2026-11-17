@@ -15,7 +15,7 @@ import (
 // ErrUnknownTour: the id is not one of entity.TourIDs.
 var ErrUnknownTour = errors.New("unknown tour")
 
-// TourUsecase records which product tours an account has finished or skipped (ADR-051).
+// TourUsecase records which product tours an account has finished or skipped (ADR-052).
 type TourUsecase struct {
 	accounts repository.AccountRepository
 }

@@ -1,4 +1,4 @@
-// Web UAT of the product tours (ADR-051) in a real Chromium on the p3e2e stack.
+// Web UAT of the product tours (ADR-052) in a real Chromium on the p3e2e stack.
 // A fresh account (register -> Mailhog OTP -> login, refresh cookie handed to the
 // browser like services/asset-service/test/e2e/uat_web_licenses.cjs) takes the real
 // onboarding survey, skips the profile dialog with "Để sau", and then:

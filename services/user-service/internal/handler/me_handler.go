@@ -71,7 +71,7 @@ func (h *MeHandler) completeOnboarding(c *fiber.Ctx) error {
 }
 
 // markTourSeen records that the account finished or skipped a product tour
-// (ADR-051). Idempotent: repeating it keeps one entry.
+// (ADR-052). Idempotent: repeating it keeps one entry.
 func (h *MeHandler) markTourSeen(c *fiber.Ctx) error {
 	id, ok := middleware.AccountIDFromContext(c)
 	if !ok {

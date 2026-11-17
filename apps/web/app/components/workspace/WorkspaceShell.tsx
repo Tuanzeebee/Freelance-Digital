@@ -2,7 +2,7 @@ import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 
 export interface ShellNavItem { id: string; label: string; icon: LucideIcon; badge?: string }
-export interface ShellNavGroup { title?: string; items: ShellNavItem[]; /** data-tour of the group (ADR-051). */ tourId?: string }
+export interface ShellNavGroup { title?: string; items: ShellNavItem[]; /** data-tour of the group (ADR-052). */ tourId?: string }
 
 export interface WorkspaceShellProps {
   /** data-workspace-page, e.g. "client/post-job" (the shell background keys off it). */

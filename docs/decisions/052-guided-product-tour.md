@@ -1,4 +1,4 @@
-# ADR-051: Hướng dẫn sử dụng trong workspace web (guided product tour)
+# ADR-052: Hướng dẫn sử dụng trong workspace web (guided product tour)
 
 - **Status:** Proposed (17/11/2026, chờ owner duyệt)
 - **Context:** spec `docs/superpowers/specs/2026-11-17-guided-tour-design.md`, plan `docs/superpowers/plans/2026-11-17-guided-tour.md`, ADR-011 (VietQR là tiền thật, ví crypto chỉ demo Fuji), ADR-015 (onboarding)

@@ -1,4 +1,4 @@
-// Product tours of the web workspace (ADR-051). Pure data + helpers: the
+// Product tours of the web workspace (ADR-052). Pure data + helpers: the
 // overlay finds each step's element by [data-tour="<target>"]. Ids match
 // user-service entity.TourIDs, which is the list PUT /me/tours/:id accepts.
 
