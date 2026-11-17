@@ -27,9 +27,10 @@ Một **tour chính** (`main`: sidebar, nhóm chợ tài sản, tìm kiếm, th�
 | `contracts` | cả hai | `contracts`, `in-progress` |
 | `messages` | cả hai | `messages` |
 | `wallet` | cả hai | `wallet` |
-| `asset-marketplace` | cả hai | `asset-marketplace`, `asset-upload` |
+| `asset-marketplace` | cả hai | `asset-marketplace` |
+| `asset-upload` | cả hai | `asset-upload` (bốn chặng, thông tin tài sản, giấy phép và giá, gói .zip, ảnh xem trước, tải lên và kiểm định). Form nằm sau cổng ví, nên tour chỉ bật khi ví đã xác thực đã kết nối |
 
-Chỉ làm cho web. Mobile đã có guided tour riêng. Admin workspace không có tour. Owner yêu cầu thêm tour `post-job` (17/11) vì đăng job phức tạp, rồi thêm tour cho bước 2–5 của wizard.
+Chỉ làm cho web. Mobile đã có guided tour riêng. Admin workspace không có tour. Owner yêu cầu thêm tour `post-job` (17/11) vì đăng job phức tạp, rồi thêm tour cho bước 2–5 của wizard và tour riêng cho Đăng bán tài sản số (`asset-upload`, trước đó là hai bước cuối của tour chợ).
 
 **Một màn, nhiều tour theo bước wizard.** Tour có thể khai báo `scope`: phần tử gốc của một bước wizard (`data-tour="postjob-step-N"`). Tour chỉ áp dụng khi phần tử đó đang hiện, nên mỗi bước tự bật tour của nó ở lần đầu mở, và ? mở tour của bước đang xem. Khi sửa job (cả 5 bước hiện cùng lúc) các bước không gắn `scope`, nên không tour nào tự bật. Tour bước 2–5 có `inSettings: false`: Cài đặt không mở thẳng được một bước giữa wizard, nên chỉ xem lại bằng ?.
 

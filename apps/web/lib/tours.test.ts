@@ -12,7 +12,7 @@ describe('tour data', () => {
     // Same order as services/user-service/internal/entity/tour.go.
     expect(TOUR_IDS).toEqual(['main', 'manage-jobs', 'post-job', 'post-job-scope', 'post-job-budget',
       'post-job-pricing', 'post-job-review', 'ai-matching', 'job-list', 'my-proposals',
-      'contracts', 'messages', 'wallet', 'asset-marketplace']);
+      'contracts', 'messages', 'wallet', 'asset-marketplace', 'asset-upload']);
   });
 
   it('TestTours_KnownUniqueIdsWithBothLanguages', () => {
@@ -102,7 +102,8 @@ describe('screen tours', () => {
     expect(tourForScreen('ai-matching', 'freelancer')).toBeUndefined();
     expect(tourForScreen('job-recommendations', 'freelancer')?.id).toBe('job-list');
     expect(tourForScreen('in-progress', 'client')?.id).toBe('contracts');
-    expect(tourForScreen('asset-upload', 'freelancer')?.id).toBe('asset-marketplace');
+    expect(tourForScreen('asset-upload', 'freelancer')?.id).toBe('asset-upload');
+    expect(tourForScreen('asset-upload', 'client')?.id).toBe('asset-upload');
   });
 
   it('TestPickAutoTour_ScreenTourOnceMainIsSeen', () => {
@@ -134,7 +135,7 @@ describe('tour targets exist in the source', () => {
     e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.tsx') && !e.name.endsWith('.test.tsx') ? [join(dir, e.name)] : []);
   const src = files(join(__dirname, '..', 'app', 'components')).map((f) => readFileSync(f, 'utf8')).join(' ');
   it.each(TOURS.flatMap((t) => t.steps.map((s) => [t.id, s.target])))('TestTourTarget_%s_%s_IsMarked', (_, target) => {
-    expect(src.includes(`data-tour="${target}"`) || src.includes(`tourId: '${target}'`)).toBe(true);
+    expect(src.includes(`data-tour="${target}"`) || src.includes(`tourId: '${target}'`) || src.includes(`tour="${target}"`)).toBe(true);
   });
   it.each(TOURS.filter((t) => t.scope).map((t) => [t.id, t.scope!]))('TestTourScope_%s_%s_IsMarked', (_, scope) => {
     expect(src.includes(`data-tour="${scope}"`) || src.includes(`data-tour={edit ? undefined : '${scope}'}`)).toBe(true);

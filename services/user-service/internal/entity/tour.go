@@ -5,5 +5,5 @@ package entity
 var TourIDs = []string{
 	"main", "manage-jobs", "post-job", "post-job-scope", "post-job-budget", "post-job-pricing", "post-job-review",
 	"ai-matching", "job-list", "my-proposals",
-	"contracts", "messages", "wallet", "asset-marketplace",
+	"contracts", "messages", "wallet", "asset-marketplace", "asset-upload",
 }

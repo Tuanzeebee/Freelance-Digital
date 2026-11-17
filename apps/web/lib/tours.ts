@@ -4,7 +4,7 @@
 
 export type TourId = 'main' | 'manage-jobs' | 'post-job'
   | 'post-job-scope' | 'post-job-budget' | 'post-job-pricing' | 'post-job-review' | 'ai-matching' | 'job-list' | 'my-proposals'
-  | 'contracts' | 'messages' | 'wallet' | 'asset-marketplace';
+  | 'contracts' | 'messages' | 'wallet' | 'asset-marketplace' | 'asset-upload';
 export type TourRole = 'client' | 'freelancer';
 /** [VN, EN] */
 export type Copy = [string, string];
@@ -25,7 +25,7 @@ export interface Tour {
 export const TOUR_IDS: readonly TourId[] = [
   'main', 'manage-jobs', 'post-job', 'post-job-scope', 'post-job-budget', 'post-job-pricing', 'post-job-review',
   'ai-matching', 'job-list', 'my-proposals',
-  'contracts', 'messages', 'wallet', 'asset-marketplace',
+  'contracts', 'messages', 'wallet', 'asset-marketplace', 'asset-upload',
 ];
 
 const BOTH: TourRole[] = ['client', 'freelancer'];
@@ -298,7 +298,7 @@ export const TOURS: Tour[] = [
     ],
   },
   {
-    id: 'asset-marketplace', roles: BOTH, screens: ['asset-marketplace', 'asset-upload'],
+    id: 'asset-marketplace', roles: BOTH, screens: ['asset-marketplace'],
     title: ['Chợ tài sản số', 'Asset marketplace'],
     steps: [
       { target: 'market-search',
@@ -317,14 +317,36 @@ export const TOURS: Tour[] = [
         title: ['Đăng bán', 'Sell an asset'],
         body: ['Tải gói tài sản lên để bán, đặt giá và tối đa ba gói giấy phép.',
           'Upload a package to sell, set its price and up to three licenses.'] },
-      { target: 'upload-header',
-        title: ['Đăng bán tài sản', 'Listing an asset'],
-        body: ['Điền thông tin, giá, giấy phép và tải gói .zip. Tải lại trang thì bản nháp vẫn còn trong trình duyệt này.',
-          'Fill in the details, price and licenses, then upload a .zip. If you reload, the draft stays in this browser.'] },
+    ],
+  },
+  {
+    id: 'asset-upload', roles: BOTH, screens: ['asset-upload'],
+    title: ['Đăng bán tài sản số', 'Selling a digital asset'],
+    steps: [
+      { target: 'upload-steps',
+        title: ['Bốn chặng', 'Four stages'],
+        body: ['Thông tin, tải lên, kiểm định, đăng ký on-chain. Bạn chỉ điền ở trang này, hai chặng giữa chạy tự động. Tải lại trang thì bản nháp vẫn còn trong trình duyệt này, chỉ cần chọn lại file .zip.',
+          'Details, upload, verification, on-chain registration. You only fill in this page; the middle two run on their own. If you reload, the draft stays in this browser and you pick the .zip again.'] },
+      { target: 'upload-details',
+        title: ['Thông tin tài sản', 'Asset details'],
+        body: ['Tiêu đề, danh mục, loại tài sản, mô tả và tag giúp người mua tìm thấy bạn. AI gợi ý mô tả và tag. Loại tài sản không đổi được sau khi tải lên.',
+          'Title, category, asset type, description and tags help buyers find you. AI can suggest the description and tags. The asset type cannot change after upload.'] },
+      { target: 'upload-licenses',
+        title: ['Giấy phép và giá', 'Licenses and prices'],
+        body: ['Bật ít nhất một gói: cá nhân, thương mại hoặc mở rộng, mỗi gói một giá bằng VND. Người mua chọn đúng một gói. Mỗi gói có nút AI gợi ý giá.',
+          'Offer at least one license: personal, commercial or extended, each with its own price in VND. Buyers pick exactly one. Each license has an AI price suggestion.'] },
+      { target: 'upload-bundle',
+        title: ['Gói mã nguồn', 'Source bundle'],
+        body: ['Một tệp .zip tối đa 500 MB gồm mã nguồn, tài liệu và tài nguyên. Trước khi mua, người mua chỉ xem được cây thư mục và README.',
+          'One .zip of up to 500 MB with source, docs and assets. Before buying, buyers only see the folder tree and README.'] },
+      { target: 'upload-images',
+        title: ['Ảnh xem trước', 'Preview images'],
+        body: ['Không bắt buộc, nhưng ảnh chụp màn hình giúp tài sản nổi bật trên chợ.',
+          'Optional, but screenshots make your asset stand out in the marketplace.'] },
       { target: 'upload-after',
-        title: ['Sau khi tải lên', 'After you upload'],
-        body: ['Tài sản được kiểm tra tự động trước khi lên chợ.',
-          'Your asset goes through automatic checks before it is listed.'] },
+        title: ['Tải lên và kiểm định', 'Upload and verify'],
+        body: ['Gói được quét virus, AI kiểm tra trùng lặp (gần giống thì kiểm duyệt viên xem) rồi được mã hoá. Cuối cùng bạn ký một giao dịch trên mạng thử Fuji để ghi quyền sở hữu.',
+          'The bundle is virus-scanned, checked by AI for near-duplicates (close matches go to a moderator) and encrypted. Last, you sign one transaction on the Fuji test network to record ownership.'] },
     ],
   },
 ];

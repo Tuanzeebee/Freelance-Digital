@@ -100,10 +100,10 @@ const stepsDone = (status: string) =>
  * completed or reached step other than the current one can be clicked (like the
  * post-job wizard): looking back never re-runs anything.
  */
-function Steps({ lang, at, done = at, detailed = false, onPick }: { lang: Lang; at: number; done?: number; detailed?: boolean; onPick?: (step: number) => void }) {
+function Steps({ lang, at, done = at, detailed = false, onPick, tour }: { lang: Lang; at: number; done?: number; detailed?: boolean; onPick?: (step: number) => void; tour?: string }) {
   const names = [t(lang, 'Thông tin', 'Details'), t(lang, 'Tải lên', 'Upload'), t(lang, 'Kiểm định', 'Verification'), t(lang, 'Đăng ký on-chain', 'On-chain')];
   const notes = [t(lang, 'Mô tả & phân loại', 'Describe & categorize'), t(lang, 'Đóng gói & tải lên', 'Bundle & upload'), t(lang, 'Quét & kiểm tra AI', 'Scan & AI checks'), t(lang, 'Ghi quyền sở hữu', 'Record ownership')];
-  return <ol className={detailed ? progressStyles.steps : styles.steps} aria-label={t(lang, 'Các bước', 'Steps')}>
+  return <ol data-tour={tour} className={detailed ? progressStyles.steps : styles.steps} aria-label={t(lang, 'Các bước', 'Steps')}>
     {names.map((n, i) => <li key={n} aria-current={i === at ? 'step' : undefined} data-done={i < done}>
       <span className={styles.stepNumber}>{detailed ? i < done && i !== at ? <Check size={18} /> : i === at ? <ShieldCheck size={18} /> : <Check size={16} /> : i + 1}</span>
       <strong>{detailed && <b>{String(i + 1).padStart(2, '0')}</b>}{n}{detailed && <small>{notes[i]}</small>}</strong>
@@ -114,9 +114,9 @@ function Steps({ lang, at, done = at, detailed = false, onPick }: { lang: Lang; 
   </ol>;
 }
 
-function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+function Section({ n, title, tour, children }: { n: number; title: string; tour?: string; children: React.ReactNode }) {
   return (
-    <section className={styles.section} aria-label={title} data-section={n}>
+    <section className={styles.section} aria-label={title} data-section={n} data-tour={tour}>
       <h2 className={`flex items-center gap-3 text-base font-bold ${heading}`}>
         {title}
       </h2>
@@ -777,7 +777,7 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
   return (
     <WalletGate lang={lang}>
       <form onSubmit={submit} className={styles.page} noValidate>
-        <div data-tour="upload-header" className={styles.header}>
+        <div className={styles.header}>
         <PageHeader
           back={<BackLink onClick={onNavigateToMarketplace}>{t(lang, 'Quay lại marketplace', 'Back to marketplace')}</BackLink>}
           kicker={parentAssetId ? t(lang, 'Phiên bản mới', 'New version') : undefined}
@@ -809,13 +809,13 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
 
         <div className={styles.columns}>
           <div className={styles.main}>
-          <Steps lang={lang} at={phase === 'hashing' || phase === 'uploading' ? 1 : 0}
+          <Steps lang={lang} tour="upload-steps" at={phase === 'hashing' || phase === 'uploading' ? 1 : 0}
             done={reviewing && uploadedStatus ? stepsDone(uploadedStatus) : phase === 'hashing' || phase === 'uploading' ? 1 : 0}
             onPick={reviewing && !busy ? (step) => (step === 1
               ? document.querySelector('[data-section="4"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
               : toProgress(step)) : undefined} />
           <fieldset disabled={busy} className={styles.mainFields}>
-            <Section n={1} title={t(lang, 'Thông tin tài sản', 'Asset details')}>
+            <Section n={1} tour="upload-details" title={t(lang, 'Thông tin tài sản', 'Asset details')}>
               <p className={styles.sectionIntro}>{t(lang, 'Cung cấp thông tin chi tiết để giúp khách hàng hiểu rõ về sản phẩm của bạn.', 'Help buyers understand your product with clear details.')}</p>
               <div className={styles.basicFields}>
               <Field className={styles.titleField} label={<>{t(lang, 'Tiêu đề', 'Title')} <span className="text-rose-500">*</span></>}>
@@ -857,7 +857,7 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
             </Section>
           </fieldset>
 
-            <Section n={4} title={t(lang, 'Gói mã nguồn', 'Source bundle')}>
+            <Section n={4} tour="upload-bundle" title={t(lang, 'Gói mã nguồn', 'Source bundle')}>
               <div className={styles.bundleFields}>
               {reviewing && bundle && <div className={styles.fileRow} data-replacing={replacing}>
                 {replacing ? <FileArchive className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5 text-emerald-600" />}
@@ -910,7 +910,7 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
               </div>
             </Section>
 
-            <Section n={5} title={t(lang, 'Ảnh xem trước (không bắt buộc)', 'Preview images (optional)')}>
+            <Section n={5} tour="upload-images" title={t(lang, 'Ảnh xem trước (không bắt buộc)', 'Preview images (optional)')}>
               {reviewing && isFull(uploaded)
                 ? <AssetImagesManager lang={lang} asset={uploaded} />
                 : <ImagePicker lang={lang} files={images} onChange={setImages} disabled={busy} />}
@@ -919,7 +919,7 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
 
           <aside className={styles.sidebar} aria-label={t(lang, 'Thiết lập bán tài sản', 'Sale settings')}>
             <fieldset disabled={busy} className={styles.sideFields}>
-              <Section n={2} title={t(lang, 'Giấy phép & giá bán', 'Licenses & prices')}>
+              <Section n={2} tour="upload-licenses" title={t(lang, 'Giấy phép & giá bán', 'Licenses & prices')}>
               <p className={styles.sectionIntro} data-required={!!draftError(lang, form.licenses) || !form.warranty}>
                 {t(lang,
                   'Bắt buộc: bật ít nhất một giấy phép, mỗi gói một giá. Người mua chọn đúng một gói khi mua. Trong từng gói có nút gợi ý giá bằng AI.',
