@@ -6,6 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, ApiError } from './api';
+import { downloadFrom } from './jobs';
 import { sha256Hex } from './assets';
 import { disputeKeys, type CaseStatus, type Evidence, type StaffCase } from './disputes';
 
@@ -40,6 +41,17 @@ export function partyActions(role: PartyRole, c: Pick<StaffCase, 'status'>, opts
 /** The side a ruling went against (it may appeal). */
 export const loserOf = (outcome: string | undefined) =>
   outcome === 'favor_buyer' || outcome === 'confirm_violation' ? 'seller' : outcome === 'favor_seller' ? 'buyer' : undefined;
+
+/** A moderator asked this party for more (AWAITING_INFO): their next message returns the case to review. */
+export const askedForInfo = (role: string, c: Pick<StaffCase, 'status' | 'awaiting_party'>) =>
+  c.status === 'AWAITING_INFO' && !!c.awaiting_party && c.awaiting_party === role;
+
+/** Files the server serves: uploaded files and screenshots that passed the virus scan. */
+export const canDownload = (e: Pick<Evidence, 'kind' | 'scan_status'>) => (e.kind === 'file' || e.kind === 'screenshot') && e.scan_status === 'clean';
+
+/** Saves a piece of evidence (served as an attachment, never rendered inline; every read is logged server-side). */
+export const downloadEvidence = (caseNo: string, e: Pick<Evidence, 'id' | 'filename'>) =>
+  downloadFrom(`/cases/${caseNo}/evidence/${e.id}/content`, e.filename || 'evidence');
 
 /** Seconds from the server's business clock to a deadline (the demo clock may run ahead of the browser). */
 export function secondsLeft(deadline: string | undefined, serverNow: string | undefined, fetchedAt: number, nowMs = Date.now()): number | null {

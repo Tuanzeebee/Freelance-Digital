@@ -4,22 +4,23 @@
 // staff's arbiter wallet (EIP-712, docs/escrow/01_DESIGN.md §6) → four-eyes
 // approval → stored signatures re-verified. Violations use the same queue but
 // are decided unsigned (their own flow, ADR-006).
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { useAccount } from 'wagmi';
 import {
-  AlertTriangle, ArrowLeft, Check, CheckCircle2, Circle, ExternalLink, FileText, Gavel, Inbox, Link2, Loader2,
+  AlertTriangle, ArrowLeft, Check, CheckCircle2, Circle, ExternalLink, FileText, Flag, Gavel, Inbox, Link2, Loader2,
   MessageSquare, PenLine, RefreshCw, ShieldCheck, Undo2, Wallet, XCircle,
 } from 'lucide-react';
 
 import { API_BASE, errorMessage } from '@/lib/api';
 import {
-  actionLabel, b64ToHex, caseStatusLabel, evidenceLink, isSignedKind, outcomeLabel, QUEUE_STATUSES, signActionFor,
+  abuseRecord, actionLabel, appealStep, b64ToHex, canAskReporter, canRecordAbuse, caseStatusLabel, DECLINE_NOTE_MAX, DECLINE_NOTE_MIN, evidenceLink, MESSAGE_MAX, RATIONALE_MAX, RATIONALE_MIN, violationStep, isSignedKind, outcomeLabel, QUEUE_STATUSES, signActionFor,
   useArbiterWallets, useCaseDetail, useCaseSignatures, useCaseTimeline, useRulingTypedData, useSignRuling, useStaffActions,
-  useStaffQueue, type CaseDetail, type Outcome, type QueueStatus, type ServerTypedData, type SignAction, type StaffCase,
+  useStaffQueue, type Appeal, type BuyerHistory, type CaseDetail, type CaseReport, type Outcome, type QueueStatus, type ServerTypedData, type SignAction, type StaffCase,
   type ViolationOutcome,
 } from '@/lib/disputes';
 import { formatOffset, useDevClock } from '@/lib/escrowAdmin';
 import { formatAVAX, formatDayTime, formatVND, shortAddress } from '@/lib/format';
+import { claimLabel } from '@/lib/reports';
 import { useSession } from '@/lib/session';
 import Dialog, { DIALOG_BTN } from '../project-ui/Dialog';
 import { Button, Chip, CopyValue } from '../marketplace/ui';
@@ -72,6 +73,7 @@ export default function DisputeConsoleView({ lang, onOpenWallets }: { lang: Lang
               <RefreshCw className={`w-4 h-4 ${queue.isFetching ? 'motion-safe:animate-spin' : ''}`} />
             </button>
           </div>
+          <OpenByNumber lang={lang} onOpen={setOpen} />
           <label className="block px-1">
             <span className="sr-only">{tr('Trạng thái', 'Status')}</span>
             <select value={status} onChange={(e) => setStatus(e.target.value as QueueStatus)} className="w-full h-9 px-3 rounded-xl bg-bg-secondary border border-border-primary text-[13px] font-semibold text-text-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-cobalt">
@@ -124,6 +126,28 @@ export default function DisputeConsoleView({ lang, onOpenWallets }: { lang: Lang
         )}
       </div>
     </section>
+  );
+}
+
+const CASE_NO_RE = /^(DSP|VIO)-\d{4}-\d{6,}$/;
+
+// Any case by its number, closed ones included (the queue lists open work only). The server still
+// answers 404 to staff who are a party to it.
+function OpenByNumber({ lang, onOpen }: { lang: Lang; onOpen: (no: string) => void }) {
+  const tr = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const [no, setNo] = useState('');
+  const valid = CASE_NO_RE.test(no.trim().toUpperCase());
+  return (
+    <form className="flex gap-2 px-1" onSubmit={(e) => { e.preventDefault(); if (valid) onOpen(no.trim().toUpperCase()); }}>
+      <label className="flex-1 min-w-0">
+        <span className="sr-only">{tr('Mã vụ', 'Case number')}</span>
+        <input value={no} onChange={(e) => setNo(e.target.value)} placeholder="DSP-2026-000123"
+          className="w-full h-9 px-3 rounded-xl bg-bg-secondary border border-border-primary font-mono text-[12px] text-text-primary focus:outline-none focus:border-brand-cobalt" />
+      </label>
+      <button type="submit" disabled={!valid} className="h-9 px-3 rounded-xl border border-border-primary text-[12px] font-bold text-text-primary cursor-pointer hover:bg-bg-secondary disabled:opacity-50 disabled:cursor-not-allowed">
+        {tr('Mở', 'Open')}
+      </button>
+    </form>
   );
 }
 
@@ -182,12 +206,15 @@ function CaseDetailPane({ lang, caseNo, now, onBack, onOpenWallets }: {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] items-start">
         <div className="space-y-4 min-w-0">
+          {!!d.reports?.length && <ReportList lang={lang} reports={d.reports} />}
+          {!!d.appeals?.length && <AppealList lang={lang} appeals={d.appeals} detail={d} />}
           <EvidenceList lang={lang} detail={d} />
           <MessagesAndDecisions lang={lang} detail={d} />
           <HashChain lang={lang} caseNo={caseNo} />
         </div>
         <div className="space-y-4 xl:sticky xl:top-4">
-          <ActionRail lang={lang} c={c} onOpenWallets={onOpenWallets} />
+          <ActionRail lang={lang} d={d} onOpenWallets={onOpenWallets} />
+          {canRecordAbuse(d) && <BuyerAbusePanel lang={lang} caseNo={caseNo} />}
           {isSignedKind(c.kind) && <SignatureChecks lang={lang} caseNo={caseNo} />}
         </div>
       </div>
@@ -245,6 +272,39 @@ function EvidenceList({ lang, detail }: { lang: Lang; detail: CaseDetail }) {
   );
 }
 
+// The buyer's other disputes (B4.2): context for the person deciding, never a rule. A pattern is
+// worth a look (eBay's "excessive requests"); one lost dispute is not bad faith.
+export function BuyerHistoryNote({ lang, h }: { lang: Lang; h: BuyerHistory }) {
+  const tr = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const flagged = h.abusive_strikes > 0 || h.rejected >= 2;
+  const items: [string, number][] = [
+    [tr('mở', 'opened'), h.opened],
+    [tr('buyer đúng', 'upheld'), h.upheld],
+    [tr('bị bác', 'rejected'), h.rejected],
+    [tr('đã rút', 'withdrawn'), h.withdrawn],
+    [tr('đang xử lý', 'running'), h.open],
+  ];
+  return (
+    <div className={`space-y-1.5 p-3 rounded-xl border ${flagged ? 'border-amber-500/25 bg-amber-500/10' : 'border-border-primary'}`}>
+      <h3 className="text-sm font-extrabold text-text-primary">
+        {tr('Khiếu nại khác của người mua', "The buyer's other disputes")}
+        <span className="font-normal text-text-muted"> · {tr('từ', 'since')} {formatDayTime(h.since)}</span>
+      </h3>
+      {h.opened === 0 ? (
+        <p className="text-[13px] text-text-muted">{tr('Đây là khiếu nại đầu tiên của người mua này.', "This is this buyer's first dispute.")}</p>
+      ) : (
+        <p className="text-[13px] text-text-primary">{items.map(([k, v]) => `${v} ${k}`).join(' · ')}</p>
+      )}
+      {h.abusive_strikes > 0 && (
+        <p className="text-[13px] font-semibold text-amber-800 dark:text-amber-300">
+          {tr(`${h.abusive_strikes} lần bị ghi nhận khiếu nại ác ý còn hiệu lực.`, `${h.abusive_strikes} active bad-faith dispute strike(s).`)}
+        </p>
+      )}
+      <p className="text-[12px] text-text-muted">{tr('Chỉ để tham khảo; hãy xét vụ này theo bằng chứng của chính nó.', 'For context only; decide this case on its own evidence.')}</p>
+    </div>
+  );
+}
+
 function MessagesAndDecisions({ lang, detail }: { lang: Lang; detail: CaseDetail }) {
   const tr = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const msgs = detail.messages ?? [];
@@ -252,6 +312,7 @@ function MessagesAndDecisions({ lang, detail }: { lang: Lang; detail: CaseDetail
   const analyses = detail.analyses ?? [];
   return (
     <section aria-label={tr('Trao đổi và quyết định', 'Messages and rulings')} className={`${panel} p-4 space-y-4`}>
+      {detail.buyer_history && <BuyerHistoryNote lang={lang} h={detail.buyer_history} />}
       {!!analyses.length && (
         <div className="space-y-1.5">
           <h3 className="text-sm font-extrabold text-text-primary">{tr('Gợi ý phân tích (tham khảo)', 'Analysis (advisory)')}</h3>
@@ -334,15 +395,72 @@ function HashChain({ lang, caseNo }: { lang: Lang; caseNo: string }) {
 
 /* ---------- actions ---------- */
 
-function ActionRail({ lang, c, onOpenWallets }: { lang: Lang; c: StaffCase; onOpenWallets: () => void }) {
+// B4.3: an admin records a closed ruling for the seller as a bad-faith dispute; another admin can
+// revoke it. The server checks every rule again (admin, not a party, ruling in force, once).
+function BuyerAbusePanel({ lang, caseNo }: { lang: Lang; caseNo: string }) {
   const tr = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const tl = useCaseTimeline(caseNo);
+  const act = useStaffActions(caseNo);
+  const [rationale, setRationale] = useState('');
+  const state = abuseRecord(tl.data);
+  const n = [...rationale.trim()].length;
+  const ok = n >= RATIONALE_MIN && n <= RATIONALE_MAX;
+  const m = state === 'recorded' ? act.revokeAbuse : act.recordAbuse;
+  if (tl.isPending) return <div aria-busy="true" className={`${panel} h-24 motion-safe:animate-pulse`} />;
+  return (
+    <section aria-label={tr('Khiếu nại ác ý', 'Bad-faith dispute')} className={`${panel} p-4 space-y-3`}>
+      <h3 className="text-sm font-extrabold text-text-primary">{tr('Khiếu nại ác ý', 'Bad-faith dispute')}</h3>
+      {state === 'revoked' ? (
+        <p className="text-[13px] text-text-muted">{tr('Đã ghi nhận rồi thu hồi; vụ này không ghi nhận lại được.', 'Recorded, then revoked; this case cannot be recorded again.')}</p>
+      ) : (
+        <>
+          <p className="text-[13px] text-text-muted">
+            {state === 'recorded'
+              ? tr('Người mua đã bị ghi nhận khiếu nại ác ý trong vụ này. Một admin khác có thể thu hồi nếu ghi nhận sai.', 'The buyer was recorded for a bad-faith dispute in this case. Another admin can revoke it if it was wrong.')
+              : tr('Chỉ ghi nhận khi người mua mở khiếu nại không có căn cứ (ví dụ đã dùng gói rồi báo lỗi không bằng chứng). Thua một vụ không có nghĩa là ác ý.', 'Only when the buyer disputed without grounds (for example used the bundle, then claimed it broken without evidence). Losing a case is not bad faith.')}
+          </p>
+          <label className="block">
+            <span className="sr-only">{tr('Lý do', 'Rationale')}</span>
+            <textarea value={rationale} onChange={(e) => setRationale(e.target.value)} rows={3} maxLength={RATIONALE_MAX + 100}
+              placeholder={tr(`Lý do (tối thiểu ${RATIONALE_MIN} ký tự)`, `Rationale (at least ${RATIONALE_MIN} characters)`)}
+              className="w-full px-3 py-2 text-[13px] rounded-xl bg-bg-secondary border border-border-primary text-text-primary focus:outline-none focus:border-brand-cobalt" />
+          </label>
+          <button type="button" disabled={!ok || m.isPending} onClick={() => m.mutate(rationale.trim(), { onSuccess: () => setRationale('') })}
+            className={state === 'recorded' ? DIALOG_BTN.cancel : DIALOG_BTN.danger}>
+            {state === 'recorded' ? tr('Thu hồi ghi nhận', 'Revoke the record') : tr('Ghi nhận khiếu nại ác ý', 'Record as bad faith')}
+          </button>
+          {m.error && <p role="alert" className="text-[13px] text-rose-600 dark:text-rose-400">{errorMessage(m.error, lang)}</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
+function ActionRail({ lang, d, onOpenWallets }: { lang: Lang; d: CaseDetail; onOpenWallets: () => void }) {
+  const tr = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const c = d.case;
   const me = useSession()?.accountId;
   const act = useStaffActions(c.case_no);
   const [notice, setNotice] = useState('');
   const action = signActionFor(c.status);
+  const appeal = appealStep(d, me);
+  const violation = violationStep(d, me);
+  const awaited = c.awaiting_party === 'reporter' ? tr('người báo cáo', 'the reporter') : tr('người bán', 'the seller');
 
   let body: React.ReactNode;
-  if (c.status === 'IN_REVIEW' && c.assigned_to !== me) {
+  if (appeal && appeal !== 'mine') {
+    body = <AppealGate lang={lang} step={appeal} act={act} />;
+  } else if (violation === 'awaiting_info') {
+    body = <p className="text-[13px] text-text-muted">{tr(`Đang chờ ${awaited} trả lời. Họ trả lời hoặc hết hạn thì case quay lại xét.`, `Waiting for ${awaited} to answer. Their answer, or the deadline, returns the case to review.`)}</p>;
+  } else if (violation === 'propose') {
+    body = <ViolationRuling key={c.status} lang={lang} d={d} onDone={setNotice} />;
+  } else if (violation === 'approve') {
+    body = <EnforcementApproval lang={lang} c={c} onDone={setNotice} />;
+  } else if (violation === 'own_proposal') {
+    body = <ProposalNote lang={lang} c={c} text={tr('Bạn đã đề xuất gỡ asset. Một admin khác cần duyệt.', 'You proposed the removal. Another admin has to approve it.')} />;
+  } else if (violation === 'admin_only') {
+    body = <ProposalNote lang={lang} c={c} text={tr('Vi phạm đã xác nhận. Gỡ asset cần hai admin: một người đề xuất, một người khác duyệt.', 'The violation is confirmed. Removal takes two admins: one proposes, another approves.')} />;
+  } else if (c.status === 'IN_REVIEW' && c.assigned_to !== me) {
     body = c.assigned_to ? (
       <p className="text-[13px] text-text-muted">{tr('Một kiểm duyệt viên khác đang xử lý case này. Quyền xử lý tự hết hạn nếu họ không ra quyết định.', 'Another moderator holds this case. The claim lapses if they do not rule.')}</p>
     ) : (
@@ -354,7 +472,12 @@ function ActionRail({ lang, c, onOpenWallets }: { lang: Lang; c: StaffCase; onOp
     );
   } else if (action === 'decide' || action === 'appeal_decide') {
     body = c.kind === 'violation'
-      ? <ViolationRuling lang={lang} c={c} onDone={setNotice} />
+      ? (
+        <>
+          <ViolationRuling key={c.status} lang={lang} d={d} onDone={setNotice} />
+          {c.status === 'IN_REVIEW' && <RequestInfo lang={lang} d={d} onDone={setNotice} />}
+        </>
+      )
       : <SignedRuling key={c.status} lang={lang} c={c} action={action} onOpenWallets={onOpenWallets} onDone={setNotice} />;
   } else if (action === 'approve') {
     body = <Approval lang={lang} c={c} me={me} onOpenWallets={onOpenWallets} onDone={setNotice} />;
@@ -367,6 +490,50 @@ function ActionRail({ lang, c, onOpenWallets }: { lang: Lang; c: StaffCase; onOp
       <h3 className="text-sm font-extrabold text-text-primary">{tr('Thao tác', 'Actions')}</h3>
       {notice && <p role="status" className="p-2.5 rounded-xl bg-emerald-500/10 text-[12px] font-bold text-emerald-700 dark:text-emerald-400">{notice}</p>}
       {body}
+    </section>
+  );
+}
+
+// An appeal waits for an admin who had no part in the first ruling (dispute-service claimAppeal).
+function AppealGate({ lang, step, act }: { lang: Lang; step: Exclude<ReturnType<typeof appealStep>, null | 'mine'>; act: ReturnType<typeof useStaffActions> }) {
+  const tr = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const muted = 'text-[13px] text-text-muted';
+  if (step === 'admin_only') return <p className={muted}>{tr('Chỉ admin xét kháng nghị. Case đang chờ một admin nhận.', 'Only admins review appeals. The case waits for an admin to take it.')}</p>;
+  if (step === 'ruled_first') return <p className={muted}>{tr('Bạn đã ra hoặc duyệt phán quyết ban đầu nên không xét kháng nghị này. Một admin khác sẽ nhận.', 'You made or approved the first ruling, so another admin reviews this appeal.')}</p>;
+  if (step === 'held') return <p className={muted}>{tr('Một admin khác đang xét kháng nghị này. Quyền xử lý tự hết hạn nếu họ không ra quyết định.', 'Another admin holds this appeal. The claim lapses if they do not rule.')}</p>;
+  return (
+    <div className="space-y-2">
+      <p className={muted}>{tr('Đọc lý do kháng nghị và bằng chứng mới, rồi nhận xét để khoá case cho bạn. Quyết định sau kháng nghị là cuối cùng.', 'Read the appeal and its new evidence, then take it to lock the case for you. The ruling after an appeal is final.')}</p>
+      {act.claim.isError && <p role="alert" className="text-[12px] text-rose-600">{errorMessage(act.claim.error, lang)}</p>}
+      <Button size="sm" loading={act.claim.isPending} onClick={() => act.claim.mutate()}>{tr('Nhận xét kháng nghị', 'Take the appeal')}</Button>
+    </div>
+  );
+}
+
+// The appeal's argument and the evidence it added after the ruling, which the reviewing admin weighs.
+export function AppealList({ lang, appeals, detail }: { lang: Lang; appeals: Appeal[]; detail: Pick<CaseDetail, 'evidence'> }) {
+  const tr = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const name = (e: NonNullable<CaseDetail['evidence']>[number]) => (e.kind === 'file' || e.kind === 'screenshot' ? e.filename : e.kind === 'link' ? e.url : e.text);
+  return (
+    <section aria-label={tr('Kháng nghị', 'Appeals')} className={`${panel} p-4 space-y-3`}>
+      <h3 className="flex items-center gap-2 text-sm font-extrabold text-text-primary"><Undo2 className="w-4 h-4 text-text-muted" aria-hidden />{tr('Kháng nghị', 'Appeals')}</h3>
+      <ul className="space-y-3">
+        {appeals.map((a) => {
+          const fresh = (detail.evidence ?? []).filter((e) => a.new_evidence_ids.includes(e.id));
+          return (
+            <li key={a.party + a.created_at} className="text-[13px] space-y-1">
+              <p>
+                <span className="font-semibold text-text-primary">{a.party === 'buyer' ? tr('Người mua', 'Buyer') : tr('Người bán', 'Seller')}</span>
+                <span className="text-text-muted"> · {formatDayTime(a.created_at)}</span>
+              </p>
+              <p className="text-text-primary whitespace-pre-wrap break-words">{a.reason}</p>
+              <p className="text-[12px] text-text-muted">
+                {tr('Bằng chứng mới', 'New evidence')}: {fresh.length ? fresh.map(name).join(' · ') : tr(`${a.new_evidence_ids.length} mục`, `${a.new_evidence_ids.length} item(s)`)}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -547,32 +714,196 @@ function SignedRuling({ lang, c, action, onOpenWallets, onDone }: {
   );
 }
 
-function ViolationRuling({ lang, c, onDone }: { lang: Lang; c: StaffCase; onDone: (s: string) => void }) {
+type ViolationChoice = ViolationOutcome | 'enforce';
+
+// Violations move no money, so nothing is signed. In review a moderator confirms or rejects (and
+// may mark reports filed in bad faith); once CONFIRMED an admin proposes removal or overrules.
+function ViolationRuling({ lang, d, onDone }: { lang: Lang; d: CaseDetail; onDone: (s: string) => void }) {
   const tr = (vn: string, en: string) => (lang === 'VN' ? vn : en);
-  const [outcome, setOutcome] = useState<ViolationOutcome | null>(null);
+  const c = d.case;
+  const confirmed = c.status === 'CONFIRMED';
+  const choices: ViolationChoice[] = confirmed ? ['enforce', 'reject_violation'] : ['confirm_violation', 'reject_violation'];
+  const [choice, setChoice] = useState<ViolationChoice | null>(null);
   const [rationale, setRationale] = useState('');
+  const [badFaith, setBadFaith] = useState<string[]>([]);
   const act = useStaffActions(c.case_no);
+  const reports = d.reports ?? [];
   const len = [...rationale.trim()].length;
+  const markable = c.status !== 'IN_APPEAL_REVIEW' && choice === 'reject_violation' ? reports.filter((r) => r.id && !r.bad_faith_at) : [];
+  const marked = badFaith.filter((id) => markable.some((r) => r.id === id));
+  const error = act.decide.error ?? act.enforce.error;
+  const label = (o: ViolationChoice) => (o === 'enforce' ? tr('Đề xuất gỡ asset', 'Propose removal') : outcomeLabel(lang, o));
+  const submit = () => {
+    if (!choice) return;
+    const r = rationale.trim();
+    if (choice === 'enforce') {
+      act.enforce.mutate(r, { onSuccess: () => onDone(tr('Đã đề xuất gỡ asset. Một admin khác cần duyệt.', 'Removal proposed. A second admin has to approve it.')) });
+    } else {
+      act.decide.mutate({ outcome: choice, rationale: r, ...(marked.length ? { bad_faith_reports: marked } : {}) },
+        { onSuccess: () => onDone(tr('Đã gửi quyết định.', 'Ruling sent.')) });
+    }
+  };
   return (
     <div className="space-y-3">
-      <p className="text-[12px] text-text-muted">{tr('Vi phạm không có tiền chuyển đi nên không cần chữ ký ví.', 'Violations move no money, so no wallet signature.')}</p>
+      <p className="text-[12px] text-text-muted">
+        {confirmed
+          ? tr('Kiểm duyệt viên đã xác nhận vi phạm. Gỡ asset cần hai admin: bạn đề xuất, một admin khác duyệt. Nếu xác nhận sai, bạn có thể bác báo cáo.', 'A moderator confirmed the violation. Removal takes two admins: you propose, another approves. If the confirmation was wrong, reject the report instead.')
+          : tr('Vi phạm không có tiền chuyển đi nên không cần chữ ký ví.', 'Violations move no money, so no wallet signature.')}
+      </p>
       <div className="flex gap-2">
-        {(['confirm_violation', 'reject_violation'] as const).map((o) => (
-          <button key={o} type="button" aria-pressed={outcome === o} onClick={() => setOutcome(o)}
-            className={`flex-1 h-9 rounded-xl border text-[12px] font-bold cursor-pointer ${outcome === o ? 'border-brand-cobalt/60 bg-brand-badge text-text-primary' : 'border-border-primary text-text-muted hover:bg-bg-secondary'}`}>
-            {outcomeLabel(lang, o)}
+        {choices.map((o) => (
+          <button key={o} type="button" aria-pressed={choice === o} onClick={() => setChoice(o)}
+            className={`flex-1 h-9 rounded-xl border text-[12px] font-bold cursor-pointer ${choice === o ? 'border-brand-cobalt/60 bg-brand-badge text-text-primary' : 'border-border-primary text-text-muted hover:bg-bg-secondary'}`}>
+            {label(o)}
           </button>
         ))}
       </div>
-      <textarea aria-label={tr('Lý do', 'Rationale')} value={rationale} onChange={(e) => setRationale(e.target.value)} rows={4} maxLength={5000}
+      {markable.length > 0 && (
+        <fieldset className="space-y-1.5">
+          <legend className="text-[12px] font-bold text-text-primary">{tr('Báo cáo gửi với ý xấu (tuỳ chọn)', 'Reports filed in bad faith (optional)')}</legend>
+          <p className="text-[11px] text-text-muted">{tr('Mỗi báo cáo được đánh dấu tạo một strike cho người gửi. Chỉ đánh dấu khi người gửi cố ý báo sai, không phải chỉ vì báo cáo không đúng.', 'Each marked report gives its filer a strike. Mark only a deliberately false report, not one that was merely wrong.')}</p>
+          {markable.map((r) => (
+            <label key={r.id} className="flex items-start gap-2 text-[12px] text-text-primary cursor-pointer">
+              <input type="checkbox" checked={badFaith.includes(r.id!)} className="mt-0.5 accent-[var(--color-brand-cobalt)]"
+                onChange={(e) => setBadFaith((s) => (e.target.checked ? [...s, r.id!] : s.filter((x) => x !== r.id)))} />
+              <span>{tr('Báo cáo', 'Report')} {reports.indexOf(r) + 1} · {claimLabel(lang, r.claim_type)} · {r.guest ? tr('khách', 'guest') : tr('tài khoản', 'account')}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <textarea aria-label={tr('Lý do', 'Rationale')} value={rationale} onChange={(e) => setRationale(e.target.value)} rows={4} maxLength={RATIONALE_MAX}
         className="w-full px-3 py-2 rounded-xl bg-bg-secondary border border-border-primary text-[13px] text-text-primary focus:outline-none focus:border-brand-cobalt" />
-      <p className="text-[11px] text-text-muted">{tr(`${len}/5000 ký tự, tối thiểu 50`, `${len}/5000 characters, at least 50`)}</p>
-      {act.decide.isError && <p role="alert" className="text-[12px] text-rose-600">{errorMessage(act.decide.error, lang)}</p>}
-      <Button size="sm" disabled={!outcome || len < 50} loading={act.decide.isPending}
-        onClick={() => outcome && act.decide.mutate({ outcome, rationale: rationale.trim() }, { onSuccess: () => onDone(tr('Đã gửi quyết định.', 'Ruling sent.')) })}>
-        {tr('Gửi quyết định', 'Send ruling')}
+      <p className="text-[11px] text-text-muted">{tr(`${len}/${RATIONALE_MAX} ký tự, tối thiểu ${RATIONALE_MIN}`, `${len}/${RATIONALE_MAX} characters, at least ${RATIONALE_MIN}`)}</p>
+      {!!error && <p role="alert" className="text-[12px] text-rose-600">{errorMessage(error, lang)}</p>}
+      <Button size="sm" disabled={!choice || len < RATIONALE_MIN || len > RATIONALE_MAX} loading={act.decide.isPending || act.enforce.isPending} onClick={submit}>
+        {choice === 'enforce' ? tr('Gửi đề xuất', 'Send proposal') : tr('Gửi quyết định', 'Send ruling')}
       </Button>
     </div>
+  );
+}
+
+// A moderator in review asks the reporter or the seller; the case waits (AWAITING_INFO) until they answer or the window ends.
+function RequestInfo({ lang, d, onDone }: { lang: Lang; d: CaseDetail; onDone: (s: string) => void }) {
+  const tr = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const askReporter = canAskReporter(d.reports);
+  const [party, setParty] = useState<'reporter' | 'seller'>(askReporter ? 'reporter' : 'seller');
+  const [msg, setMsg] = useState('');
+  const act = useStaffActions(d.case.case_no);
+  const id = useId();
+  const len = [...msg.trim()].length;
+  const opt = (k: 'reporter' | 'seller', text: string, disabled: boolean) => (
+    <button key={k} type="button" role="radio" aria-checked={party === k} disabled={disabled} onClick={() => setParty(k)}
+      className={`flex-1 h-8 rounded-xl border text-[12px] font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${party === k ? 'border-brand-cobalt/60 bg-brand-badge text-text-primary' : 'border-border-primary text-text-muted hover:bg-bg-secondary'}`}>
+      {text}
+    </button>
+  );
+  return (
+    <form className="space-y-2 pt-3 border-t border-border-primary"
+      onSubmit={(e) => {
+        e.preventDefault();
+        act.requestInfo.mutate({ party, message: msg.trim() }, {
+          onSuccess: () => { setMsg(''); onDone(tr('Đã gửi câu hỏi. Case chờ họ trả lời; hết hạn thì tự quay lại xét.', 'Question sent. The case waits for the answer and returns to review when the window ends.')); },
+        });
+      }}>
+      <h4 className="text-[13px] font-extrabold text-text-primary">{tr('Hỏi thêm thông tin', 'Ask for more information')}</h4>
+      <div role="radiogroup" aria-label={tr('Hỏi ai', 'Ask whom')} className="flex gap-2">
+        {opt('reporter', tr('Người báo cáo', 'Reporter'), !askReporter)}
+        {opt('seller', tr('Người bán', 'Seller'), false)}
+      </div>
+      {!askReporter && <p className="text-[11px] text-text-muted">{tr('Người báo cáo là khách nên không hỏi được; chỉ hỏi được người bán.', 'The reporter is a guest and cannot be asked; only the seller can.')}</p>}
+      <label htmlFor={id} className="block text-[12px] font-bold text-text-primary">{tr('Câu hỏi', 'Question')}</label>
+      <textarea id={id} aria-describedby={`${id}-hint`} value={msg} onChange={(e) => setMsg(e.target.value)} rows={3} maxLength={MESSAGE_MAX}
+        className="w-full px-3 py-2 rounded-xl bg-bg-secondary border border-border-primary text-[13px] text-text-primary focus:outline-none focus:border-brand-cobalt" />
+      <p id={`${id}-hint`} className="text-[11px] text-text-muted">{tr('Câu hỏi hiện trong phần trao đổi, mọi bên của case đều đọc được. Đừng ghi thông tin nhận dạng người báo cáo.', 'The question shows in the case thread, which every party reads. Leave out anything that identifies the reporter.')}</p>
+      {act.requestInfo.isError && <p role="alert" className="text-[12px] text-rose-600">{errorMessage(act.requestInfo.error, lang)}</p>}
+      <Button size="sm" variant="secondary" type="submit" disabled={len < 1 || len > MESSAGE_MAX} loading={act.requestInfo.isPending}>{tr('Gửi câu hỏi', 'Send question')}</Button>
+    </form>
+  );
+}
+
+// The proposal a confirmed violation waits on: its rationale, and whose turn it is.
+function ProposalNote({ lang, c, text }: { lang: Lang; c: StaffCase; text: string }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-[13px] text-text-muted">{text}</p>
+      {c.proposed_rationale && (
+        <div className="p-3 rounded-xl border border-border-primary space-y-1">
+          <p className={sub}>{lang === 'VN' ? 'Lý do đề xuất' : 'Proposal rationale'}{c.proposed_at && ` · ${formatDayTime(c.proposed_at)}`}</p>
+          <p className="text-[13px] text-text-primary whitespace-pre-wrap break-words">{c.proposed_rationale}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Four-eyes on removal: a different admin approves (the asset goes, the seller gets a strike, the appeal window opens) or declines with a note.
+function EnforcementApproval({ lang, c, onDone }: { lang: Lang; c: StaffCase; onDone: (s: string) => void }) {
+  const tr = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const [note, setNote] = useState('');
+  const act = useStaffActions(c.case_no);
+  const id = useId();
+  const len = [...note.trim()].length;
+  const busy = act.approve.isPending;
+  return (
+    <div className="space-y-3">
+      <ProposalNote lang={lang} c={c} text={tr('Một admin khác đề xuất gỡ asset. Duyệt thì asset bị gỡ, người bán nhận strike và hạn kháng nghị bắt đầu.', 'Another admin proposed removing the asset. Approving removes it, gives the seller a strike and opens the appeal window.')} />
+      <label htmlFor={id} className="block text-[12px] font-bold text-text-primary">{tr('Ghi chú (bắt buộc khi từ chối)', 'Note (required to decline)')}</label>
+      <textarea id={id} value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={DECLINE_NOTE_MAX}
+        className="w-full px-3 py-2 rounded-xl bg-bg-secondary border border-border-primary text-[13px] text-text-primary focus:outline-none focus:border-brand-cobalt" />
+      <p className="text-[11px] text-text-muted">{tr(`${len}/${DECLINE_NOTE_MAX} ký tự; từ chối cần tối thiểu ${DECLINE_NOTE_MIN}. Ghi chú chỉ staff đọc.`, `${len}/${DECLINE_NOTE_MAX} characters; declining needs at least ${DECLINE_NOTE_MIN}. Staff only.`)}</p>
+      {act.approve.isError && <p role="alert" className="text-[12px] text-rose-600">{errorMessage(act.approve.error, lang)}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" loading={busy && act.approve.variables?.decision === 'approve'} disabled={busy}
+          onClick={() => act.approve.mutate({ decision: 'approve' }, { onSuccess: () => onDone(tr('Đã duyệt. Asset bị gỡ và hạn kháng nghị bắt đầu.', 'Approved. The asset is removed and the appeal window is open.')) })}>
+          {tr('Duyệt gỡ asset', 'Approve removal')}
+        </Button>
+        <Button size="sm" variant="secondary" loading={busy && act.approve.variables?.decision === 'reject'}
+          disabled={busy || len < DECLINE_NOTE_MIN || len > DECLINE_NOTE_MAX}
+          onClick={() => act.approve.mutate({ decision: 'reject', note: note.trim() }, { onSuccess: () => onDone(tr('Đã từ chối đề xuất. Vi phạm vẫn ở trạng thái đã xác nhận.', 'Proposal declined. The violation stays confirmed.')) })}>
+          {tr('Từ chối đề xuất', 'Decline')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+const isHttp = (u: string) => /^https?:\/\//i.test(u);
+
+// The reports behind a violation: what each reporter claims, for the moderator ruling on it.
+export function ReportList({ lang, reports }: { lang: Lang; reports: CaseReport[] }) {
+  const tr = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  return (
+    <section aria-label={tr('Báo cáo vi phạm', 'Reports')} className={`${panel} p-4 space-y-3`}>
+      <h3 className="flex items-center gap-2 text-sm font-extrabold text-text-primary">
+        <Flag className="w-4 h-4 text-text-muted" aria-hidden />{tr('Báo cáo vi phạm', 'Reports')}
+        <span className="font-normal text-text-muted">· {reports.length}</span>
+      </h3>
+      <ol className="divide-y divide-border-primary">
+        {reports.map((r, i) => (
+          <li key={r.id ?? `${r.created_at}-${i}`} className="py-2.5 text-[13px] space-y-1">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-mono text-[11px] text-text-muted">{i + 1}</span>
+              <span className="font-semibold text-text-primary">{claimLabel(lang, r.claim_type)}</span>
+              <span className="text-[11px] text-text-muted">
+                {[r.is_rights_holder ? tr('chủ sở hữu quyền', 'rights holder') : tr('không phải chủ sở hữu quyền', 'not the rights holder'),
+                  r.guest === undefined ? null : r.guest ? tr('khách', 'guest') : tr('tài khoản', 'account'),
+                  formatDayTime(r.created_at)].filter(Boolean).join(' · ')}
+              </span>
+              {r.bad_faith_at && <Chip tone="warn">{tr('Đã đánh dấu ý xấu', 'Marked bad faith')}</Chip>}
+            </p>
+            <p className="text-text-primary whitespace-pre-wrap break-words">{r.statement}</p>
+            {r.original_url && (
+              <p className="text-[12px] text-text-muted break-all">
+                {tr('Bản gốc', 'Original')}:{' '}
+                {isHttp(r.original_url)
+                  ? <a href={r.original_url} target="_blank" rel="noopener noreferrer nofollow" className="text-brand-cobalt hover:underline">{r.original_url}</a>
+                  : r.original_url}
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
