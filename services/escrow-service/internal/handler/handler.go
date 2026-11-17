@@ -215,6 +215,8 @@ type orderJSON struct {
 	TermsAcceptedAt *time.Time `json:"terms_accepted_at"`
 	// ADR-053: only for the buyer of a COMPLETED order.
 	PostRelease *postReleaseJSON `json:"post_release"`
+	// ADR-053: days after completion a problem can still be reported (config).
+	PostReleaseClaimDays int `json:"post_release_claim_days"`
 }
 
 type postReleaseJSON struct {
@@ -298,7 +300,7 @@ func toJSON(v *usecase.OrderView) orderJSON {
 	case v.Wallet != nil:
 		j.Payment = v.Wallet
 	}
-	j.PostRelease = toPostReleaseJSON(v.PostRelease)
+	j.PostRelease, j.PostReleaseClaimDays = toPostReleaseJSON(v.PostRelease), v.ClaimDays
 	return j
 }
 

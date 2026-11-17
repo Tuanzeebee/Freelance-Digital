@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http/httptest"
 	"strconv"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/provider"
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/usecase"
 )
@@ -238,5 +240,15 @@ func TestClaimOrder_BadAmount_Returns400(t *testing.T) {
 		if code, env := do(t, app, "POST", path, body, signed(uuid.NewString(), "CLIENT", "")); code != 400 || errCode(env) != "VALIDATION_ERROR" {
 			t.Fatalf("amount %s: %d %v", amount, code, env)
 		}
+	}
+}
+
+// ADR-053: every order says how long a problem can still be reported after completion,
+// so the web never hard-codes the 14 days.
+func TestToJSON_CarriesPostReleaseClaimDays(t *testing.T) {
+	o := &entity.Order{ID: uuid.New(), BuyerID: uuid.New(), SellerID: uuid.New(), AssetID: uuid.New(),
+		Status: entity.StatusClaimWindow, Rail: entity.RailFiatQR, Currency: entity.CurrencyVND, Amount: big.NewInt(1)}
+	if j := toJSON(&usecase.OrderView{Order: o, ClaimDays: 14}); j.PostReleaseClaimDays != 14 {
+		t.Fatalf("post_release_claim_days = %d", j.PostReleaseClaimDays)
 	}
 }

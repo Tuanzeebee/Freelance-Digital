@@ -228,6 +228,9 @@ type OrderView struct {
 	Now time.Time
 	// PostRelease: the buyer of a COMPLETED order (ADR-053); nil otherwise.
 	PostRelease *PostRelease
+	// ClaimDays is POST_RELEASE_CLAIM_DAYS, on every order: the web tells the
+	// buyer before they confirm how long a problem can still be reported.
+	ClaimDays int
 }
 
 // PostRelease is what the buyer may still claim after completion.
@@ -269,7 +272,7 @@ func (u *OrderUsecase) Get(ctx context.Context, viewer Viewer, id uuid.UUID) (*O
 // View builds what a viewer sees of an order: payment instructions only for
 // its buyer while it is payable.
 func (u *OrderUsecase) View(ctx context.Context, viewer Viewer, o *entity.Order) (*OrderView, error) {
-	v := &OrderView{Order: o, Now: u.now().UTC()}
+	v := &OrderView{Order: o, Now: u.now().UTC(), ClaimDays: u.cfg.ClaimDays}
 	if viewer.AccountID == o.BuyerID && o.Status == entity.StatusAwaitingPayment {
 		if o.Rail == entity.RailFiatQR {
 			qr := u.qr.QRFor(o.OrderCode, o.Amount.Int64())

@@ -678,6 +678,7 @@ components:
         project_name: { type: string, nullable: true }
         terms_version: { type: string, nullable: true }
         terms_accepted_at: { type: string, format: date-time, nullable: true }
+        post_release_claim_days: { type: integer, description: "ADR-053: days after completion a problem can still be reported" }
         post_release:
           description: "ADR-053: only for the buyer of a COMPLETED order; null otherwise"
           type: object
