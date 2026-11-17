@@ -36,8 +36,8 @@ type Config struct {
 	// PostReleaseClaimDays: how long after COMPLETED a buyer may still claim
 	// against the holdback (ADR-053, DECISION-Q7).
 	PostReleaseClaimDays int
-	QRTTL           time.Duration
-	WalletTTL       time.Duration
+	QRTTL                time.Duration
+	WalletTTL            time.Duration
 
 	// FIAT_QR: the platform's receiving account, rendered as a VietQR Quick
 	// Link image. SandboxSecret signs sandbox webhooks (and /dev/simulate-payment).

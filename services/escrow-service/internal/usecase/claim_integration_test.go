@@ -335,7 +335,10 @@ func TestOpenClaimVsRelease_Concurrent_OneWins(t *testing.T) {
 		var wg sync.WaitGroup
 		var claimErr, releaseErr error
 		wg.Add(2)
-		go func() { defer wg.Done(); _, claimErr = s.OpenClaim(ctx, Viewer{AccountID: o.BuyerID}, o.ID, claimIn(100)) }()
+		go func() {
+			defer wg.Done()
+			_, claimErr = s.OpenClaim(ctx, Viewer{AccountID: o.BuyerID}, o.ID, claimIn(100))
+		}()
 		go func() {
 			defer wg.Done()
 			for n := 1; n > 0 && releaseErr == nil; {
