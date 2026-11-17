@@ -336,9 +336,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientPostJobView.tsx": {
-    "mtime": 1794713039.2568822,
-    "seen": 1794842251.3591712,
-    "ast_hash": "8610f9662a599b1ce7ba58588c452a75",
+    "mtime": 1794909054.0926564,
+    "seen": 1794909865.417156,
+    "ast_hash": "cf03a1bc823c96f9977b774a136f5a4f",
     "semantic_hash": ""
   },
   "apps/web/app/components/freelancer/FreelancerApplyJobView.tsx": {
@@ -25284,9 +25284,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/tour/TourOverlay.tsx": {
-    "mtime": 1794894478.7166567,
-    "seen": 1794894750.9354916,
-    "ast_hash": "50fd4333f6a4ff4e72cd41c2d6ad628f",
+    "mtime": 1794909507.2946136,
+    "seen": 1794909865.4291382,
+    "ast_hash": "0aebd409083d8907f3f7c68198fa24aa",
     "semantic_hash": ""
   },
   "apps/web/app/components/tour/TourProvider.test.tsx": {
@@ -25302,21 +25302,21 @@
     "semantic_hash": ""
   },
   "apps/web/e2e/uat_web_tour.cjs": {
-    "mtime": 1794894412.05455,
-    "seen": 1794894750.9412065,
-    "ast_hash": "d252495d00f8fafcec02b84103d2bba3",
+    "mtime": 1794909337.5619526,
+    "seen": 1794909865.435137,
+    "ast_hash": "5a62a87b29298c71f7d27ec49bb8b04e",
     "semantic_hash": ""
   },
   "apps/web/lib/tours.test.ts": {
-    "mtime": 1794894031.291552,
-    "seen": 1794894750.9470263,
-    "ast_hash": "00a48148697e568c9e3e1447432543a7",
+    "mtime": 1794909146.3949313,
+    "seen": 1794909865.441141,
+    "ast_hash": "5f74cfff24ae8466dd46ff07bc1eb536",
     "semantic_hash": ""
   },
   "apps/web/lib/tours.ts": {
-    "mtime": 1794893974.7435896,
-    "seen": 1794894750.9470263,
-    "ast_hash": "f7c98efb27ee080852cb38cc45985bb1",
+    "mtime": 1794909054.0936701,
+    "seen": 1794909865.441141,
+    "ast_hash": "fc4d29af22ec9db337026b3b8792b24b",
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/uat_web_licenses.cjs": {
@@ -25326,9 +25326,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/entity/tour.go": {
-    "mtime": 1794892938.8325865,
-    "seen": 1794894751.0248034,
-    "ast_hash": "4ae03a124b4ef28529b55d22c9c99b99",
+    "mtime": 1794909027.364357,
+    "seen": 1794909865.5211601,
+    "ast_hash": "03b48c817b4fb9ea2eba55249590552d",
     "semantic_hash": ""
   },
   "services/user-service/internal/handler/me_tours_test.go": {
@@ -25362,9 +25362,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/051-guided-product-tour.md": {
-    "mtime": 1794894594.7508893,
-    "seen": 1794894751.071738,
-    "ast_hash": "248ff6bbbe931bb27dee2b00930fc8f5",
+    "mtime": 1794909708.1740336,
+    "seen": 1794909865.5685487,
+    "ast_hash": "5627e5cf89c69c1cf4fbc4a7e08e8128",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-11-17-guided-tour.md": {
