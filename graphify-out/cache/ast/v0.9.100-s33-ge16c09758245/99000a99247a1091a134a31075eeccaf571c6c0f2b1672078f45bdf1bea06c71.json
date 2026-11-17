@@ -1,1 +1,0 @@
-{"nodes": [{"id": "$graphify-root$_services_asset_service_migrations_0012_asset_registered_backfill_down_sql", "label": "0012_asset_registered_backfill.down.sql", "file_type": "code", "source_file": "services/asset-service/migrations/0012_asset_registered_backfill.down.sql", "source_location": null}], "edges": []}
