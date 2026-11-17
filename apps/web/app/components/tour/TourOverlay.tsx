@@ -13,7 +13,7 @@ import { Button } from '../marketplace/ui';
 const PAD = 8;
 const GAP = 14;
 const CARD_W = 340;
-const CARD_H = 230; // upper estimate, enough to decide above/below without measuring first
+const CARD_H = 230; // first guess until the card is measured
 
 function targetEl(target: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
@@ -28,13 +28,13 @@ export function isTargetVisible(target: string): boolean {
 interface Box { top: number; left: number; width: number; height: number }
 
 /** Where the card goes next to the highlighted box; null = bottom sheet. */
-function cardPosition(b: Box, vw: number, vh: number): { top: number; left: number } | null {
+function cardPosition(b: Box, vw: number, vh: number, ch: number): { top: number; left: number } | null {
   if (vw < 640) return null;
   const w = Math.min(CARD_W, vw - 24);
   const clampX = (x: number) => Math.max(12, Math.min(x, vw - w - 12));
-  const clampY = (y: number) => Math.max(12, Math.min(y, vh - CARD_H - 12));
-  if (vh - (b.top + b.height) >= CARD_H + GAP) return { top: b.top + b.height + GAP, left: clampX(b.left) };
-  if (b.top >= CARD_H + GAP) return { top: b.top - CARD_H - GAP, left: clampX(b.left) };
+  const clampY = (y: number) => Math.max(12, Math.min(y, vh - ch - 12));
+  if (vh - (b.top + b.height) >= ch + GAP) return { top: b.top + b.height + GAP, left: clampX(b.left) };
+  if (b.top >= ch + GAP) return { top: b.top - ch - GAP, left: clampX(b.left) };
   if (vw - (b.left + b.width) >= w + GAP) return { top: clampY(b.top), left: b.left + b.width + GAP };
   if (b.left >= w + GAP) return { top: clampY(b.top), left: b.left - w - GAP };
   return null;
@@ -49,6 +49,12 @@ export function TourOverlay({ tour, lang, onClose }: { tour: Tour; lang: 'VN' | 
   const [step, setStep] = useState(() => nextVisibleStep(tour.steps, 0, 1, isTargetVisible));
   const [box, setBox] = useState<Box | null>(null);
   const [view, setView] = useState({ w: 0, h: 0 });
+  // Real card height (long copy wraps to more lines), so a card above its target never covers it.
+  const [cardH, setCardH] = useState(CARD_H);
+  useLayoutEffect(() => {
+    const h = cardRef.current?.offsetHeight;
+    if (h && h !== cardH) setCardH(h);
+  }, [step, lang, box, cardH]);
 
   // Close exactly once, however many clicks or keys arrive.
   const closed = useRef(false);
@@ -115,8 +121,11 @@ export function TourOverlay({ tour, lang, onClose }: { tour: Tour; lang: 'VN' | 
   if (step === -1) return null;
   const s = tour.steps[step];
   const last = pos === order.length - 1;
-  const at = box ? cardPosition(box, view.w, view.h) : null;
-  const t = reduce ? { duration: 0 } : { duration: 0.35, ease: [0.16, 1, 0.3, 1] as const };
+  const at = box ? cardPosition(box, view.w, view.h, cardH) : null;
+  // Step changes are unhurried: the highlight glides over, then the card fades in once it is nearly there.
+  const ease = [0.16, 1, 0.3, 1] as const;
+  const glide = reduce ? { duration: 0 } : { duration: 0.6, ease };
+  const reveal = reduce ? { duration: 0 } : { duration: 0.4, delay: 0.25, ease };
 
   return (
     <div className="fixed inset-0 z-[90]" data-tour-overlay="">
@@ -128,7 +137,7 @@ export function TourOverlay({ tour, lang, onClose }: { tour: Tour; lang: 'VN' | 
           className="pointer-events-none absolute rounded-2xl ring-2 ring-brand-cobalt ring-offset-2 ring-offset-transparent shadow-[0_0_0_9999px_rgba(10,37,64,0.55)] dark:shadow-[0_0_0_9999px_rgba(2,6,16,0.72)]"
           initial={false}
           animate={{ top: box.top, left: box.left, width: box.width, height: box.height }}
-          transition={t}
+          transition={glide}
         />
       )}
       <motion.div
@@ -139,16 +148,16 @@ export function TourOverlay({ tour, lang, onClose }: { tour: Tour; lang: 'VN' | 
         aria-describedby={`${titleId}-body`}
         tabIndex={-1}
         key={step}
-        initial={reduce ? false : { opacity: 0, y: 6 }}
+        initial={reduce ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={t}
+        transition={reveal}
         style={at ? { top: at.top, left: at.left, width: Math.min(CARD_W, view.w - 24) } : undefined}
         className={`${at ? 'absolute' : 'fixed inset-x-3 bottom-3 sm:mx-auto sm:max-w-[340px]'} rounded-2xl bg-white dark:bg-[#121824] dark:border dark:border-white/10 p-5 text-left shadow-[0_18px_40px_-16px_rgba(10,37,64,0.45)] outline-none`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-1 gap-1 pt-1.5" aria-hidden="true">
             {order.map((i) => (
-              <span key={i} className={`h-1 flex-1 rounded-full transition-colors ${i <= step ? 'bg-brand-cobalt' : 'bg-slate-200 dark:bg-white/10'}`} />
+              <span key={i} className={`h-1 flex-1 rounded-full transition-colors duration-500 ${i <= step ? 'bg-brand-cobalt' : 'bg-slate-200 dark:bg-white/10'}`} />
             ))}
           </div>
           <button
