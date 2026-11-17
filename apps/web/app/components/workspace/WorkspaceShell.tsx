@@ -2,7 +2,7 @@ import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 
 export interface ShellNavItem { id: string; label: string; icon: LucideIcon; badge?: string }
-export interface ShellNavGroup { title?: string; items: ShellNavItem[] }
+export interface ShellNavGroup { title?: string; items: ShellNavItem[]; /** data-tour of the group (ADR-051). */ tourId?: string }
 
 export interface WorkspaceShellProps {
   /** data-workspace-page, e.g. "client/post-job" (the shell background keys off it). */
@@ -60,7 +60,7 @@ export default function WorkspaceShell(p: WorkspaceShellProps) {
     <div data-workspace-page={p.page} data-workspace-surface="canvas" className="flex w-full min-h-screen bg-[#F4F6F9] dark:bg-[#0D111A] text-text-primary transition-colors duration-350">
       {p.before}
 
-      <aside data-workspace-surface="nav" className="w-64 hidden lg:flex flex-col bg-white dark:bg-[#121824] border-r border-border-primary/60 transition-colors duration-300">
+      <aside data-tour="sidebar" data-workspace-surface="nav" className="w-64 hidden lg:flex flex-col bg-white dark:bg-[#121824] border-r border-border-primary/60 transition-colors duration-300">
         {p.top && <div className="p-4 border-b border-border-primary/40">{p.top}</div>}
 
         <nav className="flex-1 px-4 py-4 space-y-1">
@@ -70,7 +70,7 @@ export default function WorkspaceShell(p: WorkspaceShellProps) {
             ));
             if (!g.title) return <React.Fragment key={i}>{buttons}</React.Fragment>;
             return (
-              <div key={i} className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800/60">
+              <div key={i} data-tour={g.tourId} className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800/60">
                 <p className="px-4 text-[9px] font-extrabold tracking-widest text-text-muted uppercase mb-2">{g.title}</p>
                 {buttons}
               </div>

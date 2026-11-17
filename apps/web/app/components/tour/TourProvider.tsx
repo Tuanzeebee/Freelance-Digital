@@ -8,11 +8,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { markTourSeen, useSession } from '../../../lib/session';
-import { pickAutoTour, tourById, type TourId, type TourRole } from '../../../lib/tours';
+import { pickAutoTour, tourById, tourForScreen, type TourId, type TourRole } from '../../../lib/tours';
 import { isTargetVisible, TourOverlay } from './TourOverlay';
 
 export const POLL_MS = 500;
 export const PENDING_MS = 5000;
+
+/** The header's ? button lives outside the provider (ClientLayout), so it asks by event. */
+export const TOUR_HELP_EVENT = 'prova:tour-help';
+export function requestTourHelp() {
+  window.dispatchEvent(new Event(TOUR_HELP_EVENT));
+}
 
 interface TourApi { start: (id: TourId) => void; active: TourId | null }
 const TourContext = createContext<TourApi>({ start: () => {}, active: null });
@@ -37,6 +43,12 @@ export function TourProvider({ role, screen, lang, children }: {
   const start = useCallback((id: TourId) => {
     pending.current = { id, until: Date.now() + PENDING_MS };
   }, []);
+
+  useEffect(() => {
+    const onHelp = () => start(tourForScreen(screen, role)?.id ?? 'main');
+    window.addEventListener(TOUR_HELP_EVENT, onHelp);
+    return () => window.removeEventListener(TOUR_HELP_EVENT, onHelp);
+  }, [start, screen, role]);
 
   useEffect(() => {
     if (!session || active) return;
