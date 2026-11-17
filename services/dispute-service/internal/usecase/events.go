@@ -15,18 +15,19 @@ import (
 
 // Routing keys (ADR-006 event table).
 const (
-	TopicEscrowDisputed   = "escrow.disputed" // consumed
-	TopicDisputeOpened    = "dispute.opened"
-	TopicSellerResponded  = "dispute.seller_responded"
-	TopicDisputeEscalated = "dispute.escalated"
-	TopicDisputeDecided   = "dispute.decided"  // a ruling entered its appeal window: no money yet
-	TopicDisputeResolved  = "dispute.resolved" // escrow moves money on this (CLOSED/FINAL only)
-	TopicDisputeWithdrawn = "dispute.withdrawn"
-	eventSchemaVersion    = 1
-	outcomeFavorBuyer     = "favor_buyer"
-	outcomeFavorSeller    = "favor_seller"
-	decidedViaAgreement   = "agreement"
-	stageInitial          = "initial"
+	TopicEscrowDisputed    = "escrow.disputed"     // consumed
+	TopicEscrowClaimOpened = "escrow.claim_opened" // consumed: post_release case (ADR-053)
+	TopicDisputeOpened     = "dispute.opened"
+	TopicSellerResponded   = "dispute.seller_responded"
+	TopicDisputeEscalated  = "dispute.escalated"
+	TopicDisputeDecided    = "dispute.decided"  // a ruling entered its appeal window: no money yet
+	TopicDisputeResolved   = "dispute.resolved" // escrow moves money on this (CLOSED/FINAL only)
+	TopicDisputeWithdrawn  = "dispute.withdrawn"
+	eventSchemaVersion     = 1
+	outcomeFavorBuyer      = "favor_buyer"
+	outcomeFavorSeller     = "favor_seller"
+	decidedViaAgreement    = "agreement"
+	stageInitial           = "initial"
 )
 
 // Enqueuer is the outbox slice of a transaction.
@@ -59,6 +60,7 @@ type caseMessage struct {
 	SellerSilent  bool       `json:"seller_silent"`          // dispute.escalated
 	Outcome       string     `json:"outcome,omitempty"`      // dispute.resolved
 	DecidedVia    string     `json:"decided_via,omitempty"`  // dispute.resolved
+	Amount        string     `json:"amount,omitempty"`       // dispute.resolved: what the buyer gets back
 	Reason        string     `json:"reason,omitempty"`       // violation.frozen/unfrozen, dispute.escalated
 	FrozenUntil   *time.Time `json:"frozen_until,omitempty"` // violation.frozen
 	SellerTier    *int       `json:"seller_tier,omitempty"`  // violation.restored: tier after the revoked strikes

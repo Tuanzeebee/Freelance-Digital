@@ -396,7 +396,7 @@ func (s *Store) BuyerHistory(ctx context.Context, buyerID, exceptCase uuid.UUID,
 		FROM dispute.cases c
 		LEFT JOIN LATERAL (SELECT outcome, decided_via FROM dispute.decisions
 			WHERE case_id = c.id ORDER BY created_at DESC, id DESC LIMIT 1) d ON true
-		WHERE c.buyer_id = $1 AND c.kind = 'order_dispute' AND c.id <> $2 AND c.created_at >= $3`,
+		WHERE c.buyer_id = $1 AND c.kind IN ('order_dispute','post_release') AND c.id <> $2 AND c.created_at >= $3`,
 		buyerID, exceptCase, since, now).
 		Scan(&h.Opened, &h.Upheld, &h.Rejected, &h.Withdrawn, &h.Open, &h.AbusiveStrikes)
 	if err != nil {

@@ -229,3 +229,18 @@ func TestAppealViews_Parties_HideWhoFiledAndReviews(t *testing.T) {
 		t.Fatalf("staff view: %+v", staff[0])
 	}
 }
+
+// ADR-053: a ruling amount and a typed-data amount are integer strings, checked before any usecase runs.
+func TestDecideAmount_NotAnInteger_Returns400(t *testing.T) {
+	app := newApp()
+	hdr := signed(uuid.NewString(), "ADMIN")
+	for _, amount := range []string{`"12.5"`, `"-1"`, `"x"`, `5`} {
+		body := `{"outcome":"favor_buyer","rationale":"r","amount":` + amount + `}`
+		if code, env := do(t, app, "POST", "/api/v1/staff/cases/DSP-2026-000001/decide", body, hdr); code != 400 || errCode(env) != "VALIDATION_ERROR" {
+			t.Fatalf("amount %s: %d %v", amount, code, env)
+		}
+	}
+	if code, env := do(t, app, "GET", "/api/v1/staff/cases/DSP-2026-000001/typed-data?action=decide&outcome=favor_buyer&amount=1.5", "", hdr); code != 400 || errCode(env) != "VALIDATION_ERROR" {
+		t.Fatalf("typed-data amount: %d %v", code, env)
+	}
+}

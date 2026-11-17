@@ -32,7 +32,12 @@ func toWalletView(w *entity.ArbiterWallet) walletView { return walletView{w, w.S
 
 func (h *Handler) decisionTypedData(c *fiber.Ctx) error {
 	return withCase(c, func(v usecase.Viewer, caseNo string) error {
-		td, err := h.Cases.DecisionTypedData(c.Context(), v, caseNo, c.Query("action"), c.Query("outcome"))
+		q := c.Query("amount")
+		amount, ok := optionalAmount(&q)
+		if !ok {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "amount must be a non-negative integer string")
+		}
+		td, err := h.Cases.DecisionTypedDataAmount(c.Context(), v, caseNo, c.Query("action"), c.Query("outcome"), amount)
 		if err != nil {
 			return fail(c, "decisionTypedData", err)
 		}

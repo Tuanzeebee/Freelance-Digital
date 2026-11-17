@@ -85,10 +85,12 @@ func main() {
 	reports := usecase.NewReportUsecase(cases, mailer, limiter, usecase.ReportSettings{DataKey: cfg.DataKey,
 		VerifyTTL: cfg.ReportVerifyTTL, PerDay: cfg.ReportsPerDay, PublicWebURL: cfg.PublicWebURL})
 
-	// Cases are opened only from escrow.disputed (ADR-006 Q2). The outbox
-	// relay and deadline escalation run in dispute-worker.
+	// Cases are opened only from escrow events: escrow.disputed (ADR-006 Q2)
+	// and escrow.claim_opened (post_release, ADR-053). The outbox relay and
+	// deadline escalation run in dispute-worker.
 	go rabbit.ConsumeForever(ctx, queue.EscrowQueue, []queue.Binding{
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicEscrowDisputed, Handle: cases.OpenFromEscrow},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicEscrowClaimOpened, Handle: cases.OpenFromClaim},
 	})
 	// Machine checks: rules over asset-worker's re-check may decide for the
 	// buyer; AI recommendations are only stored (D1).

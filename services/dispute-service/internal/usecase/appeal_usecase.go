@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
 	"slices"
 	"strings"
 	"time"
@@ -148,14 +149,14 @@ func (u *CaseUsecase) claimAppeal(ctx context.Context, tx *repository.Tx, v View
 // upheld → the deferred consequences run (closeEnforced); overturned → the
 // seller's strikes for the case are revoked and the enforcement is undone.
 func (u *CaseUsecase) decideAppeal(ctx context.Context, tx *repository.Tx, v Viewer, c *entity.Case, role,
-	outcome, rationale string, sig *Signed, now time.Time) error {
+	outcome, rationale string, amount *big.Int, sig *Signed, now time.Time) error {
 	if role != roleAdmin {
 		return ErrForbidden
 	}
 	if c.AssignedTo == nil || *c.AssignedTo != v.AccountID {
 		return ErrNotClaimed
 	}
-	if err := u.verifySigned(ctx, tx, v, c, role, eip712.ActionAppealDecide, outcome, sig, now); err != nil {
+	if err := u.verifySigned(ctx, tx, v, c, role, eip712.ActionAppealDecide, outcome, amount, sig, now); err != nil {
 		return err // violations are not signable (§6): verifySigned passes them
 	}
 	policy, err := tx.CurrentPolicy(ctx, now)
@@ -168,7 +169,7 @@ func (u *CaseUsecase) decideAppeal(ctx context.Context, tx *repository.Tx, v Vie
 		via = "superadmin"
 	}
 	d := &entity.Decision{ID: uuid.New(), CaseID: c.ID, Stage: stageAppeal, DecidedBy: &id, DecidedVia: via,
-		Outcome: outcome, Rationale: rationale, PolicyVersion: policy, CreatedAt: now}
+		Outcome: outcome, Rationale: rationale, Amount: amount, PolicyVersion: policy, CreatedAt: now}
 	if err := tx.InsertDecision(ctx, d); err != nil {
 		return err
 	}
@@ -182,7 +183,7 @@ func (u *CaseUsecase) decideAppeal(ctx context.Context, tx *repository.Tx, v Vie
 	}
 	if c.Kind != entity.KindViolation {
 		msg := newCaseMessage(c, now)
-		msg.Outcome, msg.DecidedVia = d.Outcome, d.DecidedVia
+		msg.Outcome, msg.DecidedVia, msg.Amount = d.Outcome, d.DecidedVia, resolvedAmount(c, d)
 		return enqueue(ctx, tx, TopicDisputeResolved, msg)
 	}
 	if outcome == outcomeConfirmViolation {

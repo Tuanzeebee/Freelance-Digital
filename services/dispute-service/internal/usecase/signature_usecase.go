@@ -69,7 +69,7 @@ func checkDeadline(deadline int64) error {
 
 // signable: staff rulings on disputes are signed; violations are backlog (§6).
 func signable(c *entity.Case) bool {
-	return c.Kind == entity.KindOrderDispute || c.Kind == entity.KindSystemDispute
+	return c.Kind == entity.KindOrderDispute || c.Kind == entity.KindSystemDispute || c.Kind == entity.KindPostRelease
 }
 
 func outcomeCode(outcome string) uint8 {
@@ -79,9 +79,13 @@ func outcomeCode(outcome string) uint8 {
 	return eip712.OutcomeFavorSeller
 }
 
-// signedAmount is what the ruling moves to the buyer: the order amount or 0.
-func signedAmount(c *entity.Case, outcome string) *big.Int {
-	if outcome == outcomeFavorBuyer && c.Amount != nil {
+// signedAmount is what the ruling moves to the buyer: the staff-set amount of
+// a post_release ruling, else the order amount or 0.
+func signedAmount(c *entity.Case, outcome string, amount *big.Int) *big.Int {
+	switch {
+	case c.Kind == entity.KindPostRelease && amount != nil:
+		return new(big.Int).Set(amount)
+	case c.Kind != entity.KindPostRelease && outcome == outcomeFavorBuyer && c.Amount != nil:
 		return new(big.Int).Set(c.Amount)
 	}
 	return new(big.Int)
@@ -89,8 +93,13 @@ func signedAmount(c *entity.Case, outcome string) *big.Int {
 
 // decisionFor is the struct a staff wallet signs for this case and ruling.
 func decisionFor(c *entity.Case, action uint8, outcome string, evidence [32]byte) eip712.Decision {
+	return decisionAmount(c, action, outcome, nil, evidence)
+}
+
+// decisionAmount is decisionFor with a post_release ruling's amount.
+func decisionAmount(c *entity.Case, action uint8, outcome string, amount *big.Int, evidence [32]byte) eip712.Decision {
 	return eip712.Decision{CaseID: c.ID, Action: action, Outcome: outcomeCode(outcome),
-		Amount: signedAmount(c, outcome), Currency: c.Currency, EvidenceHash: evidence}
+		Amount: signedAmount(c, outcome, amount), Currency: c.Currency, EvidenceHash: evidence}
 }
 
 // verifySigned checks a staff signature inside the decision's transaction
@@ -98,7 +107,7 @@ func decisionFor(c *entity.Case, action uint8, outcome string, evidence [32]byte
 // it with a decision_signed event, so its typed-data hash is chained and
 // anchored. Off (DISPUTE_DECISION_SIGNATURE=off) and unsigned: nothing to do.
 func (u *CaseUsecase) verifySigned(ctx context.Context, tx *repository.Tx, v Viewer, c *entity.Case, role string,
-	action uint8, outcome string, sig *Signed, now time.Time) error {
+	action uint8, outcome string, amount *big.Int, sig *Signed, now time.Time) error {
 	if !signable(c) {
 		return nil
 	}
@@ -124,7 +133,7 @@ func (u *CaseUsecase) verifySigned(ctx context.Context, tx *repository.Tx, v Vie
 	if string(claimed) != string(evidence[:]) {
 		return ErrStaleCase
 	}
-	d := decisionFor(c, action, outcome, evidence)
+	d := decisionAmount(c, action, outcome, amount, evidence)
 	d.Nonce, d.Deadline = nonce, big.NewInt(sig.Deadline)
 	h := d.Digest(u.cfg.Domains.Decision)
 	addr, err := eip712.Recover(h, sigBytes)
@@ -159,6 +168,11 @@ func (u *CaseUsecase) verifySigned(ctx context.Context, tx *repository.Tx, v Vie
 // random nonce and a deadline ≤ 15 minutes away. action: decide | approve |
 // appeal_decide. Nothing is written.
 func (u *CaseUsecase) DecisionTypedData(ctx context.Context, v Viewer, caseNo, action, outcome string) (map[string]any, error) {
+	return u.DecisionTypedDataAmount(ctx, v, caseNo, action, outcome, nil)
+}
+
+// DecisionTypedDataAmount is DecisionTypedData for a post_release ruling of amount.
+func (u *CaseUsecase) DecisionTypedDataAmount(ctx context.Context, v Viewer, caseNo, action, outcome string, amount *big.Int) (map[string]any, error) {
 	code := map[string]uint8{"decide": eip712.ActionDecide, "approve": eip712.ActionApprove,
 		"appeal_decide": eip712.ActionAppealDecide}[action]
 	if code == 0 {
@@ -179,7 +193,7 @@ func (u *CaseUsecase) DecisionTypedData(ctx context.Context, v Viewer, caseNo, a
 		if err != nil {
 			return err
 		}
-		out = eip712.DecisionTypedData(u.cfg.Domains.Decision, decisionFor(c, code, outcome, evidence))
+		out = eip712.DecisionTypedData(u.cfg.Domains.Decision, decisionAmount(c, code, outcome, amount, evidence))
 		return nil
 	})
 	return out, err
