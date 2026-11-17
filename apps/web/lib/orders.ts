@@ -13,6 +13,13 @@ export type OrderStatus =
   | 'AWAITING_PAYMENT' | 'CLAIM_WINDOW' | 'DISPUTED' | 'COMPLETED'
   | 'REFUND_PENDING' | 'REFUNDED' | 'EXPIRED' | 'CANCELLED';
 export type Rail = 'FIAT_QR' | 'ONCHAIN_WALLET';
+
+/** What a buyer disputes (escrow settle_usecase.go disputeCategories, spec 06 §5.1). It steers the analysis, never the outcome. */
+export const DISPUTE_CATEGORIES = ['not_as_described', 'not_working', 'missing_files', 'corrupted_file', 'malware', 'license_issue', 'other'] as const;
+export type DisputeCategory = (typeof DISPUTE_CATEGORIES)[number];
+/** escrow's bounds on the reason (runes, trimmed). */
+export const DISPUTE_REASON_MIN = 10;
+export const DISPUTE_REASON_MAX = 2000;
 export type PaymentMethod = 'vietqr' | 'avalanche_fuji_native';
 
 export interface QRPayment {
@@ -229,7 +236,8 @@ export function useOrderMutations() {
       },
     }),
     dispute: useMutation({
-      mutationFn: (v: { id: string; reason: string }) => api<Order>(`/orders/${v.id}/dispute`, { body: { reason: v.reason } }),
+      mutationFn: (v: { id: string; reason: string; category?: DisputeCategory }) =>
+        api<Order>(`/orders/${v.id}/dispute`, { body: { reason: v.reason, ...(v.category && { category: v.category }) } }),
       onSuccess: done,
     }),
     /** Dev/demo only (the route does not exist in production). */
