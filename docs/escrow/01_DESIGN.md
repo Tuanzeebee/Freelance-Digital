@@ -540,6 +540,8 @@ Holdback giữ 30 ngày > 14 ngày. Nếu `holdback_bps = 0`, holdback đã claw
 
 Lưu ý: số tiền trên dispute thường vẫn nhị phân (Q6); chỉ case `post_release` có số tiền do staff quyết.
 
+**Đã làm (P7, 18/11/2026, [ADR-053](../decisions/053-order-problem-reports-post-release-claims.md)).** Lệch so với trên: không có cột `case_id` (case tìm theo `order_id`); `dispute.resolved` dùng trường `kind` có sẵn thay cho `case_kind`; case `post_release` bỏ qua ANALYZING và rule tự động; `favor_buyer` cần amount ≥ 1 (amount 0 chỉ đi bằng `favor_seller`).
+
 ---
 
 ## 9. S9 và toàn vẹn bản giao
@@ -608,7 +610,7 @@ Mỗi phase: test viết cùng code, test xanh (không skip), commit Conventiona
 | **P4** | Executor **chỉ cho payout** + lease + reconcile (4.4), `PROVIDER_MANAGED`, resolve có lý do + mã tham chiếu + khác người tạo + hash chain (4.8), fingerprint sandbox, mode `success_response_lost`, đồng hồ demo (5), metric, `make e2e-reset` | escrow | S1 backend, S5, lease hết hạn → reconcile không gửi lại, licensed → admin không retry, bất biến 4.7 #3 | 3 ngày |
 | **P5** | EIP-712 (6), `arbiter_wallets` (domain đăng ký riêng, duyệt khác người, thu hồi không xoá), verify quyết định cũ theo ví hiệu lực lúc ký, go-ethereum v1.17.6; đồng hồ demo ở dispute-service qua `dev.clock_advanced` (5) | dispute (+ escrow phát event) | S2; chữ ký sai/hết hạn/nonce lặp/ví chưa duyệt/ví đã thu hồi/ví người khác/sửa amount/evidence mới/chữ ký đăng ký dùng làm quyết định/mất role staff; quyết định cũ vẫn verify sau khi thu hồi ví | 3–4 ngày |
 | **P6** | Giao bản sửa (7): `AWAITING_FIX` → `FIX_SUBMITTED` → `FIX_REVIEW`, "nộp" = upload + ký, bảng quyết định ở hạn + ân hạn → staff, R9, event nhắc 24h qua outbox, buyer từ chối → hai người ký; lõi xem chỉ đọc + log truy cập + giới hạn (11) | dispute + asset | S3 các nhánh của 7.4; event tới muộn; detection chậm → ân hạn; tx kẹt → staff; không có offer lần 2; R8 ghi chain + appeal được; % đã xem; 429 khi vượt giới hạn | 5–6 ngày |
-| **P7** | Khiếu nại sau hoàn tất (8), 409 `USE_POST_RELEASE_CLAIM` | escrow + dispute | S7, S4 nhánh từ chối | 2 ngày |
+| **P7** ✅ | Khiếu nại sau hoàn tất (8), 409 `USE_POST_RELEASE_CLAIM` (xong 18/11, ADR-053) | escrow + dispute | S7, S4 nhánh từ chối | 2 ngày |
 | **P8** | S8 + `verify_proof.py`; cảnh báo anchor (10); kiểm toàn vẹn trước cấp quyền (9) | escrow + asset + monitoring | S8, S9 | 1,5 ngày |
 | **P9** | Web: timeline, đếm ngược (claim window, hạn bản sửa, ân hạn, hạn kiểm), nút theo trạng thái (confirm/dispute/claim/chấp nhận offer/đồng ý hoặc từ chối bản sửa), trang staff ký quyết định + đăng ký ví + resolve provider command, trang verify, banner N5, bảng fault/clock (dev/test) | web | Vitest + UAT tay | 3–4 ngày |
 | **P10** | `scripts/escrow_demo.py S1..S10` (stdlib; tạo staff có ví theo O6; dùng hai admin của `make seed-admin` cho resolve hai bước), mục E2E mới, CI | e2e | S1–S10 | 1,5 ngày |

@@ -23,6 +23,7 @@
 8. Email của khách chỉ lưu dạng HMAC + bản mã AES-GCM. Token xác minh chỉ lưu SHA-256 và dùng được một lần. Không log địa chỉ email và không log link.
 9. **Chữ ký EIP-712 (verified escrow P5):** role và trạng thái kiểm trước, chữ ký sau, trong cùng transaction; `X-User-Wallet` không bao giờ thay chữ ký. `arbiter_wallets` chỉ thêm và điền một lần, không xoá; `decision_signatures` append-only. Struct ký cố định trong `internal/eip712` có test vector viem; đổi struct = đổi domain `version`.
 11. **Strike buyer khiếu nại ác ý (ADR-051 D8):** chỉ tạo qua `RecordBuyerAbuse`, do admin, sau khi vụ CLOSED/FINAL với phán quyết cho seller. Không bao giờ tự động, không gắn vào `decide`/`approve` (tránh đổi struct EIP-712). Lịch sử buyer (`buyer_history`) chỉ cho người đọc; không luật nào dựa vào nó.
+12. **Case `post_release` (ADR-053):** mở từ `escrow.claim_opened`, không bao giờ qua rule tự động hay ANALYZING (im lặng/phản đối → IN_REVIEW). Luôn four-eyes (`needsFourEyes`), moderator không quyết được. Số tiền chỉ ở `decisions.amount` / `cases.proposed_amount`, kẹp `1…max_amount` cho `favor_buyer`, 0 cho `favor_seller` (`rulingAmount`); chữ ký dùng trường `amount` có sẵn, không đổi struct.
 10. **Một đồng hồ nghiệp vụ:** case, evidence, report dùng `usecase.Clock` (DevClock ở development/test). Không dùng `time.Now()` hay `now()` của DB cho mốc sẽ đem so với hạn; chỉ `deadline` EIP-712, anchoring, khoảng chạy worker, rate limit là giờ thật.
 
 ## 2. Việc từng phase
@@ -218,11 +219,12 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
   - `decide` với report dùng `outcome=reject_violation|confirm_violation`, kèm `bad_faith_reports: [id]` (chỉ khi reject).
   - ADR-051: `GET /cases/:no` có `appeals` (staff và buyer/seller, không cho reporter; `appellant_id`, `reviewer_id` chỉ staff thấy). `GET /cases/:no` của staff có thêm `buyer_history` (order dispute). `POST /staff/cases/:no/buyer-abuse {rationale}` (admin, vụ CLOSED/FINAL, phán quyết `favor_seller` không phải thoả thuận; 409 `ALREADY_RECORDED`) và `POST /staff/cases/:no/buyer-abuse/revoke {rationale}` (admin khác người ghi nhận).
 - Public (có rate limit): `GET /evidence-links/:token`.
+- ADR-053: `decide` nhận `amount` (chuỗi số nguyên, chỉ case `post_release`; case khác gửi `amount` → 400). `GET /staff/cases/:no/typed-data` nhận `&amount=` (người duyệt gửi `proposed_amount`). `caseView` có `max_amount`; view staff có `proposed_amount`. `dispute.resolved` thêm `amount`. Code: migration 0010, `usecase/case_usecase.go` (`OpenFromClaim`, `openBuyerCase`, `resolvedAmount`), `staff_usecase.go` (`DecideAmount`, `rulingAmount`), `signature_usecase.go` (`signedAmount`, `DecisionTypedDataAmount`), `state.go` (`postReleaseEdges`). Test: `post_release_integration_test.go`; E2E `e2e_dispute.py` mục ADR-053.
 - Chữ ký (P5): `decide` và `approve` nhận thêm `signature: {nonce, deadline, signature, evidence_hash}`. `GET /staff/cases/:no/typed-data?action=decide|approve|appeal_decide&outcome=` (payload để ký), `GET /staff/cases/:no/signatures` (verify lại). Ví: `GET|POST /staff/arbiter-wallets`, `GET /staff/arbiter-wallets/typed-data?wallet=`, `POST /staff/arbiter-wallets/:id/{approve, revoke}` (admin, khác người đăng ký). Lỗi: 400 `SIGNATURE_REQUIRED`/`BAD_SIGNATURE`/`SIGNATURE_EXPIRED`, 403 `SIGNER_NOT_ALLOWED`, 409 `NONCE_REUSED`/`STALE_CASE`/`WALLET_EXISTS`.
 
 **Event** (exchange `fdasmart.events`, outbox):
 - Consume:
-  - Dispute: `escrow.disputed` (có `parent_case_id` → system dispute R7), `asset.integrity_checked`, `ai.dispute_analyzed`.
+  - Dispute: `escrow.disputed` (có `parent_case_id` → system dispute R7), `escrow.claim_opened` (ADR-053 → case `post_release`), `asset.integrity_checked`, `ai.dispute_analyzed`.
   - Violation: `ai.violation_checked`.
   - Projection: `asset.listed`, `asset.delisted`, `profile.kyc_reviewed`.
   - Anchoring: `anchor.confirmed`, `anchor.failed` (queue `dispute-service.anchors`).
