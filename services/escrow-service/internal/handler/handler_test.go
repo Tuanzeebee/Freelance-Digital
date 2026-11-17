@@ -227,3 +227,16 @@ func TestWebhook_SePayWorksWhenSandboxOff(t *testing.T) {
 		t.Fatalf("sepay with sandbox off: %d %v", code, env)
 	}
 }
+
+// ADR-053: requested_amount is an integer string, checked before any usecase runs.
+func TestClaimOrder_BadAmount_Returns400(t *testing.T) {
+	app := fiber.New()
+	(&Handler{Settle: usecase.NewSettleUsecase(nil, 100)}).Register(app, goauth.InternalAuth("hmac"))
+	path := "/api/v1/orders/" + uuid.NewString() + "/claims"
+	for _, amount := range []string{`"12.5"`, `"abc"`, `""`, `1000`} {
+		body := `{"category":"not_working","reason":"The API returns 500 in my project","requested_amount":` + amount + `}`
+		if code, env := do(t, app, "POST", path, body, signed(uuid.NewString(), "CLIENT", "")); code != 400 || errCode(env) != "VALIDATION_ERROR" {
+			t.Fatalf("amount %s: %d %v", amount, code, env)
+		}
+	}
+}

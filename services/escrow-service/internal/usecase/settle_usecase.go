@@ -49,13 +49,17 @@ var ErrClaimWindowClosed = errors.New("the claim window has closed")
 type SettleUsecase struct {
 	store      *repository.Store
 	reserveBps int64
+	claimDays  int // POST_RELEASE_CLAIM_DAYS (ADR-053)
 	now        func() time.Time
 }
 
 // NewSettleUsecase returns a SettleUsecase.
 func NewSettleUsecase(store *repository.Store, reserveBps int64) *SettleUsecase {
-	return &SettleUsecase{store: store, reserveBps: reserveBps, now: Clock}
+	return &SettleUsecase{store: store, reserveBps: reserveBps, claimDays: DefaultClaimDays, now: Clock}
 }
+
+// SetClaimDays sets POST_RELEASE_CLAIM_DAYS (config); the default is 14.
+func (u *SettleUsecase) SetClaimDays(days int) { u.claimDays = days }
 
 // Confirm is the buyer releasing the escrow early ("Đã nhận, đúng mô tả").
 func (u *SettleUsecase) Confirm(ctx context.Context, buyer Viewer, id uuid.UUID) (*entity.Order, error) {
@@ -88,10 +92,13 @@ func (u *SettleUsecase) Dispute(ctx context.Context, buyer Viewer, id uuid.UUID,
 		if o.BuyerID != buyer.AccountID {
 			return ErrNotFound
 		}
+		now := u.now()
+		if u.inClaimDays(o, now) {
+			return ErrUsePostReleaseClaim // the web sends the buyer to the right form (01_DESIGN §4)
+		}
 		if o.Status != entity.StatusClaimWindow {
 			return ErrInvalidState
 		}
-		now := u.now()
 		if !now.Before(*o.ClaimWindowEndsAt) {
 			return ErrClaimWindowClosed
 		}

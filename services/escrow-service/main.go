@@ -60,6 +60,7 @@ func main() {
 		RiskHoldbackBps: cfg.RiskHoldbackBps})
 	funding := usecase.NewFundingUsecase(store, cfg.DataKey, cfg.ChainID, cfg.Treasury)
 	settle := usecase.NewSettleUsecase(store, cfg.ReserveBps)
+	settle.SetClaimDays(cfg.PostReleaseClaimDays)
 	anchors := usecase.NewAnchorUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL)
 	payouts := usecase.NewPayoutUsecase(store, cfg.DataKey)
 	payouts.SetProviderManaged(cfg.EscrowProvider != config.ProviderManual)

@@ -33,6 +33,9 @@ type Config struct {
 	// RiskHoldbackBps: holdback on orders from a seller with an enforced
 	// violation (ADR-006 Phase 6, M05 D5b).
 	RiskHoldbackBps int64
+	// PostReleaseClaimDays: how long after COMPLETED a buyer may still claim
+	// against the holdback (ADR-053, DECISION-Q7).
+	PostReleaseClaimDays int
 	QRTTL           time.Duration
 	WalletTTL       time.Duration
 
@@ -124,6 +127,9 @@ func Load() (*Config, error) {
 	}
 	if cfg.RiskHoldbackBps, err = bps("RISK_HOLDBACK_BPS", 3000); err != nil {
 		return nil, err
+	}
+	if cfg.PostReleaseClaimDays, err = strconv.Atoi(getEnv("POST_RELEASE_CLAIM_DAYS", "14")); err != nil || cfg.PostReleaseClaimDays <= 0 {
+		return nil, fmt.Errorf("config.Load: POST_RELEASE_CLAIM_DAYS must be a positive integer")
 	}
 	if cfg.FeeBps+cfg.RiskHoldbackBps > 10000 {
 		return nil, fmt.Errorf("config: PLATFORM_FEE_BPS + RISK_HOLDBACK_BPS must not exceed 10000")

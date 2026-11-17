@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"math/big"
 	"strconv"
 	"time"
 
@@ -66,6 +67,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	api.Post("/orders/:id/chain-submission", requireIdentity, write, h.chainSubmission)
 	api.Post("/orders/:id/confirm", requireIdentity, write, h.confirmOrder)
 	api.Post("/orders/:id/dispute", requireIdentity, write, h.disputeOrder)
+	api.Post("/orders/:id/claims", requireIdentity, write, h.claimOrder)
 	api.Post("/admin/orders/:id/resolve", requireIdentity, write, h.resolveOrder)
 	api.Get("/admin/payments/unmatched", requireIdentity, read, h.unmatched)
 	h.registerPayouts(api, requireIdentity, read, write)
@@ -140,6 +142,14 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "TX_ALREADY_USED", "this transaction was already reported for another order")
 	case errors.Is(err, usecase.ErrClaimWindowClosed):
 		return Fail(c, fiber.StatusConflict, "CLAIM_WINDOW_CLOSED", "the claim window has closed; the order completes automatically")
+	case errors.Is(err, usecase.ErrClaimWindowOver):
+		return Fail(c, fiber.StatusConflict, "CLAIM_WINDOW_OVER", "the period to report a problem after completion has ended")
+	case errors.Is(err, usecase.ErrNoHoldback):
+		return Fail(c, fiber.StatusConflict, "NO_HOLDBACK", "nothing is held back on this order any more")
+	case errors.Is(err, usecase.ErrAlreadyClaimed):
+		return Fail(c, fiber.StatusConflict, "ALREADY_CLAIMED", "this order already has a post-release claim")
+	case errors.Is(err, usecase.ErrUsePostReleaseClaim):
+		return Fail(c, fiber.StatusConflict, "USE_POST_RELEASE_CLAIM", "the order is completed: report the problem as a post-release claim")
 	case errors.Is(err, usecase.ErrForbidden):
 		return Fail(c, fiber.StatusForbidden, "FORBIDDEN", "not allowed")
 	case errors.Is(err, usecase.ErrInvalidState), errors.Is(err, usecase.ErrInvalidTransition):
@@ -465,6 +475,36 @@ func (h *Handler) disputeOrder(c *fiber.Ctx) error {
 	return h.orderAction(c, "dispute order", func(who usecase.Viewer, id uuid.UUID) (*entity.Order, error) {
 		return h.Settle.Dispute(c.Context(), who, id, req.Reason, req.Category)
 	})
+}
+
+// claimOrder opens a post-release claim on a COMPLETED order (ADR-053).
+func (h *Handler) claimOrder(c *fiber.Ctx) error {
+	var req struct {
+		Category        string `json:"category"`
+		Reason          string `json:"reason"`
+		RequestedAmount string `json:"requested_amount"` // integer string, smallest unit
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	amount, ok := new(big.Int).SetString(req.RequestedAmount, 10)
+	if !ok || amount.Sign() <= 0 {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "requested_amount must be a positive integer string")
+	}
+	who, _ := viewer(c)
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "order not found")
+	}
+	o, err := h.Settle.OpenClaim(c.Context(), who, id, usecase.ClaimInput{Category: req.Category, Reason: req.Reason, RequestedAmount: amount})
+	if err != nil {
+		return fail(c, "open claim", err)
+	}
+	v, err := h.Orders.View(c.Context(), who, o)
+	if err != nil {
+		return fail(c, "open claim", err)
+	}
+	return success(c, fiber.StatusCreated, toJSON(v))
 }
 
 // resolveOrder is the break-glass admin seam (ADR-004 P12); M06 decisions

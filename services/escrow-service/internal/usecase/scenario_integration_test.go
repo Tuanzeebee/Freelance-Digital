@@ -164,7 +164,7 @@ func TestSettle_DisputeRacesAutoComplete_ExactlyOneWins(t *testing.T) {
 				t.Fatalf("round %d dispute won: status %s, disputed %d, completed %d", i, got.Status, disputed, completed)
 			}
 			disputeWins++
-		case errors.Is(disputeErr, ErrInvalidState):
+		case errors.Is(disputeErr, ErrUsePostReleaseClaim): // 01_DESIGN §4: the late buyer is sent to the claim form
 			if got.Status != entity.StatusCompleted || disputed != 0 || completed != 1 {
 				t.Fatalf("round %d completion won: status %s, disputed %d, completed %d", i, got.Status, disputed, completed)
 			}
