@@ -36,6 +36,7 @@ const (
 	caseOrderDispute  = "order_dispute"
 	caseSystemDispute = "system_dispute"
 	caseViolation     = "violation"
+	casePostRelease   = "post_release" // a claim after the order COMPLETED (ADR-053): routed like an order dispute
 )
 
 // casePayload holds the dispute-service fields we read. It never reads a message, a rationale or a
@@ -73,7 +74,9 @@ func caseNotifications(kind string, payload []byte) ([]entity.Notification, erro
 	if !caseNoRe.MatchString(p.CaseNo) || p.SellerID == uuid.Nil {
 		return nil, errors.New("no case_no or seller_id")
 	}
-	dispute := p.Kind == caseOrderDispute || p.Kind == caseSystemDispute
+	// A post-release claim is the buyer's own case, like an order dispute.
+	buyerCase := p.Kind == caseOrderDispute || p.Kind == casePostRelease
+	dispute := buyerCase || p.Kind == caseSystemDispute
 	if !dispute && p.Kind != caseViolation {
 		return nil, fmt.Errorf("unknown case kind %q", p.Kind)
 	}
@@ -87,7 +90,7 @@ func caseNotifications(kind string, payload []byte) ([]entity.Notification, erro
 	var err error
 	switch kind {
 	case TopicDisputeOpened:
-		if p.Kind == caseOrderDispute {
+		if buyerCase {
 			to = []uuid.UUID{p.SellerID}
 		}
 	case TopicDisputeSellerResponded:
@@ -115,7 +118,7 @@ func caseNotifications(kind string, payload []byte) ([]entity.Notification, erro
 		}
 	case TopicDisputeWithdrawn:
 		switch p.Kind {
-		case caseOrderDispute:
+		case caseOrderDispute, casePostRelease:
 			to = []uuid.UUID{p.SellerID}
 		case caseSystemDispute:
 			to, err = both()
