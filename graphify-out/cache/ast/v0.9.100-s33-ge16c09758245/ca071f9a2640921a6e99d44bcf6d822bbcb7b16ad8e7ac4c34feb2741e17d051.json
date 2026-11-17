@@ -1,1 +1,0 @@
-{"nodes": [{"id": "$graphify-root$_services_billing_service_migrations_0001_billing_down_sql", "label": "0001_billing.down.sql", "file_type": "code", "source_file": "services/billing-service/migrations/0001_billing.down.sql", "source_location": null}], "edges": []}
