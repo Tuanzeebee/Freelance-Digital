@@ -777,7 +777,7 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
   return (
     <WalletGate lang={lang}>
       <form onSubmit={submit} className={styles.page} noValidate>
-        <div className={styles.header}>
+        <div data-tour="upload-header" className={styles.header}>
         <PageHeader
           back={<BackLink onClick={onNavigateToMarketplace}>{t(lang, 'Quay lại marketplace', 'Back to marketplace')}</BackLink>}
           kicker={parentAssetId ? t(lang, 'Phiên bản mới', 'New version') : undefined}
@@ -936,7 +936,7 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
               />
               </Section>
             </fieldset>
-            <div className={styles.afterUpload}>
+            <div data-tour="upload-after" className={styles.afterUpload}>
               <p className={`text-sm font-bold ${heading}`}>{t(lang, 'Sau khi bạn tải lên', 'After you upload')}</p>
               <p className={styles.sectionIntro}>{t(lang, 'Tài sản sẽ trải qua các bước tự động để đảm bảo an toàn và chất lượng.', 'Your asset will go through a series of automated processes to ensure safety and quality.')}</p>
               <ol className="relative space-y-5 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-px before:bg-slate-200 dark:before:bg-white/10">

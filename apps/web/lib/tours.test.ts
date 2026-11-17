@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { nextVisibleStep, pickAutoTour, TOUR_IDS, TOURS, tourForScreen, toursForRole, type TourStep } from './tours';
@@ -47,4 +49,61 @@ describe('pickAutoTour', () => {
   it('offers nothing on a screen without a tour', () =>
     expect(pickAutoTour({ screen: 'settings', role: 'client', seen: ['main'] })).toBeNull());
   it('a screen without a tour has none', () => expect(tourForScreen('settings', 'client')).toBeUndefined());
+});
+
+// Sidebar ids from DashboardView roleItems/assetItems; a renamed screen fails here.
+const SIDEBAR_IDS = ['manage-jobs', 'ai-matching', 'contracts', 'messages', 'spending', 'wallet', 'financial-report',
+  'escrow', 'transactions', 'disputes', 'billing', 'settings', 'job-recommendations', 'job-list', 'my-proposals',
+  'invitations', 'in-progress', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-unlist'];
+
+describe('screen tours', () => {
+  it('TestTours_EveryScreenIsASidebarScreen_AndBelongsToOneTour', () => {
+    const screens = TOURS.flatMap((t) => t.screens);
+    for (const s of screens) expect(SIDEBAR_IDS).toContain(s);
+    expect(new Set(screens).size).toBe(screens.length);
+  });
+
+  it('TestTours_AllNineDefined', () => {
+    expect(TOURS.map((t) => t.id).sort()).toEqual([...TOUR_IDS].sort());
+  });
+
+  it('TestTourForScreen_ByRole', () => {
+    expect(tourForScreen('manage-jobs', 'client')?.id).toBe('manage-jobs');
+    expect(tourForScreen('ai-matching', 'freelancer')).toBeUndefined();
+    expect(tourForScreen('job-recommendations', 'freelancer')?.id).toBe('job-list');
+    expect(tourForScreen('in-progress', 'client')?.id).toBe('contracts');
+    expect(tourForScreen('asset-upload', 'freelancer')?.id).toBe('asset-marketplace');
+  });
+
+  it('TestPickAutoTour_ScreenTourOnceMainIsSeen', () => {
+    expect(pickAutoTour({ screen: 'wallet', role: 'freelancer', seen: ['main'] })).toBe('wallet');
+    expect(pickAutoTour({ screen: 'wallet', role: 'freelancer', seen: ['main', 'wallet'] })).toBeNull();
+  });
+
+  it('TestToursForRole_OnlyTheRolesTours', () => {
+    const client = toursForRole('client').map((t) => t.id);
+    const freelancer = toursForRole('freelancer').map((t) => t.id);
+    expect(client).not.toContain('job-list');
+    expect(client).not.toContain('my-proposals');
+    expect(freelancer).not.toContain('manage-jobs');
+    expect(freelancer).not.toContain('ai-matching');
+    expect(client).toContain('wallet');
+    expect(freelancer).toContain('contracts');
+  });
+
+  it('TestTours_WalletCopySaysCryptoIsAFujiDemo', () => {
+    const body = TOURS.find((t) => t.id === 'wallet')!.steps.map((s) => s.body.join(' ')).join(' ');
+    expect(body).toContain('VietQR');
+    expect(body).toContain('Fuji');
+    expect(body).toContain('demo');
+  });
+});
+
+describe('tour targets exist in the source', () => {
+  const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.tsx') && !e.name.endsWith('.test.tsx') ? [join(dir, e.name)] : []);
+  const src = files(join(__dirname, '..', 'app', 'components')).map((f) => readFileSync(f, 'utf8')).join(' ');
+  it.each(TOURS.flatMap((t) => t.steps.map((s) => [t.id, s.target])))('TestTourTarget_%s_%s_IsMarked', (_, target) => {
+    expect(src.includes(`data-tour="${target}"`) || src.includes(`tourId: '${target}'`)).toBe(true);
+  });
 });

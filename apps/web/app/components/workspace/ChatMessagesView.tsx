@@ -92,7 +92,7 @@ function ChatInbox({ account, lang, conversationId, onConversationChange, chatCo
     {selected && !listed && requested.isError && <p role="alert" className="text-sm text-red-600">{vn ? 'Không thể mở cuộc trò chuyện này.' : 'Could not open this conversation.'}</p>}
 
     <div className="grid grid-cols-1 lg:grid-cols-3 rounded-3xl overflow-hidden bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 min-h-[600px] shadow-sm">
-      <aside className="border-r border-slate-200 dark:border-slate-800 flex flex-col h-full bg-white dark:bg-[#121824]">
+      <aside data-tour="chat-list" className="border-r border-slate-200 dark:border-slate-800 flex flex-col h-full bg-white dark:bg-[#121824]">
         <div className="p-4 border-b border-slate-200 dark:border-slate-800">
           <div className="relative">
             <Search className="w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />

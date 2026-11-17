@@ -474,7 +474,7 @@ export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletV
       )}
 
       {/* ── HEADER ROW ──────────────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-primary/60 pb-5">
+      <div data-tour="wallet-header" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-primary/60 pb-5">
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white font-heading flex items-center gap-2.5">
@@ -533,7 +533,7 @@ export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletV
       </div>
 
       {/* ── OVERVIEW METRICS & CHART ────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div data-tour="wallet-overview" className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         
         {/* ESTIMATED ASSETS SUMMARY CARD (WALLET BALANCE COMPONENT) */}
         <WalletCard
@@ -603,7 +603,7 @@ export default function MyWalletView({ lang = 'VN', theme = 'light' }: MyWalletV
       </div>
 
       {/* ── BẢNG TÀI SẢN (ASSETS TABLE VỚI CÁC NÚT NẠP/RÚT TỪNG DÒNG) ───────── */}
-      <div className="rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+      <div data-tour="wallet-assets" className="rounded-3xl bg-white dark:bg-[#121824] border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
         <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-2">

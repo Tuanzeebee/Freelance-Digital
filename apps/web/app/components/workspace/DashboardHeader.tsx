@@ -418,7 +418,9 @@ export default function DashboardHeader({
             <NotificationBell lang={lang} enabled={!!session} />
           </div>
 
-          <CartDropdown lang={lang} />
+          <div data-tour="cart" className="flex">
+            <CartDropdown lang={lang} />
+          </div>
 
           {/* Theme Toggle */}
           <button
