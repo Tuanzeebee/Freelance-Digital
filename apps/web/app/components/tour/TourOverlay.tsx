@@ -81,7 +81,10 @@ export function TourOverlay({ tour, lang, onClose }: { tour: Tour; lang: 'VN' | 
     if (step === -1) return;
     const el = targetEl(tour.steps[step].target);
     if (!el) return;
-    el.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    // Scroll only to bring a target that fits the screen into view; a taller one (the sidebar) stays put.
+    const r0 = el.getBoundingClientRect();
+    const inView = r0.top >= 0 && r0.bottom <= window.innerHeight;
+    if (!inView && r0.height < window.innerHeight) el.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
     const measure = () => {
       const r = el.getBoundingClientRect();
       setBox({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 });
