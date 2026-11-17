@@ -20,6 +20,9 @@ const DefaultClaimDays = 14
 // TopicEscrowClaimOpened opens a post_release case in dispute-service (ADR-053).
 const TopicEscrowClaimOpened = "escrow.claim_opened"
 
+// KindPostRelease is the dispute case kind of a post-release claim.
+const KindPostRelease = "post_release"
+
 // ClaimInput is what the buyer sends with a post-release claim.
 type ClaimInput struct {
 	Category        string
@@ -111,4 +114,66 @@ func (u *SettleUsecase) OpenClaim(ctx context.Context, buyer Viewer, id uuid.UUI
 		return nil, fmt.Errorf("SettleUsecase.OpenClaim: %w", err)
 	}
 	return o, nil
+}
+
+// settleClaim applies the end of a post_release case (01_DESIGN §8 step 4).
+// favor_buyer with an amount refunds min(amount, holdback left) from the
+// holdback only; anything else rejects; an empty outcome is a withdrawal.
+// The order stays COMPLETED and the buyer keeps the purchase. A claim no
+// longer OPEN means a redelivery: nothing happens.
+func (u *SettleUsecase) settleClaim(ctx context.Context, id uuid.UUID, e disputeEvent) error {
+	_, err := u.onOrder(ctx, id, func(tx *repository.Tx, o *entity.Order) error {
+		c, err := tx.LockClaim(ctx, o.ID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrInvalidState
+		}
+		if err != nil {
+			return err
+		}
+		if c.Status != entity.ClaimOpen {
+			return nil
+		}
+		now := u.now().UTC().Truncate(time.Microsecond)
+		amount, ok := new(big.Int).SetString(e.Amount, 10)
+		if !ok || amount.Sign() < 0 {
+			amount = new(big.Int)
+		}
+		c.ResolvedAt, c.ApprovedAmount = &now, new(big.Int)
+		switch {
+		case e.Outcome == "":
+			c.Status = entity.ClaimWithdrawn
+		case e.Outcome == OutcomeFavorBuyer && amount.Sign() > 0:
+			h, err := tx.LockHoldback(ctx, o.ID)
+			if err != nil {
+				return err
+			}
+			if h.Status == "HELD" && amount.Cmp(h.Amount) > 0 {
+				amount.Set(h.Amount)
+			}
+			if h.Status != "HELD" || amount.Sign() == 0 {
+				c.Status = entity.ClaimRejected // nothing left to pay from (cannot happen while the claim pins it)
+				break
+			}
+			paymentID, err := tx.FundingPayment(ctx, o.ID)
+			if err != nil {
+				return err
+			}
+			if _, err := clawback(ctx, tx, o, paymentID, amount, "post_release_claim"); err != nil {
+				return err
+			}
+			c.Status, c.ApprovedAmount = entity.ClaimUpheld, amount
+		default:
+			c.Status = entity.ClaimRejected
+		}
+		if err := tx.SaveClaim(ctx, c); err != nil {
+			return err
+		}
+		return appendNote(ctx, tx, o.ID, entity.ActorDisputeService, noteHash(struct {
+			Step     string `json:"step"`
+			CaseID   string `json:"case_id"`
+			Status   string `json:"status"`
+			Approved string `json:"approved_amount"`
+		}{"post_release_claim_closed", e.CaseID, c.Status, c.ApprovedAmount.String()}), now)
+	})
+	return err
 }

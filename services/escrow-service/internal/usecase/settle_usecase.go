@@ -168,6 +168,8 @@ type disputeEvent struct {
 	OrderID string `json:"order_id"`
 	CaseID  string `json:"case_id"`
 	Outcome string `json:"outcome"` // dispute.resolved only
+	Kind    string `json:"kind"`    // post_release: a claim on a COMPLETED order (ADR-053)
+	Amount  string `json:"amount"`  // post_release, dispute.resolved: what the buyer gets back
 }
 
 func parseDisputeEvent(payload []byte) (disputeEvent, uuid.UUID, error) {
@@ -194,6 +196,9 @@ func (u *SettleUsecase) ApplyDisputeResolved(ctx context.Context, payload []byte
 	if e.Outcome != OutcomeFavorBuyer && e.Outcome != OutcomeFavorSeller {
 		return fmt.Errorf("SettleUsecase.ApplyDisputeResolved: %w: outcome %q", queue.ErrPermanent, e.Outcome)
 	}
+	if e.Kind == KindPostRelease {
+		return disputeApplyErr("SettleUsecase.ApplyDisputeResolved", e, u.settleClaim(ctx, id, e))
+	}
 	_, err = u.onOrder(ctx, id, func(tx *repository.Tx, o *entity.Order) error {
 		return u.resolve(ctx, tx, o, e.Outcome, entity.ActorDisputeService)
 	})
@@ -206,6 +211,10 @@ func (u *SettleUsecase) ApplyDisputeWithdrawn(ctx context.Context, payload []byt
 	e, id, err := parseDisputeEvent(payload)
 	if err != nil {
 		return fmt.Errorf("SettleUsecase.ApplyDisputeWithdrawn: %w", err)
+	}
+	if e.Kind == KindPostRelease {
+		e.Outcome = ""
+		return disputeApplyErr("SettleUsecase.ApplyDisputeWithdrawn", e, u.settleClaim(ctx, id, e))
 	}
 	_, err = u.onOrder(ctx, id, func(tx *repository.Tx, o *entity.Order) error {
 		if o.Status != entity.StatusDisputed {

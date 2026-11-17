@@ -377,7 +377,7 @@ func (u *PayoutUsecase) Clawback(ctx context.Context, admin Viewer, orderID uuid
 		if err != nil {
 			return err
 		}
-		res, err = clawback(ctx, tx, o, paymentID, amount)
+		res, err = clawback(ctx, tx, o, paymentID, amount, "clawback")
 		return err
 	})
 	if err != nil {
@@ -389,7 +389,7 @@ func (u *PayoutUsecase) Clawback(ctx context.Context, admin Viewer, orderID uuid
 // clawback refunds amount of a locked COMPLETED order: from its held
 // holdback first, the reserve fund for the rest. Shared by the admin seam and
 // violation enforcement (ADR-006 Phase 6).
-func clawback(ctx context.Context, tx *repository.Tx, o *entity.Order, paymentID uuid.UUID, amount *big.Int) (*ClawbackResult, error) {
+func clawback(ctx context.Context, tx *repository.Tx, o *entity.Order, paymentID uuid.UUID, amount *big.Int, reason string) (*ClawbackResult, error) {
 	res := &ClawbackResult{FromHoldback: new(big.Int)}
 	h, err := tx.LockHoldback(ctx, o.ID)
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
@@ -423,7 +423,7 @@ func clawback(ctx context.Context, tx *repository.Tx, o *entity.Order, paymentID
 	if err := tx.PostLedger(ctx, entries); err != nil {
 		return nil, err
 	}
-	err = tx.InsertRefund(ctx, &o.ID, paymentID, o.Currency, amount, "clawback")
+	err = tx.InsertRefund(ctx, &o.ID, paymentID, o.Currency, amount, reason)
 	if errors.Is(err, repository.ErrRefundExceedsPayment) {
 		return nil, ErrRefundExceedsPayment
 	}

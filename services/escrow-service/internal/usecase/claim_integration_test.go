@@ -2,8 +2,10 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math/big"
+	"sync"
 	"testing"
 	"time"
 
@@ -186,5 +188,170 @@ func TestDispute_CompletedWithinClaimDays_ReturnsUsePostReleaseClaim(t *testing.
 	s.now = later(15 * 24 * time.Hour)
 	if _, err := s.Dispute(context.Background(), Viewer{AccountID: o.BuyerID}, o.ID, claimReason, "not_working"); !errors.Is(err, ErrInvalidState) {
 		t.Fatalf("after the claim days: want ErrInvalidState, got %v", err)
+	}
+}
+
+// claimed opens a claim for the whole holdback (13 800) on a completed order.
+func (e *env) claimed() (*entity.Order, *SettleUsecase) {
+	e.t.Helper()
+	o, s := e.done(time.Hour)
+	if _, err := s.OpenClaim(context.Background(), Viewer{AccountID: o.BuyerID}, o.ID, claimIn(13800)); err != nil {
+		e.t.Fatal(err)
+	}
+	return o, s
+}
+
+func postReleaseMsg(o *entity.Order, outcome, amount string) []byte {
+	b, _ := json.Marshal(map[string]string{"event_id": uuid.NewString(), "order_id": o.ID.String(),
+		"case_id": uuid.NewString(), "kind": KindPostRelease, "outcome": outcome, "amount": amount})
+	return b
+}
+
+func (e *env) holdback(orderID uuid.UUID) (amount int, status string) {
+	e.t.Helper()
+	if err := e.pool.QueryRow(context.Background(), `SELECT amount::int, status FROM escrow.holdbacks WHERE order_id = $1`,
+		orderID).Scan(&amount, &status); err != nil {
+		e.t.Fatal(err)
+	}
+	return
+}
+
+func (e *env) refunds(orderID uuid.UUID, reason string) int {
+	return e.count(`SELECT coalesce(sum(amount),0)::int FROM escrow.refunds WHERE order_id = $1 AND reason = $2`, orderID, reason)
+}
+
+func TestReleaseDueHoldbacks_OpenClaim_SkipsUntilClosed(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	o, s := e.claimed()
+	p := NewPayoutUsecase(e.store, make([]byte, 32))
+	p.now = later(31 * 24 * time.Hour)
+	e.releaseAll(p)
+	if _, st := e.holdback(o.ID); st != "HELD" {
+		t.Fatalf("an open claim must hold the holdback, got %s", st)
+	}
+	if err := s.ApplyDisputeResolved(ctx, postReleaseMsg(o, OutcomeFavorSeller, "0")); err != nil {
+		t.Fatal(err)
+	}
+	e.releaseAll(p)
+	if _, st := e.holdback(o.ID); st != "RELEASED" {
+		t.Fatalf("a rejected claim lets the holdback go, got %s", st)
+	}
+}
+
+func TestApplyDisputeResolved_PostReleaseFavorBuyer_RefundsFromHoldbackOnly(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	o, s := e.claimed()
+	reserve := e.ledger(o.ID, entity.AccountReserveFund)
+	if err := s.ApplyDisputeResolved(ctx, postReleaseMsg(o, OutcomeFavorBuyer, "6900")); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.refunds(o.ID, "post_release_claim"); got != 6900 {
+		t.Fatalf("refund %d, want 6900", got)
+	}
+	if left, st := e.holdback(o.ID); left != 6900 || st != "HELD" {
+		t.Fatalf("holdback %d %s, want 6900 HELD", left, st)
+	}
+	if e.ledger(o.ID, entity.AccountReserveFund) != reserve {
+		t.Fatal("a post-release claim never draws on the reserve fund")
+	}
+	c, _ := e.store.Claim(ctx, o.ID)
+	if c.Status != entity.ClaimUpheld || c.ApprovedAmount.Int64() != 6900 || c.ResolvedAt == nil {
+		t.Fatalf("claim %+v", c)
+	}
+	if e.order(o.ID).Status != entity.StatusCompleted {
+		t.Fatal("the order stays COMPLETED: the buyer keeps the purchase")
+	}
+}
+
+func TestApplyDisputeResolved_PostReleaseAmountAboveHoldback_Clamps(t *testing.T) {
+	e := newEnv(t)
+	o, s := e.claimed()
+	if err := s.ApplyDisputeResolved(context.Background(), postReleaseMsg(o, OutcomeFavorBuyer, "50000")); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.refunds(o.ID, "post_release_claim"); got != 13800 {
+		t.Fatalf("refund %d, want the 13800 still held", got)
+	}
+	if _, st := e.holdback(o.ID); st != "CLAWED_BACK" {
+		t.Fatalf("holdback %s, want CLAWED_BACK", st)
+	}
+}
+
+func TestApplyDisputeResolved_PostReleaseFavorSeller_Rejects(t *testing.T) {
+	e := newEnv(t)
+	o, s := e.claimed()
+	if err := s.ApplyDisputeResolved(context.Background(), postReleaseMsg(o, OutcomeFavorSeller, "0")); err != nil {
+		t.Fatal(err)
+	}
+	if e.claimStatus(o.ID) != entity.ClaimRejected || e.refunds(o.ID, "post_release_claim") != 0 {
+		t.Fatal("favor_seller rejects the claim without a refund")
+	}
+	// favor_buyer with amount 0 is the same as favor_seller (01_DESIGN §8).
+	o2, s2 := e.claimed()
+	if err := s2.ApplyDisputeResolved(context.Background(), postReleaseMsg(o2, OutcomeFavorBuyer, "0")); err != nil {
+		t.Fatal(err)
+	}
+	if e.claimStatus(o2.ID) != entity.ClaimRejected {
+		t.Fatal("amount 0 rejects the claim")
+	}
+}
+
+func TestApplyDisputeWithdrawn_PostRelease_Withdraws(t *testing.T) {
+	e := newEnv(t)
+	o, s := e.claimed()
+	if err := s.ApplyDisputeWithdrawn(context.Background(), postReleaseMsg(o, "", "")); err != nil {
+		t.Fatal(err)
+	}
+	if e.claimStatus(o.ID) != entity.ClaimWithdrawn || e.order(o.ID).Status != entity.StatusCompleted {
+		t.Fatal("withdrawing closes the claim and leaves the order COMPLETED")
+	}
+}
+
+func TestApplyDisputeResolved_PostReleaseTwice_OneRefund(t *testing.T) {
+	e := newEnv(t)
+	o, s := e.claimed()
+	for i := 0; i < 2; i++ {
+		if err := s.ApplyDisputeResolved(context.Background(), postReleaseMsg(o, OutcomeFavorBuyer, "1000")); err != nil {
+			t.Fatalf("delivery %d: %v", i, err)
+		}
+	}
+	if got := e.refunds(o.ID, "post_release_claim"); got != 1000 {
+		t.Fatalf("refund %d, want one refund of 1000", got)
+	}
+}
+
+func TestOpenClaimVsRelease_Concurrent_OneWins(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	for i := 0; i < 20; i++ {
+		o, s := e.done(0)
+		// The holdback is due now; the buyer is still inside the 14 days (claim days set past release).
+		if _, err := e.pool.Exec(ctx, `UPDATE escrow.holdbacks SET release_at = now() - interval '1 second' WHERE order_id = $1`, o.ID); err != nil {
+			t.Fatal(err)
+		}
+		p := NewPayoutUsecase(e.store, make([]byte, 32))
+		var wg sync.WaitGroup
+		var claimErr, releaseErr error
+		wg.Add(2)
+		go func() { defer wg.Done(); _, claimErr = s.OpenClaim(ctx, Viewer{AccountID: o.BuyerID}, o.ID, claimIn(100)) }()
+		go func() {
+			defer wg.Done()
+			for n := 1; n > 0 && releaseErr == nil; {
+				n, releaseErr = p.ReleaseDueHoldbacks(ctx)
+			}
+		}()
+		wg.Wait()
+		if releaseErr != nil {
+			t.Fatal(releaseErr)
+		}
+		_, st := e.holdback(o.ID)
+		switch {
+		case claimErr == nil && st == "HELD":
+		case errors.Is(claimErr, ErrNoHoldback) && st == "RELEASED":
+		default:
+			t.Fatalf("round %d: claim err %v, holdback %s", i, claimErr, st)
+		}
 	}
 }
