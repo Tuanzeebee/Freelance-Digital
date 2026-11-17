@@ -65,6 +65,21 @@ var bindings = []struct{ exchange, key string }{
 	{usecase.ExchangePlatformEvents, usecase.TopicDeliveryRevisionRequested},
 	{usecase.ExchangePlatformEvents, usecase.TopicDeliveryAccepted},
 	{usecase.ExchangePlatformEvents, usecase.TopicContractCompleted},
+	// dispute-service (ADR-006): disputes to their parties, violations to the seller. It publishes
+	// without mandatory, so nothing is held back while notification-service is not deployed.
+	{usecase.ExchangePlatformEvents, usecase.TopicDisputeOpened},
+	{usecase.ExchangePlatformEvents, usecase.TopicDisputeSellerResponded},
+	{usecase.ExchangePlatformEvents, usecase.TopicDisputeEscalated},
+	{usecase.ExchangePlatformEvents, usecase.TopicDisputeDecided},
+	{usecase.ExchangePlatformEvents, usecase.TopicDisputeAppealed},
+	{usecase.ExchangePlatformEvents, usecase.TopicDisputeResolved},
+	{usecase.ExchangePlatformEvents, usecase.TopicDisputeWithdrawn},
+	{usecase.ExchangePlatformEvents, usecase.TopicViolationFrozen},
+	{usecase.ExchangePlatformEvents, usecase.TopicViolationUnfrozen},
+	{usecase.ExchangePlatformEvents, usecase.TopicViolationRejected},
+	{usecase.ExchangePlatformEvents, usecase.TopicViolationEnforced},
+	{usecase.ExchangePlatformEvents, usecase.TopicViolationClosed},
+	{usecase.ExchangePlatformEvents, usecase.TopicViolationRestored},
 }
 
 // Disposition is what the consumer does with a message after ingest ran.

@@ -148,6 +148,11 @@ func BuildNotifications(exchange, routingKey string, payload []byte, messageID s
 		TopicContractStartPlanned, TopicContractProgress, TopicContractReminder, TopicContractOverdue,
 		TopicDeliverySubmitted, TopicDeliveryRevisionRequested, TopicDeliveryAccepted, TopicContractCompleted:
 		out, err = contractNotifications(routingKey, payload)
+	case TopicDisputeOpened, TopicDisputeSellerResponded, TopicDisputeEscalated, TopicDisputeDecided,
+		TopicDisputeAppealed, TopicDisputeResolved, TopicDisputeWithdrawn,
+		TopicViolationFrozen, TopicViolationUnfrozen, TopicViolationRejected, TopicViolationEnforced,
+		TopicViolationClosed, TopicViolationRestored:
+		out, err = caseNotifications(routingKey, payload)
 	case TopicBoardChanged: // a signal, not a notification: see BuildSignals
 	default:
 		err = errors.New("unknown routing key")
