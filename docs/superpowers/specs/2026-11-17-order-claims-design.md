@@ -57,7 +57,7 @@ Server giữ nguyên: kiểm MIME thật từ nội dung, ClamAV, AES-256-GCM, `
 - `refunds.reason` CHECK thêm `post_release_claim`.
 - Grant `admin_read` view cho bảng mới (ADR-036).
 
-**Config:** `POST_RELEASE_CLAIM_DAYS` mặc định 14 (`// DECISION-Q7`). Config từ chối khởi động nếu ≥ holdback_days nhỏ nhất của policy (holdback phải còn khi claim có thể mở).
+**Config:** `POST_RELEASE_CLAIM_DAYS` mặc định 14 (`// DECISION-Q7`). Không kiểm với `holdback_days` lúc khởi động (giá trị chụp theo từng đơn); holdback đã nhả thì endpoint trả `NO_HOLDBACK`.
 
 **`POST /orders/:id/claims`** (buyer, rate limit như `/dispute`). Một transaction:
 - khoá đơn; phải là buyer (403), `COMPLETED` và `rail = FIAT_QR` (409 `INVALID_STATE`), `now ≤ completed_at + POST_RELEASE_CLAIM_DAYS` (409 `CLAIM_WINDOW_OVER`);
@@ -70,7 +70,7 @@ Server giữ nguyên: kiểm MIME thật từ nội dung, ClamAV, AES-256-GCM, `
 
 **`ReleaseDueHoldbacks`** bỏ qua holdback có claim `OPEN`. Claim đóng sau hạn nhả thì lần chạy kế tiếp nhả.
 
-**`ApplyDisputeResolved` / `ApplyDisputeWithdrawn`** nhận `case_kind`. Với `post_release` (đơn vẫn `COMPLETED`, không gọi `transition`):
+**`ApplyDisputeResolved` / `ApplyDisputeWithdrawn`** đọc trường `kind` có sẵn của `caseMessage`. Với `post_release` (đơn vẫn `COMPLETED`, không gọi `transition`):
 - `favor_buyer` và `amount > 0`: `clawback(min(amount, holdback còn lại))` chỉ từ holdback (phần reserve = 0, khẳng định bằng test) + refund lý do `post_release_claim`; claim `UPHELD`, `approved_amount`. Quyền tải giữ nguyên.
 - `favor_seller` hoặc `amount = 0`: `REJECTED`.
 - withdrawn: `WITHDRAWN`.
@@ -89,9 +89,9 @@ Server giữ nguyên: kiểm MIME thật từ nội dung, ClamAV, AES-256-GCM, `
 - staff quyết `amount` trong `[0, max_amount]`, **luôn four-eyes** bất kể `MODERATOR_MAX_VND`; chữ ký EIP-712 dùng trường `amount` có sẵn (không đổi domain `version`);
 - appeal window và appeal như hiện có.
 
-**`dispute.resolved`** thêm `case_kind` và `amount` (chuỗi số nguyên). Chỉ thêm trường. `buyer_history` (ADR-051 D7) đếm cả `post_release`.
+**`dispute.resolved`** thêm `amount` (chuỗi số nguyên; `kind` đã có). Chỉ thêm trường. `buyer_history` (ADR-051 D7) đếm cả `post_release`.
 
-**notification-service:** dùng event `dispute.*` có sẵn; câu chữ theo `case_kind` ("Người mua báo lỗi sau mua cho đơn …"). Vẫn chỉ mã vụ và enum (ADR-051 D2).
+**notification-service:** dùng event `dispute.*` có sẵn; câu chữ theo `kind` ("Người mua báo lỗi sau mua cho đơn …"). Vẫn chỉ mã vụ và enum (ADR-051 D2).
 
 **Console staff:** case `post_release` có ô số tiền (0 → max, mặc định số người mua yêu cầu), hiện "đã hoàn tất ngày …" và holdback còn lại.
 
@@ -107,6 +107,6 @@ Server giữ nguyên: kiểm MIME thật từ nội dung, ClamAV, AES-256-GCM, `
 | Phần | Nội dung | Kiểm chứng |
 |---|---|---|
 | P1 | escrow-service (mục 5) | Unit usecase ≥ 80%; integration Postgres thật: hết hạn, không holdback, claim thứ hai, holdback bị ghim, event lặp, không vượt holdback, `ReleaseDueHoldbacks` bỏ qua claim mở |
-| P2 | dispute + notification + console API (mục 6) | Unit + integration; four-eyes bắt buộc; chữ ký có amount; thông báo theo `case_kind` |
+| P2 | dispute + notification + console API (mục 6) | Unit + integration; four-eyes bắt buộc; chữ ký có amount; thông báo theo `kind` |
 | P3 | web (mục 3, 4) + console staff | Vitest: hai giai đoạn, nhãn, form + file + số tiền, upload/hết giờ/lỗi; tsc, lint |
 | P4 | E2E p3e2e + ADR-053 + HANDOVER M05/M06 + CLAUDE.md | E2E: mua → xác nhận → báo lỗi sau mua kèm ảnh → seller im lặng → hai staff duyệt 50% holdback → refund `post_release_claim`; claim lần 2 → 409; CI local |
