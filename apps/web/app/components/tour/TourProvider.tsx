@@ -1,0 +1,77 @@
+'use client';
+// Decides when a product tour runs (ADR-051). One rule covers every case:
+// every POLL_MS, while no tour is open, take the tour asked for by ? or
+// Settings (for PENDING_MS) or else the one pickAutoTour offers, and start it
+// only once no other modal dialog is open and one of its targets is on screen.
+// So the main tour waits for the profile dialog after onboarding to close, and
+// a screen tour waits for its data to render.
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+
+import { markTourSeen, useSession } from '../../../lib/session';
+import { pickAutoTour, tourById, type TourId, type TourRole } from '../../../lib/tours';
+import { isTargetVisible, TourOverlay } from './TourOverlay';
+
+export const POLL_MS = 500;
+export const PENDING_MS = 5000;
+
+interface TourApi { start: (id: TourId) => void; active: TourId | null }
+const TourContext = createContext<TourApi>({ start: () => {}, active: null });
+
+/** Outside a provider: a no-op start, so headers and settings render anywhere. */
+export function useTour(): TourApi {
+  return useContext(TourContext);
+}
+
+function otherModalOpen() {
+  return !!document.querySelector('[role="dialog"][aria-modal="true"]');
+}
+
+export function TourProvider({ role, screen, lang, children }: {
+  role: TourRole; screen: string; lang: 'VN' | 'EN'; children: React.ReactNode;
+}) {
+  const session = useSession();
+  const [active, setActive] = useState<TourId | null>(null);
+  const pending = useRef<{ id: TourId; until: number } | null>(null);
+  const seen = session?.toursSeen;
+
+  const start = useCallback((id: TourId) => {
+    pending.current = { id, until: Date.now() + PENDING_MS };
+  }, []);
+
+  useEffect(() => {
+    if (!session || active) return;
+    const tick = () => {
+      const p = pending.current;
+      if (p && Date.now() > p.until) pending.current = null;
+      const id = pending.current?.id ?? (seen ? pickAutoTour({ screen, role, seen }) : null);
+      if (!id || otherModalOpen()) return;
+      if (!tourById(id).steps.some((s) => isTargetVisible(s.target))) return;
+      pending.current = null;
+      setActive(id);
+    };
+    const timer = window.setInterval(tick, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [session, active, screen, role, seen]);
+
+  // Leaving the screen ends its tour unseen, so it is offered again next visit.
+  const screenAtStart = useRef(screen);
+  useEffect(() => {
+    if (active) screenAtStart.current = screen;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- remember the screen only when a tour opens
+  }, [active]);
+  useEffect(() => {
+    if (active && active !== 'main' && screen !== screenAtStart.current) setActive(null);
+  }, [screen, active]);
+
+  const close = useCallback(() => {
+    if (active) void markTourSeen(active);
+    setActive(null);
+  }, [active]);
+
+  return (
+    <TourContext.Provider value={{ start, active }}>
+      {children}
+      {active && <TourOverlay key={active} tour={tourById(active)} lang={lang} onClose={close} />}
+    </TourContext.Provider>
+  );
+}
