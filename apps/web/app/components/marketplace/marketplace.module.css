@@ -25,10 +25,8 @@
 .searchInput::placeholder { color: var(--market-muted); }
 .searchButton { background: #0052ff; border-color: #0052ff; border-radius: .65rem; padding-inline: 1.3rem; min-height: 2.7rem; }
 .searchButton:hover { background: #0045d9; }
-.sell { display: inline-flex; align-items: center; gap: .6rem; margin-top: 1.3rem; color: var(--market-blue); font-size: .8rem; font-weight: 650; cursor: pointer; text-align: left; }
-.sell > svg:first-child { width: 1.8rem; height: 1.8rem; background: var(--market-soft); border-radius: 50%; padding: .3rem; }
-.sell > svg:last-child { width: .9rem; height: .9rem; }
-.sell:hover { text-decoration: underline; }
+.sell { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: 1.1rem; }
+.sellHint { color: var(--market-muted); font-size: .75rem; }
 .trust { padding: 1.2rem; background: var(--market-surface); border: 1px solid var(--market-line); border-radius: 1rem; }
 .trustTitle { font-size: .88rem; font-weight: 750; margin-bottom: .8rem; }
 .trustList { display: grid; gap: .8rem; list-style: none; margin: 0; padding: 0; }

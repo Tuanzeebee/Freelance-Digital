@@ -20,7 +20,9 @@ const (
 	TopicEscrowCancelled  = "escrow.cancelled"
 	TopicEscrowExpired    = "escrow.expired"
 	TopicPaymentCompleted = "payment.completed"
-	TopicChainSubmitted   = "payment.chain_submitted"
+	// TopicBillingPaymentReceived hands a plan invoice transfer to billing-service (ADR-048 §3).
+	TopicBillingPaymentReceived = "billing.payment.received"
+	TopicChainSubmitted         = "payment.chain_submitted"
 	// consumed from blockchain-service
 	TopicChainConfirmed = "payment.chain_confirmed"
 	TopicChainRejected  = "payment.chain_rejected"
@@ -90,13 +92,21 @@ type paymentCompleted struct {
 	ProviderTransactionID *string `json:"provider_transaction_id"`
 	TxHash                *string `json:"tx_hash"`
 	PaidAt                string  `json:"paid_at"`
+	// ADR-050: the license this payment buys; omitted for a legacy order.
+	LicenseTier     string     `json:"license_tier,omitempty"`
+	LicenseSlots    *int       `json:"license_slots,omitempty"`
+	ProjectName     string     `json:"project_name,omitempty"`
+	TermsVersion    string     `json:"terms_version,omitempty"`
+	TermsAcceptedAt *time.Time `json:"terms_accepted_at,omitempty"`
 }
 
 func newPaymentCompleted(o *entity.Order, paymentID uuid.UUID, in entity.IncomingPayment, now time.Time) paymentCompleted {
 	e := paymentCompleted{EventID: uuid.NewString(), SchemaVersion: eventSchemaVersion, OrderID: o.ID.String(),
 		PaymentAttemptID: paymentID.String(), BuyerID: o.BuyerID.String(), SellerID: o.SellerID.String(),
 		AssetID: o.AssetID.String(), AssetVersion: o.AssetVersion, PaymentRail: string(o.Rail),
-		PaymentMethod: methodOf(o.Rail), PaidAt: now.UTC().Format(time.RFC3339)}
+		PaymentMethod: methodOf(o.Rail), PaidAt: now.UTC().Format(time.RFC3339),
+		LicenseTier: o.LicenseTier, LicenseSlots: o.LicenseSlots, ProjectName: o.ProjectName,
+		TermsVersion: o.TermsVersion, TermsAcceptedAt: o.TermsAcceptedAt}
 	txn := in.TxnID
 	if o.Rail == entity.RailOnchainWallet {
 		wei, chain := o.Amount.String(), o.ChainID
@@ -123,3 +133,13 @@ type chainSubmitted struct {
 }
 
 func refHex(ref []byte) string { return "0x" + hex.EncodeToString(ref) }
+
+// billingPayment is the payload of billing.payment.received: the authenticated bank transfer only,
+// never the payer's account or name (they stay sealed in escrow.payments).
+type billingPayment struct {
+	Provider    string    `json:"provider"`
+	TxnID       string    `json:"txn_id"`
+	PaymentCode string    `json:"payment_code"`
+	AmountVND   int64     `json:"amount_vnd"`
+	ReceivedAt  time.Time `json:"received_at"`
+}

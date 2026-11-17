@@ -85,6 +85,42 @@ type Order struct {
 	DisputeReason     string
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+
+	// License snapshot (ADR-050); LicenseTier "" is a legacy order.
+	LicenseTier     string
+	LicenseSlots    *int // extended only: 1 = exclusive
+	ProjectName     string
+	TermsVersion    string // "" when no terms were accepted (legacy API callers)
+	TermsAcceptedAt *time.Time
+}
+
+// License tiers (ADR-050).
+const (
+	LicensePersonal   = "personal"
+	LicenseCommercial = "commercial"
+	LicenseExtended   = "extended"
+)
+
+// Exclusive reports an Extended license sold to one buyer only.
+func (o *Order) Exclusive() bool {
+	return o.LicenseTier == LicenseExtended && o.LicenseSlots != nil && *o.LicenseSlots == 1
+}
+
+// OfferLicense is one license an offer sells (asset.listed licenses[]).
+type OfferLicense struct {
+	Tier                string
+	PriceVND            *big.Int
+	PriceAVAXWei        *big.Int
+	Slots               *int // extended only; nil = unlimited
+	AttributionRequired bool
+}
+
+// LicenseState is what an asset's orders say about its licenses, read
+// under the offer lock: Extended slots held, and whether an exclusive
+// license was sold (ADR-050 D3).
+type LicenseState struct {
+	ExtendedHeld  int
+	ExclusiveSold bool
 }
 
 // OrderEvent is one append-only state change; EventHash chains to the
@@ -112,6 +148,19 @@ type Offer struct {
 	VerificationLevel string
 	Listed            bool
 	OccurredAt        time.Time
+	// Licenses is empty for an offer projected before ADR-050: it sells one
+	// legacy license at PriceVND / PriceAVAXWei.
+	Licenses []OfferLicense
+}
+
+// License returns the offered license of a tier, or nil.
+func (o *Offer) License(tier string) *OfferLicense {
+	for i := range o.Licenses {
+		if o.Licenses[i].Tier == tier {
+			return &o.Licenses[i]
+		}
+	}
+	return nil
 }
 
 // Ledger accounts (spec §5.3). bank_clearing is the VND bank side,
@@ -126,6 +175,9 @@ const (
 	AccountBuyerRefundable   = "buyer_refundable"
 	AccountReserveFund       = "reserve_fund"
 	AccountUnmatchedFunds    = "unmatched_funds"
+	// AccountSubscriptionRevenue holds bank money paid for plan invoices (ADR-048), owed to the
+	// platform rather than to a buyer or seller.
+	AccountSubscriptionRevenue = "subscription_revenue"
 )
 
 // LedgerEntry is one posting; Amount > 0 is a debit, < 0 a credit.
@@ -148,6 +200,11 @@ const (
 	MatchLateAfterExpiry MatchStatus = "late_after_expiry"
 	MatchDuplicate       MatchStatus = "duplicate_for_order"
 	MatchUnmatched       MatchStatus = "unmatched"
+	// MatchBilling: no order code but a valid plan invoice code (ADR-048 §3); billing-service owns it.
+	MatchBilling MatchStatus = "billing"
+	// MatchLicenseUnavailable: the order's license can no longer be granted
+	// (Extended slots taken, or the asset's exclusive license sold): refunded.
+	MatchLicenseUnavailable MatchStatus = "license_unavailable"
 )
 
 // IncomingPayment is money received on either rail, already authenticated

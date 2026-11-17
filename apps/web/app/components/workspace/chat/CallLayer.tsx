@@ -65,7 +65,7 @@ export default function CallLayer({ lang }: { lang: 'VN' | 'EN' }) {
         </div>
       ) : (
         <div className="p-5 flex items-center gap-3">
-          <ChatAvatar name={name} url={call.peer.avatar_url} />
+          <ChatAvatar id={call.peer.id} name={name} url={call.peer.avatar_url} />
           <div className="min-w-0 flex-1 text-left">
             <p className="text-sm font-extrabold truncate">{name}</p>
             <p className="text-[11px] font-bold text-slate-300">{status}</p>

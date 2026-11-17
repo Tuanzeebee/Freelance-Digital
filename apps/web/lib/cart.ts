@@ -6,9 +6,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './api';
+import type { License } from './assets';
 import { useSession } from './session';
 
-export type CartUnavailable = 'DELETED' | 'OWNED' | 'FROZEN' | 'UNLISTED';
+export type CartUnavailable = 'DELETED' | 'OWNED' | 'FROZEN' | 'UNLISTED' | 'LICENSE_UNAVAILABLE';
 
 export interface CartItem {
   asset_id: string;
@@ -17,6 +18,8 @@ export interface CartItem {
   asset_type: string;
   cover_image_id: string | null;
   seller_id: string;
+  /** The license the buyer picked (ADR-050); its price is price_vnd. */
+  license?: License;
   price_vnd: number | null;
   available: boolean;
   unavailable_reason: CartUnavailable | null;
@@ -45,9 +48,13 @@ export function useCartMutations() {
   const settled = () => qc.invalidateQueries({ queryKey: cartKeys.all });
   return {
     add: useMutation({
-      mutationFn: (assetId: string) => api<{ item_count: number }>('/me/cart', { body: { asset_id: assetId } }),
+      mutationFn: (v: string | { assetId: string; license?: License }) => {
+        const { assetId, license } = typeof v === 'string' ? { assetId: v, license: undefined } : v;
+        return api<{ item_count: number }>('/me/cart', { body: { asset_id: assetId, ...(license ? { license } : {}) } });
+      },
       // Shows "in cart" at once; the refetch brings the real line.
-      onMutate: async (assetId: string) => {
+      onMutate: async (v: string | { assetId: string; license?: License }) => {
+        const assetId = typeof v === 'string' ? v : v.assetId;
         await qc.cancelQueries({ queryKey: key });
         const before = qc.getQueryData<CartItem[]>(key);
         if (before && !inCart(before, assetId)) {
@@ -94,5 +101,6 @@ export function unavailableLabel(lang: 'VN' | 'EN', r: CartUnavailable): string 
     case 'OWNED': return vn ? 'Bạn đã mua' : 'You already own this';
     case 'FROZEN': return vn ? 'Đang tạm khoá do báo cáo vi phạm' : 'On hold while a violation report is reviewed';
     case 'UNLISTED': return vn ? 'Người bán đã gỡ bán' : 'The seller took it off sale';
+    case 'LICENSE_UNAVAILABLE': return vn ? 'Người bán đã ngừng bán giấy phép này' : 'The seller stopped selling this license';
   }
 }

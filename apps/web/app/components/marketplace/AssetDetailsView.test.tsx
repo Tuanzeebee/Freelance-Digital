@@ -7,6 +7,7 @@ vi.mock('./AddToCartButton', () => ({ default: () => <div data-testid="add-to-ca
 vi.mock('@/lib/orders', async (original) => ({
   ...(await original<typeof import('@/lib/orders')>()),
   useMyOrders: () => ({ data: fixture.orders }),
+  useLicenseAvailability: () => ({ data: undefined }),
 }));
 vi.mock('./CheckoutPanel', () => ({ CheckoutPanel: () => null, DownloadButton: () => null }));
 vi.mock('./VerifyNFTOwnershipView', () => ({ OwnershipCard: () => null }));
@@ -65,6 +66,26 @@ describe('AssetDetailsView', () => {
     fixture.orders = [{ order: { order_id: 'o1', status: 'CLAIM_WINDOW' }, asset_title: '' }];
     render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={() => undefined} />);
     expect(screen.queryByTestId('add-to-cart')).toBeNull();
+  });
+
+  it('lets the buyer pick one of the offered licenses, cheapest first (ADR-050)', () => {
+    const publicAsset = fixture.asset;
+    const row = { slots: null, attribution_required: false, prior_licenses: null, prior_licenses_note: null, warranty_at: null };
+    fixture.asset = { ...publicAsset, price_vnd: 500000, licenses: [
+      { ...row, tier: 'personal', price_vnd: 500000, price_avax_wei: '1' },
+      { ...row, tier: 'extended', price_vnd: 5000000, price_avax_wei: '2', slots: 1, prior_licenses: 'none' },
+    ] } as typeof publicAsset;
+    try {
+      render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
+      const radios = screen.getAllByRole('radio');
+      expect(radios).toHaveLength(2);
+      expect(radios[0].getAttribute('aria-checked')).toBe('true');
+      expect(screen.getByText('Exclusive', { selector: 'span' })).toBeTruthy();
+      fireEvent.click(radios[1]);
+      expect(radios[1].getAttribute('aria-checked')).toBe('true');
+      fireEvent.click(screen.getAllByRole('button', { name: /Rights & terms/ })[1]);
+      expect(screen.getByText(/does not affect licenses granted before it/)).toBeTruthy();
+    } finally { fixture.asset = publicAsset; }
   });
 
   it('keeps the buyer preview, real download policy and back navigation', () => {

@@ -31,6 +31,8 @@ import {
 import ProfileSecurityPanel from './ProfileSecurityPanel';
 import ProfileKycPanel from './ProfileKycPanel';
 import ProfileSkillsEditor from './ProfileSkillsEditor';
+import HeadlineSelect from './HeadlineSelect';
+import ProfileLevelCard, { type ProfileLevelTarget, useProfileLevelUp } from './ProfileLevelCard';
 import ProfileOverviewPanel from './ProfileOverviewPanel';
 import ProfilePortfolioPanel from './ProfilePortfolioPanel';
 import LinkedWalletsPanel from './LinkedWalletsPanel';
@@ -175,7 +177,7 @@ export default function ProfileView({
 
   const portfolioProjectsList = profileData?.portfolioProjects || [];
   const walletCount = ownOverview?.linked_wallets ?? linkedWallets.length;
-  const portfolioCount = ownOverview?.nfts_owned;
+  const portfolioCount = ownOverview?.assets_registered;
 
   // Hero facts: "Hà Nội, Việt Nam", "UTC+07:00 · 14:05", and the networks as links.
   const place = [profile.location, countryName(profile.country, lang)].filter(Boolean).join(', ');
@@ -254,6 +256,19 @@ export default function ProfileView({
       setSaveSuccessToast(null);
     }, 3000);
   };
+  // Profile level card: open the tab that holds the missing item and focus its field.
+  const goToLevelItem = (item: ProfileLevelTarget) => {
+    if (item === 'skills' || item === 'kyc') { setActiveTab(item); return; }
+    setActiveTab('edit');
+    const field = item === 'headline' ? 'profile-edit-role' : item === 'bio' ? 'profile-edit-bio' : '';
+    if (field) setTimeout(() => document.getElementById(field)?.focus(), 0);
+  };
+  const levelUpToast = (level: 2 | 3, bonus: number | null) => {
+    const extra = bonus ? (lang === 'VN' ? `, +${bonus} lượt đăng dự án/job` : `, +${bonus} project/job places`) : '';
+    showToast(lang === 'VN' ? `Đã lên Level ${level}${extra}.` : `You reached Level ${level}${extra}.`);
+  };
+  // Own profile only: someone else's profile must not toast the viewer's own level-up.
+  useProfileLevelUp((level, bonus) => { if (!isClientViewing) levelUpToast(level, bonus); });
 
   const handleSendInvite = () => {
     setInviteModalOpen(false);
@@ -286,7 +301,7 @@ export default function ProfileView({
       rating: "Đánh giá",
       completedProjects: "Dự án hoàn thành",
       earned: "Đã kiếm được",
-      nftsOwned: "NFT sở hữu",
+      nftsOwned: "NFT trong ví",
       featuredSkills: "Kỹ năng nổi bật & Skill Tags",
       configureSkills: "Quản lý Skill tags",
       addSkillQuick: "+ Thêm skill",
@@ -354,7 +369,7 @@ export default function ProfileView({
       rating: "Rating",
       completedProjects: "Completed Projects",
       earned: "Earned",
-      nftsOwned: "NFTs Owned",
+      nftsOwned: "NFTs in wallets",
       featuredSkills: "Featured Skills & Skill Tags",
       configureSkills: "Manage Skill Tags",
       addSkillQuick: "+ Add Skill",
@@ -686,7 +701,7 @@ export default function ProfileView({
                     title={lang === 'VN' ? "Xem các sản phẩm trong Portfolio" : "View Portfolio projects"}
                   >
                     <Award className="w-3.5 h-3.5 text-amber-500" />
-                    <span>{portfolioCount === undefined ? t.portfolioOnChain : `${portfolioCount} ${lang === 'VN' ? 'NFT trong portfolio' : 'Portfolio NFTs'}`}</span>
+                    <span>{portfolioCount === undefined ? t.portfolioOnChain : `${portfolioCount} ${lang === 'VN' ? 'tài sản đã chứng nhận' : 'certified assets'}`}</span>
                   </button>
 
                   <button
@@ -813,6 +828,7 @@ export default function ProfileView({
 
         {/* ================= TAB 1: OVERVIEW (STEAM / GITHUB SHOWCASE) ================= */}
         {activeTab === 'overview' && <div className="space-y-6">
+          {!isClientViewing && <ProfileLevelCard lang={lang} onGo={goToLevelItem} />}
           {!isClientViewing && <ProfileOverviewPanel account={profile.id} lang={lang} onOpen={setActiveTab} skills={skills} kycStatus={kycStatus} walletBrands={walletBrands} />}
           {isClientViewing && <section className="p-6 rounded-3xl border border-border-primary bg-bg-card"><h2 className="font-bold flex items-center gap-2"><Sparkles className="w-5 h-5 text-brand-cobalt" />{t.featuredSkills}</h2>{skillList}</section>}
         </div>}
@@ -905,8 +921,7 @@ export default function ProfileView({
 
                 <div>
                   <label htmlFor="profile-edit-role" className={`${labelCls} flex items-center gap-1.5`}><Briefcase className="w-3.5 h-3.5" /> {t.editRole}</label>
-                  <input id="profile-edit-role" type="text" value={editForm.role}
-                    onChange={e => setField({ role: e.target.value })} className={inputCls(false)} />
+                  <HeadlineSelect id="profile-edit-role" lang={lang} value={editForm.role} onChange={role => setField({ role })} className={inputCls(false)} />
                 </div>
 
                 <div>
@@ -1160,8 +1175,7 @@ export default function ProfileView({
 
                   <div>
                     <label htmlFor="profile-modal-role" className={`${labelCls} flex items-center gap-1.5`}><Briefcase className="w-3.5 h-3.5" /> {t.editRole}</label>
-                    <input id="profile-modal-role" type="text" value={editForm.role}
-                      onChange={e => setField({ role: e.target.value })} className={inputCls(false)} />
+                    <HeadlineSelect id="profile-modal-role" lang={lang} value={editForm.role} onChange={role => setField({ role })} className={inputCls(false)} />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

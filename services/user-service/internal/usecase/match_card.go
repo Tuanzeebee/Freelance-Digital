@@ -56,7 +56,7 @@ func (u *ProfileUsecase) emitMatchCard(ctx context.Context, r repository.Repos, 
 		return fmt.Errorf("ProfileUsecase.emitMatchCard skills: %w", err)
 	}
 	names := make([]string, 0, len(byID[p.ID]))
-	for _, s := range byID[p.ID] {
+	for _, s := range approvedOnly(byID[p.ID]) {
 		names = append(names, s.Name)
 	}
 	sort.Strings(names)

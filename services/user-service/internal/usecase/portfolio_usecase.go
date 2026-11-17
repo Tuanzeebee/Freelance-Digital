@@ -53,9 +53,9 @@ type PortfolioPage struct {
 // kind ("" for all) filters in SQL, so a tab never misses items on later pages.
 func (u *PortfolioUsecase) ListPortfolio(ctx context.Context, username string, viewerID uuid.UUID, kind string, limit, offset int) (*PortfolioPage, error) {
 	switch kind {
-	case "", entity.PortfolioNFTOwned, entity.PortfolioAssetSold, entity.PortfolioAssetListed:
+	case "", entity.PortfolioNFTOwned, entity.PortfolioAssetSold, entity.PortfolioAssetListed, entity.PortfolioAssetRegistered:
 	default:
-		return nil, fmt.Errorf("%w: kind must be nft_owned, asset_sold or asset_listed", ErrValidation)
+		return nil, fmt.Errorf("%w: kind must be nft_owned, asset_sold, asset_listed or asset_registered", ErrValidation)
 	}
 	p, err := u.profiles.GetByUsername(ctx, strings.ToLower(strings.TrimSpace(username)))
 	if errors.Is(err, repository.ErrNotFound) {
@@ -86,7 +86,7 @@ func (u *PortfolioUsecase) ListPortfolio(ctx context.Context, username string, v
 		page.Items = []entity.PortfolioItem{}
 	}
 	// Every kind is present, zero included, so clients need no defaults.
-	for _, k := range []string{entity.PortfolioNFTOwned, entity.PortfolioAssetSold, entity.PortfolioAssetListed} {
+	for _, k := range []string{entity.PortfolioNFTOwned, entity.PortfolioAssetSold, entity.PortfolioAssetListed, entity.PortfolioAssetRegistered} {
 		page.Counts[k] = counts[k]
 	}
 	return page, nil
@@ -134,6 +134,42 @@ func (u *PortfolioUsecase) HandleAssetDelisted(ctx context.Context, body []byte)
 		return fmt.Errorf("HandleAssetDelisted: missing asset_id/seller_id (M03 contract)")
 	}
 	return u.portfolio.DeleteAsset(ctx, evt.SellerID, evt.AssetID, entity.PortfolioAssetListed)
+}
+
+// AssetRegisteredEvent is asset-service's asset.registered: the asset is registered on chain.
+type AssetRegisteredEvent struct {
+	AssetID      uuid.UUID `json:"asset_id"`
+	SellerID     uuid.UUID `json:"seller_id"`
+	Title        string    `json:"title,omitempty"`
+	ThumbnailURL string    `json:"thumbnail_url,omitempty"`
+	TxHash       string    `json:"tx_hash,omitempty"`
+	ChainID      int64     `json:"chain_id,omitempty"`
+	At           time.Time `json:"at,omitempty"`
+}
+
+// HandleAssetRegistered adds an asset_registered row for the owner. Idempotent (one row per asset);
+// a registration is permanent, so nothing removes it.
+func (u *PortfolioUsecase) HandleAssetRegistered(ctx context.Context, body []byte) error {
+	var evt AssetRegisteredEvent
+	if err := json.Unmarshal(body, &evt); err != nil {
+		return fmt.Errorf("HandleAssetRegistered: decode: %w", err)
+	}
+	if evt.AssetID == uuid.Nil || evt.SellerID == uuid.Nil {
+		return fmt.Errorf("HandleAssetRegistered: missing asset_id/seller_id")
+	}
+	occurred := evt.At
+	if occurred.IsZero() {
+		occurred = u.now()
+	}
+	assetID := evt.AssetID
+	if err := u.portfolio.Insert(ctx, &entity.PortfolioItem{
+		ProfileID: evt.SellerID, Kind: entity.PortfolioAssetRegistered,
+		AssetID: &assetID, Title: evt.Title, ThumbnailURL: evt.ThumbnailURL,
+		TxHash: evt.TxHash, ChainID: evt.ChainID, OccurredAt: &occurred,
+	}); err != nil {
+		return fmt.Errorf("HandleAssetRegistered: %w", err)
+	}
+	return nil
 }
 
 // NFTTransferredEvent is the M13 indexer contract. Addresses are lowercase

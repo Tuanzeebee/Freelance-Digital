@@ -19,8 +19,10 @@ async def lifespan(app: FastAPI):
     task: asyncio.Task | None = None
     profile_task: asyncio.Task | None = None
     moderation_task: asyncio.Task | None = None
+    assist_task: asyncio.Task | None = None
     rabbit_url = os.getenv("RABBITMQ_URL")
     if rabbit_url:
+        from app.assist.consumer import run_consumer as run_assist_consumer
         from app.matching.consumer import run_profile_consumer
         from app.moderation.consumer import run_consumer as run_moderation_consumer
         from app.similarity.detection.consumer import run_consumer
@@ -28,6 +30,8 @@ async def lifespan(app: FastAPI):
         task = asyncio.create_task(run_consumer(rabbit_url))
         profile_task = asyncio.create_task(run_profile_consumer(rabbit_url))
         moderation_task = asyncio.create_task(run_moderation_consumer(rabbit_url))
+        # Paid AI writing help (ai.generate.requested, ADR-048): off without OPENAI_API_KEY/OPENAI_MODEL.
+        assist_task = asyncio.create_task(run_assist_consumer(rabbit_url))
     else:
         logging.getLogger("similarity.consumer").info(
             "RABBITMQ_URL not set — detection consumer disabled"
@@ -46,7 +50,7 @@ async def lifespan(app: FastAPI):
 
         threading.Thread(target=warm_sbert, name="sbert-warmup", daemon=True).start()
     yield
-    for t in (task, profile_task, moderation_task):
+    for t in (task, profile_task, moderation_task, assist_task):
         if t is not None:
             t.cancel()
             with suppress(asyncio.CancelledError, Exception):

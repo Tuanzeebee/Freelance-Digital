@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -67,6 +68,12 @@ const (
 	TopicDeliveryRevisionRequested = "job.delivery_revision_requested"
 	TopicDeliveryAccepted          = "job.delivery_accepted"
 	TopicContractCompleted         = "job.contract_completed"
+
+	// Plans (ADR-048 §8), published by billing-service; the kind is the routing key.
+	TopicRenewalDue            = "billing.renewal_due"
+	TopicSubscriptionActivated = "billing.subscription.activated"
+	TopicSubscriptionExpired   = "billing.subscription.expired"
+	TopicPaymentMismatch       = "billing.payment_mismatch"
 )
 
 // SignalBoardChanged is the socket message type of a board change.
@@ -153,6 +160,8 @@ func BuildNotifications(exchange, routingKey string, payload []byte, messageID s
 		TopicViolationFrozen, TopicViolationUnfrozen, TopicViolationRejected, TopicViolationEnforced,
 		TopicViolationClosed, TopicViolationRestored:
 		out, err = caseNotifications(routingKey, payload)
+	case TopicRenewalDue, TopicSubscriptionActivated, TopicSubscriptionExpired, TopicPaymentMismatch:
+		out, err = billingNotifications(routingKey, payload)
 	case TopicBoardChanged: // a signal, not a notification: see BuildSignals
 	default:
 		err = errors.New("unknown routing key")
@@ -286,6 +295,45 @@ func contractNotifications(kind string, payload []byte) ([]entity.Notification, 
 		out = append(out, entity.Notification{RecipientID: id, Kind: kind, Data: data})
 	}
 	return out, nil
+}
+
+// billingNotifications tells the account about its plan: the plan, dates and amounts only, never
+// the provider, its transaction id or a reason. A payment billing matched to no invoice has no
+// account; the admin queue has it, nobody is told.
+func billingNotifications(kind string, payload []byte) ([]entity.Notification, error) {
+	var p struct {
+		AccountID uuid.UUID  `json:"account_id"`
+		Plan      string     `json:"plan"`
+		Kind      string     `json:"kind"`
+		PeriodEnd *time.Time `json:"period_end"`
+		AmountVND *int64     `json:"amount_vnd"`
+		InvoiceID uuid.UUID  `json:"invoice_id"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return nil, fmt.Errorf("payload: %w", err)
+	}
+	if p.AccountID == uuid.Nil {
+		if kind == TopicPaymentMismatch {
+			return nil, nil
+		}
+		return nil, errors.New("no account_id")
+	}
+	data := map[string]any{}
+	switch kind {
+	case TopicPaymentMismatch:
+		data["invoice_id"] = p.InvoiceID.String()
+	case TopicSubscriptionActivated:
+		data["plan"], data["change"] = p.Plan, p.Kind
+	default:
+		data["plan"] = p.Plan
+	}
+	if p.PeriodEnd != nil && kind != TopicPaymentMismatch {
+		data["period_end"] = p.PeriodEnd.UTC().Format(time.RFC3339)
+	}
+	if p.AmountVND != nil && (kind == TopicRenewalDue || kind == TopicPaymentMismatch) {
+		data["amount_vnd"] = strconv.FormatInt(*p.AmountVND, 10)
+	}
+	return []entity.Notification{{RecipientID: p.AccountID, Kind: kind, Data: data}}, nil
 }
 
 // assetNotifications tells the asset's owner (spec D10).

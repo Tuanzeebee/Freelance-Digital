@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import type { AppNotification } from './notifications';
 import { notificationTarget, notificationText, useNotificationSocket, wsUrl } from './notifications';
+import { formatVND } from './format';
 
 const m = vi.hoisted(() => ({
   token: 'T' as string | null,
@@ -84,6 +85,19 @@ describe('notificationText', () => {
     ['asset.detection_completed', { verdict: 'clean' }, 'Đã có kết quả kiểm tra tài sản (clean)', 'Asset check finished (clean)'],
     ['asset.registry_confirmed', { error: '' }, 'Tài sản đã được ghi lên blockchain', 'Asset recorded on chain'],
     ['asset.registry_confirmed', { error: 'revert' }, 'Ghi tài sản lên blockchain thất bại: revert', 'Recording the asset on chain failed: revert'],
+    ['billing.renewal_due', { plan: 'plus', period_end: '2026-12-14T08:00:00Z', amount_vnd: '130000' },
+      `Gói Plus hết hạn ngày 14/12/2026. Gia hạn ${formatVND(130000)} để giữ quyền lợi.`,
+      `Your Plus plan ends on 14/12/2026. Renew for ${formatVND(130000)} to keep it.`],
+    ['billing.subscription.activated', { plan: 'pro', change: 'upgraded', period_end: '2026-12-14T08:00:00Z' },
+      'Gói Pro đã kích hoạt, dùng tới 14/12/2026', 'Pro is active until 14/12/2026'],
+    ['billing.subscription.activated', { plan: 'plus', change: 'renewed', period_end: '2027-01-13T08:00:00Z' },
+      'Đã gia hạn gói Plus tới 13/01/2027', 'Plus renewed until 13/01/2027'],
+    ['billing.subscription.expired', { plan: 'plus' },
+      'Gói Plus đã hết hạn, tài khoản về gói Miễn phí. Dự án đang mở vẫn giữ nguyên.',
+      'Your Plus plan ended; you are on Free now. Open projects stay as they are.'],
+    ['billing.payment_mismatch', { invoice_id: 'i1', amount_vnd: '25000' },
+      `Đã nhận ${formatVND(25000)} nhưng không khớp hoá đơn. Prova sẽ kiểm tra và xử lý.`,
+      `We received ${formatVND(25000)} that does not match the invoice. Prova will review it.`],
   ];
   it.each(cases)('%s %j', (kind, data, vn, en) => {
     expect(notificationText(note(kind, data), 'VN')).toBe(vn);
@@ -110,6 +124,7 @@ describe('notificationTarget', () => {
     expect(notificationTarget(note('job.nda_version_created', { job_id: 'J', version: '2' }))).toEqual({ role: 'freelancer', tab: 'apply-job', jobId: 'J' });
     expect(notificationTarget(note('job.nda_version_created', { job_id: '' }))).toEqual({ role: 'freelancer', tab: 'job-list' });
     expect(notificationTarget(note('asset.detection_completed'))).toEqual({ tab: 'asset-unlist' });
+    expect(notificationTarget(note('billing.subscription.expired', { plan: 'plus' }))).toEqual({ tab: 'billing' });
     expect(notificationTarget(note('asset.registry_confirmed'))).toEqual({ tab: 'asset-unlist' });
     expect(notificationTarget(note('job.contract_sent', { contract_id: 'C' }))).toEqual({ role: 'freelancer', tab: 'contracts', contractId: 'C' });
     expect(notificationTarget(note('job.contract_declined', { contract_id: 'C' }))).toEqual({ role: 'client', tab: 'contracts', contractId: 'C' });

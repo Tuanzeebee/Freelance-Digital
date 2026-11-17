@@ -39,6 +39,7 @@ type profileFixture struct {
 	skills   *fakeSkillRepo
 	outbox   *fakeOutboxRepo
 	store    *fakeStorage
+	rbac     *fakeRBACRepo
 }
 
 func newProfileFixture(t *testing.T) *profileFixture {
@@ -48,15 +49,16 @@ func newProfileFixture(t *testing.T) *profileFixture {
 	skills := newFakeSkillRepo()
 	outbox := &fakeOutboxRepo{}
 	store := newFakeStorage()
+	rbac := newFakeRBACRepo()
 	uc := NewProfileUsecase(ProfileDeps{
 		Profiles: profiles,
 		Skills:   skills,
 		Store:    store,
 		Tx: fakeTx{repos: repository.Repos{
-			Profiles: profiles, Accounts: accounts, Outbox: outbox, Skills: skills,
+			Profiles: profiles, Accounts: accounts, Outbox: outbox, Skills: skills, RBAC: rbac,
 		}},
 	})
-	return &profileFixture{uc: uc, profiles: profiles, accounts: accounts, skills: skills, outbox: outbox, store: store}
+	return &profileFixture{uc: uc, profiles: profiles, accounts: accounts, skills: skills, outbox: outbox, store: store, rbac: rbac}
 }
 
 // seed creates an account + profile pair the way bootstrap does.

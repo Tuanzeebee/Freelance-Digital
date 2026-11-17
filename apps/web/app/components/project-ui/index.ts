@@ -6,4 +6,4 @@ export { default as ProjectCard, type CardMeta } from './ProjectCard';
 export { default as DetailsLayout } from './DetailsLayout';
 export { default as Dialog, DIALOG_BTN } from './Dialog';
 export { default as ChoiceChips, type ChoiceChip } from './ChoiceChips';
-export { Pager, usePager, PAGE_SIZE } from './Pager';
+export { Pager, usePager, PAGE_SIZE, type PagerState } from './Pager';

@@ -1,12 +1,13 @@
 'use client';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PrivyProvider, type PrivyClientConfig } from '@privy-io/react-auth';
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { WagmiProvider } from 'wagmi';
 import { avalancheFuji } from 'wagmi/chains';
 
 import { ApiError } from '@/lib/api';
+import { announceProjectLimit } from '@/lib/billing';
 import { PRIVY_APP_ID, PRIVY_ENABLED } from '@/lib/privy';
 import { useSession } from '@/lib/session';
 import { wagmiConfig } from '@/lib/wagmi';
@@ -23,6 +24,8 @@ export default function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
+        // A post refused by the plan limit opens one dialog, whichever screen posted (ADR-048 D12).
+        mutationCache: new MutationCache({ onError: announceProjectLimit }),
         defaultOptions: {
           queries: {
             // 4xx are answers, not outages: don't hammer the API with retries.

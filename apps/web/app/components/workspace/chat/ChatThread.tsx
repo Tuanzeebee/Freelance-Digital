@@ -208,7 +208,7 @@ export default function ChatThread({ account, conversation: c, lang, initialCont
   return <section className="relative lg:col-span-2 flex flex-col h-full min-w-0 bg-white dark:bg-[#121824]">
     <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
       <div className="flex items-center gap-3 min-w-0">
-        <ChatAvatar name={c.peer.name} url={c.peer.avatar_url} online={c.peer.online} />
+        <ChatAvatar id={c.peer.id} name={c.peer.name} url={c.peer.avatar_url} online={c.peer.online} />
         <div className="text-left min-w-0">
           <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100 font-sans truncate">{c.peer.name}</h3>
           {c.peer.username && <span className="block text-[10px] text-slate-400">@{c.peer.username}</span>}
@@ -257,7 +257,7 @@ export default function ChatThread({ account, conversation: c, lang, initialCont
           )}
           <div className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
             <div className="flex items-end gap-2 max-w-[80%]">
-              {!mine && <span className="mb-1"><ChatAvatar size="sm" name={c.peer.name} url={c.peer.avatar_url} /></span>}
+              {!mine && <span className="mb-1"><ChatAvatar size="sm" id={c.peer.id} name={c.peer.name} url={c.peer.avatar_url} /></span>}
               <div className={`relative flex flex-col ${mine ? 'items-end' : 'items-start'} max-w-full`}>
                 {m.body && (
                   <div className={`p-3 rounded-2xl text-xs font-bold leading-relaxed text-left shadow-sm whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${mine
@@ -281,7 +281,7 @@ export default function ChatThread({ account, conversation: c, lang, initialCont
       })}
       {peerTyping && (
         <div className="flex items-end gap-2 max-w-[80%]" aria-label={vn ? `${c.peer.name} đang nhập` : `${c.peer.name} is typing`}>
-          <span className="mb-1"><ChatAvatar size="sm" name={c.peer.name} url={c.peer.avatar_url} /></span>
+          <span className="mb-1"><ChatAvatar size="sm" id={c.peer.id} name={c.peer.name} url={c.peer.avatar_url} /></span>
           <div className="bg-white dark:bg-[#1C2534] text-slate-500 p-3 rounded-2xl rounded-bl-none text-xs font-bold shadow-sm border border-slate-100 dark:border-slate-700/50 flex items-center gap-1.5 py-4 px-4.5">
             <span className="w-2 h-2 bg-slate-400 dark:bg-slate-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
             <span className="w-2 h-2 bg-slate-400 dark:bg-slate-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />

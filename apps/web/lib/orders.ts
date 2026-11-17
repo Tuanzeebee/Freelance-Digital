@@ -7,7 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './api';
-import { assetKeys } from './assets';
+import { assetKeys, type License } from './assets';
 
 export type OrderStatus =
   | 'AWAITING_PAYMENT' | 'CLAIM_WINDOW' | 'DISPUTED' | 'COMPLETED'
@@ -75,6 +75,37 @@ export interface Order {
   chain_submission?: ChainSubmission;
   /** Business clock when the server answered (demo clock in development/test); GET /orders/:id only. */
   now?: string;
+  /** ADR-050 license snapshot; null tier = an order placed before licenses. */
+  license_tier?: License | null;
+  license_slots?: number | null;
+  project_name?: string | null;
+  terms_version?: string | null;
+  terms_accepted_at?: string | null;
+}
+
+/** GET /offers/:id/licenses (public): what can still be bought (ADR-050). */
+export interface LicenseAvailability {
+  asset_id: string;
+  listed: boolean;
+  exclusive_sold: boolean;
+  licenses: { tier: License; slots: number | null; remaining: number | null; available: boolean }[];
+}
+
+export function useLicenseAvailability(assetId: string | undefined) {
+  return useQuery({
+    queryKey: [...orderKeys.all, 'availability', assetId ?? ''],
+    enabled: !!assetId,
+    retry: false,
+    staleTime: 15_000,
+    queryFn: () => api<LicenseAvailability>(`/offers/${assetId}/licenses`),
+  });
+}
+
+/** What a buyer sends with a license (ADR-050). */
+export interface LicenseChoice {
+  license: License;
+  projectName?: string;
+  acceptTerms: boolean;
 }
 
 export interface OrderTimeline {
@@ -218,8 +249,13 @@ export function useOrderMutations() {
   };
   return {
     create: useMutation({
-      mutationFn: (v: { assetId: string; method: PaymentMethod }) =>
-        api<Order>('/orders', { body: { asset_id: v.assetId, payment_method: v.method } }),
+      mutationFn: (v: { assetId: string; method: PaymentMethod; choice?: LicenseChoice }) =>
+        api<Order>('/orders', {
+          body: {
+            asset_id: v.assetId, payment_method: v.method,
+            ...(v.choice ? { license: v.choice.license, project_name: v.choice.projectName ?? '', accept_terms: v.choice.acceptTerms } : {}),
+          },
+        }),
       onSuccess: done,
     }),
     cancel: useMutation({ mutationFn: (id: string) => api<Order>(`/orders/${id}/cancel`, { method: 'POST' }), onSuccess: done }),

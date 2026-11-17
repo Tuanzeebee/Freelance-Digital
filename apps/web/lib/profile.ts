@@ -2,6 +2,7 @@
 // The signed-in user's own profile (user-service GET /profiles/me). One shared query key so every
 // screen that needs it hits the same cache entry.
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { avatarOrDefault } from './avatar';
 
 import type { FreelancerProfileData } from '../app/components/workspace/ProfileView';
 import { api } from './api';
@@ -28,7 +29,7 @@ export interface MyProfile {
   /** NUMERIC(3,2) as a string, e.g. "4.80". */
   rating_avg?: string;
   rating_count?: number;
-  skills?: { name?: string; skill_id?: string; level?: string; years?: number }[];
+  skills?: { name?: string; skill_id?: string; level?: string; years?: number; status?: 'approved' | 'pending' }[];
 }
 
 /** GET /profiles/:username, the public view (user-service PublicProfile). */
@@ -61,7 +62,7 @@ export function updateMyProfile(body: ProfileUpdate) {
 
 export interface ProfileActivity { id: string; kind: string; title: string; at: string; tx_hash?: string; chain_id?: number }
 export interface ProfileOverview {
- rating_average: string; review_count: number; completed_projects: number; nfts_owned: number;
+ rating_average: string; review_count: number; completed_projects: number; nfts_owned: number; assets_registered: number;
  linked_wallets: number; totp_enabled: boolean; reputation_score: number | null;
  reputation_method: string; reputation_history: { at: string; score: number }[];
  earnings: { currency: string; amount: string }[]; unknown_earnings: number;
@@ -158,7 +159,7 @@ export function toProfileData(p: PublicProfile, fb: ProfileFallback): Freelancer
     role: p.headline || fb.title || '',
     bio: p.bio ?? '',
     location: p.location, country: p.country, timezone:p.timezone, email:p.contact_email, github:p.github, twitter:p.twitter, telegram:p.telegram, portfolioUrl:p.portfolio_url,
-    avatarUrl: fb.avatar_url,
+    avatarUrl: avatarOrDefault(fb.avatar_url, fb.id),
     avatarInitials: initialsOf(name),
     skills: (p.skills ?? []).map((s) => s.name ?? '').filter(Boolean),
     matchScore: fb.score != null ? Math.round(fb.score * 100) : undefined,

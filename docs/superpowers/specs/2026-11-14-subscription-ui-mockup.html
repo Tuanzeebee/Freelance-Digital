@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prova Gói dịch vụ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script>
+tailwind.config = { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['Plus Jakarta Sans', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] } } } };
+</script>
+<style>
+  /* Token theo apps/web/app/globals.css (workspace canvas) */
+  :root { --bg:#F4F6F9; --surface:#FFFFFF; --ink:#0A2540; --muted:#4E5D6C; --line:rgba(10,37,64,.10); --cobalt:#0052FF; --cobalt-ink:#0042D0; --used:#94A3B8; --tint:rgba(0,82,255,.06); }
+  .dark { --bg:#0D111A; --surface:#121824; --ink:#F1F5F9; --muted:#94A3B8; --line:rgba(255,255,255,.12); --cobalt:#3B82F6; --cobalt-ink:#60A5FA; --used:#475569; --tint:rgba(59,130,246,.12); }
+  html { background:var(--bg); color:var(--ink); caret-color:var(--cobalt); }
+  html *, html *::before, html *::after { border-color:var(--line); } /* thắng preflight của Tailwind */
+  ::selection { background:var(--cobalt); color:#fff; }
+  body { font-feature-settings:"tnum" 1; }
+  .surface { background:var(--surface); border:1px solid var(--line); border-radius:16px; }
+  .muted { color:var(--muted); } .rule { border-color:var(--line); } .c { color:var(--cobalt-ink); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; min-height:44px; border-radius:12px; font-weight:700; font-size:14px; padding:0 1rem; transition:background-color .15s, border-color .15s; }
+  .btn-p { background:var(--cobalt); color:#fff; box-shadow:0 1px 2px rgba(10,37,64,.16); } .btn-p:hover { background:#0042D0; }
+  .dark .btn-p { box-shadow:none; } .dark .btn-p:hover { background:#2563EB; }
+  .btn-s { border:1px solid var(--line); background:var(--surface); color:var(--ink); } .btn-s:hover { border-color:var(--cobalt); }
+  .btn-q { color:var(--cobalt-ink); padding:0 .25rem; min-height:auto; }
+  :focus-visible { outline:2px solid var(--cobalt); outline-offset:2px; border-radius:8px; }
+  a { text-underline-offset:3px; }
+  .bar { height:6px; border-radius:999px; background:var(--line); overflow:hidden; display:flex; }
+  .bar > span { display:block; height:100%; }
+  .ico { width:16px; height:16px; flex:none; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .screen { display:none; } .screen.on { display:block; }
+  .tab[aria-selected="true"] { background:var(--cobalt); color:#fff; border-color:var(--cobalt); }
+  .amber { background:rgba(245,158,11,.10); border:1px solid rgba(245,158,11,.25); color:#92400E; border-radius:12px; }
+  .dark .amber { color:#FCD34D; }
+  .pill { display:inline-flex; align-items:center; gap:.375rem; font-size:12px; font-weight:700; padding:.125rem .5rem; border-radius:999px; }
+  .ok { background:rgba(16,185,129,.10); color:#047857; } .dark .ok { color:#34D399; }
+  .wait { background:rgba(245,158,11,.12); color:#92400E; } .dark .wait { color:#FCD34D; }
+  .off { background:var(--tint); color:var(--muted); }
+  table { border-collapse:collapse; } th, td { text-align:left; vertical-align:top; }
+  .scale-dot { width:12px; height:12px; border-radius:999px; background:var(--surface); border:2px solid var(--cobalt); }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body class="font-sans antialiased">
+
+<svg width="0" height="0" class="absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+</svg>
+
+<!-- Thanh điều hướng mockup (không thuộc sản phẩm) -->
+<nav class="sticky top-0 z-30 border-b rule" style="background:var(--surface)" aria-label="Màn hình mockup">
+  <div class="max-w-6xl mx-auto px-4 py-2.5 flex gap-2 overflow-x-auto" role="tablist">
+    <button class="tab btn btn-s !min-h-[36px] !text-xs whitespace-nowrap" role="tab" aria-selected="true" data-s="pricing">Bảng giá</button>
+    <button class="tab btn btn-s !min-h-[36px] !text-xs whitespace-nowrap" role="tab" aria-selected="false" data-s="checkout">Thanh toán</button>
+    <button class="tab btn btn-s !min-h-[36px] !text-xs whitespace-nowrap" role="tab" aria-selected="false" data-s="sub">Gói của tôi</button>
+    <button class="tab btn btn-s !min-h-[36px] !text-xs whitespace-nowrap" role="tab" aria-selected="false" data-s="credit">Ví Credit</button>
+    <button class="tab btn btn-s !min-h-[36px] !text-xs whitespace-nowrap" role="tab" aria-selected="false" data-s="limit">Giới hạn dự án</button>
+    <button class="tab btn btn-s !min-h-[36px] !text-xs whitespace-nowrap" role="tab" aria-selected="false" data-s="history">Lịch sử</button>
+    <button class="tab btn btn-s !min-h-[36px] !text-xs whitespace-nowrap" role="tab" aria-selected="false" data-s="confirm">Xác nhận AI</button>
+    <button id="theme" class="btn btn-s !min-h-[36px] !text-xs ml-auto whitespace-nowrap">Sáng / tối</button>
+  </div>
+</nav>
+
+<main class="max-w-6xl mx-auto px-4 py-10">
+
+<!-- ================= BẢNG GIÁ ================= -->
+<section class="screen on" id="pricing">
+  <h1 class="text-3xl sm:text-[2.5rem] leading-tight font-extrabold tracking-[-0.025em] max-w-2xl" style="text-wrap:balance">Mỗi gói mở thêm chỗ cho dự án của bạn</h1>
+  <p class="mt-4 muted max-w-xl">Bảo chứng thanh toán, xác minh sở hữu và hồ sơ giống nhau ở mọi gói. Gói chỉ thay đổi số dự án đang hoạt động và AI Credit.</p>
+
+  <!-- Ba bảng gói như bản cũ (owner chọn lại 14/11) -->
+  <div class="mt-10 grid gap-4 lg:grid-cols-3 items-stretch">
+    <article class="surface p-6 flex flex-col">
+      <h2 class="text-lg font-extrabold">Free</h2>
+      <p class="mt-4 text-3xl font-extrabold">0 đ</p>
+      <p class="text-sm muted mt-1">Không cần thẻ, không giới hạn thời gian</p>
+      <div class="mt-6 border-t rule pt-5">
+        <p class="text-sm font-bold">3 đến 6 dự án mỗi loại</p>
+        <ol class="mt-3 space-y-2.5 text-sm">
+          <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full grid place-items-center text-[11px] font-bold text-white" style="background:var(--cobalt)">3</span>Mặc định</li>
+          <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full grid place-items-center text-[11px] font-bold c" style="background:var(--tint)">+2</span>Khi xác minh danh tính (KYC)</li>
+          <li class="flex items-center gap-3"><span class="w-6 h-6 rounded-full grid place-items-center text-[11px] font-bold c" style="background:var(--tint)">+1</span>Khi hoàn thiện hồ sơ</li>
+        </ol>
+      </div>
+      <ul class="mt-5 space-y-2.5 text-sm flex-1">
+        <li class="flex gap-2"><svg class="ico mt-0.5 c"><use href="#i-check"/></svg>50 AI Credit mỗi tháng</li>
+        <li class="flex gap-2"><svg class="ico mt-0.5 c"><use href="#i-check"/></svg>AI tối ưu mô tả tài sản và brief công việc</li>
+      </ul>
+      <button class="btn btn-s w-full mt-6" disabled aria-disabled="true">Gói hiện tại của bạn</button>
+    </article>
+
+    <article class="rounded-2xl p-6 flex flex-col text-white" style="background:#0A2540">
+      <div class="flex items-center justify-between gap-3"><h2 class="text-lg font-extrabold">Plus</h2><span class="pill bg-white text-[#0A2540]">Tháng đầu 26.000 đ</span></div>
+      <p class="mt-4 text-3xl font-extrabold">130.000 đ<span class="text-sm font-semibold text-white/70">/tháng</span></p>
+      <p class="text-sm text-white/70 mt-1">Giá tháng đầu áp dụng một lần mỗi tài khoản</p>
+      <div class="mt-6 border-t border-white/15 pt-5">
+        <p class="text-sm font-bold">10 dự án mỗi loại</p>
+        <p class="text-sm text-white/70 mt-1">10 tài sản đang bán và 10 job đang mở</p>
+      </div>
+      <ul class="mt-5 space-y-2.5 text-sm flex-1">
+        <li class="flex gap-2"><svg class="ico mt-0.5 text-[#60A5FA]"><use href="#i-check"/></svg>300 AI Credit mỗi tháng</li>
+        <li class="flex gap-2"><svg class="ico mt-0.5 text-[#60A5FA]"><use href="#i-check"/></svg>Mọi quyền lợi của Free</li>
+      </ul>
+      <button class="btn btn-p w-full mt-6">Dùng Plus với 26.000 đ</button>
+    </article>
+
+    <article class="surface p-6 flex flex-col">
+      <h2 class="text-lg font-extrabold">Pro</h2>
+      <p class="mt-4 text-3xl font-extrabold">520.000 đ<span class="text-sm font-semibold muted">/tháng</span></p>
+      <p class="text-sm muted mt-1">Cho người bán và nhà tuyển dụng thường xuyên</p>
+      <div class="mt-6 border-t rule pt-5">
+        <p class="text-sm font-bold">Không giới hạn dự án</p>
+        <p class="text-sm muted mt-1">Khi gói còn hiệu lực</p>
+      </div>
+      <ul class="mt-5 space-y-2.5 text-sm flex-1">
+        <li class="flex gap-2"><svg class="ico mt-0.5 c"><use href="#i-check"/></svg>800 AI Credit mỗi tháng</li>
+        <li class="flex gap-2"><svg class="ico mt-0.5 c"><use href="#i-check"/></svg>Mọi quyền lợi của Plus</li>
+      </ul>
+      <button class="btn btn-s w-full mt-6">Chọn Pro</button>
+    </article>
+  </div>
+  <p class="mt-6 text-sm muted max-w-3xl">Mỗi lần AI tối ưu mô tả hoặc brief: 10 Credit nếu nội dung đến 1.000 ký tự, 15 Credit nếu dài hơn, chỉ trừ khi bạn xác nhận và AI trả kết quả. Phí nền tảng 8% cho mỗi giao dịch, như nhau ở mọi gói.</p>
+
+  <dl class="mt-12 grid gap-x-10 gap-y-8 md:grid-cols-3 text-sm max-w-5xl">
+    <div><dt class="font-bold">Credit chưa dùng có giữ lại không?</dt><dd class="muted mt-2">Không. Credit làm mới mỗi tháng, phần còn lại không chuyển sang tháng sau.</dd></div>
+    <div><dt class="font-bold">Hết hạn gói thì dự án ra sao?</dt><dd class="muted mt-2">Bạn về gói Free và chưa đăng thêm được. Sau 7 ngày mà vẫn vượt giới hạn, hệ thống tạm dừng phần dư, bắt đầu từ dự án chưa có người mua hoặc giá thấp nhất. Không có gì bị xoá, và bạn khôi phục được khi còn chỗ.</dd></div>
+    <div><dt class="font-bold">Thanh toán bằng gì?</dt><dd class="muted mt-2">Chuyển khoản VietQR, có hoá đơn, hoặc thẻ quốc tế qua Stripe. Hiện đang chạy thử nghiệm, chưa thu tiền thật.</dd></div>
+  </dl>
+</section>
+
+<!-- ================= THANH TOÁN ================= -->
+<section class="screen" id="checkout">
+  <div class="amber text-sm px-4 py-2.5 mb-8">Chế độ thử nghiệm: chưa thu tiền thật.</div>
+  <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+    <h1 class="text-2xl font-extrabold tracking-[-0.02em]">Thanh toán gói Plus</h1>
+    <a href="#" class="text-sm font-semibold c underline">Đổi gói</a>
+  </div>
+
+  <div class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
+    <!-- Tóm tắt đứng trước trên mobile -->
+    <aside class="surface p-6 lg:order-2 lg:sticky lg:top-20">
+      <h2 class="font-extrabold">Plus, tháng đầu</h2>
+      <dl class="mt-4 text-sm space-y-3">
+        <div class="flex justify-between gap-4"><dt class="muted">Thời gian dùng</dt><dd>14/11 đến 14/12/2026</dd></div>
+        <div class="flex justify-between gap-4"><dt class="muted">Giá gói</dt><dd>130.000 đ</dd></div>
+        <div class="flex justify-between gap-4"><dt class="muted">Ưu đãi tháng đầu</dt><dd class="text-emerald-700 dark:text-emerald-400">−104.000 đ</dd></div>
+        <div class="flex justify-between gap-4 border-t rule pt-3 text-base font-extrabold"><dt>Cần thanh toán</dt><dd>26.000 đ</dd></div>
+      </dl>
+      <ul class="mt-5 text-sm space-y-2">
+        <li class="flex gap-2"><svg class="ico mt-0.5 c"><use href="#i-check"/></svg>10 tài sản đang bán và 10 job đang mở</li>
+        <li class="flex gap-2"><svg class="ico mt-0.5 c"><use href="#i-check"/></svg>300 AI Credit, thay cho số Credit Free còn lại</li>
+        <li class="flex gap-2"><svg class="ico mt-0.5 c"><use href="#i-check"/></svg>Từ tháng sau 130.000 đ, bạn tự gia hạn</li>
+      </ul>
+    </aside>
+
+    <div class="lg:order-1 space-y-4">
+      <!-- Bước 1 đã xong, thu gọn -->
+      <div class="surface p-5 flex flex-wrap items-center gap-4">
+        <span class="w-7 h-7 rounded-full grid place-items-center text-xs font-bold ok"><svg class="ico !w-3.5 !h-3.5"><use href="#i-check"/></svg></span>
+        <div class="flex-1 min-w-[200px]">
+          <p class="font-bold text-sm">Thông tin hoá đơn</p>
+          <p class="muted text-sm">Công ty TNHH Minh Phát, MST <span class="font-mono">0312345678</span></p>
+        </div>
+        <button class="btn btn-q text-sm">Sửa</button>
+      </div>
+
+      <!-- Bước 2 -->
+      <div class="surface p-6">
+        <div class="flex items-center gap-4">
+          <span class="w-7 h-7 rounded-full grid place-items-center text-xs font-bold text-white" style="background:var(--cobalt)">2</span>
+          <h2 class="font-bold">Chuyển khoản</h2>
+        </div>
+        <div class="mt-5 inline-grid grid-cols-2 gap-1 p-1 rounded-xl border rule" role="radiogroup" aria-label="Cách thanh toán">
+          <button class="btn !min-h-[40px] text-white" style="background:var(--cobalt)" role="radio" aria-checked="true">VietQR</button>
+          <button class="btn !min-h-[40px] muted" role="radio" aria-checked="false">Thẻ quốc tế</button>
+        </div>
+
+        <div class="mt-6 grid sm:grid-cols-[208px_minmax(0,1fr)] gap-6 items-start">
+          <div class="aspect-square rounded-xl border rule grid place-items-center bg-white p-4">
+            <svg viewBox="0 0 29 29" class="w-full h-full" aria-label="Mã QR mẫu" role="img"><rect width="29" height="29" fill="#fff"/><g fill="#0A2540"><rect x="1" y="1" width="7" height="7"/><rect x="21" y="1" width="7" height="7"/><rect x="1" y="21" width="7" height="7"/><rect x="10" y="3" width="2" height="2"/><rect x="14" y="2" width="3" height="2"/><rect x="11" y="8" width="5" height="2"/><rect x="10" y="12" width="2" height="5"/><rect x="14" y="13" width="4" height="2"/><rect x="20" y="11" width="2" height="4"/><rect x="24" y="12" width="3" height="2"/><rect x="13" y="18" width="2" height="4"/><rect x="17" y="20" width="4" height="2"/><rect x="22" y="17" width="2" height="5"/><rect x="11" y="24" width="5" height="2"/><rect x="19" y="24" width="2" height="3"/><rect x="24" y="24" width="3" height="3"/><rect x="3" y="11" width="4" height="2"/><rect x="2" y="15" width="2" height="3"/></g><g fill="#fff"><rect x="2" y="2" width="5" height="5"/><rect x="22" y="2" width="5" height="5"/><rect x="2" y="22" width="5" height="5"/></g><g fill="#0A2540"><rect x="3" y="3" width="3" height="3"/><rect x="23" y="3" width="3" height="3"/><rect x="3" y="23" width="3" height="3"/></g></svg>
+          </div>
+          <dl class="text-sm space-y-4">
+            <div><dt class="muted">Số tiền</dt><dd class="text-2xl font-extrabold mt-0.5">26.000 đ</dd></div>
+            <div>
+              <dt class="muted">Nội dung chuyển khoản, ghi đúng để kích hoạt tự động</dt>
+              <dd class="mt-1 flex items-center gap-2"><span class="font-mono font-bold text-base tracking-wide">PVS7K2Q9MX</span><button class="btn btn-s !min-h-[36px] !px-3 text-xs" aria-label="Sao chép nội dung chuyển khoản"><svg class="ico"><use href="#i-copy"/></svg>Sao chép</button></dd>
+            </div>
+            <div><dt class="muted">Ngân hàng nhận</dt><dd class="mt-0.5">MB Bank, tài khoản PROVA</dd></div>
+            <p class="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300" role="status"><svg class="ico"><use href="#i-clock"/></svg>Đang chờ ngân hàng báo. Mã còn hiệu lực 14:52.</p>
+          </dl>
+        </div>
+        <p class="text-sm muted mt-6 max-w-prose">Gói kích hoạt ngay khi ngân hàng báo nhận đúng 26.000 đ. Chuyển sai số tiền thì gói chưa kích hoạt; Prova đối soát thủ công và liên hệ bạn.</p>
+      </div>
+
+      <!-- Trạng thái mã hết hạn -->
+      <div class="rounded-2xl border border-dashed rule p-5 text-sm">
+        <p class="font-bold">Khi mã hết hạn</p>
+        <p class="muted mt-1">Mã PVS7K2Q9MX đã hết hạn và không còn dùng được. Nếu bạn đã chuyển khoản, gói vẫn được kích hoạt khi ngân hàng báo.</p>
+        <button class="btn btn-s mt-3"><svg class="ico"><use href="#i-rotate"/></svg>Tạo mã mới</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= GÓI CỦA TÔI (trạng thái ân hạn) ================= -->
+<section class="screen" id="sub">
+  <div class="flex flex-wrap items-center gap-3">
+    <h1 class="text-2xl font-extrabold tracking-[-0.02em]">Gói Plus</h1>
+    <span class="pill wait">Đang ân hạn</span>
+  </div>
+  <p class="mt-2 muted">Tháng Plus đã kết thúc ngày 14/12. Gia hạn trước 17/12 để giữ 10 chỗ cho mỗi loại dự án.</p>
+  <div class="mt-6 flex flex-wrap gap-3">
+    <button class="btn btn-p">Gia hạn 130.000 đ</button>
+    <button class="btn btn-s">Nâng cấp lên Pro</button>
+  </div>
+  <p class="text-sm muted mt-3 max-w-prose">Nâng cấp Pro bắt đầu tháng mới ngay hôm nay và cộng thêm 500 Credit. Phần còn lại của tháng Plus không được hoàn tiền.</p>
+
+  <div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div>
+      <h2 class="font-bold">Đang dùng</h2>
+      <dl class="mt-4 divide-y rule border-y rule text-sm [&>div]:py-4">
+        <div><div class="flex justify-between"><dt>Tài sản đang bán</dt><dd class="font-bold">8 / 10</dd></div><div class="bar mt-2"><span style="width:80%;background:var(--cobalt)"></span></div></div>
+        <div><div class="flex justify-between"><dt>Job đang mở</dt><dd class="font-bold">3 / 10</dd></div><div class="bar mt-2"><span style="width:30%;background:var(--cobalt)"></span></div></div>
+        <div><div class="flex justify-between"><dt>AI Credit còn lại</dt><dd class="font-bold">210 / 300</dd></div><div class="bar mt-2"><span style="width:70%;background:var(--cobalt)"></span></div></div>
+      </dl>
+    </div>
+    <div>
+      <h2 class="font-bold">Gia hạn</h2>
+      <dl class="mt-4 divide-y rule border-y rule text-sm [&>div]:py-4">
+        <div class="flex justify-between gap-4"><dt class="muted">Thanh toán bằng</dt><dd>VietQR</dd></div>
+        <div class="flex justify-between gap-4"><dt class="muted">Tháng gần nhất</dt><dd>14/11 đến 14/12/2026</dd></div>
+        <div class="flex justify-between gap-4 items-center"><dt><label for="remind">Nhắc tôi trước 3 ngày</label></dt><dd><input id="remind" type="checkbox" checked class="w-5 h-5 accent-[#0052FF]"></dd></div>
+      </dl>
+      <p class="text-sm muted mt-3">Chuyển khoản không tự trừ tiền: gói chỉ tiếp tục khi bạn thanh toán tháng mới.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= VÍ CREDIT ================= -->
+<section class="screen" id="credit">
+  <h1 class="text-2xl font-extrabold tracking-[-0.02em]">AI Credit</h1>
+  <div class="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div>
+      <p class="text-6xl font-extrabold tracking-[-0.03em]">210</p>
+      <p class="muted mt-1">Credit dùng được đến 14/12. Credit còn lại không chuyển sang tháng sau.</p>
+      <div class="bar !h-2.5 mt-6" role="img" aria-label="300 Credit: đã dùng 75, đang xử lý 15, còn lại 210">
+        <span style="width:25%;background:var(--used)"></span><span style="width:5%;background:#F59E0B"></span><span style="width:70%;background:var(--cobalt)"></span>
+      </div>
+      <dl class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+        <div><dt class="muted">Cấp tháng này</dt><dd class="font-bold text-base">300</dd></div>
+        <div><dt class="muted flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--used)"></span>Đã dùng</dt><dd class="font-bold text-base">75</dd></div>
+        <div><dt class="muted flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>Đang xử lý</dt><dd class="font-bold text-base">15</dd></div>
+        <div><dt class="muted flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm" style="background:var(--cobalt)"></span>Còn lại</dt><dd class="font-bold text-base">210</dd></div>
+      </dl>
+    </div>
+    <div>
+      <h2 class="font-bold">Giá mỗi lần dùng</h2>
+      <dl class="mt-4 divide-y rule border-y rule text-sm [&>div]:py-3">
+        <div class="flex justify-between gap-4"><dt>Tối ưu mô tả tài sản</dt><dd class="font-bold">10 hoặc 15</dd></div>
+        <div class="flex justify-between gap-4"><dt>Tối ưu brief công việc</dt><dd class="font-bold">10 hoặc 15</dd></div>
+      </dl>
+      <p class="text-sm muted mt-3">15 Credit khi nội dung dài hơn 1.000 ký tự. Huỷ trước khi xác nhận không tốn Credit. AI lỗi thì Credit được hoàn ngay.</p>
+    </div>
+  </div>
+
+  <h2 class="font-bold mt-12">Lịch sử</h2>
+  <ul class="mt-4 border-y rule divide-y rule text-sm">
+    <li class="py-4 flex items-start gap-4"><div class="flex-1"><p>Tối ưu mô tả: Dashboard quản trị Next.js</p><p class="muted">14/11, 10:42, đang xử lý</p></div><span class="font-bold">−15</span></li>
+    <li class="py-4 flex items-start gap-4"><div class="flex-1"><p>Hoàn Credit: AI không trả kết quả</p><p class="muted">14/11, 09:10</p></div><span class="font-bold text-emerald-700 dark:text-emerald-400">+10</span></li>
+    <li class="py-4 flex items-start gap-4"><div class="flex-1"><p>Tối ưu brief: Thiết kế app giao đồ ăn</p><p class="muted">14/11, 09:09</p></div><span class="font-bold">−10</span></li>
+    <li class="py-4 flex items-start gap-4"><div class="flex-1"><p>Cấp Credit tháng Plus</p><p class="muted">14/11, 08:00</p></div><span class="font-bold c">+300</span></li>
+  </ul>
+</section>
+
+<!-- ================= GIỚI HẠN DỰ ÁN ================= -->
+<section class="screen" id="limit">
+  <h1 class="text-2xl font-extrabold tracking-[-0.02em]">Giới hạn dự án</h1>
+  <p class="mt-2 muted">Gói Free: 5 chỗ cho mỗi loại, gồm 3 mặc định và 2 nhờ xác minh KYC. <a href="#" class="c font-semibold underline">Hoàn thiện hồ sơ để có chỗ thứ 6</a></p>
+
+  <div class="amber mt-6 p-4 text-sm flex flex-wrap gap-x-6 gap-y-3 items-center">
+    <p class="flex-1 min-w-[260px]"><b>7 job đang mở, giới hạn là 5.</b> Bạn chưa đăng job mới được. Nếu đến <b>21/11</b> vẫn vượt, hệ thống sẽ đóng 2 job được đánh dấu bên dưới. Không có gì bị xoá.</p>
+    <button class="btn btn-p">Nâng cấp Plus</button>
+  </div>
+
+  <div class="mt-8 flex gap-2" role="tablist" aria-label="Loại dự án">
+    <button class="tab btn btn-s" role="tab" aria-selected="false">Tài sản 4/5</button>
+    <button class="tab btn btn-s" role="tab" aria-selected="true">Job 7/5</button>
+  </div>
+
+  <div class="mt-4 surface">
+    <div class="px-5 py-3 border-b rule flex flex-wrap items-center gap-3 text-sm">
+      <span>Đã chọn 1</span>
+      <button class="btn btn-s ml-auto">Đóng job đã chọn</button>
+    </div>
+    <ul class="text-sm divide-y rule">
+      <li class="px-5 py-4 flex items-start gap-4">
+        <input type="checkbox" class="w-5 h-5 mt-0.5 accent-[#0052FF]" aria-label="Chọn Landing page bất động sản">
+        <div class="flex-1 sm:flex sm:items-start sm:gap-4"><div class="flex-1"><p class="font-semibold">Landing page bất động sản</p><p class="muted">Mở từ 02/11, chưa có đề xuất, ngân sách 3.000.000 đ</p></div><span class="pill mt-2 sm:mt-0 wait whitespace-nowrap"><svg class="ico !w-3.5 !h-3.5"><use href="#i-clock"/></svg>Tự đóng 21/11</span></div>
+      </li>
+      <li class="px-5 py-4 flex items-start gap-4">
+        <input type="checkbox" checked class="w-5 h-5 mt-0.5 accent-[#0052FF]" aria-label="Chọn Logo cho quán cà phê">
+        <div class="flex-1 sm:flex sm:items-start sm:gap-4"><div class="flex-1"><p class="font-semibold">Logo cho quán cà phê</p><p class="muted">Mở từ 28/10, chưa có đề xuất, ngân sách 1.500.000 đ</p></div><span class="pill mt-2 sm:mt-0 wait whitespace-nowrap"><svg class="ico !w-3.5 !h-3.5"><use href="#i-clock"/></svg>Tự đóng 21/11</span></div>
+      </li>
+      <li class="px-5 py-4 flex items-start gap-4">
+        <input type="checkbox" class="w-5 h-5 mt-0.5 accent-[#0052FF]" aria-label="Chọn App giao đồ ăn Flutter">
+        <div class="flex-1 sm:flex sm:items-start sm:gap-4"><div class="flex-1"><p class="font-semibold">App giao đồ ăn Flutter</p><p class="muted">Mở từ 15/10, có hợp đồng đang chạy</p></div><span class="pill mt-2 sm:mt-0 off whitespace-nowrap"><svg class="ico !w-3.5 !h-3.5"><use href="#i-lock"/></svg>Không tự đóng</span></div>
+      </li>
+      <li class="px-5 py-4 flex items-start gap-4">
+        <input type="checkbox" class="w-5 h-5 mt-0.5 accent-[#0052FF]" aria-label="Chọn Viết API thanh toán Go">
+        <div class="flex-1"><p class="font-semibold">Viết API thanh toán Go</p><p class="muted">Mở từ 20/10, 5 đề xuất, ngân sách 12.000.000 đ</p></div>
+      </li>
+    </ul>
+  </div>
+  <p class="text-sm muted mt-3 max-w-prose">Thứ tự tự đóng: job chưa có đề xuất, rồi ngân sách thấp nhất, rồi mở lâu nhất. Job có hợp đồng, đề xuất đã nhận hoặc tranh chấp không bao giờ bị tự đóng. Với tài sản: chưa có người mua, rồi giá thấp nhất.</p>
+
+  <h2 class="font-bold mt-10">Hệ thống đã đóng</h2>
+  <ul class="mt-4 border-y rule divide-y rule text-sm">
+    <li class="py-4 flex flex-wrap items-center gap-4"><div class="flex-1 min-w-[220px]"><p class="font-semibold">Template CV tối giản</p><p class="muted">Tài sản, tạm dừng ngày 03/11 vì vượt giới hạn</p></div><button class="btn btn-s">Khôi phục</button></li>
+  </ul>
+  <p class="text-sm muted mt-3">Khôi phục được khi còn chỗ hoặc sau khi nâng cấp. Lịch sử, đơn hàng và đề xuất vẫn giữ nguyên.</p>
+
+  <!-- Xác nhận đóng hàng loạt -->
+  <div class="mt-12 py-12 px-4 grid place-items-center" style="background:rgba(10,37,64,.55)">
+    <div role="dialog" aria-modal="true" aria-labelledby="close-t" class="w-full max-w-md p-6 rounded-3xl" style="background:var(--surface);border:1px solid var(--line)">
+      <h3 id="close-t" class="text-lg font-extrabold">Đóng 1 job?</h3>
+      <p class="mt-2 text-sm muted">Logo cho quán cà phê sẽ ngừng nhận đề xuất. Bạn mở lại được khi còn chỗ.</p>
+      <div class="mt-6 grid grid-cols-2 gap-2"><button class="btn btn-s">Giữ lại</button><button class="btn btn-p">Đóng job</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LỊCH SỬ ================= -->
+<section class="screen" id="history">
+  <h1 class="text-2xl font-extrabold tracking-[-0.02em]">Lịch sử gói và thanh toán</h1>
+  <div class="mt-6 surface overflow-x-auto relative">
+    <table class="w-full min-w-[680px] text-sm">
+      <thead><tr class="border-b rule muted [&>th]:p-4 [&>th]:font-semibold"><th>Hoá đơn</th><th>Ngày</th><th>Nội dung</th><th>Cách trả</th><th class="!text-right">Số tiền</th><th>Trạng thái</th><th><span class="sr-only">Thao tác</span></th></tr></thead>
+      <tbody class="[&_td]:p-4 [&_tr]:border-b [&_tr:last-child]:border-0 [&_tr]:rule">
+        <tr><td class="font-mono">PRV-2026-000124</td><td>14/12</td><td>Gia hạn Plus</td><td>VietQR</td><td class="text-right font-bold">130.000 đ</td><td><span class="pill wait">Chờ thanh toán</span></td><td><a class="c font-semibold underline" href="#">Thanh toán</a></td></tr>
+        <tr><td class="font-mono">PRV-2026-000123</td><td>14/11</td><td>Plus, tháng đầu</td><td>VietQR</td><td class="text-right font-bold">26.000 đ</td><td><span class="pill ok">Đã thanh toán</span></td><td><a class="c font-semibold underline" href="#">Xem hoá đơn</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h2 class="font-bold mt-10">Thay đổi gói</h2>
+  <ol class="mt-4 border-y rule divide-y rule text-sm">
+    <li class="py-4 flex justify-between gap-4"><span>Vào thời gian ân hạn</span><span class="muted">14/12/2026</span></li>
+    <li class="py-4 flex justify-between gap-4"><span>Free lên Plus, đã nhận 26.000 đ</span><span class="muted">14/11/2026</span></li>
+    <li class="py-4 flex justify-between gap-4"><span>Tạo tài khoản với gói Free</span><span class="muted">02/10/2026</span></li>
+  </ol>
+</section>
+
+<!-- ================= XÁC NHẬN AI ================= -->
+<section class="screen" id="confirm">
+  <div class="max-w-2xl">
+    <div class="flex flex-wrap items-center justify-between gap-3"><label for="desc" class="text-sm font-bold">Mô tả tài sản</label><button class="btn btn-s !min-h-[36px] text-xs"><svg class="ico c"><use href="#i-sparkles"/></svg>Tối ưu bằng AI, 15 Credit</button></div>
+    <textarea id="desc" class="mt-2 w-full h-28 rounded-xl border rule p-3 text-sm" style="background:var(--surface)">Bộ dashboard quản trị viết bằng Next.js 14 và Tailwind, có biểu đồ doanh thu, phân quyền và chế độ tối…</textarea>
+  </div>
+
+  <div class="mt-8 py-12 px-4 grid place-items-center" style="background:rgba(10,37,64,.55)">
+    <div role="dialog" aria-modal="true" aria-labelledby="ai-t" class="w-full max-w-md p-6 rounded-3xl" style="background:var(--surface);border:1px solid var(--line)">
+      <h2 id="ai-t" class="text-lg font-extrabold">Dùng 15 Credit để tối ưu mô tả?</h2>
+      <dl class="mt-4 text-sm space-y-2">
+        <div class="flex justify-between gap-4"><dt class="muted">Nội dung hiện tại</dt><dd>1.240 ký tự</dd></div>
+        <div class="flex justify-between gap-4"><dt class="muted">Số dư sau khi dùng</dt><dd class="font-bold">210 còn 195</dd></div>
+      </dl>
+      <p class="mt-4 text-sm muted">Chỉ trừ Credit khi AI trả kết quả. Nội dung được gửi tới OpenAI, không kèm tên hay liên hệ của bạn.</p>
+      <div class="mt-6 grid grid-cols-2 gap-2"><button class="btn btn-s">Huỷ</button><button class="btn btn-p">Dùng 15 Credit</button></div>
+    </div>
+  </div>
+
+  <dl class="mt-10 grid gap-x-10 gap-y-6 sm:grid-cols-3 text-sm">
+    <div><dt class="font-bold">Đang tối ưu</dt><dd class="muted mt-1">Ô mô tả mờ đi và khoá lại. Ví hiện 15 Credit đang xử lý.</dd></div>
+    <div><dt class="font-bold text-rose-700 dark:text-rose-400">AI không trả kết quả</dt><dd class="muted mt-1">"Chưa tối ưu được mô tả. Đã hoàn 15 Credit." Nút Thử lại mở lại hộp xác nhận.</dd></div>
+    <div><dt class="font-bold">Không đủ Credit</dt><dd class="muted mt-1">"Cần 15 Credit, bạn còn 8." Nút chính thành Xem gói, không gọi AI.</dd></div>
+  </dl>
+</section>
+
+</main>
+
+<script>
+  document.querySelectorAll('nav .tab').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('nav .tab').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === b.dataset.s));
+  }));
+  document.getElementById('theme').addEventListener('click', () => document.documentElement.classList.toggle('dark'));
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery } from '@tanstack/react-query';
+import { avatarOrDefault } from '../../../lib/avatar';
 import {
   Sparkles,
   Star,
@@ -15,7 +16,7 @@ import ProfileView, { FreelancerProfileData } from '../workspace/ProfileView';
 import InviteDialog from './InviteDialog';
 import { api, ApiError, errorMessage } from '../../../lib/api';
 import { CATEGORY, formatBudget, matchFreelancers, MAX_INVITES_PER_CALL, useJobInvitations, type Job, type MatchedFreelancer } from '../../../lib/jobs';
-import { initialsOf, toProfileData, type PublicProfile } from '../../../lib/profile';
+import { toProfileData, type PublicProfile } from '../../../lib/profile';
 
 interface ClientAIMatchingViewProps {
   lang: 'VN' | 'EN';
@@ -313,18 +314,12 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
                       disabled={!canInvite || wasInvited || (!isPicked && picked.length >= MAX_INVITES_PER_CALL)}
                       className="mt-1 md:mt-0 w-4 h-4 shrink-0 accent-blue-600 cursor-pointer disabled:cursor-not-allowed"
                     />
-                    {freelancer.avatar_url ? (
-                      <img
-                        src={freelancer.avatar_url}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                        className="w-14 h-14 rounded-full object-cover shadow-sm border border-white/10 shrink-0"
-                      />
-                    ) : (
-                      <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white font-extrabold text-lg shadow-sm border border-white/10 shrink-0">
-                        {initialsOf(freelancer.display_name || freelancer.username)}
-                      </div>
-                    )}
+                    <img
+                      src={avatarOrDefault(freelancer.avatar_url, freelancer.id)}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="w-14 h-14 rounded-full object-cover shadow-sm border border-white/10 shrink-0"
+                    />
 
                     <div className="text-left space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">

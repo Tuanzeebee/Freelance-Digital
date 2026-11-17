@@ -131,3 +131,32 @@ func TestProxy_KYCSubmit_LimitedPerAccount(t *testing.T) {
 		t.Fatalf("over the limit: %d, want 429", status)
 	}
 }
+
+// ADR-049: skill proposals and their admin review reach user-service, which checks the permission.
+func TestProxy_SkillProposals_RequireAuth(t *testing.T) {
+	app := dot1App(t)
+	for _, r := range []struct{ method, path string }{
+		{"GET", "/api/v1/admin/skills/proposals"},
+		{"POST", "/api/v1/admin/skills/abc/review"},
+		{"POST", "/api/v1/profiles/me/skills/proposals"},
+	} {
+		if status, _ := call(t, app, r.method, r.path, ""); status != 401 {
+			t.Fatalf("%s %s without a token: %d, want 401", r.method, r.path, status)
+		}
+		if status, body := call(t, app, r.method, r.path, "Bearer a"); status != 200 || body != "user" {
+			t.Fatalf("%s %s: %d %q, want user-service", r.method, r.path, status, body)
+		}
+	}
+}
+
+func TestProxy_SkillProposal_LimitedPerAccount(t *testing.T) {
+	app := dot1App(t)
+	for i := range 30 {
+		if status, _ := call(t, app, "POST", "/api/v1/profiles/me/skills/proposals", "Bearer a"); status != 200 {
+			t.Fatalf("attempt %d: %d, want 200", i+1, status)
+		}
+	}
+	if status, _ := call(t, app, "POST", "/api/v1/profiles/me/skills/proposals", "Bearer a"); status != 429 {
+		t.Fatalf("over the limit: %d, want 429", status)
+	}
+}

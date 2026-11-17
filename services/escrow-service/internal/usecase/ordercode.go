@@ -32,12 +32,20 @@ func NewOrderCode() (string, error) {
 	return codePrefix + string(body) + string(luhnCheck(string(body))), nil
 }
 
-// ValidOrderCode reports whether s is a well-formed code with a valid check char.
-func ValidOrderCode(s string) bool {
-	if len(s) != codeLen || !strings.HasPrefix(s, codePrefix) {
+// BillingCodePrefix marks billing-service plan invoices (ADR-048 §3): "PVS" + the same body and
+// check char as an order code. Escrow routes a transfer to billing when its content holds a valid
+// PVS code and no order code.
+const BillingCodePrefix = "PVS"
+
+// ValidOrderCode reports whether s is a well-formed order code with a valid check char.
+func ValidOrderCode(s string) bool { return ValidCode(s, codePrefix) }
+
+// ValidCode reports whether s is prefix + 6 alphabet chars + a valid check char.
+func ValidCode(s, prefix string) bool {
+	if len(prefix) != len(codePrefix) || len(s) != codeLen || !strings.HasPrefix(s, prefix) {
 		return false
 	}
-	body := s[len(codePrefix) : codeLen-1]
+	body := s[len(prefix) : codeLen-1]
 	for i := 0; i < len(body); i++ {
 		if strings.IndexByte(codeAlphabet, body[i]) < 0 {
 			return false
@@ -52,7 +60,10 @@ func ValidOrderCode(s string) bool {
 // words can create a false candidate that passes the checksum by chance
 // (1/32, e.g. a stray "FDA" right before the code), so the caller keeps the
 // candidate that is an actual order.
-func FindOrderCodes(content string) []string {
+func FindOrderCodes(content string) []string { return FindCodes(content, codePrefix) }
+
+// FindCodes is FindOrderCodes for any 3-char prefix (BillingCodePrefix for plan invoices).
+func FindCodes(content, prefix string) []string {
 	var b strings.Builder
 	for _, r := range strings.ToUpper(content) {
 		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
@@ -62,7 +73,7 @@ func FindOrderCodes(content string) []string {
 	s := b.String()
 	var out []string
 	for i := 0; i+codeLen <= len(s); i++ {
-		if ValidOrderCode(s[i : i+codeLen]) {
+		if ValidCode(s[i:i+codeLen], prefix) {
 			out = append(out, s[i:i+codeLen])
 		}
 	}

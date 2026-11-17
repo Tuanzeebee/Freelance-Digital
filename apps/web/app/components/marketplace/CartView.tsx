@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, ShoppingBag, SkipForw
 
 import { assetImageUrl } from '@/lib/assets';
 import { cartTotalVnd, unavailableLabel, useCart, type CartItem } from '@/lib/cart';
+import { tierName } from '@/lib/licenses';
 import { formatVND } from '@/lib/format';
 import { requestOpen } from '@/lib/nav';
 import { currentOrder, orderStep, useMyOrders, useOrder } from '@/lib/orders';
@@ -62,7 +63,7 @@ export default function CartView({ lang, preselect }: { lang: Lang; preselect?: 
             <div className="flex-1 min-w-0">
               <p className="text-[13px] font-bold text-text-primary truncate">{i.title}</p>
               <p className="text-xs text-text-muted truncate">
-                {i.unavailable_reason ? unavailableLabel(lang, i.unavailable_reason) : i.category}
+                {i.unavailable_reason ? unavailableLabel(lang, i.unavailable_reason) : i.license ? `${t(lang, 'Giấy phép', 'License')} ${tierName(lang, i.license)}` : i.category}
               </p>
             </div>
             <span className="text-[13px] font-semibold tabular-nums text-text-primary shrink-0">{formatVND(i.price_vnd)}</span>
@@ -159,7 +160,8 @@ function ActivePay({ lang, item, onPaid }: { lang: Lang; item: CartItem; onPaid:
     if (paid) onPaid();
   }, [paid]); // eslint-disable-line react-hooks/exhaustive-deps -- onPaid is a fresh closure each render
 
-  return <CheckoutPanel lang={lang} assetId={item.asset_id} priceVnd={item.price_vnd} priceWei={null} />;
+  return <CheckoutPanel lang={lang} assetId={item.asset_id} priceVnd={item.price_vnd} priceWei={null}
+    license={item.license ? { tier: item.license, price_vnd: item.price_vnd ?? 0, price_avax_wei: '' } : null} />;
 }
 
 function Cover({ item }: { item: CartItem }) {

@@ -459,7 +459,7 @@ export default function DashboardHeader({
 
           <UserProfileDropdown lang={lang} userRole={userRole} currentUser={currentUser}
             onNavigate={userRole === 'admin' ? undefined : tab => { if (setActiveSidebar) setActiveSidebar(tab); else requestOpen({tab}); }}
-            setUserRole={setUserRole} setActiveSidebar={setActiveSidebar} onLogout={onLogout} />
+            roleSwitch={userRole !== 'admin'} onLogout={onLogout} />
 
         </div>
 

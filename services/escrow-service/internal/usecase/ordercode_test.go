@@ -87,3 +87,20 @@ func TestFindOrderCode_NoCode_NotFound(t *testing.T) {
 		}
 	}
 }
+
+// codeWith builds a well-formed code with the given prefix around a fixed body.
+func codeWith(prefix, body string) string { return prefix + body + string(luhnCheck(body)) }
+
+func TestFindCodes_PVS_FoundFDAIgnored(t *testing.T) {
+	pvs, fda := codeWith("PVS", "7K2Q9M"), codeWith("FDA", "8L3R4N")
+	content := "CT tu NGUYEN VAN A " + strings.ToLower(pvs) + " ghi chu " + fda
+	if got := FindCodes(content, "PVS"); len(got) != 1 || got[0] != pvs {
+		t.Fatalf("FindCodes(PVS) = %v, want [%s]", got, pvs)
+	}
+	if got := FindOrderCodes(content); len(got) != 1 || got[0] != fda {
+		t.Fatalf("FindOrderCodes = %v, want [%s]", got, fda)
+	}
+	if ValidOrderCode(pvs) || !ValidCode(pvs, "PVS") || ValidCode(fda, "PVS") {
+		t.Fatal("prefixes must not validate each other")
+	}
+}

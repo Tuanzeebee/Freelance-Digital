@@ -129,6 +129,36 @@ func TestApplyRegistry_FromRegistering_Registers(t *testing.T) {
 	}
 }
 
+func TestApplyRegistry_Registers_PublishesAssetRegistered(t *testing.T) {
+	uc, repo, id := statusFixture(t, entity.StatusRegistering)
+	a := repo.byID[id]
+	a.Title = "Bộ icon"
+	a.Attestation = json.RawMessage(`{"chain_id":43113}`)
+	if err := uc.ApplyRegistry(context.Background(), event(t, map[string]any{"asset_id": id.String(), "tx_hash": "0xabc", "onchain_asset_id": "0xdef"})); err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+	if len(repo.outbox) != 1 || repo.outbox[0].RoutingKey != TopicAssetRegistered || repo.outbox[0].Exchange != "fdasmart.events" {
+		t.Fatalf("outbox = %+v, want one asset.registered on the platform exchange", repo.outbox)
+	}
+	p := repo.outbox[0].Payload.(map[string]any)
+	if p["asset_id"] != id || p["seller_id"] != a.OwnerID || p["title"] != "Bộ icon" || p["tx_hash"] != "0xabc" || p["chain_id"] != int64(43113) {
+		t.Fatalf("payload = %+v", p)
+	}
+	// A redelivered confirmation finds the asset REGISTERED: dropped, no second event.
+	_ = uc.ApplyRegistry(context.Background(), event(t, map[string]any{"asset_id": id.String(), "tx_hash": "0xabc"}))
+	if len(repo.outbox) != 1 {
+		t.Fatalf("redelivery added an event: %d", len(repo.outbox))
+	}
+}
+
+func TestApplyRegistry_ChainError_NoAssetRegistered(t *testing.T) {
+	uc, repo, id := statusFixture(t, entity.StatusRegistering)
+	_ = uc.ApplyRegistry(context.Background(), event(t, map[string]any{"asset_id": id.String(), "error": "tx reverted"}))
+	if len(repo.outbox) != 0 {
+		t.Fatalf("a failed registration published %+v", repo.outbox)
+	}
+}
+
 func TestApplyRegistry_ConfirmationWithoutSubmittedTx_Dropped(t *testing.T) {
 	// Only a seller-reported, verified tx (REGISTERING) may register: a stray
 	// confirmation for a PASSED asset is permanent no-op.

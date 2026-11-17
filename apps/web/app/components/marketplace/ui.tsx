@@ -2,7 +2,7 @@
 // Shared building blocks for the marketplace views (real API data only).
 // Visual language: navy/slate neutrals, one cobalt accent, evidence over
 // adjectives — every trust claim on screen maps to a real check or record.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   AlertCircle, AlertTriangle, ArrowLeft, Check, CheckCircle2, Code2, Copy, ExternalLink, FileText,
@@ -23,6 +23,7 @@ import { PRIVY_CONNECTOR_ID, privyWalletAddress } from '@/lib/privyWallet';
 import { ensureWalletSession, useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 import { walletBrandForConnector } from '@/lib/walletBrand';
+import { pickWallets } from '@/lib/wallets';
 
 export type Lang = 'VN' | 'EN';
 export const t = (lang: Lang, vn: string, en: string) => (lang === 'VN' ? vn : en);
@@ -114,6 +115,7 @@ export function Segmented<T extends string | number>({
         return (
           <button
             key={String(o.value)}
+            type="button"
             role="tab"
             aria-selected={active}
             onClick={() => onChange(o.value)}
@@ -896,11 +898,15 @@ export function TxStatus({ lang, hash, explorer }: { lang: Lang; hash?: `0x${str
   );
 }
 
+// One quiet reconnect at a time for the whole page (every gate shares it).
+let reconnecting: Promise<void> | null = null;
+
 /**
  * Makes sure the account's primary wallet is connected, on the right chain and
  * carried by the access token (asset-service needs the signed wallet). A
  * primary Prova (Privy) wallet connects through its own connector, no browser
- * extension needed; any other wallet through the injected one.
+ * extension needed; any other wallet through the connector of its linked brand,
+ * and reconnects by itself after a reload when that wallet still trusts the site.
  */
 export function useWalletGate() {
   const { address, chainId, isConnected, connector: activeConnector } = useAccount();
@@ -910,11 +916,12 @@ export function useWalletGate() {
   const { signMessageAsync } = useSignMessage();
   const session = useSession();
 
-  const ready = !!session?.wallet && isConnected && address?.toLowerCase() === session.wallet.toLowerCase();
+  const sessionWallet = session?.wallet?.toLowerCase();
+  const ready = !!sessionWallet && isConnected && address?.toLowerCase() === sessionWallet;
 
-  async function connect(connector: (typeof connectors)[number]): Promise<`0x${string}`> {
+  async function connect(connector: (typeof connectors)[number], { quiet = false } = {}): Promise<`0x${string}`> {
     try {
-      return (await connectAsync({ connector, chainId: CHAIN.id })).accounts[0];
+      return (await connectAsync({ connector, chainId: quiet ? undefined : CHAIN.id })).accounts[0];
     } catch (e) {
       // Connected earlier but not the current connection: make it current.
       if ((e as Error).name !== 'ConnectorAlreadyConnectedError') throw e;
@@ -922,11 +929,52 @@ export function useWalletGate() {
     }
   }
 
+  /** The connector that holds `target`: the Prova wallet, the linked extension brand, else the generic one. */
+  function connectorFor(target: string | undefined) {
+    const embedded = privyWalletAddress();
+    const kind = target ? session?.walletInfo?.[target]?.type : undefined;
+    if (target && (target === embedded || kind === 'embedded')) return connectors.find((c) => c.id === PRIVY_CONNECTOR_ID);
+    const brand = kind && kind !== 'embedded' ? pickWallets(connectors).find((p) => p.wallet.id === kind)?.connector : undefined;
+    return brand ?? connectors[0];
+  }
+
+  // After a reload, or back on an idle tab, quietly reconnect the primary wallet
+  // when its wallet already trusts this site (eth_accounts, no popup). A locked or
+  // disconnected wallet reports no account, so the gate's button stays the way in.
+  useEffect(() => {
+    if (!sessionWallet || ready) return;
+    let live = true;
+    const tryReconnect = async () => {
+      const connector = connectorFor(sessionWallet);
+      if (!live || !connector || reconnecting) return;
+      const run = (async () => {
+        if (!(await connector.isAuthorized())) return;
+        const accounts = (await connector.getAccounts()).map((a) => a.toLowerCase());
+        if (!accounts.includes(sessionWallet)) return;
+        await connect(connector, { quiet: true }); // the chain switch, if any, waits for the user's click
+      })()
+        .catch(() => {}) // stays on the gate's button
+        .finally(() => { if (reconnecting === run) reconnecting = null; });
+      reconnecting = run;
+    };
+    void tryReconnect();
+    const onVisible = () => document.visibilityState === 'visible' && void tryReconnect();
+    document.addEventListener('visibilitychange', onVisible);
+    // The Prova wallet's provider arrives a moment after Privy restores its session.
+    const retry = setTimeout(() => void tryReconnect(), 1500);
+    return () => {
+      live = false;
+      clearTimeout(retry);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- connect/connectorFor read the latest render
+  }, [sessionWallet, ready, connectors]);
+
   async function ensure(): Promise<`0x${string}`> {
     const embedded = privyWalletAddress();
     // The token's wallet, or the attached Prova wallet a refreshed token will carry.
-    const target = session?.wallet?.toLowerCase() ?? (embedded && session?.wallets.includes(embedded) ? embedded : undefined);
-    const connector = (target && target === embedded && connectors.find((c) => c.id === PRIVY_CONNECTOR_ID)) || connectors[0];
+    const target = sessionWallet ?? (embedded && session?.wallets.includes(embedded) ? embedded : undefined);
+    const connector = connectorFor(target) || connectors[0];
     let addr = address;
     let used = activeConnector;
     if (!isConnected || !addr || (target && addr.toLowerCase() !== target)) {

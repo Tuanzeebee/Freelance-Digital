@@ -2,17 +2,17 @@
 
 import React, { useState } from 'react';
 import { CheckCircle2, Lock } from 'lucide-react';
-import { formatEther } from 'viem';
 
 import { ApiError } from '@/lib/api';
-import { Asset, AssetPatch, License, PublicAsset, isFull, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
+import { Asset, AssetPatch, PublicAsset, isFull, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
 import { formatDate, parseAVAX, parseVND, shortAddress } from '@/lib/format';
+import { TIERS, cheapestTier, draftError, draftsFromAsset, draftsToInput } from '@/lib/licenses';
 
 import { TagCombobox } from './AssetAssist';
 import { AssetImagesManager } from './AssetImages';
+import { LicensesEditor } from './LicensesEditor';
 import {
-  AssetCard, BackLink, Button, CopyValue, ErrorBox, Field, Lang, MyAssetPicker, PageHeader, PriceFields, Shimmer, card, heading, input, licenseDetail,
-  licenseText, t,
+  AssetCard, BackLink, Button, CopyValue, ErrorBox, Field, Lang, MyAssetPicker, PageHeader, Shimmer, card, heading, input, t,
 } from './ui';
 
 interface AssetUpdateViewProps {
@@ -22,7 +22,11 @@ interface AssetUpdateViewProps {
   onBack: () => void;
 }
 
-const LICENSES: License[] = ['personal', 'commercial', 'extended'];
+/** The lowest VND price among offered licenses, or null. */
+function fromVnd(d: ReturnType<typeof draftsFromAsset>): number | null {
+  const prices = TIERS.filter((x) => d[x].on).map((x) => parseVND(d[x].price_vnd)).filter((v): v is number => v != null);
+  return prices.length ? Math.min(...prices) : null;
+}
 
 /** Edits keep their state across refetches; saves always use the latest ETag. */
 function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; etag: string; onReload: () => void }) {
@@ -32,11 +36,11 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
     title: asset.title,
     description: asset.description ?? '',
     category: asset.category,
-    license: asset.license,
     tags: asset.tags,
-    price_vnd: asset.price_vnd ? String(asset.price_vnd) : '',
-    price_avax: asset.price_avax_wei ? formatEther(BigInt(asset.price_avax_wei)) : '',
+    licenses: draftsFromAsset(asset),
+    warranty: false,
   });
+  const savedLicenses = JSON.stringify(draftsToInput(draftsFromAsset(asset)));
   const [err, setErr] = useState<string | null>(null);
   const [imagesSaved, setImagesSaved] = useState(false); // images save on upload, apart from the form
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -47,17 +51,14 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
     if (f.title.trim() !== asset.title) patch.title = f.title.trim();
     if (f.description.trim() !== (asset.description ?? '')) patch.description = f.description.trim();
     if (f.category !== asset.category) patch.category = f.category;
-    if (f.license !== asset.license) patch.license = f.license as License;
     if (f.tags.join(',') !== asset.tags.join(',')) patch.tags = f.tags;
-    if (f.price_vnd) {
-      const v = parseVND(f.price_vnd);
-      if (!v) return t(lang, 'Giá VND không hợp lệ.', 'Invalid VND price.');
-      if (v !== asset.price_vnd) patch.price_vnd = v;
-    }
-    if (f.price_avax) {
-      const w = parseAVAX(f.price_avax);
-      if (!w) return t(lang, 'Giá AVAX không hợp lệ.', 'Invalid AVAX price.');
-      if (w !== asset.price_avax_wei) patch.price_avax_wei = w;
+    const licenseError = draftError(lang, f.licenses);
+    if (licenseError) return licenseError;
+    const licenses = draftsToInput(f.licenses);
+    if (JSON.stringify(licenses) !== savedLicenses) {
+      if (!f.warranty) return t(lang, 'Xác nhận cam kết về quyền cấp phép để lưu giấy phép.', 'Confirm you may license this asset to save the licenses.');
+      patch.licenses = licenses;
+      patch.rights_warranty = true;
     }
     return patch;
   }
@@ -80,9 +81,10 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
     title: f.title.trim() || asset.title,
     description: f.description.trim() || undefined,
     tags: f.tags,
-    license: f.license as License,
-    price_vnd: parseVND(f.price_vnd),
-    price_avax_wei: parseAVAX(f.price_avax),
+    license: cheapestTier(f.licenses),
+    price_vnd: fromVnd(f.licenses),
+    price_avax_wei: TIERS.filter((x) => f.licenses[x].on).map((x) => parseAVAX(f.licenses[x].price_avax))
+      .filter((w): w is string => !!w).sort((a, b) => a.length - b.length || (a < b ? -1 : 1))[0] ?? null,
   };
 
   const locked: { k: string; v: React.ReactNode }[] = [
@@ -113,7 +115,7 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
             <div className="flex flex-col gap-1.5 min-w-0">
               <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">Tags</span>
               <TagCombobox lang={lang} value={f.tags} onChange={(tags) => setF({ ...f, tags })} assist={{
-                lang, title: f.title, asset_type: asset.asset_type, category: f.category, tags: f.tags, description: f.description, license: f.license,
+                lang, title: f.title, asset_type: asset.asset_type, category: f.category, tags: f.tags, description: f.description, license: cheapestTier(f.licenses),
               }} />
               <span className="text-xs text-slate-500">{t(lang, 'Chọn từ gợi ý hoặc tự nhập.', 'Pick suggestions or type your own.')}</span>
             </div>
@@ -121,13 +123,15 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
         </section>
 
         <section className={`${card} p-6 md:p-7 space-y-5`}>
-          <h2 className={`text-base font-bold ${heading}`}>{t(lang, 'Giá & giấy phép', 'Price & license')}</h2>
-          <PriceFields lang={lang} vnd={f.price_vnd} avax={f.price_avax} onChange={(p) => setF({ ...f, price_vnd: p.vnd, price_avax: p.avax })} />
-          <Field label={t(lang, 'Giấy phép', 'License')} hint={licenseDetail(lang, f.license)}>
-            <select className={input} value={f.license} onChange={set('license')}>
-              {LICENSES.map((l) => <option key={l} value={l}>{licenseText(lang, l)}</option>)}
-            </select>
-          </Field>
+          <h2 className={`text-base font-bold ${heading}`}>{t(lang, 'Giấy phép & giá', 'Licenses & prices')}</h2>
+          <LicensesEditor
+            lang={lang}
+            value={f.licenses}
+            onChange={(licenses) => setF({ ...f, licenses })}
+            warranty={f.warranty}
+            onWarranty={(warranty) => setF({ ...f, warranty })}
+            assist={{ lang, title: f.title, asset_type: asset.asset_type, category: f.category, tags: f.tags, description: f.description, fileSize: asset.size_bytes }}
+          />
           {asset.sale_status === 'LISTED' && (
             <p className="text-xs text-slate-500">{t(lang, 'Giá mới áp dụng ngay cho người mua tiếp theo; đơn đã thanh toán giữ nguyên giá cũ.', 'New prices apply to the next buyer; paid orders keep their price.')}</p>
           )}

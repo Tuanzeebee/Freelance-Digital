@@ -97,9 +97,25 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
   - `escrow.refunded` → `entitlements.revoked_at` (migration 0006).
 - **user-service:** consume `escrow.completed` → mở quyền review (contract đã có sẵn).
 
+### Nhánh mã `PVS…` sang billing-service (ADR-048, 14/11/2026)
+- Chuyển khoản có mã `PVS` + thân mã + ký tự kiểm (cùng dạng mã đơn, `usecase/ordercode.go` `BillingCodePrefix`) **không phải đơn escrow**: `FundingUsecase` đánh dấu `MatchBilling`, ghi sổ `bank_clearing` → `subscription_revenue` (migration 0016) và phát `billing.payment.received` qua outbox (`usecase/events.go`, payload chỉ provider, txn_id, mã, số tiền, thời điểm; không số tài khoản người trả).
+- Escrow **không** biết hoá đơn, gói hay số tiền đúng: billing-service tự khớp và tự xử lý sai lệch (`payment_mismatch`). Mã đơn escrow và mã PVS không bao giờ trùng nhau nhờ tiền tố.
+- Nội dung có cả mã đơn `FDA…` và mã `PVS…` thì đơn escrow thắng; mã PVS sai ký tự kiểm là `unmatched` như mọi mã lạ.
+- Test: `TestFund_PVSContent_StoredAsBillingAndOneEvent`, `TestFund_PVSRedelivered_DuplicateNoSecondEvent`, `TestFund_FDAAndPVSBoth_OrderWins`, `TestFund_InvalidPVSChecksum_Unmatched`, `TestFindCodes_PVS_FoundFDAIgnored`, E2E `e2e_billing.py` 3d–3l. Xem `services/billing-service/HANDOVER.md`.
+
+### Giấy phép theo gói (ADR-050, 16/11/2026)
+- Offer chiếu thêm `licenses` (JSONB, migration 0017) từ `asset.listed`/`asset.price_changed`. Offer rỗng `licenses` = tài sản trước ADR-050: một giấy phép theo giá offer (`pickLicense` trả sớm).
+- `POST /orders` nhận `license`, `project_name`, `accept_terms`. Có `license` thì bắt buộc `accept_terms` (ghi `terms_version` = `LicenseTermsVersion`, `terms_accepted_at`); Commercial bắt buộc tên dự án, Personal không được có; ≤ 120 ký tự, không ký tự điều khiển. Không gửi `license` = gói rẻ nhất (client cũ). Giá đơn là giá của gói đó (`priceOn`).
+- Một đơn mở/đã trả **theo gói** (`existing`); Commercial mua lại được (mỗi giấy phép một sản phẩm).
+- Suất Extended: `checkLicenseFree` khoá dòng offer trong transaction tạo đơn rồi đếm đơn đang giữ suất; khi nhận tiền `licenseStillGrantable` kiểm lại (khoá order trước, offer sau) — hết suất ⇒ `MatchLicenseUnavailable` và hoàn tiền lý do `license_unavailable`. Bán độc quyền ⇒ `cancelOthers` huỷ các đơn đang chờ của tài sản bằng `SKIP LOCKED` (không deadlock; khoản tiền của đơn bị bỏ qua lúc đó đi đường hoàn tiền trên).
+- `payment.completed` mang `license_tier`, `license_slots`, `project_name`, `terms_version`, `terms_accepted_at` cho asset-service cấp mã giấy phép. Lỗi `LICENSE_SOLD_OUT` 409.
+- `GET /offers/:id/licenses` công khai (rate limit, route ở gateway): `listed`, `exclusive_sold`, mỗi gói `slots`/`remaining`/`available`.
+- Code: `usecase/licenses.go`, `order_usecase.go`, `funding_usecase.go`, `offer_usecase.go`, `repository/store.go` (`LicenseState`, `LockAwaitingForAsset`), `entity/order.go`. Test: `license_integration_test.go`; E2E `asset-service/test/e2e/e2e_licenses.py`.
+- **Chưa đổi luồng tiền và thuế** (ADR-050 D7): escrow, phí, holdback giữ nguyên; rà soát pháp lý riêng trước khi thương mại hoá.
+
 ### Frontend `apps/web`
 - `lib/orders.ts`: hook và helper.
-- `marketplace/CheckoutPanel.tsx`: chọn rail, QR, ví, sau khi trả; chứa luôn `DownloadButton`.
+- `marketplace/CheckoutPanel.tsx`: chọn rail, QR, ví, sau khi trả; chứa luôn `DownloadButton`. Có `license` (ADR-050) thì hỏi tên dự án (cảnh báo hiện công khai) + đồng ý điều khoản trước khi bật rail, và "Mua thêm một giấy phép" sau khi đã trả.
 - `marketplace/MyOrdersView.tsx`: tab "Đơn hàng của tôi".
 - Chưa có UI cho: tài khoản nhận tiền, hàng đợi admin, timeline, summary (mới có API).
 
@@ -216,3 +232,4 @@ Số liệu lần cuối (2026-09-29, Go 1.26.8):
 | 5 | Payout/refund thủ công, tài khoản nhận tiền + step-up, holdback, clawback, thu hồi quyền tải | E2E 62/62, CP5 |
 | 6 | Anchoring Merkle → tx, `/proof` public, `verify_proof.py`, sửa timeout RPC | E2E 72/72, CP6 |
 | 7 | Timeline, escrow-summary, filter status, `research_dataset` (test 26), metrics + dashboard, k8s, gosec/govulncheck, RUNBOOK, HANDOVER | E2E 80/80, CP7 |
+| ADR-050 | Đơn theo gói giấy phép, suất Extended, độc quyền huỷ đơn chờ, `GET /offers/:id/licenses`, payload `payment.completed` (16/11/2026) | integration 9/9, `e2e_licenses.py` 29/29, chờ duyệt |

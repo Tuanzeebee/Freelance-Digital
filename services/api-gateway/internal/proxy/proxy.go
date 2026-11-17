@@ -22,6 +22,7 @@ type Config struct {
 	JobServiceURL          string
 	AIServiceURL           string
 	NotificationServiceURL string
+	BillingServiceURL      string
 	RequireAuth            fiber.Handler // 401 without a valid access token
 	OptionalAuth           fiber.Handler // guest allowed; invalid token still 401
 }
@@ -41,6 +42,7 @@ type Config struct {
 //     /dev/*                           escrow-service, require access token
 //   - POST /payments/webhook/:provider escrow-service, public (provider-signed)
 //   - GET /orders/:id/proof            escrow-service, public (hashes only)
+//   - GET /offers/:id/licenses         escrow-service, public (ADR-050 slots left)
 //   - GET /cases/:case_no/proof        dispute-service, public (hashes only)
 //   - /cases*, /me/cases, /staff/*     dispute-service, require access token
 //   - GET /evidence-links/:token       dispute-service, public (signed 60s token)
@@ -62,6 +64,12 @@ type Config struct {
 //     (D7, D8, D11)                    "bearer." subprotocol, 10 opens/min per account
 //   - GET /profile-cards               user-service, require access token, 120/min per account
 //   - POST /admin/query                user-service, require access token, 120/min per account (ADR-036)
+//   - POST /profiles/me/skills/proposals  user-service, require access token, 30/min per account (ADR-049)
+//   - /admin/skills, /admin/skills/*   user-service, require access token, 120/min per account (ADR-049)
+//   - GET /billing/plans               billing-service, public (ADR-048)
+//   - POST /billing/webhook/stripe     billing-service, no token (Stripe signature), 120/min per IP
+//   - POST /billing/ai/generations     billing-service, require access token, 10/min per account
+//   - /billing, /billing/*             billing-service, require access token, 60/min per account
 //   - /profiles/me*, /reviews, rest    require access token
 func Register(app *fiber.App, cfg Config) {
 	if cfg.UserServiceURL == "" {
@@ -85,6 +93,9 @@ func Register(app *fiber.App, cfg Config) {
 	if cfg.NotificationServiceURL == "" {
 		cfg.NotificationServiceURL = envOr("NOTIFICATION_SERVICE_URL", "http://notification-service:8085")
 	}
+	if cfg.BillingServiceURL == "" {
+		cfg.BillingServiceURL = envOr("BILLING_SERVICE_URL", "http://billing-service:8089")
+	}
 	user := forward(cfg.UserServiceURL)
 	asset := forward(cfg.AssetServiceURL)
 	escrow := forward(cfg.EscrowServiceURL)
@@ -92,6 +103,7 @@ func Register(app *fiber.App, cfg Config) {
 	job := forward(cfg.JobServiceURL)
 	ai := forward(cfg.AIServiceURL)
 	notif := forward(cfg.NotificationServiceURL)
+	billing := forward(cfg.BillingServiceURL)
 
 	// public media (avatar variants)
 	app.Get("/media/*", user)
@@ -114,6 +126,8 @@ func Register(app *fiber.App, cfg Config) {
 	// Before /profiles/me/*: documents are the most sensitive upload, and the usecase's
 	// 3-per-24h limit only counts accepted submissions.
 	api.Post("/profiles/me/kyc", cfg.RequireAuth, perAccountLimit(10), user)
+	// ADR-049: a proposal may add a catalog row; user-service also caps 5 pending per account.
+	api.Post("/profiles/me/skills/proposals", cfg.RequireAuth, perAccountLimit(30), user)
 	api.All("/profiles/me", cfg.RequireAuth, user)
 	api.All("/profiles/me/*", cfg.RequireAuth, user)
 	api.Get("/profiles/:username", cfg.OptionalAuth, user)
@@ -124,6 +138,9 @@ func Register(app *fiber.App, cfg Config) {
 	// KYC reviewers: user-service checks the KYC_REVIEW_ALL permission itself.
 	api.All("/admin/kyc", cfg.RequireAuth, perAccountLimit(120), user)
 	api.All("/admin/kyc/*", cfg.RequireAuth, perAccountLimit(120), user)
+	// Skill proposal review (ADR-049): user-service checks SKILL_CATALOG_MANAGE_ALL.
+	api.All("/admin/skills", cfg.RequireAuth, perAccountLimit(120), user)
+	api.All("/admin/skills/*", cfg.RequireAuth, perAccountLimit(120), user)
 	// Prova Admin (ADR-036): one call carries up to 25 queries; user-service checks ADMIN_VIEW_ALL.
 	api.Post("/admin/query", cfg.RequireAuth, perAccountLimit(120), user)
 
@@ -146,13 +163,16 @@ func Register(app *fiber.App, cfg Config) {
 	api.All("/me/cart", cfg.RequireAuth, asset) // marketplace cart (ADR-047)
 	api.All("/me/cart/*", cfg.RequireAuth, asset)
 	api.Get("/downloads/:token", asset)
+	api.Get("/licenses/:code", cfg.OptionalAuth, asset) // ADR-050: public verification, no buyer data
+	api.All("/me/licenses", cfg.RequireAuth, asset)
 	api.All("/moderation/assets/*", cfg.RequireAuth, asset)
 
 	// -- escrow-service (Module 05, ADR-004): orders and both payment rails.
 	// The provider webhook has no JWT: escrow-service verifies the provider
 	// signature itself. Admin paths are role-checked inside escrow-service.
 	api.Post("/payments/webhook/:provider", escrow)
-	api.Get("/orders/:id/proof", escrow) // anyone can verify an order's anchored history
+	api.Get("/orders/:id/proof", escrow)    // anyone can verify an order's anchored history
+	api.Get("/offers/:id/licenses", escrow) // ADR-050: licenses still on sale, no buyer data
 	for _, p := range []string{"/orders", "/orders/*", "/me/orders", "/me/orders/*", "/me/escrow-summary",
 		"/me/payout-accounts", "/me/payout-accounts/*", "/admin/payments/*", "/admin/refunds", "/admin/refunds/*",
 		"/admin/payouts", "/admin/payouts/*", "/admin/orders/*",
@@ -175,7 +195,7 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/jobs", cfg.OptionalAuth, job)
 	api.Get("/jobs/:id", cfg.OptionalAuth, job)
 	api.Get("/jobs/:id/logo", cfg.OptionalAuth, job) // ADR-035: an <img> sends no token; public jobs only
-	api.Get("/contracts/:id/proof", job) // anyone can verify a contract's anchored history (hashes only)
+	api.Get("/contracts/:id/proof", job)             // anyone can verify a contract's anchored history (hashes only)
 	for _, p := range []string{"/jobs", "/jobs/*", "/me/jobs", "/me/jobs/*", "/me/proposals", "/me/proposals/*",
 		"/me/invitations", "/me/invitations/*", "/moderation/jobs", "/moderation/jobs/*",
 		"/contracts", "/contracts/*", "/me/contracts", "/me/contracts/*"} {
@@ -198,6 +218,16 @@ func Register(app *fiber.App, cfg Config) {
 	api.All("/me/notifications/*", cfg.RequireAuth, notifLimit, notif)
 	api.Get("/ws", wsBearer, cfg.RequireAuth, perAccountLimit(10),
 		wsProxy(strings.Replace(cfg.NotificationServiceURL, "http", "ws", 1)+"/ws"))
+
+	// -- billing-service (ADR-048): the plan catalog is public; Stripe calls its webhook without a
+	// token (billing-service verifies the Stripe signature), limited per IP; generations spend AI
+	// credits and call OpenAI, 10/min per account; everything else needs a token.
+	api.Get("/billing/plans", billing)
+	api.Post("/billing/webhook/stripe", perAccountLimit(120), billing)
+	api.Post("/billing/ai/generations", cfg.RequireAuth, perAccountLimit(10), billing)
+	billingLimit := perAccountLimit(60)
+	api.All("/billing", cfg.RequireAuth, billingLimit, billing)
+	api.All("/billing/*", cfg.RequireAuth, billingLimit, billing)
 
 	// -- everything else on user-service (me, wallets, rbac, reviews) --
 	api.All("/*", cfg.RequireAuth, user)

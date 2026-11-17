@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import Header from './Header';
 
 const m=vi.hoisted(()=>({avatar:'https://example.com/avatar.jpg' as string|undefined}));
+vi.mock('../../../lib/billing', async (orig) => ({ ...(await orig<typeof import('../../../lib/billing')>()), useBillingMe: () => ({ data: undefined }) }));
 vi.mock('../../../lib/session',async orig=>({...await orig<typeof import('../../../lib/session')>(),useSession:()=>({accountId:'self',displayName:'Real User',email:'',wallets:[],roles:['FREELANCER'],avatarUrl:m.avatar})}));
 vi.mock('../../../lib/profile',async original=>({...await original<typeof import('../../../lib/profile')>(),useMyProfile:()=>({data:{kyc_status:'none'}})}));
 const props={

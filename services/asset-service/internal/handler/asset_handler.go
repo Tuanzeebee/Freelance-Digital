@@ -32,6 +32,7 @@ type Usecases struct {
 	Moderation   *usecase.ModerationUsecase
 	Images       *usecase.ImageUsecase
 	Cart         *usecase.CartUsecase
+	Limits       *usecase.LimitUsecase // ADR-048 plan limits
 }
 
 // NewAssetHandler constructs an AssetHandler.
@@ -51,12 +52,16 @@ func (h *AssetHandler) Register(app *fiber.App, requireIdentity, optionalIdentit
 	app.Get("/api/v1/categories", optionalIdentity, read, h.categories)
 	app.Get("/api/v1/me/assets", requireIdentity, read, h.mine)
 	app.Get("/api/v1/me/assets/analytics", requireIdentity, read, h.analytics)
+	app.Get("/api/v1/me/assets/limit", requireIdentity, read, h.limit)
 	cartWrite := h.rateLimit("cart", 60, time.Minute)
 	app.Get("/api/v1/me/cart", requireIdentity, read, h.cartList)
 	app.Post("/api/v1/me/cart", requireIdentity, cartWrite, h.cartAdd)
 	app.Delete("/api/v1/me/cart", requireIdentity, cartWrite, h.cartClear)
 	app.Delete("/api/v1/me/cart/:id", requireIdentity, cartWrite, h.cartRemove)
 	app.Get("/api/v1/downloads/:token", read, h.download)
+	// ADR-050: public license verification (no buyer data) and the caller's licenses.
+	app.Get("/api/v1/licenses/:code", optionalIdentity, h.rateLimit("verify", 30, time.Minute), h.verifyLicense)
+	app.Get("/api/v1/me/licenses", requireIdentity, read, h.myLicenses)
 	app.Get("/api/v1/moderation/assets", requireIdentity, read, h.moderationQueue)
 	app.Post("/api/v1/moderation/assets/:id/decision", requireIdentity, write, h.moderationDecision)
 
@@ -113,7 +118,11 @@ func seller(c *fiber.Ctx) (*goauth.Identity, error) {
 // hidden behind 500.
 func fail(c *fiber.Ctx, op string, err error) error {
 	var ve *usecase.ValidationError
+	var le *usecase.LimitError
 	switch {
+	case errors.As(err, &le):
+		return FailWithDetails(c, fiber.StatusForbidden, "PROJECT_LIMIT_REACHED",
+			"your plan allows no more listed assets; unlist one or upgrade", fiber.Map{"limit": le.Limit, "active": le.Active})
 	case errors.As(err, &ve):
 		return FailWithDetails(c, fiber.StatusBadRequest, "VALIDATION_ERROR", ve.Msg, fiber.Map{"field": ve.Field})
 	case errors.Is(err, usecase.ErrWalletRequired):
@@ -144,6 +153,8 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "ASSET_NOT_REGISTERED", "only assets registered on-chain can be listed")
 	case errors.Is(err, usecase.ErrFrozen):
 		return Fail(c, fiber.StatusConflict, "ASSET_FROZEN", "the asset is off sale while a violation report is reviewed")
+	case errors.Is(err, usecase.ErrExclusiveSold):
+		return Fail(c, fiber.StatusConflict, "EXCLUSIVE_SOLD", "the exclusive license of this asset is sold: it stays off sale and its licenses cannot change")
 	case errors.Is(err, usecase.ErrPriceRequired):
 		return Fail(c, fiber.StatusConflict, "PRICE_REQUIRED", "set both price_vnd and price_avax_wei before listing")
 	case errors.Is(err, usecase.ErrImageLimit):

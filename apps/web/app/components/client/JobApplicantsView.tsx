@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { ArrowLeft, AlertTriangle, CalendarDays, Clock3, Eye, FileText, LayoutGrid, List, Mail, Search, ShieldCheck, Star, Users, X } from 'lucide-react';
 
 import { api, errorMessage } from '../../../lib/api';
+import { avatarOrDefault } from '../../../lib/avatar';
 import { contractStatusLabel, useContractMutations, useJobContracts, type Contract } from '../../../lib/contracts';
 import { formatDate, formatVND } from '../../../lib/format';
 import {
@@ -502,7 +503,7 @@ export default function JobApplicantsView({ lang, job: view, initialTab = 'appli
               return p ? <>
                 <div className={styles.cover} aria-hidden="true" />
                 <div className={styles.previewIdentity}>
-                  <div className={styles.avatar}>{card?.avatar_urls?.md && <Image src={card.avatar_urls.md} alt="" width={64} height={64} unoptimized />}</div>
+                  <div className={styles.avatar}>{card && <Image src={avatarOrDefault(card.avatar_urls?.md, card.account_id)} alt="" width={64} height={64} unoptimized />}</div>
                   <h3>{nameOf(p.freelancer_id)}{card?.kyc_verified && <ShieldCheck aria-label={t('Đã xác minh danh tính', 'Identity verified')} />}</h3>
                   {card?.headline && <p>{card.headline}</p>}
                   {card && <button type="button" className={LINK} onClick={() => openProfile(card)}>{t('Xem hồ sơ đầy đủ', 'View full profile')}</button>}

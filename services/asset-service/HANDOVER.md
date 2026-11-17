@@ -62,6 +62,8 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | Ownership, entitlement, download token, track, analytics, rollup, moderation | `internal/usecase/commerce_usecase.go` |
 | Ảnh preview (ADR-035): upload, re-encode, kiểm duyệt NSFW, ảnh bìa, xoá, phục vụ bytes, sweeper | `internal/usecase/image_usecase.go`, `internal/handler/image_handler.go`, `packages/go-imaging` (re-encode dùng chung) |
 | Giỏ hàng (ADR-047): `/me/cart`, lý do không mua được, giới hạn 50 | `internal/usecase/cart_usecase.go`, `internal/handler/cart_handler.go`, `internal/repository/cart_repository.go`, `queries/cart.sql`, `entity/cart.go` |
+| Giấy phép theo gói (ADR-050): kiểm 3 gói khi PATCH, "giá từ", payload event | `internal/usecase/licenses.go`, `market_usecase.go` (`validatePatch`, `listedPayload`), `entity/asset.go` (`AssetLicense`, `EffectiveLicenses`) |
+| Mã giấy phép, cấp/thu hồi, `/licenses/:code`, `/me/licenses` | `internal/usecase/issued_licenses.go` (`NewLicenseCode`, `grantLicense`, `VerifyLicense`, `checkSoldLicenses`), `commerce_repository.go` (`issueLicense`, `RevokeEntitlement`), `queries/licenses.sql`, `entity/license.go` |
 | Bảng cạnh trạng thái | `internal/usecase/state.go` |
 | SQL (sqlc) | `internal/repository/queries/*.sql` → regen `internal/repository/sqlcdb` (xem README "Code generation") |
 | Repository | `internal/repository/{asset,market,commerce,outbox}_repository.go` |
@@ -70,7 +72,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | Mã hoá envelope | `internal/crypto/envelope.go` |
 | Metrics Prometheus (stdlib) | `internal/metrics/metrics.go`, `internal/handler/metrics.go` |
 | Env/config (fail-closed ở production) | `internal/config/config.go` |
-| Migrations | `migrations/0001…0008` (golang-migrate, bảng version `asset_service_schema_migrations`; 0006 = `entitlements.revoked_at`, Module 05; 0008 = `assets.images` JSONB + view `asset_rows`, ADR-035; 0010 = `cart_items`, ADR-047) |
+| Migrations | `migrations/0001…0008` (golang-migrate, bảng version `asset_service_schema_migrations`; 0006 = `entitlements.revoked_at`, Module 05; 0008 = `assets.images` JSONB + view `asset_rows`, ADR-035; 0010 = `cart_items`, ADR-047; 0013 = `asset_licenses` + `asset_rows.licenses` + `cart_items.license`, 0014 = `issued_licenses`, ADR-050) |
 
 ### Service khác đã sửa vì module này
 | Service | Thay đổi |
@@ -95,6 +97,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | Auth thật / ví | `auth/AuthView.tsx`, `wallet/MultiWalletView.tsx`, `shared/ClientLayout.tsx` (restoreSession, logout, onboarding → persona) |
 | Điều hướng Asset Hub | `workspace/DashboardView.tsx` (mục seller chỉ hiện khi FREELANCER/BOTH) |
 | Giỏ hàng (ADR-047) | `lib/cart.ts`, `marketplace/{AddToCartButton,CartDropdown,CartView}.tsx`; tab `cart` trong `DashboardView.tsx`, mở bằng `requestOpen({ tab: 'cart', assetId? })` |
+| Giấy phép (ADR-050) | `lib/licenses.ts` (quyền, điều khoản theo `TERMS_VERSION`, nháp của người bán; thuần, có test), `marketplace/LicensesEditor.tsx` (người bán), `LicensePicker.tsx` (người mua), `CheckoutPanel.tsx` (tên dự án + đồng ý điều khoản), `MyOrdersView.tsx` + `LicenseCertificate.tsx` (mã, chứng nhận in được), `shared/LicenseVerifyView.tsx` (`/verify?code=`) |
 
 ### Hạ tầng
 `docker-compose.yml` (minio, minio-init, meilisearch, clamav, asset-worker — profile `worker`; blockchain-service — profile `chain`), `infrastructure/docker/clamav/clamd.conf` (giới hạn 600M + cờ fail-closed, xem §6), `infrastructure/k8s/{deployments/asset-service,asset-worker,asset-infra}.yaml`, `configmaps/asset-config.yaml`, `secrets/app-secrets.example.yaml` (`asset-secrets`), `monitoring/prometheus/prometheus.yml` (asset-worker :9090, RabbitMQ :15692).
@@ -103,7 +106,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 
 ## 4. API & sự kiện (tóm tắt — nguồn chuẩn là openapi.yaml)
 
-**HTTP** (qua gateway `/api/v1`): `GET /assets` (browse, cursor) · `GET /assets/search` · `GET /categories` · `POST /assets` · `GET|PATCH|DELETE /assets/:id` · `POST /assets/:id/upload-complete` · `GET /assets/:id/register-params` · `POST /assets/:id/register-tx` · `POST /assets/:id/{list,unlist}` · `GET /assets/:id/ownership` · `POST /assets/:id/download` · `GET /downloads/:token` · `POST /assets/:id/track` · `GET /me/assets` · `GET /me/assets/analytics` · `GET|POST|DELETE /me/cart`, `DELETE /me/cart/:id` (ADR-047) · `GET /moderation/assets` · `POST /moderation/assets/:id/decision` · (user-service) `PUT /me/role`.
+**HTTP** (qua gateway `/api/v1`): `GET /assets` (browse, cursor) · `GET /assets/search` · `GET /categories` · `POST /assets` · `GET|PATCH|DELETE /assets/:id` · `POST /assets/:id/upload-complete` · `GET /assets/:id/register-params` · `POST /assets/:id/register-tx` · `POST /assets/:id/{list,unlist}` · `GET /assets/:id/ownership` · `POST /assets/:id/download` · `GET /downloads/:token` · `POST /assets/:id/track` · `GET /me/assets` · `GET /me/assets/analytics` · `GET|POST|DELETE /me/cart`, `DELETE /me/cart/:id` (ADR-047, body nhận `license`) · `GET /licenses/:code` (công khai, 30/phút) · `GET /me/licenses?role=buyer|seller` (ADR-050) · `GET /moderation/assets` · `POST /moderation/assets/:id/decision` · (user-service) `PUT /me/role`.
 
 **RabbitMQ**
 | Exchange | Routing key | Producer → Consumer |
@@ -114,6 +117,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | `asset.events` | `registry.attestation_requested`, `registry.tx_submitted` | asset-service → blockchain-service (`blockchain-service.registrar`) |
 | `asset.events` | `registry.attestation_issued`, `registry.confirmed` | blockchain-service → asset-service |
 | `fdasmart.events` | `asset.listed/delisted/price_changed/updated` | asset-service (outbox) → user-service, search-sync (`asset-worker.search`), payment-service (tương lai) |
+| `fdasmart.events` | `asset.registered` | asset-service (outbox, cùng transaction với REGISTERED trong `ApplyRegistry`) → user-service: portfolio loại `asset_registered`, hồ sơ hiện ô "Tài sản đã chứng nhận". Migration 0012 phát bù cho tài sản đã REGISTERED trước đó; deploy user-service trước asset-service để queue kịp bind, nếu không thì đặt lại `published_at` của các dòng đó |
 | `fdasmart.events` | `payment.completed` | escrow-service (Module 05) → asset-service (entitlements; cùng transaction xoá asset khỏi giỏ của người mua, ADR-047) |
 | `fdasmart.events` | `image.moderate` → `image.moderated.asset` | asset-service (outbox, `image_url` presigned 1h tới thumb) → ai-service (queue `ai-service.moderation`) → asset-service (`asset-service.status`, `ImageUsecase.HandleModerated`). `safe` ⇒ `approved` (+ `asset.updated` nếu LISTED), `nsfw` ⇒ `rejected` + xoá bytes, `error` ⇒ giữ `pending`; sweeper gửi lại sau `MODERATION_RETRY_AFTER` (ADR-035) |
 | `fdasmart.events` | `escrow.refunded` | escrow-service → asset-service: `revokes_purchase=true` ⇒ `entitlements.revoked_at` (migration 0006), download 403 |
@@ -145,6 +149,21 @@ Số liệu lần cuối (2026-09-28, Go 1.26.8): unit pass cả 5 service Go; c
 Sau khi sửa code: `graphify update .`; cập nhật `openapi.yaml` nếu đổi API; ghi quyết định kiến trúc vào ADR-003 (phụ lục) hoặc ADR mới.
 
 ---
+
+### Giới hạn tài sản đang bán theo gói (ADR-048 D12/D16, 14/11/2026)
+- `plan_limits` là bảng chiếu `billing.entitlement.changed` (chỉ nhận `version` mới hơn; không có dòng = Free 3; `project_limit` NULL = không giới hạn). Tên `entitlements` đã dùng cho quyền tải nên không dùng lại.
+- `MarketUsecase.List` khoá dòng giới hạn trong cùng transaction rồi đếm `sale_status='LISTED'`; đủ chỗ thì 403 `PROJECT_LIMIT_REACHED {limit, active}`. Hai lần đăng bán tranh chỗ cuối: chỉ một lần qua.
+- **Vượt giới hạn sau khi hết gói không tạm dừng, không ẩn tài sản nào**: vẫn hiện, vẫn bán được; chỉ chặn đăng bán thêm. Không sweep, không consumer `escrow.*` cho việc này.
+- `GET /me/assets/limit` → `{active, limit}` (chỉ tài khoản bán được). Code: `usecase/limit_usecase.go`, `repository/limits.go` + `queries/limits.sql`, migration 0011. Test: `TestMarketList_AtLimit_403`, `TestMarketList_Concurrent_TwoAtLastSlot_OneWins`, `TestDowngrade_OverLimit_ListingsStayOnSale_NewOneRefused`.
+
+### Giấy phép theo gói (ADR-050, 16/11/2026)
+- Một tài sản bán tối đa 3 giấy phép (`asset_licenses`: personal / commercial / extended), mỗi gói một giá; người mua chọn đúng một gói mỗi đơn. Cột `license` / `price_vnd` / `price_avax_wei` trên `assets` giờ là **"giá từ"** (gói rẻ nhất), ghi lại mỗi lần PATCH `licenses`.
+- **Không backfill:** tài sản chưa có dòng nào bán một giấy phép từ cột cũ (`EffectiveLicenses`). PATCH kiểu cũ (`license`/`price_*`) trên tài sản đã có dòng → 400 field `licenses`; gửi `licenses` kèm field cũ cũng 400. PATCH `licenses` phải có `rights_warranty: true` (ghi `warranty_at`).
+- Extended có 1–10 suất; 1 = độc quyền và bắt buộc khai báo giấy phép đã cấp ngoài Prova (`prior_licenses` none/some + ghi chú). Sau khi bán, số suất chỉ trong khoảng [số đã bán, số suất ít nhất từng hứa]; khai báo bị khoá sau khi bán độc quyền.
+- `payment.completed` mang `license_tier`, `license_slots`, `project_name`, `terms_version`, `terms_accepted_at`. `GrantFromPayment` cấp entitlement **và** dòng `issued_licenses` (snapshot: hash, phiên bản, điều khoản, số giấy phép đã cấp trước trên Prova, khai báo của người bán) trong cùng transaction. Bán độc quyền ⇒ PAUSED + `asset.delisted`; `SetSaleStatus` chặn niêm yết lại (409 `EXCLUSIVE_SOLD`). Giấy phép cấp trước đó vẫn hiệu lực (không hồi tố).
+- `escrow.refunded` thu hồi entitlement và giấy phép trong cùng transaction (`revoked_at`).
+- Mã `PRV-XXXX-XXXX-C` (Crockford base32, ký tự kiểm có trọng số); verify chuẩn hoá chữ thường/ký tự dễ nhầm. `GET /licenses/:code` **không trả buyer/seller id** (chỉ tên dự án) — đừng thêm. Giỏ: cờ OWNED tính theo gói, Commercial luôn mua lại được (mỗi giấy phép một sản phẩm).
+- Test: `licenses_test.go`, `licenses_integration_test.go`, `issued_licenses_test.go`, `issued_integration_test.go`; E2E `test/e2e/e2e_licenses.py`.
 
 ## 6. Bẫy đã gặp (đừng giẫm lại)
 
@@ -209,6 +228,7 @@ Quirk máy dev Windows: `export GOPATH="$USERPROFILE/go"` trước lệnh `go`; 
 | Phase | Nội dung | Kết quả |
 |---|---|---|
 | Giỏ hàng | ADR-047: `cart_items`, `/me/cart`, web giỏ + trả lần lượt từng món (13/11/2026); `e2e_cart.py` 23/23 | xong, chờ duyệt |
+| Giấy phép | ADR-050: 3 gói/tài sản, suất Extended + độc quyền, mã giấy phép + `/verify`, web bán/chọn/chứng nhận (16/11/2026); `e2e_licenses.py` | xong, chờ duyệt |
 | 0 | Spec v2 + ADR-003 (EIP-712 non-custodial, giá VND+AVAX, chỉ ZIP, MinIO/Meili/ClamAV/sqlc) | duyệt |
 | 1 | go-auth InternalAuth, gateway route, bảng migration riêng, compose infra | duyệt |
 | 2 | Migration 0003, sqlc, state machine CAS + history, outbox, DLQ | duyệt |

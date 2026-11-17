@@ -5,13 +5,18 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Session } from '../../../lib/session';
 import AdminWorkspaceView from './AdminWorkspaceView';
 
-const m = vi.hoisted(() => ({ session: null as Session | null }));
+const m = vi.hoisted(() => ({ session: null as Session | null, waiting: 0 }));
+vi.mock('../../../lib/billingAdmin', () => ({ useMismatches: () => ({ data: Array.from({ length: m.waiting }, (_, i) => ({ id: i })) }) }));
+vi.mock('./BillingAdminOverview', () => ({ default: () => <div data-testid="billing-overview" /> }));
+vi.mock('./MismatchQueueView', () => ({ default: () => <div data-testid="mismatch-queue" /> }));
+vi.mock('./PlanConfigView', () => ({ default: () => <div data-testid="plan-config" /> }));
 vi.mock('../../../lib/session', async (orig) => ({ ...(await orig<typeof import('../../../lib/session')>()), useSession: () => m.session }));
 vi.mock('./KycReviewView', () => ({ default: () => <div data-testid="kyc-review" /> }));
+vi.mock('./SkillProposalsView', () => ({ default: () => <div data-testid="skill-proposals" /> }));
 vi.mock('./AdminDemoFlows', () => ({ default: () => <div data-testid="demo-flows" /> }));
 vi.mock('./EntityListView', () => ({
   default: (p: { preset: { dataset: string }; onRowClick?: (row: string[], cols: { key: string; type: string }[]) => void }) => (
-    <button data-testid={`list-${p.preset.dataset}`} onClick={() => p.onRowClick?.(['u-1'], [{ key: 'id', type: 'id' }])}>open</button>
+    <button data-testid={`list-${p.preset.dataset}`} onClick={() => p.onRowClick?.(['u-1', 'acct-9'], [{ key: 'id', type: 'id' }, { key: 'account_id', type: 'id' }])}>open</button>
   ),
 }));
 vi.mock('./AdminQueryView', () => ({
@@ -43,6 +48,31 @@ afterEach(() => {
 });
 
 describe('AdminWorkspaceView (Prova Admin)', () => {
+  it('TestAdminWorkspace_BillingGroup_PlanSettingsOnlyForSuperAdmin', () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    m.waiting = 2;
+    render(<AdminWorkspaceView lang="VN" theme="light" />);
+    expect(screen.getByText('GÓI & CREDIT')).toBeTruthy();
+    for (const l of ['Gói & doanh thu', 'Thuê bao', 'Hoá đơn gói', 'Đối soát']) expect(screen.getAllByText(l).length).toBeGreaterThan(0);
+    expect(screen.getByText('2')).toBeTruthy(); // waiting reconciliations badge
+    expect(screen.queryByText('Cấu hình gói')).toBeNull();
+    cleanup();
+    m.waiting = 0;
+    m.session = admin(['ADMIN_VIEW_ALL'], ['ADMIN', 'SUPER_ADMIN']);
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="admin-plans" />);
+    expect(screen.getByTestId('plan-config')).toBeTruthy();
+  });
+
+  it('TestAdminWorkspace_SubscriptionRow_OpensItsAccount', async () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="admin-subscriptions" />);
+    fireEvent.click(screen.getByTestId('list-billing_subscriptions'));
+    expect((await screen.findByTestId('user-detail')).textContent).toBe('acct-9');
+    cleanup();
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="admin-mismatches" />);
+    expect(screen.getByTestId('mismatch-queue')).toBeTruthy();
+  });
+
   it('TestAdminWorkspace_Sidebar_ThreeGroupsAndDashboardByDefault', () => {
     m.session = admin(['ADMIN_VIEW_ALL', 'KYC_REVIEW_ALL']);
     render(<AdminWorkspaceView lang="VN" theme="light" />);
@@ -56,6 +86,18 @@ describe('AdminWorkspaceView (Prova Admin)', () => {
     m.session = admin(['ADMIN_VIEW_ALL']);
     render(<AdminWorkspaceView lang="EN" theme="light" />);
     for (const t of ['OVERVIEW', 'MANAGE', 'DEMO (SIMULATED)']) expect(screen.getByText(t)).toBeTruthy();
+  });
+
+  it('TestAdminWorkspace_SkillTab_OnlyWithPermission', () => {
+    m.session = admin(['ADMIN_VIEW_ALL', 'SKILL_CATALOG_MANAGE_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="skill-proposals" />);
+    expect(screen.getByTestId('skill-proposals')).toBeTruthy();
+    expect(screen.getAllByText('Kỹ năng chờ duyệt').length).toBeGreaterThan(0);
+    cleanup();
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="skill-proposals" />);
+    expect(screen.queryByTestId('skill-proposals')).toBeNull();
+    expect(screen.queryByText('Kỹ năng chờ duyệt')).toBeNull();
   });
 
   it('TestAdminWorkspace_KycTab_NeedsThePermission', () => {

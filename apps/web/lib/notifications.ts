@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, getAccessToken, refreshSession } from './api';
 import { boardKeys } from './boards';
 import { emitChatEvent, type ChatSocketEvent } from './chat';
+import { formatDay, formatVND } from './format';
 import { fieldLabel } from './jobs';
 import type { OpenRequest } from './nav';
 import { useSession } from './session';
@@ -276,9 +277,37 @@ export function notificationText(n: AppNotification, lang: Lang): string {
       return n.data.error
         ? t(`Ghi tài sản lên blockchain thất bại: ${n.data.error}`, `Recording the asset on chain failed: ${n.data.error}`)
         : t('Tài sản đã được ghi lên blockchain', 'Asset recorded on chain');
+    // plans (ADR-048 §8)
+    case 'billing.renewal_due':
+      return t(
+        `Gói ${planName(n.data.plan)} hết hạn ngày ${day(n.data.period_end)}. Gia hạn ${formatVND(Number(n.data.amount_vnd))} để giữ quyền lợi.`,
+        `Your ${planName(n.data.plan)} plan ends on ${day(n.data.period_end)}. Renew for ${formatVND(Number(n.data.amount_vnd))} to keep it.`,
+      );
+    case 'billing.subscription.activated':
+      return n.data.change === 'renewed'
+        ? t(`Đã gia hạn gói ${planName(n.data.plan)} tới ${day(n.data.period_end)}`, `${planName(n.data.plan)} renewed until ${day(n.data.period_end)}`)
+        : t(`Gói ${planName(n.data.plan)} đã kích hoạt, dùng tới ${day(n.data.period_end)}`, `${planName(n.data.plan)} is active until ${day(n.data.period_end)}`);
+    case 'billing.subscription.expired':
+      return t(
+        `Gói ${planName(n.data.plan)} đã hết hạn, tài khoản về gói Miễn phí. Dự án đang mở vẫn giữ nguyên.`,
+        `Your ${planName(n.data.plan)} plan ended; you are on Free now. Open projects stay as they are.`,
+      );
+    case 'billing.payment_mismatch':
+      return t(
+        `Đã nhận ${formatVND(Number(n.data.amount_vnd))} nhưng không khớp hoá đơn. Prova sẽ kiểm tra và xử lý.`,
+        `We received ${formatVND(Number(n.data.amount_vnd))} that does not match the invoice. Prova will review it.`,
+      );
     default:
       return t('Bạn có thông báo mới', 'You have a new notification');
   }
+}
+
+function day(iso: string | undefined): string {
+  return iso ? formatDay(iso) : '';
+}
+
+function planName(code: string | undefined): string {
+  return code === 'pro' ? 'Pro' : code === 'plus' ? 'Plus' : code === 'free' ? 'Free' : '';
 }
 
 // The side a contract notification was sent to, when only one side gets it.
@@ -462,6 +491,11 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
     case 'asset.detection_completed':
     case 'asset.registry_confirmed':
       return { tab: 'asset-unlist' };
+    case 'billing.renewal_due':
+    case 'billing.subscription.activated':
+    case 'billing.subscription.expired':
+    case 'billing.payment_mismatch':
+      return { tab: 'billing' };
     default:
       // Disputes and violations open their case on the disputes tab, in whichever role is current.
       if (n.kind.startsWith('dispute.') || n.kind.startsWith('violation.')) {

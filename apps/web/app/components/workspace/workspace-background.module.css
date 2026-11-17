@@ -9,6 +9,7 @@
 }
 
 .shell:has([data-workspace-page='client/manage-jobs']),
+.shell:has([data-workspace-page='client/spending']),
 .shell:has([data-workspace-page='client/job-applicants']) {
   --workspace-image-url: url('/images/jobs/manage-background.webp');
   --workspace-header-art: url('/images/jobs/manage-header.webp');
@@ -70,6 +71,7 @@
   background-color: var(--workspace-header, #121824);
 }
 :global(.dark) .shell:has([data-workspace-page='client/manage-jobs']),
+:global(.dark) .shell:has([data-workspace-page='client/spending']),
 :global(.dark) .shell:has([data-workspace-page='freelancer/job-list']),
 :global(.dark) .shell:has([data-workspace-page='freelancer/apply-job']),
 :global(.dark) .shell:has([data-workspace-page='client/job-applicants']) {

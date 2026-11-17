@@ -1,0 +1,109 @@
+import React, { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+
+import { ApiError } from '@/lib/api';
+import AiOptimizeButton from './AiConfirmDialog';
+import { catalog, renderWithQuery } from './test-utils';
+
+const h = vi.hoisted(() => ({ api: vi.fn(), generate: vi.fn(), generation: vi.fn(), open: vi.fn() }));
+vi.mock('@/lib/api', async (o) => ({ ...(await o<typeof import('@/lib/api')>()), api: h.api }));
+vi.mock('@/lib/session', () => ({ useSession: () => ({ accountId: 'a1' }) }));
+vi.mock('@/lib/nav', () => ({ requestOpen: h.open }));
+
+function Field({ initial }: { initial: string }) {
+  const [v, setV] = useState(initial);
+  return (
+    <>
+      <textarea aria-label="desc" value={v} onChange={(e) => setV(e.target.value)} />
+      <AiOptimizeButton lang="VN" action="asset_description_optimize" text={v} onApply={setV} />
+    </>
+  );
+}
+
+beforeEach(() => {
+  h.generate.mockResolvedValue({ generation_id: 'g1', status: 'pending', cost: 15 });
+  h.generation.mockResolvedValue({ id: 'g1', status: 'succeeded', cost: 15, output: 'Bản mô tả đã tối ưu' });
+  h.api.mockImplementation(async (path: string, opts?: unknown) => {
+    if (path === '/billing/plans') return catalog;
+    if (path.startsWith('/billing/ai/quote')) {
+      const chars = Number(new URLSearchParams(path.split('?')[1]).get('chars'));
+      return { cost: chars > 1000 ? 15 : 10, balance: 210 };
+    }
+    if (path === '/billing/ai/generations') return h.generate(opts);
+    if (path === '/billing/ai/generations/g1') return h.generation();
+    throw new Error(`unexpected ${path}`);
+  });
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+const long = 'ệ'.repeat(1240);
+
+describe('AiOptimizeButton', () => {
+  it('never runs by itself and Cancel calls nothing', async () => {
+    renderWithQuery(<Field initial={long} />);
+    const btn = await screen.findByRole('button', { name: 'Tối ưu bằng AI, 15 Credit' });
+    expect(h.generate).not.toHaveBeenCalled();
+    fireEvent.click(btn);
+    const dialog = await screen.findByRole('dialog', { name: 'Tối ưu bằng AI?' });
+    within(dialog).getByText('1.240 ký tự');
+    await within(dialog).findByText('210 còn 195');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Huỷ' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(h.generate).not.toHaveBeenCalled();
+  });
+
+  it('is disabled until there is something to polish', async () => {
+    renderWithQuery(<Field initial="" />);
+    const btn = (await screen.findByRole('button', { name: 'Tối ưu bằng AI, 10 Credit' })) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+  });
+
+  it('confirms, waits for the result and fills the field', async () => {
+    renderWithQuery(<Field initial={long} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tối ưu bằng AI, 15 Credit' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('210 còn 195');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dùng 15 Credit' }));
+    await waitFor(() => expect((screen.getByLabelText('desc') as HTMLTextAreaElement).value).toBe('Bản mô tả đã tối ưu'));
+    const sent = h.generate.mock.calls[0][0] as { body: Record<string, unknown>; headers: Record<string, string> };
+    expect(sent.body).toEqual({ action: 'asset_description_optimize', input: long, lang: 'vi', expected_cost: 15 });
+    expect(sent.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('reopens with the new price on 409 COST_CHANGED', async () => {
+    h.generate.mockRejectedValueOnce(new ApiError(409, 'COST_CHANGED', 'changed', { cost: 15, balance: 210 }));
+    renderWithQuery(<Field initial="ngắn" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tối ưu bằng AI, 10 Credit' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('210 còn 200');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dùng 10 Credit' }));
+    await screen.findByText('Số Credit cần dùng vừa thay đổi, hãy xác nhận lại.');
+    screen.getByRole('button', { name: 'Dùng 15 Credit' });
+  });
+
+  it('points to the plans on 402', async () => {
+    h.generate.mockRejectedValueOnce(new ApiError(402, 'INSUFFICIENT_CREDITS', 'short', { cost: 15, balance: 4 }));
+    renderWithQuery(<Field initial={long} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tối ưu bằng AI, 15 Credit' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('210 còn 195');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dùng 15 Credit' }));
+    const short = await screen.findByRole('dialog', { name: 'Không đủ AI Credit' });
+    fireEvent.click(within(short).getByRole('button', { name: 'Xem gói' }));
+    expect(h.open).toHaveBeenCalledWith({ tab: 'billing' });
+  });
+
+  it('says the Credits were refunded when the run failed, and Try again reopens the dialog', async () => {
+    h.generation.mockResolvedValue({ id: 'g1', status: 'failed', cost: 15, error_code: 'PROVIDER_ERROR' });
+    renderWithQuery(<Field initial={long} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tối ưu bằng AI, 15 Credit' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('210 còn 195');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dùng 15 Credit' }));
+    await screen.findByText(/Chưa tối ưu được\. Đã hoàn 15 Credit\./);
+    expect((screen.getByLabelText('desc') as HTMLTextAreaElement).value).toBe(long);
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await screen.findByRole('dialog', { name: 'Tối ưu bằng AI?' });
+  });
+});

@@ -64,6 +64,8 @@ type MarketUsecase struct {
 	search Searcher
 	cache  PageCache // nil = no cache
 	now    func() time.Time
+	// Limits enforces the plan limit on listing (ADR-048 §7); nil = no limit (unit tests).
+	Limits *LimitUsecase
 }
 
 // NewMarketUsecase constructs a MarketUsecase; cache may be nil.
@@ -97,11 +99,39 @@ type Patch struct {
 	License      *string   `json:"license"`
 	PriceVND     *int64    `json:"price_vnd"`
 	PriceAVAXWei *string   `json:"price_avax_wei"`
+	// Licenses replaces the whole license set (ADR-050); it cannot be sent
+	// with License or the prices, which then become the "from" price.
+	Licenses       *[]LicenseInput `json:"licenses"`
+	RightsWarranty bool            `json:"rights_warranty"` // required with Licenses (D7.2)
 }
 
-func (u *MarketUsecase) validatePatch(ctx context.Context, p *Patch) (repository.MetadataPatch, []string, error) {
+func (u *MarketUsecase) validatePatch(ctx context.Context, a *entity.Asset, p *Patch) (repository.MetadataPatch, []string, error) {
 	var mp repository.MetadataPatch
 	var changed []string
+	legacy := p.License != nil || p.PriceVND != nil || p.PriceAVAXWei != nil
+	switch {
+	case p.Licenses != nil && legacy:
+		return mp, nil, &ValidationError{"licenses", "send licenses, or license and prices, not both"}
+	case p.Licenses != nil:
+		ls, err := checkLicenses(*p.Licenses, p.RightsWarranty, u.now())
+		if err != nil {
+			return mp, nil, err
+		}
+		sold, err := u.assets.IssuedSummary(ctx, a.ID)
+		if err != nil {
+			return mp, nil, err
+		}
+		if err := checkSoldLicenses(sold, ls); err != nil {
+			return mp, nil, err
+		}
+		vnd, wei, tier := fromPrice(ls)
+		mp.Licenses, mp.PriceVND, mp.PriceAVAXWei, mp.License = ls, &vnd, &wei, &tier
+		changed = append(changed, "licenses")
+	case legacy && len(a.Licenses) > 0:
+		// ponytail: the single-license PATCH stays for legacy assets and the E2E
+		// scripts; drop it once every client sends licenses.
+		return mp, nil, &ValidationError{"licenses", "this asset prices each license; edit licenses instead"}
+	}
 	if p.Title != nil {
 		t, err := checkTitle(*p.Title)
 		if err != nil {
@@ -172,16 +202,21 @@ func applyPatch(a *entity.Asset, mp repository.MetadataPatch) {
 	if mp.PriceAVAXWei != nil {
 		a.PriceAVAXWei = mp.PriceAVAXWei
 	}
+	if mp.Licenses != nil {
+		a.Licenses = mp.Licenses
+	}
 }
 
 // listedPayload is the asset.listed / asset.price_changed contract, a
-// superset of user-service's AssetListedEvent.
+// superset of user-service's AssetListedEvent. price_vnd / price_avax_wei
+// are the "from" price; licenses carry each tier's price (ADR-050).
 func (u *MarketUsecase) listedPayload(a *entity.Asset) map[string]any {
 	now := u.now().UTC()
 	return map[string]any{
 		"event_id": uuid.NewString(), "schema_version": 1, "asset_id": a.ID, "seller_id": a.OwnerID,
 		"title": a.Title, "thumbnail_url": thumbnailURL(a), "asset_version": a.Version,
-		"price_vnd": a.PriceVND, "price_avax_wei": a.PriceAVAXWei, "occurred_at": now, "at": now,
+		"price_vnd": a.PriceVND, "price_avax_wei": a.PriceAVAXWei, "licenses": eventLicenses(a),
+		"occurred_at": now, "at": now,
 	}
 }
 
@@ -217,7 +252,7 @@ func (u *MarketUsecase) Update(ctx context.Context, ownerID, id uuid.UUID, ifMat
 	if !ok || !expected.Equal(time.UnixMicro(a.UpdatedAt.UnixMicro())) {
 		return nil, fmt.Errorf("MarketUsecase.Update: %w", ErrPreconditionFailed)
 	}
-	mp, changed, err := u.validatePatch(ctx, &p)
+	mp, changed, err := u.validatePatch(ctx, a, &p)
 	if err != nil {
 		return nil, fmt.Errorf("MarketUsecase.Update: %w", err)
 	}
@@ -254,6 +289,13 @@ func (u *MarketUsecase) List(ctx context.Context, ownerID, id uuid.UUID) (*entit
 	if err != nil {
 		return nil, fmt.Errorf("MarketUsecase.List: %w", err)
 	}
+	sold, err := u.assets.IssuedSummary(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("MarketUsecase.List: %w", err)
+	}
+	if sold.ExclusiveSold {
+		return nil, fmt.Errorf("MarketUsecase.List: %w", ErrExclusiveSold)
+	}
 	switch {
 	case frozen:
 		return nil, fmt.Errorf("MarketUsecase.List: %w", ErrFrozen)
@@ -264,8 +306,12 @@ func (u *MarketUsecase) List(ctx context.Context, ownerID, id uuid.UUID) (*entit
 	case a.PriceVND == nil || a.PriceAVAXWei == nil:
 		return nil, fmt.Errorf("MarketUsecase.List: %w", ErrPriceRequired)
 	}
-	err = u.assets.SetSaleStatus(ctx, id, ownerID, a.SaleStatus, entity.SaleListed,
-		platformEvent(TopicAssetListed, u.listedPayload(a)))
+	listed := platformEvent(TopicAssetListed, u.listedPayload(a))
+	if u.Limits != nil {
+		err = u.Limits.List(ctx, a, listed)
+	} else {
+		err = u.assets.SetSaleStatus(ctx, id, ownerID, a.SaleStatus, entity.SaleListed, listed)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("MarketUsecase.List: %w", err)
 	}

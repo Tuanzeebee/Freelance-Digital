@@ -33,8 +33,25 @@ export function usePager<T>(items: T[], more: More, resetKey: string, size = PAG
   };
 }
 
+/** What the Pager draws: usePager's result, or a server-numbered list (page of total). */
+export interface PagerState {
+  page: number; // 0-based
+  loadedPages: number;
+  go: (page: number) => void;
+  next: () => unknown;
+  hasNext: boolean;
+  loading?: boolean;
+}
+
+/** The page numbers to draw: all of them up to 7, else the first, the last and the current one ±1. */
+export function pageSlots(page: number, count: number): (number | null)[] {
+  if (count <= 7) return Array.from({ length: count }, (_, i) => i);
+  const keep = [...new Set([0, page - 1, page, page + 1, count - 1])].filter((i) => i >= 0 && i < count).sort((a, b) => a - b);
+  return keep.flatMap((p, i) => (i > 0 && p - keep[i - 1] > 1 ? [null, p] : [p]));
+}
+
 /** Prev / page numbers / next. Nothing to page through: renders nothing. */
-export function Pager({ pager, lang }: { pager: ReturnType<typeof usePager>; lang: 'VN' | 'EN' }) {
+export function Pager({ pager, lang }: { pager: PagerState; lang: 'VN' | 'EN' }) {
   const { page, loadedPages, go, next, hasNext, loading } = pager;
   if (loadedPages <= 1 && !hasNext) return null;
   const vn = lang === 'VN';
@@ -45,7 +62,9 @@ export function Pager({ pager, lang }: { pager: ReturnType<typeof usePager>; lan
       <button type="button" className={`${btn} ${idle}`} disabled={page === 0} onClick={() => go(page - 1)} aria-label={vn ? 'Trang trước' : 'Previous page'}>
         <ChevronLeft className="w-4 h-4" aria-hidden="true" />
       </button>
-      {Array.from({ length: loadedPages }, (_, i) => (
+      {pageSlots(page, loadedPages).map((i, k) => i == null ? (
+        <span key={`gap-${k}`} className="min-w-6 text-center text-sm text-slate-400" aria-hidden="true">…</span>
+      ) : (
         <button key={i} type="button" onClick={() => go(i)} aria-current={i === page ? 'page' : undefined}
           className={`${btn} tabular-nums ${i === page ? 'bg-brand-cobalt border-brand-cobalt text-white' : idle}`}>
           {i + 1}

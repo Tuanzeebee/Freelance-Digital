@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AssistInput, draftDescription, recommendPrice, suggestTags } from './assist';
+import { AssistInput, recommendPrice, suggestTags } from './assist';
 
 const base: AssistInput = { lang: 'VN', title: 'Dashboard quản trị kho hàng Next.js', asset_type: 'template_web', category: 'dashboard-admin', tags: [] };
 const run = async <T,>(p: Promise<T>) => {
@@ -16,10 +16,6 @@ describe('assist (mock)', () => {
     const tags = await run(suggestTags({ ...base, tags: ['react'] }));
     expect(tags).toEqual(expect.arrayContaining(['nextjs', 'dashboard', 'admin']));
     expect(tags).not.toContain('react');
-  });
-
-  it('drafts a description that uses the title', async () => {
-    expect(await run(draftDescription(base))).toMatch(/^Dashboard quản trị kho hàng Next\.js là template web/);
   });
 
   it('returns ordered tiers rounded to 10.000 ₫ and reacts to inputs', async () => {

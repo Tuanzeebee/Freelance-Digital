@@ -80,6 +80,11 @@ var bindings = []struct{ exchange, key string }{
 	{usecase.ExchangePlatformEvents, usecase.TopicViolationEnforced},
 	{usecase.ExchangePlatformEvents, usecase.TopicViolationClosed},
 	{usecase.ExchangePlatformEvents, usecase.TopicViolationRestored},
+	// plans (ADR-048 §8), from billing-service
+	{usecase.ExchangePlatformEvents, usecase.TopicRenewalDue},
+	{usecase.ExchangePlatformEvents, usecase.TopicSubscriptionActivated},
+	{usecase.ExchangePlatformEvents, usecase.TopicSubscriptionExpired},
+	{usecase.ExchangePlatformEvents, usecase.TopicPaymentMismatch},
 }
 
 // Disposition is what the consumer does with a message after ingest ran.

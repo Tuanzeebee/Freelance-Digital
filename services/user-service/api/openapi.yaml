@@ -724,6 +724,27 @@ paths:
         "200": {description: Full replaced skill set}
         "400": {description: SKILL_UNKNOWN / SKILL_LIMIT_EXCEEDED / VALIDATION_ERROR}
         "403": {description: FREELANCER_ONLY}
+  /api/v1/profiles/me/skills/proposals:
+    post:
+      tags: [module02-profile]
+      summary: Add a skill missing from the catalog — pending until an admin reviews it (ADR-049)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, category]
+              properties:
+                name: {type: string, minLength: 2, maxLength: 40}
+                category: {type: string}
+      responses:
+        "201": {description: New pending skill {id, name, category, status}}
+        "200": {description: The name matched an approved skill or a pending proposal; that row}
+        "400": {description: VALIDATION_ERROR / SKILL_UNKNOWN (rejected or switched-off skill)}
+        "403": {description: FREELANCER_ONLY}
+        "429": {description: SKILL_PROPOSAL_LIMIT (5 pending per account)}
   /api/v1/profiles/me/review-eligibility:
     get:
       tags: [module02-profile]
@@ -839,6 +860,42 @@ paths:
         "200": {description: "`{captured: true}`"}
         "400": {description: IMAGE_INVALID / KYC_CHALLENGE_INVALID}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /api/v1/admin/skills/proposals:
+    get:
+      tags: [module02-profile]
+      summary: Skill proposals awaiting review, oldest first (permission SKILL_CATALOG_MANAGE_ALL, ADR-049)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, maximum: 200}}
+      responses:
+        "200": {description: "`{pending: [{id, name, slug, category, status, proposed_by, proposed_at, proposer_username, used_by}]}`"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: FORBIDDEN}
+  /api/v1/admin/skills/{id}/review:
+    post:
+      tags: [module02-profile]
+      summary: Approve (optionally renamed or recategorised), merge into an approved skill, or reject a proposal
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [approve, reject, merge]}
+                merge_into: {type: string, format: uuid, description: Required for merge; an approved skill}
+                name: {type: string, description: Approve only; a new name, its slug may not collide}
+                category: {type: string, description: Approve only; an existing category}
+      responses:
+        "200": {description: "`{id, status}`"}
+        "400": {description: VALIDATION_ERROR / SKILL_UNKNOWN (missing proposal, merge target not approved)}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: FORBIDDEN}
+        "409": {description: SKILL_NOT_PENDING}
   /api/v1/admin/kyc:
     get:
       tags: [module02-profile]
@@ -910,11 +967,11 @@ paths:
       summary: On-chain portfolio from the materialized table, never RPC (profile-3) — Phase 5
       parameters:
         - {name: username, in: path, required: true, schema: {type: string}}
-        - {name: kind, in: query, required: false, schema: {type: string, enum: [nft_owned, asset_sold, asset_listed]}, description: "Only this kind (filtered in SQL, so each kind pages on its own); omit for every kind"}
+        - {name: kind, in: query, required: false, schema: {type: string, enum: [nft_owned, asset_sold, asset_listed, asset_registered]}, description: "Only this kind (filtered in SQL, so each kind pages on its own); omit for every kind"}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
         - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
       responses:
-        "200": {description: "{items, counts: {nft_owned, asset_sold, asset_listed}, kind, limit, offset}; counts are totals per kind, zero included"}
+        "200": {description: "{items, counts: {nft_owned, asset_sold, asset_listed, asset_registered}, kind, limit, offset}; counts are totals per kind, zero included"}
         "400": {description: VALIDATION_ERROR (unknown kind)}
         "404": {description: PROFILE_NOT_FOUND (unknown, or private to another viewer)}
         "501": {description: Not implemented yet (Phase 5)}

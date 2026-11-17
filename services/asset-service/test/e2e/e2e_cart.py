@@ -160,7 +160,7 @@ psql(f"""WITH a AS (INSERT INTO assets (id, owner_id, content_hash, title, statu
     SELECT gen_random_uuid(), '{seller}', encode(sha256(('{tag}' || i)::bytea), 'hex'), 'Filler ' || i, 'REGISTERED', 1,
       1000, 3, '0x{"ab" * 20}', 'ui-kit', 'template_web', ARRAY['cart'], 'personal', {PRICE_VND}, 1, 'LISTED', NOW(), NOW()
     FROM generate_series(1, 50) i RETURNING id)
-  INSERT INTO cart_items (buyer_id, asset_id) SELECT '{heavy}', id FROM a""")
+  INSERT INTO cart_items (buyer_id, asset_id, license) SELECT '{heavy}', id, 'personal' FROM a""")
 check("seed: a cart holding 50 items", psql(f"SELECT count(*) FROM cart_items WHERE buyer_id='{heavy}'") == "50")
 st, b = cart("POST", body={"asset_id": a2}, who=heavy)
 check("51st item -> 400 CART_FULL", st == 400 and b["error"]["code"] == "CART_FULL", b)

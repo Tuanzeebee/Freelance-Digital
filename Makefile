@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 .PHONY: help up up-assets up-full up-dev ai-artifacts down logs ps build clean clean-volumes web mobile emu emu-run emu-kill contracts \
-	gateway user asset escrow job matching-backfill seed-demo seed-deliveries seed-admin blockchain ai notification \
+	gateway user asset escrow job billing matching-backfill seed-demo seed-deliveries seed-admin blockchain ai notification \
 	lint test fmt health e2e-reset mem migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs
 
@@ -98,6 +98,9 @@ dispute: ## Run dispute-service locally (Module 06, ADR-006)
 
 job: ## Run job-service locally (job posting, ADR-008)
 	cd services/job-service && go run ./
+
+billing: ## Run billing-service locally (plans, invoices, AI credits, ADR-048)
+	cd services/billing-service && go run ./
 
 blockchain: ## Run blockchain-service locally
 	cd services/blockchain-service && go run ./

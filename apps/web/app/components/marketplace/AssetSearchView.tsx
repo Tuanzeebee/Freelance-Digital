@@ -14,12 +14,14 @@ interface AssetSearchViewProps {
   lang: Lang;
   theme?: 'light' | 'dark';
   initialQuery?: string;
+  /** The query just searched, so the URL can keep it. */
+  onQueryChange?: (q: string) => void;
   onSelectAsset: (assetId: string) => void;
 }
 
 const TYPES: AssetType[] = ['source_code', 'template_web', 'mobile_app', 'workflow'];
 
-export default function AssetSearchView({ lang, initialQuery = '', onSelectAsset }: AssetSearchViewProps) {
+export default function AssetSearchView({ lang, initialQuery = '', onQueryChange, onSelectAsset }: AssetSearchViewProps) {
   // Draft form state; `filters` is what was actually submitted.
   const [q, setQ] = useState(initialQuery);
   const [minVND, setMinVND] = useState('');
@@ -30,6 +32,7 @@ export default function AssetSearchView({ lang, initialQuery = '', onSelectAsset
 
   const submit = (e?: React.FormEvent) => {
     e?.preventDefault();
+    onQueryChange?.(q.trim());
     setFilters({
       ...filters,
       q: q.trim(),

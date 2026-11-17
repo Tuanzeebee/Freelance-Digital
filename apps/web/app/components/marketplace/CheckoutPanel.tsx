@@ -3,24 +3,26 @@
 // AVAX on Fuji is a labelled demo, offered only where escrow-service enables it.
 // The page never decides an order is paid — it only shows what escrow-service
 // reports (webhook / chain verifier).
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Clock, Download, Landmark, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Download, Eye, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
 import { useSendTransaction } from 'wagmi';
 
 import { ApiError } from '@/lib/api';
-import { track, useAssetMutations } from '@/lib/assets';
+import { track, useAssetMutations, type AssetLicense } from '@/lib/assets';
+import { MAX_PROJECT_NAME, projectNameError, TERMS_VERSION, tierName } from '@/lib/licenses';
 import { formatAVAX, formatDate, formatVND, shortAddress } from '@/lib/format';
 import {
-  currentOrder, DEV_PAYMENTS, formatCountdown, isQRPayment, isWalletPayment, msLeft, Order, orderStatusLabel, orderStep,
+  currentOrder, DEV_PAYMENTS, isQRPayment, isWalletPayment, Order, orderStatusLabel, orderStep,
   PaymentMethod, TERMINAL, useMyOrders, useOrder, useOrderMutations, usePaymentMethods,
 } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
+import PaymentQR, { Countdown } from '../billing/PaymentQR';
 import SandboxBanner from '../shared/SandboxBanner';
 import DisputeForm from './DisputeForm';
 
-import { Button, Chip, CopyValue, ErrorBox, Lang, Shimmer, t, TxStatus, useWalletGate } from './ui';
+import { Button, Chip, CopyValue, ErrorBox, input, Lang, Shimmer, t, TxStatus, useWalletGate } from './ui';
 
 /** Starts a download via a short-lived token (owner or buyer with an entitlement). */
 export function DownloadButton({ lang, assetId }: { lang: Lang; assetId: string }) {
@@ -47,18 +49,8 @@ export function DownloadButton({ lang, assetId }: { lang: Lang; assetId: string 
 
 const box = 'rounded-xl border border-slate-200 dark:border-white/[0.08]';
 
-/** Re-renders every second while `on`. */
-function useNow(on: boolean) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!on) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [on]);
-  return now;
-}
-
-type CheckoutProps = { lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null };
+/** `license`: the tier the buyer picked (ADR-050); its price replaces the asset's "from" price. */
+type CheckoutProps = { lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null; license?: Pick<AssetLicense, 'tier' | 'price_vnd' | 'price_avax_wei'> | null };
 
 /** The checkout, under the N5 banner wherever money is simulated. */
 export function CheckoutPanel(props: CheckoutProps) {
@@ -70,7 +62,7 @@ export function CheckoutPanel(props: CheckoutProps) {
   );
 }
 
-function Checkout({ lang, assetId, priceVnd, priceWei }: CheckoutProps) {
+function Checkout({ lang, assetId, priceVnd, priceWei, license }: CheckoutProps) {
   const session = useSession();
   const mine = useMyOrders('buyer', assetId, !!session);
   const [picked, setPicked] = useState<string | null>(null); // order id chosen in this visit
@@ -95,8 +87,17 @@ function Checkout({ lang, assetId, priceVnd, priceWei }: CheckoutProps) {
   // unless a late wallet tx is still being verified against it.
   const verifying = order?.chain_submission?.status === 'PENDING';
   const over = order && TERMINAL.includes(order.status) && order.status !== 'COMPLETED' && !verifying;
-  if (!order || (over && restart)) {
-    return <RailChooser lang={lang} assetId={assetId} priceVnd={priceVnd} priceWei={priceWei} onOrder={(id) => { setPicked(id); setRestart(false); }} />;
+  // restart also opens a second purchase after a paid order (another Commercial product, ADR-050).
+  if (!order || (restart && (over || orderStep(order.status) >= 1))) {
+    return (
+      <div className="space-y-2">
+        <RailChooser lang={lang} assetId={assetId} priceVnd={license?.price_vnd ?? priceVnd} priceWei={license ? license.price_avax_wei || null : priceWei}
+          license={license ?? null} onOrder={(id) => { setPicked(id); setRestart(false); }} />
+        {order && !over && (
+          <Button variant="ghost" size="sm" className="w-full" onClick={() => setRestart(false)}>{t(lang, 'Quay lại đơn đã mua', 'Back to my order')}</Button>
+        )}
+      </div>
+    );
   }
   if (over) {
     return (
@@ -111,12 +112,17 @@ function Checkout({ lang, assetId, priceVnd, priceWei }: CheckoutProps) {
   if (order.status === 'AWAITING_PAYMENT' || verifying) {
     return order.payment_rail === 'FIAT_QR' ? <QRPay lang={lang} order={order} /> : <WalletPay lang={lang} order={order} />;
   }
-  return <AfterPayment lang={lang} order={order} />;
+  return <AfterPayment lang={lang} order={order} onBuyAnother={license ? () => setRestart(true) : undefined} />;
 }
 
-function RailChooser({ lang, assetId, priceVnd, priceWei, onOrder }: {
-  lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null; onOrder: (id: string) => void;
+function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
+  lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null; license: CheckoutProps['license']; onOrder: (id: string) => void;
 }) {
+  const [project, setProject] = useState('');
+  const [accepted, setAccepted] = useState(false);
+  const tier = license?.tier;
+  const nameErr = tier ? projectNameError(lang, tier, project) : null;
+  const blocked = !accepted || !!nameErr;
   const { create } = useOrderMutations();
   const gate = useWalletGate();
   // Unknown (loading / failed) counts as off: QR always works.
@@ -131,7 +137,8 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, onOrder }: {
     try {
       // The wallet rail needs the wallet inside the access token (SIWE).
       if (method === 'avalanche_fuji_native') await gate.ensure();
-      onOrder((await create.mutateAsync({ assetId, method })).order_id);
+      const choice = tier ? { license: tier, projectName: tier === 'personal' ? '' : project.trim(), acceptTerms: accepted } : undefined;
+      onOrder((await create.mutateAsync({ assetId, method, choice })).order_id);
     } catch (e) {
       // An unpaid order on the other rail: open it instead of a dead end.
       const other = e instanceof ApiError && e.code === 'ORDER_OPEN' ? (e.details as { order_id?: string })?.order_id : undefined;
@@ -156,12 +163,33 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, onOrder }: {
   ];
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{t(lang, 'Chọn cách thanh toán', 'Choose how to pay')}</p>
+      {tier && tier !== 'personal' && (
+        <div className="space-y-1">
+          <label htmlFor="license-project" className="block text-xs font-semibold text-[#0A2540] dark:text-white">
+            {tier === 'commercial' ? t(lang, 'Tên sản phẩm / dự án dùng tài sản', 'Product / project using the asset') : t(lang, 'Tên dự án (không bắt buộc)', 'Project name (optional)')}
+          </label>
+          <input id="license-project" className={input} value={project} maxLength={MAX_PROJECT_NAME}
+            onChange={(e) => setProject(e.target.value)} aria-describedby="license-project-hint" />
+          <p id="license-project-hint" className="flex gap-1.5 text-[11px] leading-snug text-amber-700 dark:text-amber-400">
+            <Eye className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden />
+            {t(lang, 'Tên này hiện công khai trên trang xác minh giấy phép. Tên và email của bạn thì không.', 'This name is shown publicly on the license verification page. Your name and email are not.')}
+          </p>
+        </div>
+      )}
+      <label className="flex gap-2.5 items-start cursor-pointer">
+        <input type="checkbox" className="mt-0.5 w-4 h-4 accent-[#0052FF] shrink-0" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+        <span className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+          {tier
+            ? t(lang, `Tôi đồng ý điều khoản giấy phép ${tierName(lang, tier)} (phiên bản ${TERMS_VERSION}).`, `I accept the ${tierName(lang, tier)} license terms (version ${TERMS_VERSION}).`)
+            : t(lang, `Tôi đồng ý điều khoản giấy phép (phiên bản ${TERMS_VERSION}).`, `I accept the license terms (version ${TERMS_VERSION}).`)}
+        </span>
+      </label>
+      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-1">{t(lang, 'Chọn cách thanh toán', 'Choose how to pay')}</p>
       {rails.map((r) => (
         <button
           key={r.method}
           type="button"
-          disabled={r.off || !!busy}
+          disabled={r.off || !!busy || blocked}
           onClick={() => start(r.method)}
           className={`${box} w-full p-4 grid grid-cols-[auto_1fr_auto] gap-3 items-center text-left transition-colors enabled:hover:border-brand-cobalt enabled:cursor-pointer disabled:opacity-50`}
         >
@@ -179,16 +207,6 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, onOrder }: {
       </p>
       {!!err && <ErrorBox lang={lang} error={err} />}
     </div>
-  );
-}
-
-function Countdown({ lang, until }: { lang: Lang; until: string }) {
-  const left = msLeft(until, useNow(true));
-  return (
-    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold tabular-nums ${left < 120_000 ? 'text-rose-600' : 'text-slate-500'}`}>
-      <Clock className="w-3.5 h-3.5" strokeWidth={2} />
-      {left > 0 ? `${t(lang, 'Hết hạn sau', 'Expires in')} ${formatCountdown(left)}` : t(lang, 'Đang kiểm tra…', 'Checking…')}
-    </span>
   );
 }
 
@@ -214,31 +232,20 @@ function CancelAndSimulate({ lang, order }: { lang: Lang; order: Order }) {
 function QRPay({ lang, order }: { lang: Lang; order: Order }) {
   const p = isQRPayment(order.payment) ? order.payment : null;
   if (!p) return <Shimmer className="h-72" />;
-  const rows: [string, React.ReactNode][] = [
-    [t(lang, 'Số tiền', 'Amount'), <CopyValue key="a" lang={lang} value={String(p.amount_vnd)} display={formatVND(p.amount_vnd)} />],
-    [t(lang, 'Số tài khoản', 'Account no.'), <CopyValue key="n" lang={lang} value={p.account_no} />],
-    [t(lang, 'Chủ tài khoản', 'Account name'), <span key="h" className="font-mono text-[12px]">{p.account_name}</span>],
-    [t(lang, 'Nội dung CK', 'Transfer note'), <CopyValue key="c" lang={lang} value={p.content} />],
-  ];
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <Chip tone="progress" live>{t(lang, 'Chờ chuyển khoản', 'Awaiting transfer')}</Chip>
-        <Countdown lang={lang} until={p.expires_at} />
-      </div>
-      <img src={p.qr_url} alt={t(lang, `Mã VietQR cho đơn ${order.order_code}`, `VietQR code for order ${order.order_code}`)} className={`${box} w-full aspect-square object-contain bg-white p-2`} />
-      <dl className="space-y-2 text-[13px]">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex items-center justify-between gap-3">
-            <dt className="text-slate-500">{k}</dt>
-            <dd className="min-w-0 truncate">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="flex gap-2 text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 rounded-xl px-3 py-2">
-        <Landmark className="w-4 h-4 shrink-0" strokeWidth={2} />
-        {t(lang, `Giữ nguyên nội dung "${p.content}" và đúng số tiền — đơn được xác nhận tự động.`, `Keep the note "${p.content}" and the exact amount — the order confirms automatically.`)}
-      </p>
+      <PaymentQR
+        lang={lang}
+        imageUrl={p.qr_url}
+        alt={t(lang, `Mã VietQR cho đơn ${order.order_code}`, `VietQR code for order ${order.order_code}`)}
+        amountVnd={p.amount_vnd}
+        accountNo={p.account_no}
+        accountName={p.account_name}
+        content={p.content}
+        expiresAt={p.expires_at}
+        status={<Chip tone="progress" live>{t(lang, 'Chờ chuyển khoản', 'Awaiting transfer')}</Chip>}
+        note={t(lang, `Giữ nguyên nội dung "${p.content}" và đúng số tiền — đơn được xác nhận tự động.`, `Keep the note "${p.content}" and the exact amount — the order confirms automatically.`)}
+      />
       <CancelAndSimulate lang={lang} order={order} />
     </div>
   );
@@ -327,7 +334,7 @@ function StatusLine({ lang, order }: { lang: Lang; order: Order }) {
   );
 }
 
-function AfterPayment({ lang, order }: { lang: Lang; order: Order }) {
+function AfterPayment({ lang, order, onBuyAnother }: { lang: Lang; order: Order; onBuyAnother?: () => void }) {
   const { confirm, dispute } = useOrderMutations();
   const [disputing, setDisputing] = useState(false);
   const paid = orderStep(order.status) >= 1 && order.status !== 'REFUNDED';
@@ -336,6 +343,12 @@ function AfterPayment({ lang, order }: { lang: Lang; order: Order }) {
   return (
     <div className="space-y-4">
       <StatusLine lang={lang} order={order} />
+      {order.license_tier && (
+        <p className="text-xs text-slate-500">
+          {t(lang, 'Giấy phép', 'License')} <strong className="text-[#0A2540] dark:text-white">{tierName(lang, order.license_tier)}</strong>
+          {order.project_name && <> · {order.project_name}</>}
+        </p>
+      )}
       {paid && order.status !== 'REFUND_PENDING' && <DownloadButton lang={lang} assetId={order.asset_id} />}
       {open && (
         <>
@@ -365,6 +378,9 @@ function AfterPayment({ lang, order }: { lang: Lang; order: Order }) {
       )}
       {order.status === 'COMPLETED' && (
         <p className="text-xs text-slate-500">{t(lang, `Hoàn tất ${formatDate(order.completed_at, lang)}. Bạn có thể đánh giá người bán.`, `Completed ${formatDate(order.completed_at, lang)}. You can now review the seller.`)}</p>
+      )}
+      {paid && onBuyAnother && (
+        <Button variant="ghost" size="sm" className="w-full" onClick={onBuyAnother}>{t(lang, 'Mua thêm một giấy phép', 'Buy another license')}</Button>
       )}
     </div>
   );
