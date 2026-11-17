@@ -269,6 +269,8 @@ func (s *Store) DueHoldbacks(ctx context.Context, now time.Time, limit int) ([]u
 		WHERE status = 'HELD' AND release_at <= $1
 		  AND NOT EXISTS (SELECT 1 FROM escrow.violation_actions v
 		                  WHERE v.order_id = h.order_id AND v.action = 'clawback_pending')
+		  AND NOT EXISTS (SELECT 1 FROM escrow.post_release_claims c
+		                  WHERE c.order_id = h.order_id AND c.status = 'OPEN')
 		ORDER BY release_at LIMIT $2`, now, limit)
 	if err != nil {
 		return nil, fmt.Errorf("Store.DueHoldbacks: %w", err)

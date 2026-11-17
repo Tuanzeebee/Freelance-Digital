@@ -46,8 +46,11 @@ func (t *Tx) RecordViolationAction(ctx context.Context, caseID, orderID uuid.UUI
 // its appeal window ends (call with the order locked).
 func (t *Tx) HoldbackPinned(ctx context.Context, orderID uuid.UUID) (bool, error) {
 	var pinned bool
+	// An enforced violation or an open post-release claim (ADR-053) holds it.
 	if err := t.tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM escrow.violation_actions
-		WHERE order_id = $1 AND action = 'clawback_pending')`, orderID).Scan(&pinned); err != nil {
+		WHERE order_id = $1 AND action = 'clawback_pending')
+		OR EXISTS (SELECT 1 FROM escrow.post_release_claims WHERE order_id = $1 AND status = 'OPEN')`,
+		orderID).Scan(&pinned); err != nil {
 		return false, fmt.Errorf("Tx.HoldbackPinned: %w", err)
 	}
 	return pinned, nil

@@ -339,3 +339,25 @@ type Policy struct {
 	HoldbackBps       int64
 	HoldbackDays      int
 }
+
+// Post-release claim statuses (ADR-053, 01_DESIGN §8).
+const (
+	ClaimOpen      = "OPEN"
+	ClaimUpheld    = "UPHELD"
+	ClaimRejected  = "REJECTED"
+	ClaimWithdrawn = "WITHDRAWN"
+)
+
+// PostReleaseClaim is a buyer's claim on a COMPLETED order, paid only from
+// its holdback. One per order, ever.
+type PostReleaseClaim struct {
+	OrderID         uuid.UUID
+	Currency        Currency
+	RequestedAmount *big.Int
+	ApprovedAmount  *big.Int // nil while OPEN
+	Category        string
+	Reason          string
+	Status          string
+	CreatedAt       time.Time
+	ResolvedAt      *time.Time
+}
