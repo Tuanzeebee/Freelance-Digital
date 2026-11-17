@@ -96,6 +96,11 @@ describe('api', () => {
     expect(errorMessage(new ApiError(400, 'WALLET_REQUIRED', 'x'), 'VN')).toMatch(/ví/);
     expect(errorMessage(new ApiError(400, 'WALLET_REQUIRED', 'raw'), 'EN')).toBe('raw');
     expect(errorMessage(new ApiError(409, 'ALREADY_PURCHASED', 'x'), 'VN')).toMatch(/đã mua/);
+    // ADR-053: a stale order page gets a sentence, not "unknown error"
+    expect(errorMessage(new ApiError(409, 'CLAIM_WINDOW_OVER', 'x'), 'VN')).toMatch(/hết thời hạn báo lỗi/);
+    expect(errorMessage(new ApiError(409, 'ALREADY_CLAIMED', 'x'), 'VN')).toMatch(/đã có một yêu cầu/);
+    expect(errorMessage(new ApiError(409, 'NO_HOLDBACK', 'x'), 'VN')).toMatch(/không còn khoản/);
+    expect(errorMessage(new ApiError(409, 'USE_POST_RELEASE_CLAIM', 'x'), 'VN')).toMatch(/Báo lỗi sau mua/);
     expect(errorMessage(new ApiError(409, 'BOARD_LOCKED', 'x'), 'VN')).toBe('Hợp đồng đã kết thúc, bảng chỉ còn để xem.');
     expect(errorMessage(new ApiError(409, 'COLUMN_NOT_EMPTY', 'x'), 'VN')).toMatch(/Chuyển hết thẻ sang cột khác trước/);
     expect(errorMessage(new ApiError(409, 'BOARD_EXISTS', 'x'), 'VN')).toMatch(/đã có bảng task/);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { askedForInfo, canDownload, isClosed, loserOf, partyActions, partyStep, secondsLeft } from './cases';
+import { ApiError } from './api';
+import { askedForInfo, canDownload, checkEvidenceFiles, EVIDENCE_MAX_BYTES, isClosed, loserOf, partyActions, partyStep, secondsLeft, uploadAfterOpen } from './cases';
 
 describe('partyActions', () => {
   it('partyActions_AwaitingSeller_SellerAnswersBuyerMayWithdraw', () => {
@@ -59,5 +60,44 @@ describe('party side of C3', () => {
     expect(canDownload({ kind: 'file', scan_status: 'pending' })).toBe(false);
     expect(canDownload({ kind: 'file', scan_status: 'infected' })).toBe(false);
     expect(canDownload({ kind: 'link', scan_status: 'clean' })).toBe(false);
+  });
+});
+
+const file = (name: string, size = 10) => new File([new Uint8Array(size)], name);
+
+describe('evidence picked in the problem form (ADR-053)', () => {
+  it('CheckEvidenceFiles_TooManyTooBigOrWrongType_Refused', () => {
+    expect(checkEvidenceFiles([file('a.png'), file('log.txt'), file('demo.MP4'), file('repro.zip')])).toBeNull();
+    expect(checkEvidenceFiles(Array.from({ length: 11 }, (_, i) => file(`${i}.png`)))).toBe('too_many');
+    expect(checkEvidenceFiles([Object.defineProperty(file('big.pdf'), 'size', { value: EVIDENCE_MAX_BYTES + 1 })])).toBe('too_big');
+    expect(checkEvidenceFiles([file('setup.exe')])).toBe('type');
+    expect(checkEvidenceFiles([file('noext')])).toBe('type');
+  });
+
+  it('UploadAfterOpen_CaseAppearsLater_UploadsEachFileInTurn', async () => {
+    let asked = 0;
+    const findCase = async () => (++asked >= 3 ? 'DSP-2026-000001' : undefined);
+    const uploaded: string[] = [];
+    const seen: string[] = [];
+    const res = await uploadAfterOpen('o1', 'post_release', [file('a.png'), file('b.log')], (i, s) => seen.push(`${i}:${s}`),
+      { findCase, waitMs: 0, upload: async (no, f) => { uploaded.push(`${no}/${f.name}`); } });
+    expect(res).toEqual({ caseNo: 'DSP-2026-000001', failed: 0 });
+    expect(asked).toBe(3);
+    expect(uploaded).toEqual(['DSP-2026-000001/a.png', 'DSP-2026-000001/b.log']);
+    expect(seen).toEqual(['0:uploading', '0:done', '1:uploading', '1:done']);
+  });
+
+  it('UploadAfterOpen_NoCaseInTime_EveryFileFailedButNoThrow', async () => {
+    const seen: string[] = [];
+    const res = await uploadAfterOpen('o1', 'order_dispute', [file('a.png'), file('b.png')], (i, s) => seen.push(`${i}:${s}`),
+      { findCase: async () => undefined, tries: 3, waitMs: 0, upload: async () => { throw new Error('never'); } });
+    expect(res).toEqual({ caseNo: undefined, failed: 2 });
+    expect(seen).toEqual(['0:failed', '1:failed']);
+  });
+
+  it('UploadAfterOpen_OneFileFails_TheNextStillUploads', async () => {
+    const res = await uploadAfterOpen('o1', 'order_dispute', [file('bad.zip'), file('ok.png')], () => {},
+      { findCase: async () => 'DSP-1', waitMs: 0, upload: async (_, f) => { if (f.name === 'bad.zip') throw new ApiError(400, 'VALIDATION_ERROR', 'x'); } });
+    expect(res).toEqual({ caseNo: 'DSP-1', failed: 1 });
   });
 });

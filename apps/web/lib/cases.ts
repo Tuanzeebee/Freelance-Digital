@@ -71,6 +71,63 @@ export function useMyCases(orderId?: string, waitForCase = false) {
 
 const SCAN_RETRY_MS = [2000, 4000, 8000];
 
+/** Evidence the problem form takes (ADR-053); the server still sniffs the real type and scans every file. */
+export const EVIDENCE_ACCEPT = '.png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.mov,.pdf,.txt,.log,.zip';
+export const EVIDENCE_MAX_FILES = 10;
+export const EVIDENCE_MAX_BYTES = 50 << 20;
+const EVIDENCE_EXT = new Set(EVIDENCE_ACCEPT.split(',').map((e) => e.slice(1)));
+
+/** Early check of picked files; null when they can all be sent. */
+export function checkEvidenceFiles(files: File[]): 'too_many' | 'too_big' | 'type' | null {
+  if (files.length > EVIDENCE_MAX_FILES) return 'too_many';
+  if (files.some((f) => f.size > EVIDENCE_MAX_BYTES)) return 'too_big';
+  const ext = (f: File) => (f.name.includes('.') ? f.name.split('.').pop()!.toLowerCase() : '');
+  if (files.some((f) => !EVIDENCE_EXT.has(ext(f)))) return 'type';
+  return null;
+}
+
+export type UploadStatus = 'waiting' | 'uploading' | 'done' | 'failed';
+
+/** The open case of this kind on the order, if escrow's event has opened it yet. */
+async function openCaseOf(orderId: string, kind: StaffCase['kind']): Promise<string | undefined> {
+  const r = await api<{ cases: StaffCase[] | null }>(`/me/cases?order_id=${orderId}`);
+  return (r.cases ?? []).find((c) => c.kind === kind && !isClosed(c.status))?.case_no;
+}
+
+/**
+ * After a problem report: wait for the case escrow's event opens (every waitMs, `tries` times),
+ * then upload the picked files one by one. Never throws: a file that could not be sent is
+ * `failed` and the buyer adds it again on the case page. The report itself is already in.
+ */
+export async function uploadAfterOpen(
+  orderId: string, kind: StaffCase['kind'], files: File[], onStatus: (i: number, s: UploadStatus) => void,
+  opts: { findCase?: (orderId: string, kind: StaffCase['kind']) => Promise<string | undefined>; tries?: number; waitMs?: number;
+    upload?: (caseNo: string, file: File) => Promise<unknown> } = {},
+): Promise<{ caseNo?: string; failed: number }> {
+  const { findCase = openCaseOf, tries = 20, waitMs = 1000, upload = uploadEvidenceFile } = opts;
+  let caseNo: string | undefined;
+  for (let i = 0; i < tries && !caseNo; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, waitMs));
+    caseNo = await findCase(orderId, kind).catch(() => undefined);
+  }
+  if (!caseNo) {
+    files.forEach((_, i) => onStatus(i, 'failed'));
+    return { caseNo, failed: files.length };
+  }
+  let failed = 0;
+  for (const [i, f] of files.entries()) {
+    onStatus(i, 'uploading');
+    try {
+      await upload(caseNo, f);
+      onStatus(i, 'done');
+    } catch {
+      failed++;
+      onStatus(i, 'failed');
+    }
+  }
+  return { caseNo, failed };
+}
+
 /** Declare → PUT bytes straight to storage → complete (virus scan; 503 retried). */
 export async function uploadEvidenceFile(caseNo: string, file: File, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): Promise<Evidence> {
   const sha256 = await sha256Hex(file, 50 << 20);

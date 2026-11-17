@@ -81,6 +81,24 @@ export interface Order {
   project_name?: string | null;
   terms_version?: string | null;
   terms_accepted_at?: string | null;
+  /** ADR-053: what the buyer of a COMPLETED order may still claim; null otherwise. */
+  post_release?: PostRelease | null;
+}
+
+/** Post-release claim rights on a COMPLETED order (ADR-053). Amounts are integer strings. */
+export interface PostRelease {
+  /** FIAT_QR, before deadline, holdback still held and free, no claim yet. */
+  available: boolean;
+  deadline: string;
+  claim_days: number;
+  /** Holdback still held: the most a claim can get back. */
+  max_amount: string;
+  claim: {
+    status: 'OPEN' | 'UPHELD' | 'REJECTED' | 'WITHDRAWN';
+    requested_amount: string;
+    approved_amount: string | null;
+    created_at: string;
+  } | null;
 }
 
 /** GET /offers/:id/licenses (public): what can still be bought (ADR-050). */
@@ -274,6 +292,12 @@ export function useOrderMutations() {
     dispute: useMutation({
       mutationFn: (v: { id: string; reason: string; category?: DisputeCategory }) =>
         api<Order>(`/orders/${v.id}/dispute`, { body: { reason: v.reason, ...(v.category && { category: v.category }) } }),
+      onSuccess: done,
+    }),
+    /** ADR-053: a problem found after the order COMPLETED, paid back only from the holdback. */
+    claim: useMutation({
+      mutationFn: (v: { id: string; category: DisputeCategory; reason: string; requestedAmount: string }) =>
+        api<Order>(`/orders/${v.id}/claims`, { body: { category: v.category, reason: v.reason, requested_amount: v.requestedAmount } }),
       onSuccess: done,
     }),
     /** Dev/demo only (the route does not exist in production). */

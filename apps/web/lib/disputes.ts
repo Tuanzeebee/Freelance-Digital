@@ -14,7 +14,7 @@ export type CaseStatus =
   | 'AWAITING_SELLER' | 'NEGOTIATING' | 'ANALYZING' | 'IN_REVIEW' | 'AWAITING_APPROVAL' | 'AWAITING_INFO'
   | 'CONFIRMED' | 'ENFORCED' | 'REJECTED' | 'WITHDRAWN' | 'APPEAL_WINDOW' | 'APPEALED' | 'IN_APPEAL_REVIEW'
   | 'CLOSED' | 'FINAL';
-export type CaseKind = 'order_dispute' | 'system_dispute' | 'violation';
+export type CaseKind = 'order_dispute' | 'system_dispute' | 'violation' | 'post_release';
 export type Outcome = 'favor_buyer' | 'favor_seller';
 export type ViolationOutcome = 'confirm_violation' | 'reject_violation';
 export type SignAction = 'decide' | 'approve' | 'appeal_decide';
@@ -48,6 +48,9 @@ export interface StaffCase {
   proposed_rationale?: string;
   proposed_by?: string;
   proposed_at?: string;
+  /** post_release (ADR-053): ceiling of a ruling, and the amount a four-eyes proposal gives back. */
+  max_amount?: string;
+  proposed_amount?: string;
 }
 
 export interface Evidence {
@@ -378,7 +381,7 @@ export function useStaffActions(no: string) {
   return {
     claim: useMutation({ mutationFn: () => api<StaffCase>(`/staff/cases/${no}/claim`, { method: 'POST' }), onSuccess: done }),
     decide: useMutation({
-      mutationFn: (v: { outcome: Outcome | ViolationOutcome; rationale: string; signature?: SignedBody; bad_faith_reports?: string[] }) =>
+      mutationFn: (v: { outcome: Outcome | ViolationOutcome; rationale: string; signature?: SignedBody; bad_faith_reports?: string[]; amount?: string }) =>
         api<StaffCase>(`/staff/cases/${no}/decide`, { body: v }),
       onSuccess: done,
     }),
@@ -458,10 +461,10 @@ export function canRecordAbuse(d: Pick<CaseDetail, 'case' | 'decisions' | 'your_
  * what staff read is what the wallet signs; evidence added in between makes
  * the server answer STALE_CASE.
  */
-export function useRulingTypedData(no: string, action: SignAction | null, outcome: Outcome | null) {
+export function useRulingTypedData(no: string, action: SignAction | null, outcome: Outcome | null, amount?: string) {
   return useQuery({
-    queryKey: ['disputes', 'typed-data', no, action, outcome],
-    queryFn: () => api<ServerTypedData>(`/staff/cases/${no}/typed-data?action=${action}&outcome=${outcome}`),
+    queryKey: ['disputes', 'typed-data', no, action, outcome, amount ?? ''],
+    queryFn: () => api<ServerTypedData>(`/staff/cases/${no}/typed-data?action=${action}&outcome=${outcome}${amount ? `&amount=${amount}` : ''}`),
     enabled: !!action && !!outcome,
     staleTime: 0,
   });
