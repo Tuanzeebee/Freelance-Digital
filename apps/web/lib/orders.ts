@@ -81,6 +81,8 @@ export interface Order {
   project_name?: string | null;
   terms_version?: string | null;
   terms_accepted_at?: string | null;
+  /** ADR-053: days after completion a problem can still be reported (server config). */
+  post_release_claim_days?: number;
   /** ADR-053: what the buyer of a COMPLETED order may still claim; null otherwise. */
   post_release?: PostRelease | null;
 }

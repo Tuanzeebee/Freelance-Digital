@@ -20,6 +20,8 @@ vi.mock('../../../lib/rate', () => ({ useAvaxVndRate: () => ({}) }));
 const h = vi.hoisted(() => ({ session: null as null | { accountId: string }, api: vi.fn() }));
 vi.mock('../../../lib/session', () => ({ useSession: () => h.session, ensureWalletSession: vi.fn() }));
 vi.mock('../../../lib/api', async (original) => ({ ...(await original<typeof import('../../../lib/api')>()), api: h.api }));
+const nav = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock('../../../lib/nav', async (original) => ({ ...(await original<typeof import('../../../lib/nav')>()), requestOpen: nav.open }));
 
 describe('CheckoutPanel', () => {
   afterEach(() => { cleanup(); h.session = null; });
@@ -53,5 +55,25 @@ describe('CheckoutPanel', () => {
     );
     const link = screen.getByRole('link', { name: 'Đăng nhập để mua' });
     expect(link.getAttribute('href')).toBe('/?v=login');
+  });
+});
+
+describe('CheckoutPanel after payment (ADR-053)', () => {
+  afterEach(() => { cleanup(); h.session = null; });
+
+  it('confirms completion here and sends problems to the order page', async () => {
+    h.session = { accountId: 'buyer' };
+    const order = { order_id: 'o1', order_code: 'FDA1', status: 'CLAIM_WINDOW', payment_rail: 'FIAT_QR', asset_id: 'a1',
+      currency: 'VND', amount: '100000', claim_window_ends_at: '2026-11-20T10:00:00Z', created_at: '2026-11-18T10:00:00Z' };
+    h.api.mockReset().mockImplementation((path: string) => Promise.resolve(path.startsWith('/me/orders') ? { items: [{ order }] } : order));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CheckoutPanel lang="EN" assetId="a1" priceVnd={100000} priceWei={null} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('button', { name: /Confirm completion/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Dispute|Report a problem/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View order' }));
+    expect(nav.open).toHaveBeenCalledWith({ tab: 'asset-orders' });
   });
 });
