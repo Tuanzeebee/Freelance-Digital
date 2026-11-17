@@ -201,10 +201,14 @@ export default function DashboardView({
     setActiveSidebar(tab);
     setPendingOpen({ jobId, tab });
   };
+  // A case to open on the disputes tab (from an order, or from a dispute notification).
+  const [openCase, setOpenCase] = useState<{ no: string; n: number }>();
+  const showCase = (no: string) => { setOpenCase((o) => ({ no, n: (o?.n ?? 0) + 1 })); setActiveSidebar('disputes'); };
   useOpenRequests((r) => {
     if (r.role && canUseRole(getSession(), r.role)) setUserRole(r.role);
     if (r.jobId && (r.tab === 'apply-job' || r.tab === 'job-applicants' || r.tab === 'ai-matching')) openJob(r.jobId, r.tab);
     else if (r.tab === 'contracts' && r.contractId) openContract(r.contractId, r.contractTab);
+    else if (r.tab === 'disputes' && r.caseNo) showCase(r.caseNo);
     else {
       if (r.tab === 'messages') { setConversationId(r.conversationId); setChatContext(r.chatContext); }
       if (r.tab === 'asset-details' && r.assetId) setSelectedAssetId(r.assetId);
@@ -255,8 +259,6 @@ export default function DashboardView({
     { id: 'staff-disputes', label: lang === 'VN' ? "Xét xử tranh chấp" : "Dispute review", icon: Gavel },
     { id: 'staff-wallets', label: lang === 'VN' ? "Ví trọng tài" : "Arbiter wallets", icon: KeyRound },
   ] : [];
-  const [openCase, setOpenCase] = useState<{ no: string; n: number }>();
-  const showCase = (no: string) => { setOpenCase((o) => ({ no, n: (o?.n ?? 0) + 1 })); setActiveSidebar('disputes'); };
 
   // Translations matching Vietnamese exactly from mockup and high quality English equivalents
   const t = {

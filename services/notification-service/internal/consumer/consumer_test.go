@@ -196,6 +196,14 @@ func TestRun_FiveKeysRouted_TransientDeadLetteredOnce_PermanentDropped(t *testin
 		// deliveries: submission, revision, acceptance and completion (bound before job-service emits them)
 		{"fdasmart.events", "job.delivery_submitted"}, {"fdasmart.events", "job.delivery_revision_requested"},
 		{"fdasmart.events", "job.delivery_accepted"}, {"fdasmart.events", "job.contract_completed"},
+		// dispute-service (ADR-006): disputes and violations
+		{"fdasmart.events", "dispute.opened"}, {"fdasmart.events", "dispute.seller_responded"},
+		{"fdasmart.events", "dispute.escalated"}, {"fdasmart.events", "dispute.decided"},
+		{"fdasmart.events", "dispute.appealed"}, {"fdasmart.events", "dispute.resolved"},
+		{"fdasmart.events", "dispute.withdrawn"},
+		{"fdasmart.events", "violation.frozen"}, {"fdasmart.events", "violation.unfrozen"},
+		{"fdasmart.events", "violation.rejected"}, {"fdasmart.events", "violation.enforced"},
+		{"fdasmart.events", "violation.closed"}, {"fdasmart.events", "violation.restored"},
 	} {
 		want := delivery{k[0], k[1], "id-" + k[1], "ok"}
 		accepted := false

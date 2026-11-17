@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/entity"
 )
 
 // Appeals (spec dispute-9, ADR-006 Phase 8): one per party per case.
@@ -47,6 +49,24 @@ func (t *Tx) CountNewEvidence(ctx context.Context, caseID, who uuid.UUID, ids []
 		return 0, fmt.Errorf("Tx.CountNewEvidence: %w", err)
 	}
 	return n, nil
+}
+
+// Appeals lists a case's appeals, oldest first.
+func (s *Store) Appeals(ctx context.Context, caseID uuid.UUID) ([]*entity.Appeal, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id, case_id, appellant_id, party, reason, new_evidence_ids, reviewer_id, created_at
+		FROM dispute.appeals WHERE case_id = $1 ORDER BY created_at, id`, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("Store.Appeals: %w", err)
+	}
+	as, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (*entity.Appeal, error) {
+		a := &entity.Appeal{}
+		err := r.Scan(&a.ID, &a.CaseID, &a.AppellantID, &a.Party, &a.Reason, &a.NewEvidenceIDs, &a.ReviewerID, &a.CreatedAt)
+		return a, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("Store.Appeals: %w", err)
+	}
+	return as, nil
 }
 
 // InitialDeciders are the staff behind a case's first-instance rulings

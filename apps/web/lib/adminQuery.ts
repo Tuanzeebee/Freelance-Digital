@@ -142,6 +142,33 @@ export function unbanUser(id: string) {
   return api<{ account_id: string; is_banned: boolean }>(`/admin/users/${id}/unban`, { method: 'POST' });
 }
 
+/** Roles an admin can set on an account (user-service /admin/rbac); GUEST is never assigned by hand. */
+export const EDITABLE_ROLES = ['CLIENT', 'FREELANCER', 'BOTH', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'] as const;
+export const STAFF_ROLES = new Set(['MODERATOR', 'ADMIN', 'SUPER_ADMIN']);
+export const ROLE_LABEL: Record<string, [string, string]> = {
+  CLIENT: ['Client (người thuê/mua)', 'Client'],
+  FREELANCER: ['Freelancer (người bán)', 'Freelancer'],
+  BOTH: ['Cả client và freelancer', 'Client and freelancer'],
+  MODERATOR: ['Kiểm duyệt viên', 'Moderator'],
+  ADMIN: ['Quản trị viên', 'Admin'],
+  SUPER_ADMIN: ['Quản trị cấp cao', 'Super admin'],
+};
+
+/** What to add and remove to go from one role set to another (only the editable roles are touched). */
+export function roleChanges(from: string[], to: string[]): { add: string[]; remove: string[] } {
+  const editable = new Set<string>(EDITABLE_ROLES);
+  return {
+    add: to.filter((r) => editable.has(r) && !from.includes(r)),
+    remove: from.filter((r) => editable.has(r) && !to.includes(r)),
+  };
+}
+
+/** Applies the changes one call at a time; stops at the first failure (what went through stays). */
+export async function saveRoles(id: string, changes: { add: string[]; remove: string[] }) {
+  for (const r of changes.add) await api(`/admin/rbac/accounts/${id}/roles/${r}`, { method: 'POST' });
+  for (const r of changes.remove) await api(`/admin/rbac/accounts/${id}/roles/${r}`, { method: 'DELETE' });
+}
+
 export function isForbidden(err: unknown): boolean {
   return err instanceof ApiError && err.status === 403;
 }

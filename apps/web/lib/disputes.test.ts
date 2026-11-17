@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hashTypedData, recoverTypedDataAddress } from 'viem';
 
-import { b64ToHex, newNonce, signActionFor, signatureDeadline, toSignable, type ServerTypedData } from './disputes';
+import { appealStep, b64ToHex, canAskReporter, violationStep, newNonce, signActionFor, signatureDeadline, toSignable, type ServerTypedData } from './disputes';
 
 // The same vector services/dispute-service/internal/eip712/eip712_test.go pins
 // (chain 43113, the "test" environment salt; digest and Anvil #1 signature produced with viem outside the repo).
@@ -70,5 +70,80 @@ describe('helpers', () => {
   it('b64ToHex_GoBytes_BecomeHex', () => {
     expect(b64ToHex('AAH/')).toBe('0x0001ff');
     expect(b64ToHex('')).toBe('');
+  });
+});
+
+describe('bad-faith record helpers (B4.3)', () => {
+  const ev = (action: string) => ({ action }) as unknown as import('./disputes').TimelineEvent;
+  it('AbuseRecord_TheLastOfTheTwoActionsWins', async () => {
+    const { abuseRecord } = await import('./disputes');
+    expect(abuseRecord(undefined)).toBe('none');
+    expect(abuseRecord([ev('opened'), ev('decided')])).toBe('none');
+    expect(abuseRecord([ev('decided'), ev('buyer_abuse_recorded')])).toBe('recorded');
+    expect(abuseRecord([ev('buyer_abuse_recorded'), ev('message'), ev('buyer_abuse_revoked')])).toBe('revoked');
+  });
+
+  it('CanRecordAbuse_OnlyAdminsOnAClosedRulingForTheSeller', async () => {
+    const { canRecordAbuse } = await import('./disputes');
+    const ruling = { stage: 'appeal', decided_via: 'admin', outcome: 'favor_seller', rationale: 'r', policy_version: 'v1', created_at: '' };
+    const d = (over: Record<string, unknown> = {}, decisions = [ruling]) =>
+      ({ your_role: 'admin', case: { kind: 'order_dispute', status: 'FINAL' }, decisions, ...over }) as never;
+    expect(canRecordAbuse(d())).toBe(true);
+    expect(canRecordAbuse(d({ your_role: 'moderator' }))).toBe(false);
+    expect(canRecordAbuse(d({ case: { kind: 'violation', status: 'CLOSED' } }))).toBe(false);
+    expect(canRecordAbuse(d({ case: { kind: 'order_dispute', status: 'APPEALED' } }))).toBe(false);
+    // the ruling in force is the last one: an appeal that turned it to the buyer wins
+    expect(canRecordAbuse(d({}, [ruling, { ...ruling, outcome: 'favor_buyer' }]))).toBe(false);
+    expect(canRecordAbuse(d({}, [{ ...ruling, decided_via: 'agreement' }]))).toBe(false);
+    expect(canRecordAbuse(d({}, []))).toBe(false);
+  });
+});
+
+describe('appealStep (C1)', () => {
+  const at = (status: string, extra: Record<string, unknown> = {}) => ({
+    case: { status, assigned_to: undefined, ...extra } as never,
+    decisions: [{ stage: 'initial', decided_by: 'first', second_approver: 'second' }] as never,
+    your_role: 'admin',
+  });
+  it('AppealStep_NotAnAppeal_IsNull', () => {
+    expect(appealStep(at('IN_REVIEW'), 'me')).toBeNull();
+    expect(appealStep(at('APPEAL_WINDOW'), 'me')).toBeNull();
+  });
+  it('AppealStep_OnlyAdminsAndNeverTheFirstDeciders', () => {
+    expect(appealStep({ ...at('APPEALED'), your_role: 'moderator' }, 'me')).toBe('admin_only');
+    expect(appealStep(at('APPEALED'), 'first')).toBe('ruled_first');
+    expect(appealStep(at('IN_APPEAL_REVIEW', { assigned_to: 'second' }), 'second')).toBe('ruled_first');
+  });
+  it('AppealStep_ClaimThenMineOrHeld', () => {
+    expect(appealStep(at('APPEALED', { assigned_to: 'old-moderator' }), 'me')).toBe('claim');
+    expect(appealStep(at('IN_APPEAL_REVIEW', { assigned_to: 'me' }), 'me')).toBe('mine');
+    expect(appealStep(at('IN_APPEAL_REVIEW', { assigned_to: 'other' }), 'me')).toBe('held');
+  });
+  it('AppealStep_NoSession_NeverMatchesAMissingDecider', () => {
+    expect(appealStep({ ...at('APPEALED'), decisions: [{ stage: 'initial' }] as never }, undefined)).toBe('claim');
+  });
+});
+
+describe('violationStep (C2)', () => {
+  const v = (status: string, extra: Record<string, unknown> = {}, role = 'admin') => ({ case: { kind: 'violation', status, ...extra } as never, your_role: role });
+  it('ViolationStep_OrderDisputeOrReview_IsNull', () => {
+    expect(violationStep({ case: { kind: 'order_dispute', status: 'CONFIRMED' } as never, your_role: 'admin' }, 'me')).toBeNull();
+    expect(violationStep(v('IN_REVIEW'), 'me')).toBeNull();
+  });
+  it('ViolationStep_Confirmed_TwoDifferentAdmins', () => {
+    expect(violationStep(v('CONFIRMED'), 'me')).toBe('propose');
+    expect(violationStep(v('CONFIRMED', { proposed_by: 'me' }), 'me')).toBe('own_proposal');
+    expect(violationStep(v('CONFIRMED', { proposed_by: 'other' }), 'me')).toBe('approve');
+    expect(violationStep(v('CONFIRMED', {}, 'moderator'), 'me')).toBe('admin_only');
+  });
+  it('ViolationStep_AwaitingInfo', () => {
+    expect(violationStep(v('AWAITING_INFO', {}, 'moderator'), 'me')).toBe('awaiting_info');
+  });
+  it('CanAskReporter_OnlyWhenSomeReporterHasAnAccount', () => {
+    const r = (guest?: boolean) => ({ guest, claim_type: 'copyright', is_rights_holder: true, statement: 's', created_at: '' });
+    expect(canAskReporter([r(true)])).toBe(false);
+    expect(canAskReporter([r(true), r(false)])).toBe(true);
+    expect(canAskReporter([r(undefined)])).toBe(false);
+    expect(canAskReporter(null)).toBe(false);
   });
 });

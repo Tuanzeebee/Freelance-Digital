@@ -1,1 +1,0 @@
-{"nodes": [{"id": "$graphify-root$_services_dispute_service_migrations_0006_policy_v1_draft_up_sql", "label": "0006_policy_v1_draft.up.sql", "file_type": "code", "source_file": "services/dispute-service/migrations/0006_policy_v1_draft.up.sql", "source_location": null}], "edges": []}

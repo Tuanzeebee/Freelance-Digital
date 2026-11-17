@@ -17,6 +17,7 @@ import { CHAIN } from '@/lib/wagmi';
 
 import { AssetImageGrid } from './AssetImages';
 import AddToCartButton from './AddToCartButton';
+import ReportViolationButton from './ReportViolationButton';
 import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
 import { LicensePicker } from './LicensePicker';
 import { OwnershipCard } from './VerifyNFTOwnershipView';
@@ -277,6 +278,12 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
                 <dd className={`text-[13px] font-semibold mt-0.5 ${heading}`}>{CHAIN.name}</dd>
               </div>
             </dl>
+            {/* The owner never reports their own asset (the server answers 403 too). */}
+            {!owner && (
+              <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06]">
+                <ReportViolationButton lang={lang} assetId={a.id} />
+              </div>
+            )}
           </div>
 
           {owner && (

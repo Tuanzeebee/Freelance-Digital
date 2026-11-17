@@ -22,6 +22,7 @@
 7. Chỉ giao tiếp bằng event (không gọi gRPC, không gọi service-to-service). Tiền lưu `NUMERIC(78,0)` + currency, trong Go dùng `*big.Int`.
 8. Email của khách chỉ lưu dạng HMAC + bản mã AES-GCM. Token xác minh chỉ lưu SHA-256 và dùng được một lần. Không log địa chỉ email và không log link.
 9. **Chữ ký EIP-712 (verified escrow P5):** role và trạng thái kiểm trước, chữ ký sau, trong cùng transaction; `X-User-Wallet` không bao giờ thay chữ ký. `arbiter_wallets` chỉ thêm và điền một lần, không xoá; `decision_signatures` append-only. Struct ký cố định trong `internal/eip712` có test vector viem; đổi struct = đổi domain `version`.
+11. **Strike buyer khiếu nại ác ý (ADR-051 D8):** chỉ tạo qua `RecordBuyerAbuse`, do admin, sau khi vụ CLOSED/FINAL với phán quyết cho seller. Không bao giờ tự động, không gắn vào `decide`/`approve` (tránh đổi struct EIP-712). Lịch sử buyer (`buyer_history`) chỉ cho người đọc; không luật nào dựa vào nó.
 10. **Một đồng hồ nghiệp vụ:** case, evidence, report dùng `usecase.Clock` (DevClock ở development/test). Không dùng `time.Now()` hay `now()` của DB cho mốc sẽ đem so với hạn; chỉ `deadline` EIP-712, anchoring, khoảng chạy worker, rate limit là giờ thật.
 
 ## 2. Việc từng phase
@@ -173,6 +174,11 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 | Appeal: nộp, claim/quyết, `restore()`, `parentFinal()` | `internal/usecase/appeal_usecase.go`, `internal/repository/appeals.go` |
 | Anchoring (Run/confirmed/failed), proof public, timeline | `internal/usecase/anchor_usecase.go`, `internal/usecase/merkle.go`, `internal/repository/anchors.go` |
 | Script kiểm proof độc lập | `scripts/verify_proof.py` |
+| Lịch sử khiếu nại của buyer cho staff (ADR-051 D7) | `internal/repository/store.go` (`BuyerHistory`), `Detail` trong `internal/usecase/case_usecase.go` |
+| Ghi nhận / thu hồi khiếu nại ác ý của buyer (ADR-051 D8) | `internal/usecase/buyer_abuse_usecase.go`, `internal/repository/buyer_abuse.go` |
+| Kháng nghị trong chi tiết vụ (ADR-051 D11) | `Store.Appeals` trong `internal/repository/appeals.go`, `Detail` trong `internal/usecase/case_usecase.go`, `appealViews` trong `internal/handler/handler.go` |
+| Web: console staff (kháng nghị, báo cáo, hỏi thêm, đề xuất/duyệt gỡ asset) | `apps/web/app/components/admin/DisputeConsoleView.tsx`, `appealStep`/`violationStep` trong `apps/web/lib/disputes.ts` |
+| Web: phía các bên (banner hỏi thêm, tải bằng chứng, kháng nghị) | `apps/web/app/components/marketplace/MyCasesView.tsx`, `askedForInfo`/`downloadEvidence` trong `apps/web/lib/cases.ts` |
 | Rule deterministic | `internal/rules/rules.go` |
 | Hash EIP-712 (DisputeDecision, ArbiterRegistration), `Recover` (low-s, v 27/28 hoặc 0/1), typed data cho client | `internal/eip712/eip712.go` (+ test vector viem) |
 | Kiểm chữ ký trong decide/approve/appeal (`verifySigned`), payload ký, verify lại, sổ ví | `internal/usecase/signature_usecase.go`; gọi từ `staff_usecase.go` (`DecideSigned`, `ApproveSigned`), `appeal_usecase.go` (`decideAppeal`) |
@@ -210,6 +216,7 @@ Thêm các test: reporter có 3 strike bị bỏ qua, confirm, staff là reporte
 - Report: `POST /assets/:asset_id/reports` (khách được phép), `POST /reports/verify-email` (public).
 - Staff: `GET /staff/queue` (thêm AWAITING_INFO, CONFIRMED, APPEALED, IN_APPEAL_REVIEW; claim/decide dùng chung cho appeal), `GET /staff/metrics` (admin), `POST /staff/cases/:no/{claim, decide, approve, request-info, enforce}`, `GET /staff/cases/:no/evidence/:id/url`.
   - `decide` với report dùng `outcome=reject_violation|confirm_violation`, kèm `bad_faith_reports: [id]` (chỉ khi reject).
+  - ADR-051: `GET /cases/:no` có `appeals` (staff và buyer/seller, không cho reporter; `appellant_id`, `reviewer_id` chỉ staff thấy). `GET /cases/:no` của staff có thêm `buyer_history` (order dispute). `POST /staff/cases/:no/buyer-abuse {rationale}` (admin, vụ CLOSED/FINAL, phán quyết `favor_seller` không phải thoả thuận; 409 `ALREADY_RECORDED`) và `POST /staff/cases/:no/buyer-abuse/revoke {rationale}` (admin khác người ghi nhận).
 - Public (có rate limit): `GET /evidence-links/:token`.
 - Chữ ký (P5): `decide` và `approve` nhận thêm `signature: {nonce, deadline, signature, evidence_hash}`. `GET /staff/cases/:no/typed-data?action=decide|approve|appeal_decide&outcome=` (payload để ký), `GET /staff/cases/:no/signatures` (verify lại). Ví: `GET|POST /staff/arbiter-wallets`, `GET /staff/arbiter-wallets/typed-data?wallet=`, `POST /staff/arbiter-wallets/:id/{approve, revoke}` (admin, khác người đăng ký). Lỗi: 400 `SIGNATURE_REQUIRED`/`BAD_SIGNATURE`/`SIGNATURE_EXPIRED`, 403 `SIGNER_NOT_ALLOWED`, 409 `NONCE_REUSED`/`STALE_CASE`/`WALLET_EXISTS`.
 
@@ -291,8 +298,9 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
 - **Hoãn:**
   - Split (chia tiền).
   - Captcha cho report của khách.
-  - Trang FE `/reports/verify`.
-  - Thông báo seller/reporter (notification-service chưa consume `violation.*`).
+  - ~~Trang FE `/reports/verify`~~: đã làm (ADR-051 D5), kèm form báo cáo vi phạm ở trang asset (D4).
+  - Thông báo: notification-service đã nhận `dispute.*` và `violation.*` (ADR-051 D1–D3). Còn thiếu: người báo cáo (payload chưa có `reporter_ids`), nhắc 24h trước hạn seller trả lời (cùng chỗ P6).
+  - Hạn chế buyer có nhiều strike `buyer_abusive_dispute` (ADR-051 việc mở B4.4, cần escrow).
   - Producer thật cho `ai.dispute_analyzed` / `ai.violation_checked` (M04).
   - Trường "điều khoản vi phạm" (chờ content policy).
   - Backfill `dispute.assets` cho asset niêm yết trước khi deploy.

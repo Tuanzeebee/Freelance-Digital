@@ -20,6 +20,7 @@ import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 import PaymentQR, { Countdown } from '../billing/PaymentQR';
 import SandboxBanner from '../shared/SandboxBanner';
+import DisputeForm from './DisputeForm';
 
 import { Button, Chip, CopyValue, ErrorBox, input, Lang, Shimmer, t, TxStatus, useWalletGate } from './ui';
 
@@ -336,7 +337,6 @@ function StatusLine({ lang, order }: { lang: Lang; order: Order }) {
 function AfterPayment({ lang, order, onBuyAnother }: { lang: Lang; order: Order; onBuyAnother?: () => void }) {
   const { confirm, dispute } = useOrderMutations();
   const [disputing, setDisputing] = useState(false);
-  const [reason, setReason] = useState('');
   const paid = orderStep(order.status) >= 1 && order.status !== 'REFUNDED';
   const open = order.status === 'CLAIM_WINDOW';
 
@@ -364,28 +364,8 @@ function AfterPayment({ lang, order, onBuyAnother }: { lang: Lang; order: Order;
               <Button variant="ghost" onClick={() => setDisputing(true)}>{t(lang, 'Khiếu nại', 'Dispute')}</Button>
             </div>
           ) : (
-            <form
-              className="space-y-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                dispute.mutate({ id: order.order_id, reason: reason.trim() });
-              }}
-            >
-              <textarea
-                className={`${input} min-h-24`}
-                value={reason}
-                maxLength={2000}
-                onChange={(e) => setReason(e.target.value)}
-                aria-label={t(lang, 'Lý do khiếu nại', 'Dispute reason')}
-                placeholder={t(lang, 'Mô tả vấn đề (tối thiểu 10 ký tự)…', 'Describe the problem (at least 10 characters)…')}
-              />
-              <div className="flex gap-2">
-                <Button type="submit" variant="danger" className="flex-1" disabled={reason.trim().length < 10} loading={dispute.isPending}>
-                  {t(lang, 'Gửi khiếu nại', 'Submit dispute')}
-                </Button>
-                <Button type="button" variant="ghost" onClick={() => setDisputing(false)}>{t(lang, 'Huỷ', 'Cancel')}</Button>
-              </div>
-            </form>
+            <DisputeForm lang={lang} pending={dispute.isPending} onCancel={() => setDisputing(false)}
+              onSubmit={(d) => dispute.mutate({ id: order.order_id, ...d })} />
           )}
           {(confirm.error || dispute.error) && <ErrorBox lang={lang} error={confirm.error ?? dispute.error} />}
         </>

@@ -1,10 +1,10 @@
 'use client';
 import React, { useMemo, useState } from 'react';
-import { Lock, LockOpen } from 'lucide-react';
+import { Lock, LockOpen, UserCog } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import {
-  ADMIN_LIST_PRESETS, BANNABLE_ROLES, banUser, formatCell, parseArray, unbanUser, useAdminQueries,
+  ADMIN_LIST_PRESETS, BANNABLE_ROLES, banUser, EDITABLE_ROLES, formatCell, parseArray, ROLE_LABEL, roleChanges, saveRoles, STAFF_ROLES, unbanUser, useAdminQueries,
   type Filter, type ListPreset, type QuerySpec,
 } from '../../../lib/adminQuery';
 import { hasPermission, useSession } from '../../../lib/session';
@@ -70,7 +70,8 @@ export default function UserDetailView({ userId, lang, onOpenUser }: UserDetailV
   const qc = useQueryClient();
   const [tab, setTab] = useState<TabId>('jobs');
   const [banned, setBanned] = useState<boolean>();
-  const [dialog, setDialog] = useState<'ban' | 'unban' | null>(null);
+  const [dialog, setDialog] = useState<'ban' | 'unban' | 'roles' | null>(null);
+  const [rolesNow, setRolesNow] = useState<string[]>();
 
   // Header and every tab count in one batch.
   const specs = useMemo<QuerySpec[]>(() => [
@@ -95,7 +96,8 @@ export default function UserDetailView({ userId, lang, onOpenUser }: UserDetailV
     return col ? formatCell(col, v(c), { spec: specs[0], cols: head.columns, row }, lang) : '—';
   };
 
-  const roles = parseArray(v('roles'));
+  const roles = rolesNow ?? parseArray(v('roles'));
+  const canEditRoles = hasPermission(session, 'ADMIN_VIEW_ALL');
   const isBanned = banned ?? v('is_banned') === 'true';
   const canBan = hasPermission(session, 'ADMIN_BAN_USER_ALL') && roles.every((r) => BANNABLE_ROLES.has(r));
   const status = isBanned ? t(lang, 'Bị khoá', 'Banned')
@@ -139,7 +141,16 @@ export default function UserDetailView({ userId, lang, onOpenUser }: UserDetailV
           </div>
         </div>
         <dl className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {fact(t(lang, 'Vai trò', 'Roles'), roles.join(', ') || '—')}
+          {fact(t(lang, 'Vai trò', 'Roles'), (
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>{roles.map((r) => (ROLE_LABEL[r] ? ROLE_LABEL[r][lang === 'VN' ? 0 : 1] : r)).join(', ') || '—'}</span>
+              {canEditRoles && (
+                <button type="button" onClick={() => setDialog('roles')} className="inline-flex items-center gap-1 text-xs font-bold text-brand-cobalt hover:underline cursor-pointer">
+                  <UserCog className="w-3.5 h-3.5" aria-hidden />{t(lang, 'Sửa vai trò', 'Edit roles')}
+                </button>
+              )}
+            </span>
+          ))}
           {fact('KYC', show('kyc_status'))}
           {fact(t(lang, 'Ngày tạo', 'Created'), show('created_at'))}
           {fact(t(lang, 'Đăng nhập gần nhất', 'Last login'), show('last_login_at'))}
@@ -160,6 +171,10 @@ export default function UserDetailView({ userId, lang, onOpenUser }: UserDetailV
         ))}
       </div>
 
+      {dialog === 'roles' && (
+        <RolesDialog lang={lang} userId={userId} self={session?.accountId === userId} current={roles} onClose={() => setDialog(null)}
+          onDone={(next) => { setRolesNow(next); setDialog(null); qc.invalidateQueries({ queryKey: ['admin-query'] }); }} />
+      )}
       {dialog === 'ban' && <BanDialog lang={lang} userId={userId} onClose={() => setDialog(null)} onDone={() => done(true)} />}
       {dialog === 'unban' && (
         <UnbanDialog lang={lang} userId={userId} onClose={() => setDialog(null)} onDone={() => done(false)} />
@@ -221,6 +236,57 @@ function BanDialog({ lang, userId, onClose, onDone }: { lang: Lang; userId: stri
           className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent p-2 text-sm outline-none focus:border-brand-cobalt"
         />
       </div>
+      {err !== undefined && <ErrorBox lang={lang} error={shownError(err, lang)} />}
+    </Dialog>
+  );
+}
+
+// Ticks the roles the account should have; saving adds and removes the difference through /admin/rbac.
+// Your own staff roles cannot be removed here, so an admin never locks themselves out by mistake.
+export function RolesDialog({ lang, userId, self, current, onClose, onDone }: {
+  lang: Lang; userId: string; self: boolean; current: string[]; onClose: () => void; onDone: (roles: string[]) => void;
+}) {
+  const [picked, setPicked] = useState<string[]>(current);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>();
+  const changes = roleChanges(current, picked);
+  const changed = changes.add.length + changes.remove.length > 0;
+  const locked = (r: string) => self && STAFF_ROLES.has(r) && current.includes(r);
+
+  const submit = async () => {
+    setBusy(true);
+    setErr(undefined);
+    try {
+      await saveRoles(userId, changes);
+      onDone([...current.filter((r) => !changes.remove.includes(r)), ...changes.add]);
+    } catch (e) {
+      setErr(e);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      title={t(lang, 'Sửa vai trò', 'Edit roles')}
+      onClose={onClose}
+      actions={<>
+        <button type="button" className={DIALOG_BTN.cancel} onClick={onClose}>{t(lang, 'Huỷ', 'Cancel')}</button>
+        <button type="button" className={DIALOG_BTN.primary} disabled={!changed || busy} onClick={submit}>{t(lang, 'Lưu', 'Save')}</button>
+      </>}
+    >
+      <fieldset className="space-y-1.5">
+        <legend className="sr-only">{t(lang, 'Vai trò', 'Roles')}</legend>
+        {EDITABLE_ROLES.map((r) => (
+          <label key={r} className={`flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm ${locked(r) ? 'opacity-60' : 'cursor-pointer'}`}>
+            <input type="checkbox" checked={picked.includes(r)} disabled={locked(r) || busy} className="accent-[var(--color-brand-cobalt)]"
+              onChange={(e) => setPicked((s) => (e.target.checked ? [...s, r] : s.filter((x) => x !== r)))} />
+            <span className="font-semibold">{ROLE_LABEL[r][lang === 'VN' ? 0 : 1]}</span>
+            <span className="ml-auto font-mono text-[11px] text-slate-500">{r}</span>
+          </label>
+        ))}
+      </fieldset>
+      {self && <p className="text-xs text-slate-500">{t(lang, 'Không gỡ được vai trò quản trị của chính bạn ở đây.', 'You cannot remove your own staff roles here.')}</p>}
+      <p className="text-xs text-slate-500">{t(lang, 'Vai trò mới có hiệu lực khi người đó đăng xuất rồi đăng nhập lại.', 'New roles apply once the person signs out and in again.')}</p>
       {err !== undefined && <ErrorBox lang={lang} error={shownError(err, lang)} />}
     </Dialog>
   );

@@ -196,6 +196,32 @@ type Analysis struct {
 	CreatedAt      time.Time       `json:"created_at"`
 }
 
+// Appeal is one party's appeal of a ruling (one per party per case): the
+// reason and the evidence added after the ruling, for the admin reviewing it.
+type Appeal struct {
+	ID             uuid.UUID
+	CaseID         uuid.UUID
+	AppellantID    uuid.UUID
+	Party          string
+	Reason         string
+	NewEvidenceIDs []uuid.UUID
+	ReviewerID     *uuid.UUID
+	CreatedAt      time.Time
+}
+
+// BuyerHistory is a buyer's other order disputes since a date, for the staff
+// member deciding a case (B4.2, eBay's "pattern of excessive requests"). It is
+// read by a person only: nothing decides on it (D1).
+type BuyerHistory struct {
+	Since          time.Time `json:"since"`
+	Opened         int       `json:"opened"`          // order disputes the buyer opened, this case excluded
+	Upheld         int       `json:"upheld"`          // closed in the buyer's favour (ruling or the seller's agreement)
+	Rejected       int       `json:"rejected"`        // closed for the seller by a ruling (not by the buyer accepting a fix)
+	Withdrawn      int       `json:"withdrawn"`       // the buyer withdrew
+	Open           int       `json:"open"`            // still running
+	AbusiveStrikes int       `json:"abusive_strikes"` // active buyer_abusive_dispute strikes
+}
+
 // AnchorBatch is one Merkle root of case events written to the chain
 // (spec §8): blockchain-service sends it as the data of a 0-value self-transfer.
 type AnchorBatch struct {

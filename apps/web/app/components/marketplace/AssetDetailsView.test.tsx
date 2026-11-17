@@ -137,7 +137,23 @@ describe('AssetDetailsView', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Publish new version' }));
       expect(version).toHaveBeenCalledWith('asset-ui');
       expect(screen.queryByRole('button', { name: 'Message seller' })).toBeNull();
+      // the owner never reports their own asset
+      expect(screen.queryByRole('button', { name: 'Report a violation' })).toBeNull();
     } finally { fixture.asset = publicAsset; }
+  });
+
+  it('offers a violation report to anyone else, guests included', () => {
+    const session = fixture.session;
+    try {
+      render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
+      expect(screen.getByRole('button', { name: 'Report a violation' })).toBeTruthy();
+      cleanup();
+      fixture.session = null;
+      render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Report a violation' }));
+      expect(screen.getByRole('dialog', { name: 'Report a violation' })).toBeTruthy();
+      expect(screen.getByLabelText('Email')).toBeTruthy(); // a guest confirms by email
+    } finally { fixture.session = session; }
   });
 
   it('opens a chat with the seller about this asset on the messages tab', async () => {

@@ -5,10 +5,10 @@
 // thread, evidence, and the one or two actions the status allows.
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowLeft, Check, CircleDot, ExternalLink, FileUp, Gavel, Inbox, Link2, MessageSquare, Scale, Send, ShieldCheck, Undo2, Wrench,
+  ArrowLeft, Check, CircleDot, Download, ExternalLink, FileUp, Gavel, Inbox, Link2, MessageSquare, Scale, Send, ShieldCheck, Undo2, Wrench,
 } from 'lucide-react';
 
-import { isClosed, loserOf, PARTY_STEPS, partyActions, partyStep, secondsLeft, useMyCases, usePartyActions } from '@/lib/cases';
+import { askedForInfo, canDownload, downloadEvidence, isClosed, loserOf, PARTY_STEPS, partyActions, partyStep, secondsLeft, useMyCases, usePartyActions } from '@/lib/cases';
 import { b64ToHex, caseStatusLabel, outcomeLabel, useCaseDetail, useCaseTimeline, type CaseDetail, type StaffCase } from '@/lib/disputes';
 import { formatOffset } from '@/lib/escrowAdmin';
 import { formatAVAX, formatDayTime, formatVND, shortAddress } from '@/lib/format';
@@ -119,6 +119,20 @@ function CasePage({ lang, caseNo, onBack }: { lang: Lang; caseNo: string; onBack
         </ol>
       </header>
 
+      {askedForInfo(d.your_role, c) && (
+        <section aria-label={t(lang, 'Kiểm duyệt viên cần thêm thông tin', 'The moderator needs more information')}
+          className="p-4 rounded-2xl border border-amber-500/25 bg-amber-500/10 space-y-1">
+          <h2 className="flex items-center gap-2 text-sm font-extrabold text-amber-900 dark:text-amber-200">
+            <MessageSquare className="w-4 h-4" aria-hidden />{t(lang, 'Kiểm duyệt viên cần thêm thông tin từ bạn', 'The moderator needs more information from you')}
+          </h2>
+          <p className="text-[13px] text-amber-900 dark:text-amber-200">
+            {t(lang, 'Đọc câu hỏi ở phần Trao đổi và trả lời bằng tin nhắn, kèm bằng chứng nếu có.', 'Read the question under Messages and answer with a message, with evidence if you have it.')}
+            {left !== null && left > 0 && ` ${t(lang, `Còn ${formatOffset(lang, left, 2)}.`, `${formatOffset(lang, left, 2)} left.`)}`}
+            {' '}{t(lang, 'Tin nhắn trả lời đưa case quay lại xét. Hết hạn mà chưa trả lời thì case được xét với những gì đang có.', 'Your answer returns the case to review. Without one, the case is decided on what it already has.')}
+          </p>
+        </section>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
         <div className="space-y-5 min-w-0">
           <Rulings lang={lang} d={d} />
@@ -140,6 +154,7 @@ const BackBtn = ({ lang, onBack }: { lang: Lang; onBack: () => void }) => (
 
 function Rulings({ lang, d }: { lang: Lang; d: CaseDetail }) {
   const ds = d.decisions ?? [];
+  const appeals = d.appeals ?? [];
   if (!ds.length) return null;
   return (
     <section aria-label={t(lang, 'Quyết định', 'Ruling')} className={`${card} p-5 space-y-3`}>
@@ -149,6 +164,15 @@ function Rulings({ lang, d }: { lang: Lang; d: CaseDetail }) {
           <p className="text-[14px] font-bold text-[#0A2540] dark:text-white">{outcomeLabel(lang, x.outcome)}</p>
           <p className="text-[12px] text-slate-500">{x.stage} · {formatDayTime(x.created_at)}</p>
           <p className="text-[13px] text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words leading-relaxed">{x.rationale}</p>
+        </div>
+      ))}
+      {appeals.map((a) => (
+        <div key={a.party + a.created_at} className="space-y-1 pt-3 border-t border-slate-100 dark:border-white/[0.06]">
+          <p className={`text-[13px] font-bold ${heading}`}>
+            {a.party === d.your_role ? t(lang, 'Kháng nghị của bạn', 'Your appeal') : t(lang, `Kháng nghị của ${roleLabel(lang, a.party)}`, `The ${roleLabel(lang, a.party)}'s appeal`)}
+          </p>
+          <p className="text-[12px] text-slate-500">{formatDayTime(a.created_at)} · {t(lang, `${a.new_evidence_ids.length} bằng chứng mới`, `${a.new_evidence_ids.length} new piece(s) of evidence`)}</p>
+          <p className="text-[13px] text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words leading-relaxed">{a.reason}</p>
         </div>
       ))}
     </section>
@@ -192,6 +216,7 @@ function EvidenceBlock({ lang, d }: { lang: Lang; d: CaseDetail }) {
   const [file, setFile] = useState<File | null>(null);
   const items = d.evidence ?? [];
   const can = partyActions(d.your_role, d.case).evidence;
+  const [saveErr, setSaveErr] = useState<unknown>(null);
   const submit = () => act.evidence.mutate(kind === 'file' ? { kind, file: file! } : kind === 'link' ? { kind, url: text.trim() } : { kind, text: text.trim() },
     { onSuccess: () => { setText(''); setFile(null); } });
   return (
@@ -201,13 +226,23 @@ function EvidenceBlock({ lang, d }: { lang: Lang; d: CaseDetail }) {
         <ol className="divide-y divide-slate-100 dark:divide-white/[0.06]">
           {items.map((e) => (
             <li key={e.id} className="py-2.5 space-y-0.5 text-[13px]">
-              <p className={`font-semibold break-words ${heading}`}>{e.kind === 'file' || e.kind === 'screenshot' ? e.filename : e.kind === 'link' ? e.url : e.text}</p>
+              <div className="flex items-start justify-between gap-2">
+                <p className={`font-semibold break-words min-w-0 ${heading}`}>{e.kind === 'file' || e.kind === 'screenshot' ? e.filename : e.kind === 'link' ? e.url : e.text}</p>
+                {canDownload(e) && (
+                  <button type="button" aria-label={t(lang, `Tải ${e.filename}`, `Download ${e.filename}`)}
+                    onClick={() => { setSaveErr(null); downloadEvidence(d.case.case_no, e).catch(setSaveErr); }}
+                    className="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-brand-cobalt hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer">
+                    <Download className="w-4 h-4" aria-hidden />
+                  </button>
+                )}
+              </div>
               <p className="text-[11px] text-slate-500">{roleLabel(lang, e.party)} · {formatDayTime(e.created_at)}{e.scan_status !== 'clean' && ` · ${t(lang, 'quét', 'scan')}: ${e.scan_status}`}</p>
               <CopyValue lang={lang} value={b64ToHex(e.content_hash)} display={`sha256 ${shortAddress(b64ToHex(e.content_hash))}`} />
             </li>
           ))}
         </ol>
       )}
+      {!!saveErr && <ErrorBox lang={lang} error={saveErr} />}
       {can && (
         <div className="space-y-2 pt-1">
           <div role="radiogroup" aria-label={t(lang, 'Loại bằng chứng', 'Evidence type')} className="flex gap-1.5">
@@ -265,6 +300,7 @@ function ActionPanel({ lang, d }: { lang: Lang; d: CaseDetail }) {
   const [notice, setNotice] = useState('');
   const err = act.sellerRespond.error ?? act.offerResponse.error ?? act.withdraw.error ?? act.acceptDecision.error ?? act.appeal.error;
   const none = !a.withdraw && !a.sellerRespond && !a.offerResponse && !a.acceptDecision && !a.appeal;
+  const asked = askedForInfo(role, c);
   const offer = [...(d.messages ?? [])].reverse().find((m) => (m as { offer?: { due_at?: string } }).offer) as { offer?: { due_at?: string }; body: string } | undefined;
 
   const run = (k: NonNullable<typeof confirm>) => {
@@ -278,7 +314,7 @@ function ActionPanel({ lang, d }: { lang: Lang; d: CaseDetail }) {
     <aside aria-label={t(lang, 'Việc bạn có thể làm', 'What you can do')} className={`${card} p-5 space-y-4 lg:sticky lg:top-4`}>
       <h2 className={`text-sm font-extrabold ${heading}`}>{t(lang, 'Việc bạn có thể làm', 'What you can do')}</h2>
       {notice && <p role="status" className="p-2.5 rounded-xl bg-emerald-500/10 text-[12px] font-bold text-emerald-700 dark:text-emerald-400">{notice}</p>}
-      {none && <p className="text-[13px] text-slate-500">{isClosed(c.status) ? t(lang, 'Case đã kết thúc.', 'The case is closed.') : t(lang, 'Không có bước nào cần bạn lúc này. Bạn vẫn nhắn tin và nộp bằng chứng được.', 'Nothing waits for you now. You can still message and add evidence.')}</p>}
+      {none && <p className="text-[13px] text-slate-500">{isClosed(c.status) ? t(lang, 'Case đã kết thúc.', 'The case is closed.') : asked ? t(lang, 'Trả lời câu hỏi của kiểm duyệt viên bằng một tin nhắn ở phần Trao đổi.', "Answer the moderator's question with a message under Messages.") : t(lang, 'Không có bước nào cần bạn lúc này. Bạn vẫn nhắn tin và nộp bằng chứng được.', 'Nothing waits for you now. You can still message and add evidence.')}</p>}
 
       {a.sellerRespond && <SellerAnswer lang={lang} caseNo={c.case_no} onRefund={() => setConfirm('refund')} onDone={setNotice} />}
       {a.offerResponse && (
