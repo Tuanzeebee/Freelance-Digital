@@ -2,7 +2,8 @@
 // overlay finds each step's element by [data-tour="<target>"]. Ids match
 // user-service entity.TourIDs, which is the list PUT /me/tours/:id accepts.
 
-export type TourId = 'main' | 'manage-jobs' | 'post-job' | 'ai-matching' | 'job-list' | 'my-proposals'
+export type TourId = 'main' | 'manage-jobs' | 'post-job'
+  | 'post-job-scope' | 'post-job-budget' | 'post-job-pricing' | 'post-job-review' | 'ai-matching' | 'job-list' | 'my-proposals'
   | 'contracts' | 'messages' | 'wallet' | 'asset-marketplace';
 export type TourRole = 'client' | 'freelancer';
 /** [VN, EN] */
@@ -13,12 +14,17 @@ export interface Tour {
   roles: TourRole[];
   /** activeSidebar ids the tour belongs to; [] = the main tour. */
   screens: string[];
+  /** Target that must be on screen for the tour to apply: one tour per step of the post-job wizard. */
+  scope?: string;
+  /** false: replayed only with ? on its wizard step, since Settings cannot open that step. */
+  inSettings?: false;
   title: Copy;
   steps: TourStep[];
 }
 
 export const TOUR_IDS: readonly TourId[] = [
-  'main', 'manage-jobs', 'post-job', 'ai-matching', 'job-list', 'my-proposals',
+  'main', 'manage-jobs', 'post-job', 'post-job-scope', 'post-job-budget', 'post-job-pricing', 'post-job-review',
+  'ai-matching', 'job-list', 'my-proposals',
   'contracts', 'messages', 'wallet', 'asset-marketplace',
 ];
 
@@ -78,7 +84,7 @@ export const TOURS: Tour[] = [
     ],
   },
   {
-    id: 'post-job', roles: ['client'], screens: ['post-job'],
+    id: 'post-job', roles: ['client'], screens: ['post-job'], scope: 'postjob-step-1',
     title: ['Đăng job', 'Posting a job'],
     steps: [
       { target: 'postjob-steps',
@@ -101,6 +107,86 @@ export const TOURS: Tour[] = [
         title: ['Lưu nháp hoặc đi tiếp', 'Save a draft or continue'],
         body: ['Lưu nháp để làm tiếp sau, job chưa hiện cho freelancer. Tiếp tục để sang bước sau; ô nào còn thiếu sẽ được báo ngay.',
           'Save a draft to finish later; freelancers do not see it yet. Continue moves to the next step and points out anything missing.'] },
+    ],
+  },
+  {
+    id: 'post-job-scope', roles: ['client'], screens: ['post-job'], scope: 'postjob-step-2', inSettings: false,
+    title: ['Đăng job: yêu cầu và bàn giao', 'Posting a job: scope'],
+    steps: [
+      { target: 'postjob-description',
+        title: ['Mô tả công việc', 'Describe the work'],
+        body: ['Viết mục tiêu, phạm vi và tiêu chí nghiệm thu. Nút AI bên cạnh giúp viết lại mô tả cho rõ hơn.',
+          'Write the goal, scope and how you will accept the work. The AI button next to it can rewrite it more clearly.'] },
+      { target: 'postjob-deliverables',
+        title: ['Sản phẩm bàn giao', 'Deliverables'],
+        body: ['Chọn những gì freelancer phải giao, ví dụ file Figma hay mã nguồn. Không có trong danh sách thì tự thêm.',
+          'Pick what the freelancer must hand over, such as Figma files or source code. Add your own if it is not listed.'] },
+      { target: 'postjob-files',
+        title: ['Tài liệu đính kèm', 'Attachments'],
+        body: ['Kéo thả tài liệu tham khảo. Mỗi tệp được quét trước, freelancer chỉ thấy tệp sạch.',
+          'Drop in reference files. Each file is scanned first and freelancers only see clean files.'] },
+      { target: 'postjob-figma',
+        title: ['Link thiết kế', 'Design link'],
+        body: ['Có bản Figma thì dán link vào đây, không bắt buộc.',
+          'If you have a Figma file, paste its link here. It is optional.'] },
+    ],
+  },
+  {
+    id: 'post-job-budget', roles: ['client'], screens: ['post-job'], scope: 'postjob-step-3', inSettings: false,
+    title: ['Đăng job: ngân sách và thời hạn', 'Posting a job: budget'],
+    steps: [
+      { target: 'postjob-budget',
+        title: ['Ngân sách', 'Budget'],
+        body: ['Chọn khoảng giá hoặc giá cố định, tính bằng VND. Ngân sách tham khảo bằng đơn giá ngày nhân với số ngày công bạn ước tính.',
+          'Choose a range or a fixed price in VND. The reference budget is a day rate times the work days you estimate.'] },
+      { target: 'postjob-timeline',
+        title: ['Thời hạn', 'Timeline'],
+        body: ['Đặt thời gian làm và hạn chót để freelancer biết có nhận kịp không.',
+          'Set the duration and deadline so freelancers know whether they can take it on.'] },
+      { target: 'postjob-escrow',
+        title: ['Tiền được giữ trung gian', 'Funds held in escrow'],
+        body: ['Đăng job chưa phải trả tiền. Khi bạn thuê, tiền được giữ trung gian và chỉ giải ngân khi bạn nghiệm thu.',
+          'Posting costs nothing yet. When you hire, the money is held in escrow and released only after you accept the work.'] },
+      { target: 'postjob-summary',
+        title: ['Tóm tắt ký quỹ', 'Escrow summary'],
+        body: ['Ngân sách dự kiến của job. Khi bạn chấp nhận một ứng viên, số tiền giữ trung gian đúng bằng giá bạn đã chấp nhận.',
+          'The expected budget. When you accept a freelancer, the amount held in escrow is the price you accepted.'] },
+    ],
+  },
+  {
+    id: 'post-job-pricing', roles: ['client'], screens: ['post-job'], scope: 'postjob-step-4', inSettings: false,
+    title: ['Đăng job: giá AI gợi ý', 'Posting a job: AI pricing'],
+    steps: [
+      { target: 'postjob-tiers',
+        title: ['Ba mức giá', 'Three price levels'],
+        body: ['Phổ thông, khuyên dùng và chuyên gia cao cấp, tính từ ngân sách và số ngày công ở bước 3. Chọn một mức làm giá đăng.',
+          'Economy, recommended and premium, worked out from the budget and work days in step 3. Pick one as the posted price.'] },
+      { target: 'postjob-tune',
+        title: ['Chỉnh giá', 'Fine-tune'],
+        body: ['Kéo thanh trượt để chỉnh giá trong mức đã chọn.',
+          'Drag the slider to adjust the price within the level you picked.'] },
+      { target: 'postjob-factors',
+        title: ['Giá được tính thế nào', 'How the price is worked out'],
+        body: ['Phần này ghi rõ ước lượng dựa vào đâu. Đây là gợi ý, bạn vẫn quyết định giá.',
+          'This explains what the estimate is based on. It is a suggestion; the price is your call.'] },
+    ],
+  },
+  {
+    id: 'post-job-review', roles: ['client'], screens: ['post-job'], scope: 'postjob-step-5', inSettings: false,
+    title: ['Đăng job: xem lại và đăng', 'Posting a job: review'],
+    steps: [
+      { target: 'postjob-preview',
+        title: ['Job sẽ hiện như thế này', 'How your job will look'],
+        body: ['Đây là bản freelancer sẽ thấy. Còn sai chỗ nào thì quay lại bước đó sửa.',
+          'This is what freelancers will see. Go back to any step to fix something.'] },
+      { target: 'postjob-terms',
+        title: ['Xác nhận', 'Confirm'],
+        body: ['Đánh dấu ô này để cam kết thông tin job là đúng. Chưa đánh dấu thì chưa đăng được.',
+          'Tick this to confirm the job details are accurate. You cannot publish until you do.'] },
+      { target: 'postjob-publish',
+        title: ['Đăng job', 'Publish'],
+        body: ['Đăng ngay để freelancer gửi đề xuất, hoặc lưu nháp để đăng sau.',
+          'Publish now to start receiving proposals, or save a draft for later.'] },
     ],
   },
   {
@@ -249,13 +335,14 @@ export function tourById(id: TourId): Tour {
   return t;
 }
 
-export function tourForScreen(screen: string, role: TourRole): Tour | undefined {
-  return TOURS.find((t) => t.roles.includes(role) && t.screens.includes(screen));
+/** The screen's tour for the role; on a screen with one tour per wizard step, the step on screen. */
+export function tourForScreen(screen: string, role: TourRole, isVisible: (target: string) => boolean = () => true): Tour | undefined {
+  return TOURS.find((t) => t.roles.includes(role) && t.screens.includes(screen) && (!t.scope || isVisible(t.scope)));
 }
 
-/** Tours that make sense for the role, the main tour first. */
+/** Tours Settings lists for the role, the main tour first. */
 export function toursForRole(role: TourRole): Tour[] {
-  return TOURS.filter((t) => t.roles.includes(role));
+  return TOURS.filter((t) => t.roles.includes(role) && t.inSettings !== false);
 }
 
 /** First step index from `from` walking by `dir` whose target is visible; -1 if none. */
@@ -267,8 +354,10 @@ export function nextVisibleStep(steps: TourStep[], from: number, dir: 1 | -1, is
 }
 
 /** The tour to offer on its own: the main tour until seen, then the screen's tour until seen. */
-export function pickAutoTour(a: { screen: string; role: TourRole; seen: readonly string[] }): TourId | null {
+export function pickAutoTour(a: {
+  screen: string; role: TourRole; seen: readonly string[]; isVisible?: (target: string) => boolean;
+}): TourId | null {
   if (!a.seen.includes('main')) return 'main';
-  const t = tourForScreen(a.screen, a.role);
+  const t = tourForScreen(a.screen, a.role, a.isVisible);
   return t && !a.seen.includes(t.id) ? t.id : null;
 }

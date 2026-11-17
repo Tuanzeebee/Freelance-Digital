@@ -5,7 +5,8 @@
 // the main tour starts by itself and runs to "Xong"; a reload does not bring it back;
 // the first visit to Hợp đồng starts the contracts tour (skipped); the ? button opens it
 // again; Settings -> Hướng dẫn sử dụng -> Xem lại on Ví lands on the wallet screen with
-// its tour; as client, Quản lý Job then Đăng Job mới shows the 5-step post-job tour;
+// its tour; as client, Quản lý Job then Đăng Job mới shows the 5-step post-job tour, and
+// filling the wizard opens each later step's own tour (? replays the step on screen);
 // GET /me lists the seen tours; on a 390px screen the main tour skips the
 // hidden sidebar and its card is a bottom sheet; dark theme screenshot.
 //
@@ -168,6 +169,60 @@ async function waitTour(page, ms = 8000) {
   const t3 = await login(email);
   const seen3 = (await api('GET', '/me', undefined, t3.token)).j.data?.account?.tours_seen ?? [];
   check('GET /me tours_seen has post-job', seen3.includes('post-job'), JSON.stringify(seen3));
+
+  // 7c. Wizard steps 2-5: each step starts its own tour the first time it opens.
+  const walk = async (shot) => {
+    let n = 1;
+    while (await page.getByRole('button', { name: 'Tiếp', exact: true }).isVisible()) {
+      await page.getByRole('button', { name: 'Tiếp', exact: true }).click();
+      n++;
+      await sleep(400);
+    }
+    await sleep(600); await page.screenshot({ path: path.join(OUT, shot) });
+    await page.getByRole('button', { name: 'Xong' }).click();
+    await overlay(page).waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+    return n;
+  };
+  const stepTour = async (name, title, steps, shot) => {
+    const ok = await waitTour(page, 15000);
+    const h = ok ? await heading(page).textContent() : '';
+    check(`${name} tour starts on its step`, h === title, h);
+    const n = ok ? await walk(shot) : 0;
+    check(`${name} tour has ${steps} steps`, n === steps, `steps=${n}`);
+  };
+  const cont = () => page.getByRole('button', { name: /^Tiếp tục/ }).click();
+  await page.locator('#job-step-1 input[type="text"]').first().fill(`UAT tour job ${RUN} cho landing page`);
+  await page.locator('#job-step-1 select').first().selectOption({ index: 1 });
+  await page.locator('[data-tour="postjob-skills"] input').first().fill('React');
+  await page.locator('[data-tour="postjob-skills"] input').first().press('Enter');
+  await page.locator('[data-tour="postjob-skills"] input').first().press('Escape');
+  await cont();
+  await stepTour('post-job scope', 'Mô tả công việc', 4, '4c-post-job-scope.png');
+  await page.locator('[data-tour="postjob-description"] textarea').fill('Thiết kế và lập trình một landing page giới thiệu sản phẩm, có form đăng ký và trang cảm ơn.');
+  await page.locator('[data-tour="postjob-deliverables"] input').first().fill('Mã nguồn landing page');
+  await page.locator('[data-tour="postjob-deliverables"] input').first().press('Enter');
+  await page.locator('[data-tour="postjob-deliverables"] input').first().press('Escape');
+  await cont();
+  await stepTour('post-job budget', 'Ngân sách', 4, '4d-post-job-budget.png');
+  const money = page.locator('[data-tour="postjob-budget"] input:not([type="number"])');
+  await money.nth(0).fill('5000000');
+  await money.nth(1).fill('10000000');
+  await page.locator('[data-tour="postjob-timeline"] input[type="number"]').fill('30');
+  const due = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
+  await page.locator('[data-tour="postjob-timeline"] input[type="date"]').fill(due);
+  await cont();
+  await stepTour('post-job pricing', 'Ba mức giá', 3, '4e-post-job-pricing.png');
+  await cont();
+  await stepTour('post-job review', 'Job sẽ hiện như thế này', 3, '4f-post-job-review.png');
+  // ? on a wizard step replays that step's tour, not step 1's.
+  await page.locator('[data-tour="postjob-publish"]').getByRole('button', { name: 'Quay lại' }).click();
+  await page.getByRole('button', { name: 'Xem hướng dẫn trang này' }).click();
+  check('? on step 4 replays the pricing tour', await waitTour(page, 10000) && (await heading(page).textContent()) === 'Ba mức giá', await heading(page).textContent().catch(() => ''));
+  await page.keyboard.press('Escape');
+  await overlay(page).waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+  const t4 = await login(email);
+  const seen4 = (await api('GET', '/me', undefined, t4.token)).j.data?.account?.tours_seen ?? [];
+  check('GET /me tours_seen has every wizard step', ['post-job-scope', 'post-job-budget', 'post-job-pricing', 'post-job-review'].every((x) => seen4.includes(x)), JSON.stringify(seen4));
 
   // 8. Phone width: sidebar hidden -> skipped; bottom sheet. Dark theme.
   await page.setViewportSize({ width: 390, height: 844 });

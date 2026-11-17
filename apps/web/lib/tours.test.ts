@@ -10,7 +10,8 @@ const steps = (...targets: string[]): TourStep[] =>
 describe('tour data', () => {
   it('TestTourIds_MatchUserServiceEntityTourIDs', () => {
     // Same order as services/user-service/internal/entity/tour.go.
-    expect(TOUR_IDS).toEqual(['main', 'manage-jobs', 'post-job', 'ai-matching', 'job-list', 'my-proposals',
+    expect(TOUR_IDS).toEqual(['main', 'manage-jobs', 'post-job', 'post-job-scope', 'post-job-budget',
+      'post-job-pricing', 'post-job-review', 'ai-matching', 'job-list', 'my-proposals',
       'contracts', 'messages', 'wallet', 'asset-marketplace']);
   });
 
@@ -57,10 +58,37 @@ const SIDEBAR_IDS = ['manage-jobs', 'ai-matching', 'contracts', 'messages', 'spe
   'invitations', 'in-progress', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-unlist', 'post-job'];
 
 describe('screen tours', () => {
-  it('TestTours_EveryScreenIsASidebarScreen_AndBelongsToOneTour', () => {
-    const screens = TOURS.flatMap((t) => t.screens);
-    for (const s of screens) expect(SIDEBAR_IDS).toContain(s);
-    expect(new Set(screens).size).toBe(screens.length);
+  it('TestTours_EveryScreenIsASidebarScreen_AndBelongsToOneTourPerScope', () => {
+    const keys = TOURS.flatMap((t) => t.screens.map((s) => `${s}/${t.scope ?? ''}`));
+    for (const t of TOURS) for (const s of t.screens) expect(SIDEBAR_IDS).toContain(s);
+    expect(new Set(keys).size).toBe(keys.length);
+    // A screen split by wizard step has a scope on every one of its tours.
+    for (const t of TOURS.filter((x) => x.scope)) {
+      for (const o of TOURS.filter((x) => x.screens.some((s) => t.screens.includes(s)))) expect(o.scope).toBeTruthy();
+    }
+  });
+
+  it('TestTourForScreen_PostJobFollowsTheWizardStep', () => {
+    const on = (step: string) => (target: string) => target === step;
+    expect(tourForScreen('post-job', 'client', on('postjob-step-1'))?.id).toBe('post-job');
+    expect(tourForScreen('post-job', 'client', on('postjob-step-2'))?.id).toBe('post-job-scope');
+    expect(tourForScreen('post-job', 'client', on('postjob-step-3'))?.id).toBe('post-job-budget');
+    expect(tourForScreen('post-job', 'client', on('postjob-step-4'))?.id).toBe('post-job-pricing');
+    expect(tourForScreen('post-job', 'client', on('postjob-step-5'))?.id).toBe('post-job-review');
+    expect(tourForScreen('post-job', 'client', () => false)).toBeUndefined(); // edit mode: no step marked
+  });
+
+  it('TestPickAutoTour_EachWizardStepOnce', () => {
+    const isVisible = (target: string) => target === 'postjob-step-3';
+    expect(pickAutoTour({ screen: 'post-job', role: 'client', seen: ['main', 'post-job'], isVisible })).toBe('post-job-budget');
+    expect(pickAutoTour({ screen: 'post-job', role: 'client', seen: ['main', 'post-job-budget'], isVisible })).toBeNull();
+  });
+
+  it('TestToursForRole_SettingsListsOnlyTheFirstWizardStep', () => {
+    const ids = toursForRole('client').map((t) => t.id);
+    expect(ids).toContain('post-job');
+    expect(ids).not.toContain('post-job-scope');
+    expect(ids).not.toContain('post-job-review');
   });
 
   it('TestTours_EveryIdDefined', () => {
@@ -107,5 +135,8 @@ describe('tour targets exist in the source', () => {
   const src = files(join(__dirname, '..', 'app', 'components')).map((f) => readFileSync(f, 'utf8')).join(' ');
   it.each(TOURS.flatMap((t) => t.steps.map((s) => [t.id, s.target])))('TestTourTarget_%s_%s_IsMarked', (_, target) => {
     expect(src.includes(`data-tour="${target}"`) || src.includes(`tourId: '${target}'`)).toBe(true);
+  });
+  it.each(TOURS.filter((t) => t.scope).map((t) => [t.id, t.scope!]))('TestTourScope_%s_%s_IsMarked', (_, scope) => {
+    expect(src.includes(`data-tour="${scope}"`) || src.includes(`data-tour={edit ? undefined : '${scope}'}`)).toBe(true);
   });
 });

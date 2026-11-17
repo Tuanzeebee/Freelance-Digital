@@ -13,6 +13,7 @@ import { isTargetVisible, TourOverlay } from './TourOverlay';
 
 export const POLL_MS = 500;
 export const PENDING_MS = 5000;
+export const HELP_WAIT_MS = 1000;
 
 /** The header's ? button lives outside the provider (ClientLayout), so it asks by event. */
 export const TOUR_HELP_EVENT = 'prova:tour-help';
@@ -37,25 +38,31 @@ export function TourProvider({ role, screen, lang, children }: {
 }) {
   const session = useSession();
   const [active, setActive] = useState<TourId | null>(null);
-  const pending = useRef<{ id: TourId; until: number } | null>(null);
+  // 'help' (from ?) is resolved on each tick, not on click: a wizard step that is
+  // still animating in is not on screen yet when the button is pressed.
+  const pending = useRef<{ id: TourId | 'help'; until: number } | null>(null);
   const seen = session?.toursSeen;
 
-  const start = useCallback((id: TourId) => {
+  const start = useCallback((id: TourId | 'help') => {
     pending.current = { id, until: Date.now() + PENDING_MS };
   }, []);
 
   useEffect(() => {
-    const onHelp = () => start(tourForScreen(screen, role)?.id ?? 'main');
+    const onHelp = () => start('help');
     window.addEventListener(TOUR_HELP_EVENT, onHelp);
     return () => window.removeEventListener(TOUR_HELP_EVENT, onHelp);
-  }, [start, screen, role]);
+  }, [start]);
 
   useEffect(() => {
     if (!session || active) return;
     const tick = () => {
       const p = pending.current;
       if (p && Date.now() > p.until) pending.current = null;
-      const id = pending.current?.id ?? (seen ? pickAutoTour({ screen, role, seen }) : null);
+      const asked = pending.current;
+      // A screen without its own tour gets the main tour, after HELP_WAIT_MS so a step change can finish.
+      const id = asked?.id === 'help'
+        ? tourForScreen(screen, role, isTargetVisible)?.id ?? (Date.now() > asked.until - PENDING_MS + HELP_WAIT_MS ? 'main' : null)
+        : asked?.id ?? (seen ? pickAutoTour({ screen, role, seen, isVisible: isTargetVisible }) : null);
       if (!id || otherModalOpen()) return;
       if (!tourById(id).steps.some((s) => isTargetVisible(s.target))) return;
       pending.current = null;

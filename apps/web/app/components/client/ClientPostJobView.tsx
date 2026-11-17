@@ -1598,6 +1598,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
         {(activeStep === 1 || edit) && (
           <motion.div
             id="job-step-1"
+            data-tour={edit ? undefined : 'postjob-step-1'}
             key="step-1-basic-info"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -2249,6 +2250,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
         {(activeStep === 2 || edit) && (
           <motion.div
             id="job-step-2"
+            data-tour={edit ? undefined : 'postjob-step-2'}
             key="step-2-requirements"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -2269,7 +2271,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               </div>
 
               {/* Description */}
-              <div className="space-y-1.5">
+              <div data-tour="postjob-description" className="space-y-1.5">
                 <div className="flex justify-between items-center">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                     {t.descLabel} <span className="text-rose-500">*</span>
@@ -2289,7 +2291,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               </div>
 
               {/* ================= DELIVERABLES COMBOBOX SECTION ================= */}
-              <div className="space-y-1.5 relative" ref={deliverablesComboboxRef}>
+              <div data-tour="postjob-deliverables" className="space-y-1.5 relative" ref={deliverablesComboboxRef}>
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                     {t.deliverablesLabel} <span className="text-rose-500">*</span>
@@ -2506,7 +2508,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               </div>
 
               {/* ================= FILE UPLOAD ZONE (DRAG & DROP + CLICK) ================= */}
-              <div className="space-y-2 pt-1">
+              <div data-tour="postjob-files" className="space-y-2 pt-1">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                     {t.attachmentsLabel}
@@ -2643,7 +2645,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               </div>
 
               {/* Figma link (U2): checked with the same rules as the server */}
-              <div className="space-y-1.5">
+              <div data-tour="postjob-figma" className="space-y-1.5">
                 <label htmlFor="figma-url" className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                   {t.figmaLabel}
                 </label>
@@ -2723,6 +2725,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
         {(activeStep === 3 || edit) && (
           <motion.div
             id="job-step-3"
+            data-tour={edit ? undefined : 'postjob-step-3'}
             key="step-3-budget"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -2743,7 +2746,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               </div>
 
               {/* Pricing Type & Currency */}
-              <div className="space-y-3">
+              <div data-tour="postjob-budget" className="space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                     {t.pricingTypeLabel}
@@ -2848,7 +2851,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               </div>
 
               {/* Timeline & Duration */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
+              <div data-tour="postjob-timeline" className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
                 <div className="space-y-1.5">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                     {t.durationLabel}
@@ -2896,7 +2899,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               )}
 
               {/* Escrow Guarantee Card */}
-              <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/30 flex items-start gap-2.5">
+              <div data-tour="postjob-escrow" className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/30 flex items-start gap-2.5">
                 <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <div className="text-xs">
                   <p className="font-extrabold text-emerald-800 dark:text-emerald-300 text-xs md:text-sm">{t.escrowGuarantee}</p>
@@ -2940,7 +2943,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
 
             {/* Right Cost Summary Info */}
             <div className="space-y-3.5 text-left">
-              <div className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-5 space-y-3.5 shadow-2xs">
+              <div data-tour="postjob-summary" className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-5 space-y-3.5 shadow-2xs">
                 <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
                   Tóm tắt Ký quỹ (Escrow)
                 </h4>
@@ -2967,6 +2970,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
         {activeStep === 4 && (
           <motion.div
             key="step-4-ai-suggest"
+            data-tour="postjob-step-4"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
@@ -2997,7 +3001,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
             </div>
 
             {/* Core 3 Tiers Comparison Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div data-tour="postjob-tiers" className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               {/* Tier 1: Economy */}
               <div 
                 onClick={() => pickTier('economy')}
@@ -3083,7 +3087,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
             {/* Fine Tuning Slider & AI Cost Drivers Breakdown */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Slider tuning */}
-              <div className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800 rounded-2xl p-4 space-y-3.5 shadow-2xs">
+              <div data-tour="postjob-tune" className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800 rounded-2xl p-4 space-y-3.5 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Sliders className="w-4 h-4 text-blue-600" />
@@ -3133,7 +3137,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               </div>
 
               {/* Factors */}
-              <div className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800 rounded-2xl p-4 space-y-3 shadow-2xs">
+              <div data-tour="postjob-factors" className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800 rounded-2xl p-4 space-y-3 shadow-2xs">
                 <h3 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
                   {t.aiFactorsTitle}
                 </h3>
@@ -3178,6 +3182,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
         {activeStep === 5 && (
           <motion.div
             key="step-5-preview"
+            data-tour="postjob-step-5"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
@@ -3185,7 +3190,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
             className="space-y-4 text-left max-w-4xl mx-auto"
           >
             {/* Published Job Preview Mockup Card */}
-            <div className="bg-white dark:bg-[#121824] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 md:p-6 space-y-4 shadow-md relative overflow-hidden">
+            <div data-tour="postjob-preview" className="bg-white dark:bg-[#121824] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 md:p-6 space-y-4 shadow-md relative overflow-hidden">
               <div className="flex flex-col md:flex-row md:items-start justify-between gap-3.5 pb-3.5 border-b border-slate-100 dark:border-slate-800">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -3267,7 +3272,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
             </div>
 
             {/* Terms confirmation */}
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 flex items-start gap-3">
+            <div data-tour="postjob-terms" className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 flex items-start gap-3">
               <input 
                 type="checkbox"
                 id="terms-check"
@@ -3281,7 +3286,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-between pt-4 border-t border-slate-200/70 dark:border-slate-800/60">
+            <div data-tour="postjob-publish" className="flex items-center justify-between pt-4 border-t border-slate-200/70 dark:border-slate-800/60">
               <button 
                 type="button"
                 onClick={handlePrevStep}

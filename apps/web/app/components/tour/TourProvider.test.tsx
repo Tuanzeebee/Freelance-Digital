@@ -13,11 +13,12 @@ vi.mock('../../../lib/tours', async (orig) => {
   const real = await orig<typeof import('../../../lib/tours')>();
   const step = (target: string) => ({ target, title: [target, target] as [string, string], body: ['b', 'b'] as [string, string] });
   const TOURS = [
-    { id: 'main', roles: ['client'], screens: [], title: ['Main', 'Main'], steps: [step('m1'), step('m2')] },
-    { id: 'wallet', roles: ['client'], screens: ['wallet'], title: ['Ví', 'Wallet'], steps: [step('w1')] },
+    { id: 'main', roles: ['client'], screens: [] as string[], scope: undefined as string | undefined, title: ['Main', 'Main'], steps: [step('m1'), step('m2')] },
+    { id: 'wallet', roles: ['client'], screens: ['wallet'], scope: 'w-step', title: ['Ví', 'Wallet'], steps: [step('w1')] },
   ];
   const tourById = (id: string) => TOURS.find((t) => t.id === id)!;
-  const tourForScreen = (s: string, r: string) => TOURS.find((t) => t.roles.includes(r) && t.screens.includes(s));
+  const tourForScreen = (s: string, r: string, isVisible: (t: string) => boolean = () => true) =>
+    TOURS.find((t) => t.roles.includes(r) && t.screens.includes(s) && (!t.scope || isVisible(t.scope)));
   const pickAutoTour = (a: { screen: string; role: string; seen: readonly string[] }) => {
     if (!a.seen.includes('main')) return 'main';
     const t = tourForScreen(a.screen, a.role);
@@ -26,7 +27,7 @@ vi.mock('../../../lib/tours', async (orig) => {
   return { ...real, TOURS, tourById, tourForScreen, pickAutoTour };
 });
 
-import { POLL_MS, TourProvider, useTour } from './TourProvider';
+import { POLL_MS, requestTourHelp, TourProvider, useTour } from './TourProvider';
 
 function targets(visible: string[]) {
   document.querySelectorAll('[data-tour]').forEach((e) => e.remove());
@@ -132,6 +133,27 @@ describe('TourProvider', () => {
     targets(['m1']);
     tick(2);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('TestTourProvider_HelpWhileTheStepAnimatesIn_OpensThatStepsTour', () => {
+    h.session = { toursSeen: ['main', 'wallet'] };
+    targets(['m1']); // the wizard step is not mounted yet when ? is pressed
+    mount('wallet');
+    act(() => requestTourHelp());
+    tick(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    targets(['m1', 'w-step', 'w1']);
+    tick();
+    expect(screen.getByRole('heading').textContent).toBe('w1');
+  });
+
+  it('TestTourProvider_HelpOnAScreenWithoutATour_OpensMainAfterTheWait', () => {
+    h.session = { toursSeen: ['main'] };
+    targets(['m1']);
+    mount('settings');
+    act(() => requestTourHelp());
+    tick(3);
+    expect(screen.getByRole('heading').textContent).toBe('m1');
   });
 
   it('TestTourProvider_NoSession_RendersChildrenOnly', () => {
