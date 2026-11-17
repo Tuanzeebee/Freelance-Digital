@@ -88,6 +88,10 @@ vi.mock('../client/ClientAIMatchingView', () => ({
   ),
 }));
 
+vi.mock('../marketplace/MyCasesView', () => ({
+  default: (p: { initialCase?: string }) => <div data-testid="my-cases">{p.initialCase ?? 'list'}</div>,
+}));
+
 // Screens swap through AnimatePresence mode="wait", so every check waits for the exit animation.
 const wizardIs = (re: RegExp) => waitFor(() => expect(screen.getByTestId('wizard').textContent).toMatch(re));
 const tab = async (label: string) => fireEvent.click(await screen.findByRole('button', { name: label }));
@@ -282,6 +286,17 @@ describe('DashboardView post-job wiring', () => {
     await tab('stub-contract-list');
     await waitFor(() => expect(screen.getByTestId('contracts').textContent).toContain('freelancer|list'));
     await waitFor(() => expect(window.location.search).toBe('?role=freelancer&tab=contracts'));
+  });
+
+  it('TestDashboard_OpenRequest_Case_OpensItOnTheDisputesTabInTheCurrentRole', async () => {
+    render(<DashboardView lang="VN" theme="light" initialUserRole="freelancer" initialActiveSidebar="settings" />);
+    // a dispute notification: the case number, no role (either side of the case may be reading)
+    act(() => requestOpen({ tab: 'disputes', caseNo: 'DSP-2026-000042' }));
+    await waitFor(() => expect(screen.getByTestId('my-cases').textContent).toBe('DSP-2026-000042'));
+    expect(window.location.search).toContain('role=freelancer');
+    // a second request for another case remounts the view on it
+    act(() => requestOpen({ tab: 'disputes', caseNo: 'VIO-2026-000007' }));
+    await waitFor(() => expect(screen.getByTestId('my-cases').textContent).toBe('VIO-2026-000007'));
   });
 
   it('TestDashboard_Reload_Contract_RestoresIt', async () => {

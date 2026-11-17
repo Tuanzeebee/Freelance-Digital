@@ -136,6 +136,8 @@ export interface OpenRequest {
   chatContext?: string;
   /** Asset to show on the asset-details tab. */
   assetId?: string;
+  /** Case (DSP-…, VIO-…) to open on the disputes tab. */
+  caseNo?: string;
 }
 
 const OPEN_EVENT = 'prova:open';

@@ -256,6 +256,20 @@ export function notificationText(n: AppNotification, lang: Lang): string {
         ? t(`Job “${title}” đã mở lại với ${fields} mới — hãy xác nhận lại đề xuất`, `“${title}” is open again with a new ${fields} — please reconfirm your proposal`)
         : t(`Job “${title}” đã mở lại, đề xuất của bạn vẫn đang được xét.`, `“${title}” is open again; your proposal is still being considered.`);
     }
+    case 'dispute.opened':
+    case 'dispute.seller_responded':
+    case 'dispute.escalated':
+    case 'dispute.decided':
+    case 'dispute.appealed':
+    case 'dispute.resolved':
+    case 'dispute.withdrawn':
+    case 'violation.frozen':
+    case 'violation.unfrozen':
+    case 'violation.rejected':
+    case 'violation.enforced':
+    case 'violation.closed':
+    case 'violation.restored':
+      return caseNotice(n, t);
     case 'asset.detection_completed':
       return t(`Đã có kết quả kiểm tra tài sản (${n.data.verdict ?? ''})`, `Asset check finished (${n.data.verdict ?? ''})`);
     case 'asset.registry_confirmed':
@@ -281,6 +295,74 @@ const CONTRACT_SIDE: Record<string, 'client' | 'freelancer' | undefined> = {
 // Delivery notifications open the contract on its deliveries tab.
 const DELIVERY_KINDS = new Set(['job.delivery_submitted', 'job.delivery_revision_requested', 'job.delivery_accepted', 'job.contract_completed']);
 const PROGRESS_KINDS = new Set(['job.contract_start_planned', 'job.contract_progress', 'job.contract_reminder', 'job.contract_overdue']);
+
+// Disputes and violations (notification-service build_dispute.go): enums and the case number only,
+// never a message or a rationale. Deadlines are config, so no hour count here; the case page counts down.
+function caseNotice(n: AppNotification, t: (vn: string, en: string) => string): string {
+  const no = n.data.case_no ?? '';
+  const buyer = n.data.role === 'buyer';
+  const system = n.data.case_kind === 'system_dispute';
+  switch (n.kind) {
+    case 'dispute.opened':
+      return t(
+        `Một đơn hàng của bạn bị khiếu nại (${no}). Hãy trả lời trước hạn: hoàn tiền, đề nghị sửa hoặc phản bác.`,
+        `One of your orders was disputed (${no}). Answer before the deadline: refund, offer a fix or contest it.`,
+      );
+    case 'dispute.seller_responded':
+      switch (n.data.action) {
+        case 'accept_refund':
+          return t(`Người bán đồng ý hoàn tiền cho khiếu nại ${no}.`, `The seller agreed to refund dispute ${no}.`);
+        case 'offer':
+          return t(`Người bán đề nghị sửa lỗi cho khiếu nại ${no}. Hãy đồng ý hoặc từ chối trước hạn.`, `The seller offered a fix for dispute ${no}. Accept or reject it before the deadline.`);
+        case 'contest':
+          return t(`Người bán phản bác khiếu nại ${no}; vụ được chuyển cho kiểm duyệt xem xét.`, `The seller contested dispute ${no}; it goes to a moderator.`);
+        default:
+          return t(`Người bán đã trả lời khiếu nại ${no}.`, `The seller answered dispute ${no}.`);
+      }
+    case 'dispute.escalated':
+      if (n.data.seller_silent) {
+        return buyer
+          ? t(`Người bán không trả lời đúng hạn; khiếu nại ${no} được chuyển cho kiểm duyệt.`, `The seller did not answer in time; dispute ${no} goes to a moderator.`)
+          : t(`Bạn chưa trả lời khiếu nại ${no} đúng hạn; vụ đã được chuyển cho kiểm duyệt.`, `You did not answer dispute ${no} in time; it went to a moderator.`);
+      }
+      return t(`Khiếu nại ${no} được chuyển cho kiểm duyệt xem xét.`, `Dispute ${no} goes to a moderator.`);
+    case 'dispute.decided': {
+      if (system) {
+        return buyer
+          ? t(`Asset bạn mua đã bị gỡ vì vi phạm; đơn sẽ được hoàn tiền khi hết thời hạn kháng cáo (${no}).`, `The asset you bought was removed for a violation; the order will be refunded when the appeal period ends (${no}).`)
+          : t(`Một đơn của asset bị gỡ sẽ được hoàn cho người mua khi hết thời hạn kháng cáo (${no}).`, `An order of the removed asset will be refunded to its buyer when the appeal period ends (${no}).`);
+      }
+      const won = (n.data.outcome === 'favor_buyer') === buyer;
+      return won
+        ? t(`Có quyết định cho vụ ${no}: bạn thắng. Quyết định có hiệu lực khi hết thời hạn kháng cáo.`, `Case ${no} was decided in your favour. It takes effect when the appeal period ends.`)
+        : t(`Có quyết định cho vụ ${no}: bạn không thắng. Bạn có thể kháng cáo một lần, kèm bằng chứng mới, trước khi hết hạn.`, `Case ${no} was decided against you. You may appeal once, with new evidence, before the deadline.`);
+    }
+    case 'dispute.appealed':
+      return t(`Bên kia đã kháng cáo quyết định của vụ ${no}; một quản trị viên khác sẽ xét lại.`, `The other party appealed the decision on case ${no}; another administrator will review it.`);
+    case 'dispute.resolved':
+      return n.data.outcome === 'favor_buyer'
+        ? t(`Vụ ${no} đã kết thúc: người mua được hoàn tiền.`, `Case ${no} is closed: the buyer is refunded.`)
+        : t(`Vụ ${no} đã kết thúc: tiền được giải ngân cho người bán.`, `Case ${no} is closed: the payment is released to the seller.`);
+    case 'dispute.withdrawn':
+      return system
+        ? t(`Vụ vi phạm liên quan đã được xét lại; yêu cầu hoàn tiền ${no} bị huỷ, đơn trở lại bình thường.`, `The related violation was overturned; refund ${no} is cancelled and the order is back to normal.`)
+        : t(`Người mua đã rút khiếu nại ${no}; đơn trở lại thời gian khiếu nại.`, `The buyer withdrew dispute ${no}; the order is back in its claim window.`);
+    case 'violation.frozen':
+      return t(`Asset của bạn tạm ngừng bán trong lúc kiểm duyệt xem xét báo cáo vi phạm (${no}).`, `Your asset is paused while a moderator reviews a violation report (${no}).`);
+    case 'violation.unfrozen':
+      return t(`Asset của bạn đã được mở bán lại (${no}).`, `Your asset is back on sale (${no}).`);
+    case 'violation.rejected':
+      return t(`Báo cáo vi phạm về asset của bạn đã bị bác (${no}).`, `The violation report about your asset was rejected (${no}).`);
+    case 'violation.enforced':
+      return t(`Asset của bạn đã bị gỡ vì vi phạm (${no}). Bạn có thể kháng cáo một lần trước khi hết hạn.`, `Your asset was removed for a violation (${no}). You may appeal once before the deadline.`);
+    case 'violation.closed':
+      return t(`Vụ vi phạm ${no} đã khép lại; quyết định gỡ asset có hiệu lực.`, `Violation case ${no} is closed; the removal stands.`);
+    case 'violation.restored':
+      return t(`Kháng cáo thành công: asset của bạn được khôi phục (${no}) và có thể đăng bán lại.`, `Appeal upheld: your asset is restored (${no}) and can be listed again.`);
+    default:
+      return t(`Có cập nhật cho vụ ${no}.`, `Case ${no} was updated.`);
+  }
+}
 
 // A reminder (level 1, to the freelancer) or a warning (levels 2–3, to both): what it is about, never a date.
 function reminderNotice(kind: string | undefined, seq: string | undefined, title: string, t: (vn: string, en: string) => string): string {
@@ -381,6 +463,10 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
     case 'asset.registry_confirmed':
       return { tab: 'asset-unlist' };
     default:
+      // Disputes and violations open their case on the disputes tab, in whichever role is current.
+      if (n.kind.startsWith('dispute.') || n.kind.startsWith('violation.')) {
+        return n.data.case_no ? { tab: 'disputes', caseNo: n.data.case_no } : { tab: 'disputes' };
+      }
       return null;
   }
 }
