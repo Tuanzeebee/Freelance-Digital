@@ -427,3 +427,69 @@ describe('Violation flow (C2)', () => {
     expect(screen.queryByRole('button', { name: 'Propose removal' })).toBeNull();
   });
 });
+
+describe('Post-release claim ruling (ADR-053)', () => {
+  const pr = { ...baseCase, kind: 'post_release', category: 'not_working', amount: '8000', max_amount: '13800' };
+  const pick = async (name: RegExp) => fireEvent.click(await screen.findByLabelText(name));
+
+  it('PostRelease_FavorBuyer_AmountDefaultsToTheRequestAndIsSentAndSigned', async () => {
+    theCase = { ...pr };
+    let body: Record<string, unknown> = {};
+    decide = (b) => { body = b as Record<string, unknown>; return { ...pr, status: 'AWAITING_APPROVAL' }; };
+    mount();
+    await open();
+    expect((await screen.findAllByText(/Post-release claim/)).length).toBeGreaterThan(0);
+    await pick(/Refund the buyer/);
+    const box = screen.getByLabelText('Amount to refund') as HTMLInputElement;
+    expect(box.value).toBe('8000');
+    expect(screen.getByText(/1 to 13[.,]800/)).toBeTruthy();
+    fireEvent.change(box, { target: { value: '6900' } });
+    await waitFor(() => expect(api).toHaveBeenCalledWith(`/staff/cases/${NO}/typed-data?action=decide&outcome=favor_buyer&amount=6900`));
+    fireEvent.change(screen.getByLabelText(/Rationale/), { target: { value: RATIONALE } });
+    fireEvent.click(screen.getByRole('button', { name: /Sign and send ruling/ }));
+    await waitFor(() => expect(body.amount).toBe('6900'));
+  });
+
+  it('PostRelease_AmountAboveTheCeiling_BlocksSigning', async () => {
+    theCase = { ...pr };
+    mount();
+    await open();
+    await screen.findAllByText(/Post-release claim/);
+    await pick(/Refund the buyer/);
+    fireEvent.change(screen.getByLabelText('Amount to refund'), { target: { value: '20000' } });
+    fireEvent.change(screen.getByLabelText(/Rationale/), { target: { value: RATIONALE } });
+    expect((screen.getByRole('button', { name: /Sign and send ruling/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('PostRelease_FavorSeller_NoAmountField_NoAmountSent', async () => {
+    theCase = { ...pr };
+    let body: Record<string, unknown> = {};
+    decide = (b) => { body = b as Record<string, unknown>; return { ...pr, status: 'AWAITING_APPROVAL' }; };
+    mount();
+    await open();
+    await screen.findAllByText(/Post-release claim/);
+    await pick(/Release to the seller/);
+    expect(screen.queryByLabelText('Amount to refund')).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Rationale/), { target: { value: RATIONALE } });
+    await screen.findByText('What your wallet will sign (EIP-712)');
+    fireEvent.click(screen.getByRole('button', { name: /Sign and send ruling/ }));
+    await waitFor(() => expect(body.outcome).toBe('favor_seller'));
+    expect(body.amount).toBeUndefined();
+  });
+
+  it('OrderDispute_FavorBuyer_HasNoAmountField', async () => {
+    mount();
+    await open();
+    await pick(/Refund the buyer/);
+    expect(screen.queryByLabelText('Amount to refund')).toBeNull();
+  });
+
+  it('PostRelease_Approval_ShowsAndSignsTheProposedAmount', async () => {
+    theCase = { ...pr, status: 'AWAITING_APPROVAL', proposed_outcome: 'favor_buyer', proposed_amount: '6900', proposed_by: 'other', proposed_rationale: 'x'.repeat(60) };
+    mount();
+    fireEvent.change(await screen.findByLabelText('Status'), { target: { value: 'AWAITING_APPROVAL' } });
+    await open();
+    expect(await screen.findByText(/Refund 6[.,]900/)).toBeTruthy();
+    await waitFor(() => expect(api).toHaveBeenCalledWith(`/staff/cases/${NO}/typed-data?action=approve&outcome=favor_buyer&amount=6900`));
+  });
+});
