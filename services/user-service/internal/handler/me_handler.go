@@ -19,11 +19,12 @@ type MeHandler struct {
 	rbac       *usecase.RBACUsecase
 	wallets    repository.WalletRepository
 	onboarding *usecase.OnboardingUsecase
+	tours      *usecase.TourUsecase
 }
 
 // NewMeHandler constructs a MeHandler.
-func NewMeHandler(accounts repository.AccountRepository, rbac *usecase.RBACUsecase, wallets repository.WalletRepository, onboarding *usecase.OnboardingUsecase) *MeHandler {
-	return &MeHandler{accounts: accounts, rbac: rbac, wallets: wallets, onboarding: onboarding}
+func NewMeHandler(accounts repository.AccountRepository, rbac *usecase.RBACUsecase, wallets repository.WalletRepository, onboarding *usecase.OnboardingUsecase, tours *usecase.TourUsecase) *MeHandler {
+	return &MeHandler{accounts: accounts, rbac: rbac, wallets: wallets, onboarding: onboarding, tours: tours}
 }
 
 // Register wires /me. requireAuth must be supplied so the route is JWT-guarded.
@@ -31,6 +32,7 @@ func (h *MeHandler) Register(r fiber.Router, requireAuth fiber.Handler, rl func(
 	r.Get("/me", requireAuth, h.me)
 	r.Put("/me/role", requireAuth, rl(RouteLimit{"me-role", 10, time.Hour}), h.selectRole)
 	r.Put("/me/onboarding", requireAuth, rl(RouteLimit{"me-onboarding", 10, time.Hour}), h.completeOnboarding)
+	r.Put("/me/tours/:id", requireAuth, rl(RouteLimit{"me-tours", 60, time.Hour}), h.markTourSeen)
 }
 
 // completeOnboarding stores the first-sign-in survey once and sets the
@@ -66,6 +68,24 @@ func (h *MeHandler) completeOnboarding(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", "could not load roles")
 	}
 	return OK(c, fiber.Map{"onboarding_completed_at": at, "roles": roles})
+}
+
+// markTourSeen records that the account finished or skipped a product tour
+// (ADR-051). Idempotent: repeating it keeps one entry.
+func (h *MeHandler) markTourSeen(c *fiber.Ctx) error {
+	id, ok := middleware.AccountIDFromContext(c)
+	if !ok {
+		return Fail(c, fiber.StatusUnauthorized, "UNAUTHENTICATED", "missing account context")
+	}
+	seen, err := h.tours.MarkSeen(c.Context(), id, c.Params("id"))
+	switch {
+	case errors.Is(err, usecase.ErrUnknownTour):
+		return Fail(c, fiber.StatusBadRequest, "UNKNOWN_TOUR", "tour id is not known")
+	case err != nil:
+		log.Printf("me.markTourSeen: %v", err)
+		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", "could not save tour")
+	}
+	return OK(c, fiber.Map{"tours_seen": seen})
 }
 
 // selectRole lets a user pick their marketplace persona (CLIENT, FREELANCER

@@ -614,6 +614,19 @@ paths:
         "409": {description: ONBOARDING_ALREADY_DONE}
         "429": {description: RATE_LIMITED}
 
+  /api/v1/me/tours/{id}:
+    put:
+      tags: [profile]
+      summary: Mark a web product tour as finished or skipped (ADR-051); idempotent
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, enum: [main, manage-jobs, ai-matching, job-list, my-proposals, contracts, messages, wallet, asset-marketplace]}}
+      responses:
+        "200": {description: "tours_seen: every tour id the account has seen"}
+        "400": {description: UNKNOWN_TOUR}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "429": {description: RATE_LIMITED}
+
   /api/v1/admin/rbac/roles:
     get:
       tags: [admin-rbac]
