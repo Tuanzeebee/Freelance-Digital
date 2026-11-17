@@ -36,9 +36,26 @@ claim window, nothing clawed back.
 Verified escrow P5: a staff wallet registered with a cast-signed EIP-712 proof, approved by a
 second admin; a signed ruling (wrong outcome 403, expired 400, another moderator 409) accepted,
 re-verified and chained; revoked later and still valid; escrow's /dev/clock reaches dispute.
+ADR-053: a completed order's problem report (POST /orders/:id/claims) opens a post_release case;
+evidence after it opens; silent seller -> IN_REVIEW; moderator 403, admin sets 50% + second admin;
+window ends -> post_release_claim refund from the holdback, order stays COMPLETED; 409s for a second
+claim, /dispute on a completed order and a claim after 14 days.
 Stdlib only. The offer is seeded straight into escrow's projection (the asset
 pipeline is covered by e2e_p3..p7). Run from this directory (see README.md)."""
-import base64, hashlib, hmac, io, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.request, uuid, zipfile
+import base64
+import hashlib
+import hmac
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import uuid
+import zipfile
 
 ESCROW = "http://localhost:28086/api/v1"
 DISPUTE = "http://localhost:28087/api/v1"
@@ -836,6 +853,104 @@ off15 = json.loads(b).get("data", {}).get("offset_seconds") if st == 200 else No
 check("P5: escrow /dev/clock -> dispute.dev_clock follows the same offset",
       off15 is not None and until(lambda: psql("SELECT offset_seconds FROM dispute.dev_clock") == str(off15), 20) is True,
       (st, b[:200], psql("SELECT offset_seconds FROM dispute.dev_clock")))
+
+# ---------------- ADR-053: problem reports after completion (post-release claims) ----------------
+# The buyer confirmed, the seller was paid; within 14 days a problem is still reported from the order.
+# Only the 10% holdback can come back, the staff set the amount, and two admins always sign off.
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+CLAIM_REASON = "The export breaks on large files: the bundled script crashes with an out-of-memory error."
+
+
+def completed_order():
+    b, o = paid_order()
+    until(lambda: order_status(b, o) == "CLAIM_WINDOW", 30)
+    call(ESCROW, "POST", f"/orders/{o}/confirm", None, b)
+    until(lambda: order_status(b, o) == "COMPLETED", 30)
+    return b, o
+
+
+buyer16, oid16 = completed_order()
+st, b = call(ESCROW, "GET", f"/orders/{oid16}", None, buyer16)
+pr16 = b.get("data", {}).get("post_release") or {}
+held16 = pr16.get("max_amount")
+check("053: a completed order offers after-purchase protection with the holdback as the ceiling",
+      st == 200 and b["data"]["status"] == "COMPLETED" and pr16.get("available") is True and pr16.get("claim_days") == 14
+      and held16 == psql(f"SELECT amount FROM escrow.holdbacks WHERE order_id='{oid16}'") and b["data"].get("post_release_claim_days") == 14, b)
+st, b = call(ESCROW, "POST", f"/orders/{oid16}/claims", {"category": "not_working", "reason": CLAIM_REASON,
+             "requested_amount": str(int(held16) + 1)}, buyer16)
+check("053: asking for more than the holdback -> 400", st == 400, b)
+st, b = call(ESCROW, "POST", f"/orders/{oid16}/claims", {"category": "not_working", "reason": CLAIM_REASON,
+             "requested_amount": held16}, seller)
+check("053: the seller cannot claim on the order (404)", st == 404, b)
+st, b = call(ESCROW, "POST", f"/orders/{oid16}/claims", {"category": "not_working", "reason": CLAIM_REASON,
+             "requested_amount": held16}, buyer16)
+check("053: the buyer reports a problem after completion -> 201, the order stays COMPLETED",
+      st == 201 and b["data"]["status"] == "COMPLETED", b)
+case16 = until(lambda: case_of(buyer16, oid16), 30)
+check("053: escrow.claim_opened -> a post_release case, awaiting the seller, ceiling = holdback",
+      case16 is not None and case16["kind"] == "post_release" and case16["status"] == "AWAITING_SELLER"
+      and case16["amount"] == held16 and case16.get("max_amount") == held16, case16)
+no16 = (case16 or {}).get("case_no")
+st, b = call(DISPUTE, "POST", f"/cases/{no16}/evidence", {"kind": "screenshot", "filename": "crash.png",
+             "size": len(PNG), "sha256": hashlib.sha256(PNG).hexdigest()}, buyer16)
+ev16 = b.get("data", {})
+put16 = req("PUT", ev16.get("upload_url", "http://localhost:1/"), PNG, {"Content-Type": "application/octet-stream"}, raw=True)[0] if st == 201 else 0
+st, b = until(lambda: (lambda r: r if r[0] != 503 else None)(call(DISPUTE, "POST",
+              f"/cases/{no16}/evidence/{ev16['evidence']['id']}/complete", None, buyer16)), 120, 5) or (0, {})
+check("053: the screenshot is uploaded once the case exists, scanned clean as image/png",
+      put16 == 200 and st == 200 and b["data"]["scan_status"] == "clean" and b["data"]["mime_type"] == "image/png", b)
+st, b = call(ESCROW, "POST", f"/orders/{oid16}/claims", {"category": "not_working", "reason": CLAIM_REASON,
+             "requested_amount": "1"}, buyer16)
+check("053: a second claim on the order -> 409 ALREADY_CLAIMED", st == 409 and b["error"]["code"] == "ALREADY_CLAIMED", b)
+
+# Dates move in the DB, not through /dev/clock: the demo offset is shared and never goes back,
+# so moving it here would break the real-time deadlines the earlier sections send on a rerun.
+psql(f"UPDATE dispute.cases SET sla_due_at = sla_due_at - interval '73 hours' WHERE case_no='{no16}'")  # past RESPONSE_WINDOW
+check("053: the seller stays silent past the response window -> IN_REVIEW, no analysis step",
+      until(lambda: case_status(buyer16, no16) == "IN_REVIEW", 40) is True
+      and psql(f"""SELECT count(*) FROM dispute.case_events e JOIN dispute.cases c ON c.id = e.case_id
+               WHERE c.case_no='{no16}' AND e.to_status = 'ANALYZING'""") == "0", case_status(buyer16, no16))
+half16 = str(int(held16) // 2)
+mod16, adm16a, adm16b = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
+staff("POST", f"/staff/cases/{no16}/claim", None, mod16)
+st, b = staff("POST", f"/staff/cases/{no16}/decide", {"outcome": "favor_buyer", "rationale": RATIONALE, "amount": half16}, mod16)
+check("053: a moderator cannot rule a post-release claim, whatever the amount (403)", st == 403, b)
+psql(f"UPDATE dispute.cases SET assigned_at = now() - interval '3 hours' WHERE case_no = '{no16}'")  # let the claim lapse
+staff("POST", f"/staff/cases/{no16}/claim", None, adm16a, "ADMIN")
+st, b = staff("POST", f"/staff/cases/{no16}/decide", {"outcome": "favor_buyer", "rationale": RATIONALE,
+              "amount": str(int(held16) + 1)}, adm16a, "ADMIN")
+check("053: an amount above the holdback -> 400", st == 400, b)
+st, b = staff("GET", f"/staff/cases/{no16}/typed-data?action=decide&outcome=favor_buyer&amount={half16}", None, adm16a, "ADMIN")
+check("053: the signing payload carries the staff's amount", st == 200 and b["data"]["message"]["amount"] == half16, b)
+st, b = staff("POST", f"/staff/cases/{no16}/decide", {"outcome": "favor_buyer", "rationale": RATIONALE, "amount": half16},
+              adm16a, "ADMIN")
+check("053: admin A rules 50% for the buyer -> AWAITING_APPROVAL (always four-eyes)",
+      st == 200 and b["data"]["status"] == "AWAITING_APPROVAL", b)
+st, b = staff("POST", f"/staff/cases/{no16}/approve", {"decision": "approve"}, adm16b, "ADMIN")
+check("053: admin B approves -> APPEAL_WINDOW", st == 200 and b["data"]["status"] == "APPEAL_WINDOW", b)
+check("053: the ruling records its amount and both admins", psql(f"""SELECT count(*) FROM dispute.decisions d
+      JOIN dispute.cases c ON c.id = d.case_id WHERE c.case_no='{no16}' AND d.amount = {half16}
+      AND d.decided_by='{adm16a}' AND d.second_approver='{adm16b}'""") == "1")
+check("053: appeal window ends -> CLOSED", until(lambda: case_status(buyer16, no16) == "CLOSED", 60) is True, case_status(buyer16, no16))
+check("053: escrow refunds 50% of the holdback as post_release_claim, order still COMPLETED",
+      until(lambda: psql(f"SELECT amount FROM escrow.refunds WHERE order_id='{oid16}' AND reason='post_release_claim'") == half16, 30) is True
+      and order_status(buyer16, oid16) == "COMPLETED"
+      and psql(f"SELECT status || ':' || approved_amount FROM escrow.post_release_claims WHERE order_id='{oid16}'") == f"UPHELD:{half16}",
+      psql(f"SELECT reason, amount FROM escrow.refunds WHERE order_id='{oid16}'"))
+st, b = call(ESCROW, "GET", f"/orders/{oid16}", None, buyer16)
+claim16 = (b.get("data", {}).get("post_release") or {}).get("claim") or {}
+check("053: the buyer's order shows the claim upheld with its amount",
+      claim16.get("status") == "UPHELD" and claim16.get("approved_amount") == half16, b)
+
+buyer17, oid17 = completed_order()
+st, b = call(ESCROW, "POST", f"/orders/{oid17}/dispute", {"reason": "It stopped working after a week", "category": "not_working"}, buyer17)
+check("053: /dispute on a completed order -> 409 USE_POST_RELEASE_CLAIM",
+      st == 409 and b["error"]["code"] == "USE_POST_RELEASE_CLAIM", b)
+psql(f"UPDATE escrow.orders SET completed_at = completed_at - interval '15 days' WHERE id='{oid17}'")
+st, b = call(ESCROW, "POST", f"/orders/{oid17}/claims", {"category": "not_working", "reason": CLAIM_REASON,
+             "requested_amount": "1"}, buyer17)
+check("053: 15 days after completion -> 409 CLAIM_WINDOW_OVER", st == 409 and b["error"]["code"] == "CLAIM_WINDOW_OVER", b)
 
 # ---------------- plumbing ----------------
 check("dispute outbox fully relayed", until(lambda: psql("SELECT count(*) FROM dispute.outbox WHERE published_at IS NULL") == "0", 20) is True)
