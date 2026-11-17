@@ -1522,7 +1522,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
 
       {/* COMPACT 5-STEP INDICATOR PROGRESS BAR */}
       {!edit && (
-      <div className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-2.5 md:p-3 shadow-2xs">
+      <div data-tour="postjob-steps" className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-2.5 md:p-3 shadow-2xs">
         <div className="grid grid-cols-5 gap-2 md:gap-2.5">
           {[
             { step: 1, label: t.step1, sub: isVN ? "Cơ bản" : "Basic" },
@@ -1732,7 +1732,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 </div>
 
                 {/* ================= SKILLS COMBOBOX SECTION ================= */}
-                <div className="space-y-1.5 text-left relative" ref={skillsComboboxRef}>
+                <div data-tour="postjob-skills" className="space-y-1.5 text-left relative" ref={skillsComboboxRef}>
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
                       {t.skillsLabel} <span className="text-rose-500">*</span>
@@ -1937,7 +1937,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 </div>
 
                 {/* ================= VISIBILITY & NDA ================= */}
-                <fieldset className="space-y-1.5 text-left min-w-0">
+                <fieldset data-tour="postjob-visibility" className="space-y-1.5 text-left min-w-0">
                   <legend className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">
                     {t.visibilityLabel}
                   </legend>
@@ -2185,7 +2185,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
 
               {/* Step 1 Actions */}
               {!edit && (
-              <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800/60">
+              <div data-tour="postjob-actions" className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800/60">
                 <button 
                   type="button"
                   onClick={handleSaveDraft}
@@ -2206,7 +2206,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
             </div>
 
             {/* Right Column: AI Assistance */}
-            <div className="space-y-3.5">
+            <div data-tour="postjob-ai" className="space-y-3.5">
               <div className="bg-gradient-to-br from-blue-50/50 to-indigo-50/20 dark:from-blue-950/20 dark:to-transparent border border-blue-100 dark:border-blue-900/30 rounded-2xl p-5 space-y-3.5 text-left shadow-2xs">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-2xs">

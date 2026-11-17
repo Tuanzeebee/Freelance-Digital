@@ -620,7 +620,7 @@ paths:
       summary: Mark a web product tour as finished or skipped (ADR-051); idempotent
       security: [{bearerAuth: []}]
       parameters:
-        - {name: id, in: path, required: true, schema: {type: string, enum: [main, manage-jobs, ai-matching, job-list, my-proposals, contracts, messages, wallet, asset-marketplace]}}
+        - {name: id, in: path, required: true, schema: {type: string, enum: [main, manage-jobs, post-job, ai-matching, job-list, my-proposals, contracts, messages, wallet, asset-marketplace]}}
       responses:
         "200": {description: "tours_seen: every tour id the account has seen"}
         "400": {description: UNKNOWN_TOUR}

@@ -3,6 +3,6 @@ package entity
 // TourIDs are the web workspace's product tours (ADR-051). They match
 // apps/web/lib/tours.ts TOUR_IDS; accounts.tours_seen only ever holds these.
 var TourIDs = []string{
-	"main", "manage-jobs", "ai-matching", "job-list", "my-proposals",
+	"main", "manage-jobs", "post-job", "ai-matching", "job-list", "my-proposals",
 	"contracts", "messages", "wallet", "asset-marketplace",
 }

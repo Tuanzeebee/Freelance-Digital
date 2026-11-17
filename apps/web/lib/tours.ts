@@ -2,7 +2,7 @@
 // overlay finds each step's element by [data-tour="<target>"]. Ids match
 // user-service entity.TourIDs, which is the list PUT /me/tours/:id accepts.
 
-export type TourId = 'main' | 'manage-jobs' | 'ai-matching' | 'job-list' | 'my-proposals'
+export type TourId = 'main' | 'manage-jobs' | 'post-job' | 'ai-matching' | 'job-list' | 'my-proposals'
   | 'contracts' | 'messages' | 'wallet' | 'asset-marketplace';
 export type TourRole = 'client' | 'freelancer';
 /** [VN, EN] */
@@ -18,7 +18,7 @@ export interface Tour {
 }
 
 export const TOUR_IDS: readonly TourId[] = [
-  'main', 'manage-jobs', 'ai-matching', 'job-list', 'my-proposals',
+  'main', 'manage-jobs', 'post-job', 'ai-matching', 'job-list', 'my-proposals',
   'contracts', 'messages', 'wallet', 'asset-marketplace',
 ];
 
@@ -75,6 +75,32 @@ export const TOURS: Tour[] = [
         title: ['Tìm job của bạn', 'Find a job'],
         body: ['Tìm theo tiêu đề hoặc kỹ năng, lọc theo danh mục. Mở một job để xem người ứng tuyển.',
           'Search by title or skill and filter by category. Open a job to see its applicants.'] },
+    ],
+  },
+  {
+    id: 'post-job', roles: ['client'], screens: ['post-job'],
+    title: ['Đăng job', 'Posting a job'],
+    steps: [
+      { target: 'postjob-steps',
+        title: ['Năm bước đăng job', 'Five steps to post'],
+        body: ['Thông tin cơ bản, yêu cầu và bàn giao, ngân sách, giá AI gợi ý, rồi xem lại trước khi đăng. Bấm vào bước đã qua để quay lại sửa.',
+          'Basics, scope and deliverables, budget, AI price suggestions, then a final review. Select a finished step to go back to it.'] },
+      { target: 'postjob-skills',
+        title: ['Kỹ năng cần tuyển', 'Skills you need'],
+        body: ['Chọn ít nhất một kỹ năng. AI Matching dùng danh sách này để tìm freelancer phù hợp.',
+          'Pick at least one skill. AI Matching uses this list to find freelancers who fit.'] },
+      { target: 'postjob-visibility',
+        title: ['Ai được đọc job', 'Who can read the job'],
+        body: ['Công khai: ai cũng đọc được. Ẩn danh: không hiện tên bạn. Bảo mật (NDA): chỉ phần tóm tắt là công khai, freelancer phải ký NDA mới đọc được chi tiết.',
+          'Public: anyone can read it. Anonymous: your name is hidden. NDA: only the summary is public and freelancers sign the NDA to read the rest.'] },
+      { target: 'postjob-ai',
+        title: ['Trợ lý AI', 'AI assistant'],
+        body: ['Ở bước 3, AI điền sẵn ngân sách tham khảo theo danh mục. Ở bước 4, AI gợi ý ba mức giá để bạn chỉnh.',
+          'In step 3, AI prefills a reference budget for the category. In step 4, it suggests three price levels you can adjust.'] },
+      { target: 'postjob-actions',
+        title: ['Lưu nháp hoặc đi tiếp', 'Save a draft or continue'],
+        body: ['Lưu nháp để làm tiếp sau, job chưa hiện cho freelancer. Tiếp tục để sang bước sau; ô nào còn thiếu sẽ được báo ngay.',
+          'Save a draft to finish later; freelancers do not see it yet. Continue moves to the next step and points out anything missing.'] },
     ],
   },
   {

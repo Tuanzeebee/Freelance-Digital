@@ -10,7 +10,7 @@ const steps = (...targets: string[]): TourStep[] =>
 describe('tour data', () => {
   it('TestTourIds_MatchUserServiceEntityTourIDs', () => {
     // Same order as services/user-service/internal/entity/tour.go.
-    expect(TOUR_IDS).toEqual(['main', 'manage-jobs', 'ai-matching', 'job-list', 'my-proposals',
+    expect(TOUR_IDS).toEqual(['main', 'manage-jobs', 'post-job', 'ai-matching', 'job-list', 'my-proposals',
       'contracts', 'messages', 'wallet', 'asset-marketplace']);
   });
 
@@ -51,10 +51,10 @@ describe('pickAutoTour', () => {
   it('a screen without a tour has none', () => expect(tourForScreen('settings', 'client')).toBeUndefined());
 });
 
-// Sidebar ids from DashboardView roleItems/assetItems; a renamed screen fails here.
+// DashboardView screen ids (sidebar roleItems/assetItems + post-job, opened from Manage jobs); a renamed screen fails here.
 const SIDEBAR_IDS = ['manage-jobs', 'ai-matching', 'contracts', 'messages', 'spending', 'wallet', 'financial-report',
   'escrow', 'transactions', 'disputes', 'billing', 'settings', 'job-recommendations', 'job-list', 'my-proposals',
-  'invitations', 'in-progress', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-unlist'];
+  'invitations', 'in-progress', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-unlist', 'post-job'];
 
 describe('screen tours', () => {
   it('TestTours_EveryScreenIsASidebarScreen_AndBelongsToOneTour', () => {
@@ -63,12 +63,14 @@ describe('screen tours', () => {
     expect(new Set(screens).size).toBe(screens.length);
   });
 
-  it('TestTours_AllNineDefined', () => {
+  it('TestTours_EveryIdDefined', () => {
     expect(TOURS.map((t) => t.id).sort()).toEqual([...TOUR_IDS].sort());
   });
 
   it('TestTourForScreen_ByRole', () => {
     expect(tourForScreen('manage-jobs', 'client')?.id).toBe('manage-jobs');
+    expect(tourForScreen('post-job', 'client')?.id).toBe('post-job');
+    expect(tourForScreen('post-job', 'freelancer')).toBeUndefined();
     expect(tourForScreen('ai-matching', 'freelancer')).toBeUndefined();
     expect(tourForScreen('job-recommendations', 'freelancer')?.id).toBe('job-list');
     expect(tourForScreen('in-progress', 'client')?.id).toBe('contracts');
