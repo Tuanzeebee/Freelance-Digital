@@ -57,7 +57,7 @@ func main() {
 	offers := usecase.NewOfferUsecase(store)
 	orders := usecase.NewOrderUsecase(store, sandbox, usecase.OrderSettings{
 		FeeBps: cfg.FeeBps, QRTTL: cfg.QRTTL, WalletTTL: cfg.WalletTTL, ChainID: cfg.ChainID, Treasury: cfg.Treasury,
-		RiskHoldbackBps: cfg.RiskHoldbackBps})
+		RiskHoldbackBps: cfg.RiskHoldbackBps, ClaimDays: cfg.PostReleaseClaimDays})
 	funding := usecase.NewFundingUsecase(store, cfg.DataKey, cfg.ChainID, cfg.Treasury)
 	settle := usecase.NewSettleUsecase(store, cfg.ReserveBps)
 	settle.SetClaimDays(cfg.PostReleaseClaimDays)

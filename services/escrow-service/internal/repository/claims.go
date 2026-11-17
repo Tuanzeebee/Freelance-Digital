@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -88,4 +89,26 @@ func scanClaim(row pgx.Row) (*entity.PostReleaseClaim, error) {
 		}
 	}
 	return &c, nil
+}
+
+// HoldbackFree reads, without locking, what is still held on an order (0 when
+// released, clawed back or never kept) and whether an enforced violation pins
+// it. Display only: OpenClaim re-checks under lock.
+func (s *Store) HoldbackFree(ctx context.Context, orderID uuid.UUID) (*big.Int, bool, error) {
+	var amount string
+	var pinned bool
+	err := s.pool.QueryRow(ctx, `SELECT CASE WHEN status = 'HELD' THEN amount ELSE 0 END::text,
+		EXISTS (SELECT 1 FROM escrow.violation_actions WHERE order_id = $1 AND action = 'clawback_pending')
+		FROM escrow.holdbacks WHERE order_id = $1`, orderID).Scan(&amount, &pinned)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return new(big.Int), false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("Store.HoldbackFree: %w", err)
+	}
+	v, err := bigOf(amount)
+	if err != nil {
+		return nil, false, fmt.Errorf("Store.HoldbackFree: %w", err)
+	}
+	return v, pinned, nil
 }

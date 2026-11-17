@@ -678,6 +678,23 @@ components:
         project_name: { type: string, nullable: true }
         terms_version: { type: string, nullable: true }
         terms_accepted_at: { type: string, format: date-time, nullable: true }
+        post_release:
+          description: "ADR-053: only for the buyer of a COMPLETED order; null otherwise"
+          type: object
+          nullable: true
+          properties:
+            available: { type: boolean, description: "FIAT_QR, before deadline, holdback held and not pinned, no claim yet" }
+            deadline: { type: string, format: date-time }
+            claim_days: { type: integer }
+            max_amount: { type: string, description: holdback still held }
+            claim:
+              type: object
+              nullable: true
+              properties:
+                status: { type: string, enum: [OPEN, UPHELD, REJECTED, WITHDRAWN] }
+                requested_amount: { type: string }
+                approved_amount: { type: string, nullable: true }
+                created_at: { type: string, format: date-time }
         payment:
           description: Only for the buyer while AWAITING_PAYMENT
           oneOf:

@@ -168,3 +168,47 @@ func TestOpsStats_ReflectsQueues(t *testing.T) {
 		t.Fatalf("before %+v after %+v", before, after)
 	}
 }
+
+// ADR-053: the buyer of a COMPLETED order sees what they may still claim.
+func TestOrderView_CompletedBuyer_HasPostRelease(t *testing.T) {
+	e := newEnv(t)
+	o, _ := e.completed()
+	v, err := e.orders.Get(context.Background(), Viewer{AccountID: o.BuyerID}, o.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := v.PostRelease
+	if pr == nil || !pr.Available || pr.ClaimDays != 14 || pr.MaxAmount.Int64() != 13800 || pr.Claim != nil ||
+		!pr.Deadline.Equal(o.CompletedAt.AddDate(0, 0, 14)) {
+		t.Fatalf("post_release = %+v", pr)
+	}
+}
+
+func TestOrderView_Seller_NoPostRelease(t *testing.T) {
+	e := newEnv(t)
+	o, _ := e.completed()
+	v, err := e.orders.Get(context.Background(), Viewer{AccountID: o.SellerID}, o.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.PostRelease != nil {
+		t.Fatalf("seller must not see post_release: %+v", v.PostRelease)
+	}
+	f, _ := e.funded()
+	if v, _ := e.orders.Get(context.Background(), Viewer{AccountID: f.BuyerID}, f.ID); v.PostRelease != nil {
+		t.Fatal("an order still in its claim window has no post_release block")
+	}
+}
+
+func TestOrderView_AfterClaim_ShowsClaimNotAvailable(t *testing.T) {
+	e := newEnv(t)
+	o, _ := e.claimed()
+	v, err := e.orders.Get(context.Background(), Viewer{AccountID: o.BuyerID}, o.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := v.PostRelease
+	if pr == nil || pr.Available || pr.Claim == nil || pr.Claim.Status != entity.ClaimOpen || pr.Claim.RequestedAmount.Int64() != 13800 {
+		t.Fatalf("post_release = %+v", pr)
+	}
+}

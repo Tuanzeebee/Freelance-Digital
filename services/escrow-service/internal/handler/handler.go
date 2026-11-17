@@ -213,6 +213,38 @@ type orderJSON struct {
 	ProjectName     *string    `json:"project_name"`
 	TermsVersion    *string    `json:"terms_version"`
 	TermsAcceptedAt *time.Time `json:"terms_accepted_at"`
+	// ADR-053: only for the buyer of a COMPLETED order.
+	PostRelease *postReleaseJSON `json:"post_release"`
+}
+
+type postReleaseJSON struct {
+	Available bool       `json:"available"`
+	Deadline  time.Time  `json:"deadline"`
+	ClaimDays int        `json:"claim_days"`
+	MaxAmount string     `json:"max_amount"`
+	Claim     *claimJSON `json:"claim"`
+}
+
+type claimJSON struct {
+	Status          string    `json:"status"`
+	RequestedAmount string    `json:"requested_amount"`
+	ApprovedAmount  *string   `json:"approved_amount"`
+	CreatedAt       time.Time `json:"created_at"`
+}
+
+func toPostReleaseJSON(p *usecase.PostRelease) *postReleaseJSON {
+	if p == nil {
+		return nil
+	}
+	j := &postReleaseJSON{Available: p.Available, Deadline: p.Deadline, ClaimDays: p.ClaimDays, MaxAmount: p.MaxAmount.String()}
+	if c := p.Claim; c != nil {
+		j.Claim = &claimJSON{Status: c.Status, RequestedAmount: c.RequestedAmount.String(), CreatedAt: c.CreatedAt}
+		if c.ApprovedAmount != nil {
+			s := c.ApprovedAmount.String()
+			j.Claim.ApprovedAmount = &s
+		}
+	}
+	return j
 }
 
 func nilIfEmpty(s string) *string {
@@ -266,6 +298,7 @@ func toJSON(v *usecase.OrderView) orderJSON {
 	case v.Wallet != nil:
 		j.Payment = v.Wallet
 	}
+	j.PostRelease = toPostReleaseJSON(v.PostRelease)
 	return j
 }
 
