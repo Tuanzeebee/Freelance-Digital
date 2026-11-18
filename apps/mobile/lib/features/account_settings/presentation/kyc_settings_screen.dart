@@ -12,6 +12,7 @@ import '../../../shared/media/pick_image.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../data/kyc_repository.dart';
+import 'kyc_disclosure_screen.dart';
 import '../providers/kyc_providers.dart';
 import 'widgets/account_settings_ui.dart';
 
@@ -75,6 +76,7 @@ class _KycFormState extends ConsumerState<_KycForm> {
   KycDocType _doc = KycDocType.cccd;
   bool _noExpiry = false;
   bool _consent = false;
+  bool _disclosed = false;
   final _photos = <_Slot, List<int>>{};
   KycChallenge? _challenge;
   bool _selfie = false;
@@ -105,7 +107,16 @@ class _KycFormState extends ConsumerState<_KycForm> {
     }
   }
 
+  /// Asked once, before the first photo is taken or chosen.
+  Future<bool> _disclose() async {
+    if (_disclosed) return true;
+    final agreed = await confirmKycDisclosure(context);
+    if (mounted) _disclosed = agreed;
+    return agreed && mounted;
+  }
+
   Future<void> _pickDocument(_Slot slot, String title) async {
+    if (!await _disclose() || !mounted) return;
     final source = await showModalBottomSheet<String>(
       context: context,
       builder: (sheet) => SafeArea(
@@ -148,6 +159,7 @@ class _KycFormState extends ConsumerState<_KycForm> {
       );
       return;
     }
+    if (!await _disclose() || !mounted) return;
     await _guard(() async {
       final repo = ref.read(kycRepositoryProvider);
       final current = _challenge;

@@ -552,10 +552,10 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Files:** Modify `kyc_settings_screen.dart`, luồng xin camera và micro trong gọi, AI sheet ở Task G2. Test `test/kyc_disclosure_test.dart`.
 
-- [ ] Test `kyc_showsDisclosureBeforeCamera`: trước khi mở camera có màn nêu dữ liệu, mục đích, nơi xử lý, thời hạn; có `Đồng ý` và `Không đồng ý`; từ chối thì không gọi `pickImage`.
-- [ ] Nếu đổi chữ đồng ý: tăng `KYC_CONSENT_VERSION` cùng backend.
-- [ ] Xin camera và micro đúng lúc bắt đầu cuộc gọi, từ chối thì báo rõ.
-- [ ] V-M. Commit `feat(mobile): disclose sensitive data before KYC capture`.
+- [x] Test `kyc_showsDisclosureBeforeCamera`: trước khi mở camera có màn nêu dữ liệu, mục đích, nơi xử lý, thời hạn; có `Đồng ý` và `Không đồng ý`; từ chối thì không gọi `pickImage`.
+- [x] Nếu đổi chữ đồng ý: tăng `KYC_CONSENT_VERSION` cùng backend.
+- [x] Xin camera và micro đúng lúc bắt đầu cuộc gọi, từ chối thì báo rõ.
+- [x] V-M. Commit `feat(mobile): disclose sensitive data before KYC capture`.
 
 **Definition of Done Phase E:** Có đường xoá tài khoản trong app và trên web; dữ liệu cá nhân được xoá sau hạn, dữ liệu giao dịch còn; Chính sách đọc được công khai và mở được trong app.
 

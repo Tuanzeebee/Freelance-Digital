@@ -120,6 +120,9 @@ Future<void> tap(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> agree(WidgetTester tester) =>
+    tap(tester, find.text('Đồng ý và tiếp tục'));
+
 Future<void> type(WidgetTester tester, String key, String text) async {
   final field = find.byKey(Key('kyc-$key'));
   await tester.ensureVisible(field);
@@ -252,6 +255,7 @@ void main() {
     await tap(tester, find.text('Không thời hạn'));
     for (final side in ['Mặt trước', 'Mặt sau']) {
       await tap(tester, find.text(side));
+      if (side == 'Mặt trước') await agree(tester);
       await tap(tester, find.text('Chọn từ thư viện'));
     }
     await tap(tester, find.byKey(const Key('kyc-consent')));

@@ -103,6 +103,7 @@ void main() {
       }
       await _tap(tester, find.text('Không thời hạn'));
       await _tap(tester, find.text('Trang thông tin'));
+      await _tap(tester, find.text('Đồng ý và tiếp tục'));
       await _tap(tester, find.text('Dùng ảnh mẫu'));
       await _tap(tester, find.byKey(const Key('kyc-consent')));
       await _tap(tester, find.text('Chụp chân dung'));
