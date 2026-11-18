@@ -42,6 +42,17 @@ func TestListListed_SandboxSeller_HiddenThenBack(t *testing.T) {
 	if isPublic(t, repo, a.ID) {
 		t.Fatal("sandbox listing visible in the public marketplace")
 	}
+	withDemo, err := repo.ListListed(ctx, ListQuery{Sort: SortNewest, Limit: 500, IncludeDemo: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := false
+	for _, r := range withDemo {
+		seen = seen || r.ID == a.ID
+	}
+	if !seen {
+		t.Fatal("a sandbox viewer must see the demo listing")
+	}
 	if n := pendingOutbox(t, pool, "sandbox-"+a.ID.String()); n != 1 {
 		t.Fatalf("search refresh events = %d", n)
 	}

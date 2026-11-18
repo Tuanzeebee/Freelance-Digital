@@ -41,6 +41,8 @@ type ListQuery struct {
 	AfterPopularity     *int64
 	AfterID             uuid.UUID
 	Limit               int32
+	// IncludeDemo adds the listings of sandbox sellers (sandbox viewers, ADR-054).
+	IncludeDemo bool
 }
 
 func (r *pgAssetRepository) UpdateMetadata(ctx context.Context, id, ownerID uuid.UUID, expected time.Time, p MetadataPatch, events ...OutboxEvent) error {
@@ -189,16 +191,16 @@ func (r *pgAssetRepository) ListListed(ctx context.Context, lq ListQuery) ([]*en
 	switch lq.Sort {
 	case SortPriceAsc:
 		rows, err = r.q.ListListedPriceAsc(ctx, sqlcdb.ListListedPriceAscParams{
-			Category: lq.Category, AssetType: lq.AssetType, AfterPrice: lq.AfterPrice, AfterID: lq.AfterID, PageSize: lq.Limit})
+			IncludeDemo: lq.IncludeDemo, Category: lq.Category, AssetType: lq.AssetType, AfterPrice: lq.AfterPrice, AfterID: lq.AfterID, PageSize: lq.Limit})
 	case SortPriceDesc:
 		rows, err = r.q.ListListedPriceDesc(ctx, sqlcdb.ListListedPriceDescParams{
-			Category: lq.Category, AssetType: lq.AssetType, AfterPrice: lq.AfterPrice, AfterID: lq.AfterID, PageSize: lq.Limit})
+			IncludeDemo: lq.IncludeDemo, Category: lq.Category, AssetType: lq.AssetType, AfterPrice: lq.AfterPrice, AfterID: lq.AfterID, PageSize: lq.Limit})
 	case SortPopular:
 		rows, err = r.q.ListListedPopular(ctx, sqlcdb.ListListedPopularParams{
-			Category: lq.Category, AssetType: lq.AssetType, AfterPopularity: lq.AfterPopularity, AfterID: lq.AfterID, PageSize: lq.Limit})
+			IncludeDemo: lq.IncludeDemo, Category: lq.Category, AssetType: lq.AssetType, AfterPopularity: lq.AfterPopularity, AfterID: lq.AfterID, PageSize: lq.Limit})
 	default:
 		rows, err = r.q.ListListedNewest(ctx, sqlcdb.ListListedNewestParams{
-			Category: lq.Category, AssetType: lq.AssetType, AfterListedAt: lq.AfterListedAt, AfterID: lq.AfterID, PageSize: lq.Limit})
+			IncludeDemo: lq.IncludeDemo, Category: lq.Category, AssetType: lq.AssetType, AfterListedAt: lq.AfterListedAt, AfterID: lq.AfterID, PageSize: lq.Limit})
 	}
 	return toEntities(rows, err, "ListListed")
 }

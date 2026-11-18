@@ -32,7 +32,28 @@ type SandboxStore interface {
 // SetSandbox enables the sandbox rules (nil in unit tests that do not need them).
 func (u *MarketUsecase) SetSandbox(s SandboxStore) { u.sandbox = s }
 
-// SetSandbox makes the index drop listings of sandbox sellers.
+// demoSellers answers whether an owner is a sandbox account, asking once per
+// owner. A nil store means the sandbox rules are off: nobody is.
+func demoSellers(store SandboxStore) func(context.Context, uuid.UUID) (bool, error) {
+	known := map[uuid.UUID]bool{}
+	return func(ctx context.Context, owner uuid.UUID) (bool, error) {
+		if store == nil {
+			return false, nil
+		}
+		demo, seen := known[owner]
+		if seen {
+			return demo, nil
+		}
+		demo, err := store.IsSandboxAccount(ctx, owner)
+		if err != nil {
+			return false, err
+		}
+		known[owner] = demo
+		return demo, nil
+	}
+}
+
+// SetSandbox makes the index flag listings of sandbox sellers.
 func (s *SearchSync) SetSandbox(store SandboxStore) { s.sandbox = store }
 
 // ApplySandboxChanged handles account.sandbox_changed: the seller's listings

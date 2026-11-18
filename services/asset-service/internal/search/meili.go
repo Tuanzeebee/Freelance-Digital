@@ -47,6 +47,8 @@ type Query struct {
 	MinVND, MaxVND      *int64
 	Sort                string // relevance, newest, price_asc, price_desc, popular
 	Page, PerPage       int
+	// IncludeDemo: a sandbox account is searching; everyone else never gets demo listings.
+	IncludeDemo bool
 }
 
 // Result is one page of hits.
@@ -113,7 +115,7 @@ func (m *Meili) Setup(ctx context.Context) error {
 	}
 	err = m.do(ctx, http.MethodPatch, "/indexes/"+index+"/settings", map[string]any{
 		"searchableAttributes": []string{"title", "tags", "description"},
-		"filterableAttributes": []string{"category", "asset_type", "license", "price_vnd"},
+		"filterableAttributes": []string{"category", "asset_type", "license", "price_vnd", "demo"},
 		"sortableAttributes":   []string{"price_vnd", "listed_at_ts", "popularity"},
 	}, nil)
 	if err != nil {
@@ -156,6 +158,9 @@ var sorts = map[string][]string{
 // Filter renders the Meilisearch filter expression for q.
 func (q Query) Filter() string {
 	var parts []string
+	if !q.IncludeDemo { // also matches documents without the field
+		parts = append(parts, "demo != true")
+	}
 	if q.Category != "" {
 		parts = append(parts, fmt.Sprintf("category = %q", q.Category))
 	}

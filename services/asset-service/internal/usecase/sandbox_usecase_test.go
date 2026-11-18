@@ -33,7 +33,9 @@ func (f *fakeSandbox) SetSandboxAccount(_ context.Context, id uuid.UUID, on bool
 	}
 	return true, nil
 }
-func (f *fakeSandbox) IsSandboxAccount(_ context.Context, id uuid.UUID) (bool, error) { return f.on[id], nil }
+func (f *fakeSandbox) IsSandboxAccount(_ context.Context, id uuid.UUID) (bool, error) {
+	return f.on[id], nil
+}
 func (f *fakeSandbox) ListSandboxListed(context.Context, int32) ([]*entity.Asset, error) {
 	return f.rows, nil
 }
@@ -79,7 +81,97 @@ func TestMarket_ApplySandboxChanged_BadPayload_Permanent(t *testing.T) {
 	}
 }
 
-func TestSearchSync_SandboxSeller_RemovedFromIndex(t *testing.T) {
+type capturingSearcher struct{ q search.Query }
+
+func (s *capturingSearcher) Search(_ context.Context, q search.Query) (*search.Result, error) {
+	s.q = q
+	return &search.Result{}, nil
+}
+
+func listedDemo(repo *fakeAssetRepo) *entity.Asset {
+	a := registered(repo, uuid.New())
+	a.SaleStatus, a.ListedAt = entity.SaleListed, ptr(time.Now())
+	return a
+}
+
+func TestBrowse_SandboxViewer_GetsDemoListingsFlagged(t *testing.T) {
+	repo := newFakeAssetRepo()
+	a := listedDemo(repo)
+	m := NewMarketUsecase(repo, nil, nil)
+	m.SetSandbox(&fakeSandbox{on: map[uuid.UUID]bool{a.OwnerID: true}})
+	page, err := m.Browse(context.Background(), BrowseInput{Sandbox: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !repo.lastList.IncludeDemo || len(page.Items) != 1 || !page.Items[0].Demo {
+		t.Fatalf("query %+v, items %+v", repo.lastList, page.Items)
+	}
+}
+
+func TestBrowse_RegularViewer_NeverAsksForDemoListings(t *testing.T) {
+	repo := newFakeAssetRepo()
+	a := listedDemo(repo)
+	m := NewMarketUsecase(repo, nil, nil)
+	m.SetSandbox(&fakeSandbox{on: map[uuid.UUID]bool{a.OwnerID: true}})
+	if _, err := m.Browse(context.Background(), BrowseInput{}); err != nil {
+		t.Fatal(err)
+	}
+	if repo.lastList.IncludeDemo {
+		t.Fatal("a public page asked for demo listings")
+	}
+}
+
+func TestBrowse_SandboxPage_NotServedToPublicFromCache(t *testing.T) {
+	repo := newFakeAssetRepo()
+	a := listedDemo(repo)
+	m := NewMarketUsecase(repo, nil, &memCache{data: map[string][]byte{}})
+	m.SetSandbox(&fakeSandbox{on: map[uuid.UUID]bool{a.OwnerID: true}})
+	ctx := context.Background()
+	if _, err := m.Browse(ctx, BrowseInput{Sandbox: true}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := m.Browse(ctx, BrowseInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repo.lastList.IncludeDemo || (len(page.Items) == 1 && page.Items[0].Demo) {
+		t.Fatalf("the public page came from the sandbox cache: %+v", page.Items)
+	}
+}
+
+func TestSearch_DemoListingsFollowTheViewer(t *testing.T) {
+	s := &capturingSearcher{}
+	m := NewMarketUsecase(newFakeAssetRepo(), s, nil)
+	ctx := context.Background()
+	if _, err := m.Search(ctx, SearchInput{Q: "x", Limit: 12}); err != nil {
+		t.Fatal(err)
+	}
+	if s.q.IncludeDemo || s.q.PerPage != 12 {
+		t.Fatalf("public search: %+v", s.q)
+	}
+	if _, err := m.Search(ctx, SearchInput{Q: "x", Sandbox: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !s.q.IncludeDemo || s.q.PerPage != defaultPageSize {
+		t.Fatalf("sandbox search: %+v", s.q)
+	}
+}
+
+func TestSearchSync_Reindex_FlagsDemoListings(t *testing.T) {
+	repo := newFakeAssetRepo()
+	a := listedDemo(repo)
+	idx := &fakeIndex{docs: map[string]search.Doc{}}
+	s := NewSearchSync(repo, idx)
+	s.SetSandbox(&fakeSandbox{on: map[uuid.UUID]bool{a.OwnerID: true}})
+	if _, err := s.Reindex(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !idx.docs[a.ID.String()].Demo {
+		t.Fatal("reindex lost the demo flag")
+	}
+}
+
+func TestSearchSync_SandboxSeller_IndexedAsDemo(t *testing.T) {
 	repo := newFakeAssetRepo()
 	a := registered(repo, uuid.New())
 	a.SaleStatus, a.ListedAt = entity.SaleListed, ptr(time.Now())
@@ -89,7 +181,7 @@ func TestSearchSync_SandboxSeller_RemovedFromIndex(t *testing.T) {
 	if err := s.Refresh(context.Background(), a.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := idx.docs[a.ID.String()]; ok {
-		t.Fatal("sandbox listing stayed in the search index")
+	if d, ok := idx.docs[a.ID.String()]; !ok || !d.Demo {
+		t.Fatalf("doc = %+v, want it flagged as demo", d)
 	}
 }

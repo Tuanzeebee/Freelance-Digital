@@ -345,7 +345,6 @@ func (q *Queries) IsFrozen(ctx context.Context, assetID uuid.UUID) (bool, error)
 const listAllListed = `-- name: ListAllListed :many
 SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL AND id > $1
-  AND NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox)
 ORDER BY id
 LIMIT $2
 `
@@ -355,7 +354,7 @@ type ListAllListedParams struct {
 	PageSize int32
 }
 
-// Reindex source, keyset by id.
+// Reindex source, keyset by id. Demo listings are indexed too, flagged (ADR-054).
 func (q *Queries) ListAllListed(ctx context.Context, arg ListAllListedParams) ([]AssetRow, error) {
 	rows, err := q.db.Query(ctx, listAllListed, arg.AfterID, arg.PageSize)
 	if err != nil {
@@ -589,16 +588,17 @@ func (q *Queries) ListHoldAssets(ctx context.Context, pageSize int32) ([]AssetRo
 const listListedNewest = `-- name: ListListedNewest :many
 SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox)
-  AND ($1::text IS NULL OR category = $1)
-  AND ($2::text IS NULL OR asset_type = $2)
-  AND ($3::timestamptz IS NULL
-       OR (listed_at, id) < ($3::timestamptz, $4::uuid))
+  AND ($1::boolean OR NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox))
+  AND ($2::text IS NULL OR category = $2)
+  AND ($3::text IS NULL OR asset_type = $3)
+  AND ($4::timestamptz IS NULL
+       OR (listed_at, id) < ($4::timestamptz, $5::uuid))
 ORDER BY listed_at DESC, id DESC
-LIMIT $5
+LIMIT $6
 `
 
 type ListListedNewestParams struct {
+	IncludeDemo   bool
 	Category      *string
 	AssetType     *string
 	AfterListedAt *time.Time
@@ -608,6 +608,7 @@ type ListListedNewestParams struct {
 
 func (q *Queries) ListListedNewest(ctx context.Context, arg ListListedNewestParams) ([]AssetRow, error) {
 	rows, err := q.db.Query(ctx, listListedNewest,
+		arg.IncludeDemo,
 		arg.Category,
 		arg.AssetType,
 		arg.AfterListedAt,
@@ -675,16 +676,17 @@ func (q *Queries) ListListedNewest(ctx context.Context, arg ListListedNewestPara
 const listListedPopular = `-- name: ListListedPopular :many
 SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox)
-  AND ($1::text IS NULL OR category = $1)
-  AND ($2::text IS NULL OR asset_type = $2)
-  AND ($3::bigint IS NULL
-       OR (popularity, id) < ($3::bigint, $4::uuid))
+  AND ($1::boolean OR NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox))
+  AND ($2::text IS NULL OR category = $2)
+  AND ($3::text IS NULL OR asset_type = $3)
+  AND ($4::bigint IS NULL
+       OR (popularity, id) < ($4::bigint, $5::uuid))
 ORDER BY popularity DESC, id DESC
-LIMIT $5
+LIMIT $6
 `
 
 type ListListedPopularParams struct {
+	IncludeDemo     bool
 	Category        *string
 	AssetType       *string
 	AfterPopularity *int64
@@ -694,6 +696,7 @@ type ListListedPopularParams struct {
 
 func (q *Queries) ListListedPopular(ctx context.Context, arg ListListedPopularParams) ([]AssetRow, error) {
 	rows, err := q.db.Query(ctx, listListedPopular,
+		arg.IncludeDemo,
 		arg.Category,
 		arg.AssetType,
 		arg.AfterPopularity,
@@ -761,25 +764,27 @@ func (q *Queries) ListListedPopular(ctx context.Context, arg ListListedPopularPa
 const listListedPriceAsc = `-- name: ListListedPriceAsc :many
 SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox)
-  AND ($1::text IS NULL OR category = $1)
-  AND ($2::text IS NULL OR asset_type = $2)
-  AND ($3::bigint IS NULL
-       OR (price_vnd, id) > ($3::bigint, $4::uuid))
+  AND ($1::boolean OR NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox))
+  AND ($2::text IS NULL OR category = $2)
+  AND ($3::text IS NULL OR asset_type = $3)
+  AND ($4::bigint IS NULL
+       OR (price_vnd, id) > ($4::bigint, $5::uuid))
 ORDER BY price_vnd, id
-LIMIT $5
+LIMIT $6
 `
 
 type ListListedPriceAscParams struct {
-	Category   *string
-	AssetType  *string
-	AfterPrice *int64
-	AfterID    uuid.UUID
-	PageSize   int32
+	IncludeDemo bool
+	Category    *string
+	AssetType   *string
+	AfterPrice  *int64
+	AfterID     uuid.UUID
+	PageSize    int32
 }
 
 func (q *Queries) ListListedPriceAsc(ctx context.Context, arg ListListedPriceAscParams) ([]AssetRow, error) {
 	rows, err := q.db.Query(ctx, listListedPriceAsc,
+		arg.IncludeDemo,
 		arg.Category,
 		arg.AssetType,
 		arg.AfterPrice,
@@ -847,25 +852,27 @@ func (q *Queries) ListListedPriceAsc(ctx context.Context, arg ListListedPriceAsc
 const listListedPriceDesc = `-- name: ListListedPriceDesc :many
 SELECT id, owner_id, content_hash, cid, title, status, version, parent_hash, size_bytes, file_count, created_at, updated_at, deleted_at, detection_verdict, detection_level, detection_report, tx_hash, onchain_asset_id, registered_at, seller_wallet, description, category, asset_type, tags, license, price_vnd, price_avax_wei, sale_status, listed_at, status_reason, staging_key, original_key, dek_encrypted, preview, parent_asset_id, attestation, popularity, images, licenses FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox)
-  AND ($1::text IS NULL OR category = $1)
-  AND ($2::text IS NULL OR asset_type = $2)
-  AND ($3::bigint IS NULL
-       OR (price_vnd, id) < ($3::bigint, $4::uuid))
+  AND ($1::boolean OR NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox))
+  AND ($2::text IS NULL OR category = $2)
+  AND ($3::text IS NULL OR asset_type = $3)
+  AND ($4::bigint IS NULL
+       OR (price_vnd, id) < ($4::bigint, $5::uuid))
 ORDER BY price_vnd DESC, id DESC
-LIMIT $5
+LIMIT $6
 `
 
 type ListListedPriceDescParams struct {
-	Category   *string
-	AssetType  *string
-	AfterPrice *int64
-	AfterID    uuid.UUID
-	PageSize   int32
+	IncludeDemo bool
+	Category    *string
+	AssetType   *string
+	AfterPrice  *int64
+	AfterID     uuid.UUID
+	PageSize    int32
 }
 
 func (q *Queries) ListListedPriceDesc(ctx context.Context, arg ListListedPriceDescParams) ([]AssetRow, error) {
 	rows, err := q.db.Query(ctx, listListedPriceDesc,
+		arg.IncludeDemo,
 		arg.Category,
 		arg.AssetType,
 		arg.AfterPrice,

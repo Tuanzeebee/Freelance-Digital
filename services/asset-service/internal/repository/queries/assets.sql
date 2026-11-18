@@ -118,7 +118,7 @@ WHERE id = @id AND owner_id = @owner_id AND sale_status = @from_status AND delet
 -- name: ListListedNewest :many
 SELECT * FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox)
+  AND (@include_demo::boolean OR NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox))
   AND (sqlc.narg('category')::text IS NULL OR category = sqlc.narg('category'))
   AND (sqlc.narg('asset_type')::text IS NULL OR asset_type = sqlc.narg('asset_type'))
   AND (sqlc.narg('after_listed_at')::timestamptz IS NULL
@@ -129,7 +129,7 @@ LIMIT @page_size;
 -- name: ListListedPriceAsc :many
 SELECT * FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox)
+  AND (@include_demo::boolean OR NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox))
   AND (sqlc.narg('category')::text IS NULL OR category = sqlc.narg('category'))
   AND (sqlc.narg('asset_type')::text IS NULL OR asset_type = sqlc.narg('asset_type'))
   AND (sqlc.narg('after_price')::bigint IS NULL
@@ -140,7 +140,7 @@ LIMIT @page_size;
 -- name: ListListedPriceDesc :many
 SELECT * FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox)
+  AND (@include_demo::boolean OR NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox))
   AND (sqlc.narg('category')::text IS NULL OR category = sqlc.narg('category'))
   AND (sqlc.narg('asset_type')::text IS NULL OR asset_type = sqlc.narg('asset_type'))
   AND (sqlc.narg('after_price')::bigint IS NULL
@@ -158,10 +158,9 @@ ORDER BY created_at DESC, id DESC
 LIMIT @page_size;
 
 -- name: ListAllListed :many
--- Reindex source, keyset by id.
+-- Reindex source, keyset by id. Demo listings are indexed too, flagged (ADR-054).
 SELECT * FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL AND id > @after_id
-  AND NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox)
 ORDER BY id
 LIMIT @page_size;
 
@@ -171,7 +170,7 @@ SELECT slug, name_vi, name_en, parent_slug FROM asset_categories WHERE is_active
 -- name: ListListedPopular :many
 SELECT * FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox)
+  AND (@include_demo::boolean OR NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox))
   AND (sqlc.narg('category')::text IS NULL OR category = sqlc.narg('category'))
   AND (sqlc.narg('asset_type')::text IS NULL OR asset_type = sqlc.narg('asset_type'))
   AND (sqlc.narg('after_popularity')::bigint IS NULL

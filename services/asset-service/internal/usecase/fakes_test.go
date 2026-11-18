@@ -23,6 +23,7 @@ import (
 // fakeAssetRepo mirrors pgAssetRepository semantics: unique content hash,
 // compare-and-set transitions, history and outbox written together.
 type fakeAssetRepo struct {
+	lastList repository.ListQuery
 	grants   map[uuid.UUID]repository.Grant // by order id
 	revoked  map[uuid.UUID]bool             // by order id
 	audits   []string
@@ -401,6 +402,7 @@ func (f *fakeAssetRepo) IsFrozen(_ context.Context, assetID uuid.UUID) (bool, er
 
 // ListListed mirrors the keyset SQL of the three sorts.
 func (f *fakeAssetRepo) ListListed(_ context.Context, q repository.ListQuery) ([]*entity.Asset, error) {
+	f.lastList = q
 	var rows []*entity.Asset
 	for _, a := range f.byID {
 		if a.SaleStatus != entity.SaleListed || (q.Category != nil && a.Category != *q.Category) ||
