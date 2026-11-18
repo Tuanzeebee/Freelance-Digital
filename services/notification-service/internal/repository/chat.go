@@ -19,6 +19,7 @@ func (s *Store) ChatUsers(ctx context.Context, self uuid.UUID, query string) ([]
  FROM unnest(tsvector_to_array(to_tsvector('simple',chat.normalized_search($2)))) AS term
  ) SELECT a.id,COALESCE(NULLIF(a.display_name,''),a.username,''),COALESCE(a.username,''),CASE WHEN a.avatar_url ~ '^https?://' THEN a.avatar_url ELSE '' END FROM accounts a CROSS JOIN terms
  WHERE a.id<>$1 AND a.deleted_at IS NULL AND a.is_active AND NOT a.is_banned AND
+ NOT EXISTS(SELECT 1 FROM chat.blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=a.id) OR (b.blocker_id=a.id AND b.blocked_id=$1)) AND
  (lower(a.username) ^@ lower($2)
  OR to_tsvector('simple',chat.normalized_search(COALESCE(a.username,'')||' '||COALESCE(a.display_name,''))) @@ terms.query
  OR EXISTS(SELECT 1 FROM account_wallets w WHERE w.account_id=a.id AND lower(w.wallet_address) ^@ lower($2)))
@@ -75,7 +76,9 @@ func (s *Store) chatConversations(ctx context.Context, self uuid.UUID, id *uuid.
 	rows, err := s.pool.Query(ctx, `SELECT c.id,a.id,COALESCE(NULLIF(a.display_name,''),a.username,''),COALESCE(a.username,''),a.last_seen_at,CASE WHEN a.avatar_url ~ '^https?://' THEN a.avatar_url ELSE '' END,COALESCE(NULLIF(m.body,''),'📎 '||f.file_name,CASE WHEN m.call_id IS NOT NULL THEN '📞' END,''),m.context_kind,m.context_id,
  (SELECT count(*) FROM chat.messages n WHERE n.conversation_id=c.id AND n.sender_id<>$1 AND n.sequence>CASE WHEN c.first_user=$1 THEN c.first_read ELSE c.second_read END),
  CASE WHEN c.first_user=$1 THEN c.second_read ELSE c.first_read END,
- (CASE WHEN c.first_user=$1 THEN c.first_archived_at ELSE c.second_archived_at END) IS NOT NULL,c.updated_at
+ (CASE WHEN c.first_user=$1 THEN c.first_archived_at ELSE c.second_archived_at END) IS NOT NULL,c.updated_at,
+ EXISTS(SELECT 1 FROM chat.blocks b WHERE b.blocker_id=$1 AND b.blocked_id=a.id),
+ NOT EXISTS(SELECT 1 FROM chat.blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=a.id) OR (b.blocker_id=a.id AND b.blocked_id=$1))
  FROM chat.conversations c JOIN accounts a ON a.id=CASE WHEN c.first_user=$1 THEN c.second_user ELSE c.first_user END
  LEFT JOIN chat.messages m ON m.conversation_id=c.id AND m.sequence=c.last_sequence LEFT JOIN chat.attachments f ON f.id=m.attachment_id
  WHERE (c.first_user=$1 OR c.second_user=$1) AND a.deleted_at IS NULL AND a.is_active AND NOT a.is_banned AND ($2::uuid IS NULL OR c.id=$2)
@@ -90,7 +93,7 @@ func (s *Store) chatConversations(ctx context.Context, self uuid.UUID, id *uuid.
 		var c entity.Conversation
 		var kind *string
 		var ref *uuid.UUID
-		if err := rows.Scan(&c.ID, &c.Peer.ID, &c.Peer.Name, &c.Peer.Username, &c.Peer.LastSeenAt, &c.Peer.AvatarURL, &c.LastMessage, &kind, &ref, &c.Unread, &c.PeerRead, &c.Archived, &c.UpdatedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.Peer.ID, &c.Peer.Name, &c.Peer.Username, &c.Peer.LastSeenAt, &c.Peer.AvatarURL, &c.LastMessage, &kind, &ref, &c.Unread, &c.PeerRead, &c.Archived, &c.UpdatedAt, &c.BlockedByMe, &c.CanMessage); err != nil {
 			return nil, fmt.Errorf("repository.Chats: %w", err)
 		}
 		c.LastContext = contextRef(kind, ref)

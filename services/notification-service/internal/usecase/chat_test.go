@@ -49,6 +49,9 @@ func (f *chatFake) ArchiveChat(_ context.Context, _, _ uuid.UUID, archived bool)
 	return f.err
 }
 func (f *chatFake) ReadChat(context.Context, uuid.UUID, uuid.UUID, int64) error { return f.err }
+func (f *chatFake) ChatBlocked(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
+}
 
 type chatNotifierFake struct {
 	pushed int

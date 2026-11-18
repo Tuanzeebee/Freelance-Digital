@@ -131,6 +131,7 @@ func RegisterChat(app *fiber.App, auth fiber.Handler, uc *usecase.ChatUsecase) {
 	})
 	registerChatAttachments(api, uc)
 	registerChatCalls(api, uc)
+	registerChatSafety(api, uc)
 	api.Post("/conversations/:id/typing", func(c *fiber.Ctx) error {
 		if err := uc.Typing(c.UserContext(), account(c), chatID(c)); err != nil {
 			return chatFail(c, err)
@@ -145,6 +146,10 @@ func chatFail(c *fiber.Ctx, err error) error {
 		return Fail(c, 400, "VALIDATION_ERROR", "invalid chat input")
 	case errors.Is(err, repository.ErrNotFound), errors.Is(err, usecase.ErrNotFound):
 		return Fail(c, 404, "NOT_FOUND", "conversation or user not found")
+	case errors.Is(err, usecase.ErrChatBlocked):
+		return Fail(c, 403, "CHAT_BLOCKED", "messages cannot be sent in this conversation")
+	case errors.Is(err, usecase.ErrReportLimit):
+		return Fail(c, 429, "RATE_LIMITED", "too many reports today")
 	case errors.Is(err, usecase.ErrCallsOff):
 		return Fail(c, 503, "CALLS_UNAVAILABLE", "calls are temporarily unavailable")
 	case errors.Is(err, repository.ErrCallOver):

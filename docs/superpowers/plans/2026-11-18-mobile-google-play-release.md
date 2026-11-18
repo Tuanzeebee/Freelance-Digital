@@ -448,9 +448,9 @@ Schema: `notification.chat_blocks(blocker_id UUID, blocked_id UUID, created_at, 
 
 **Interfaces — Produces:** `PUT /chat/blocks/:accountId`, `DELETE /chat/blocks/:accountId`, `GET /chat/blocks`; `usecase.ErrChatBlocked` → `403 CHAT_BLOCKED`; `ChatStore.ChatBlocked(ctx, a, b) (bool, error)` kiểm cả hai chiều.
 
-- [ ] Tests: `TestChatSend_BlockedEitherWay_ReturnsErrChatBlocked`, `TestStartCall_Blocked_NoInviteSignal`, `TestChatOpen_Blocked_ReturnsErrChatBlocked`, `TestChatOpenAbout_Blocked_ReturnsErrChatBlocked`, `TestChatUsers_Blocked_ExcludedBothWays`, `TestAnswerCall_BlockedAfterRinging_Rejected`, `TestChatBlock_Self_ReturnsValidation`, `TestChatBlock_Twice_Idempotent`.
-- [ ] Không báo cho người bị chặn. Lịch sử giữ nguyên.
-- [ ] V-G `notification-service`. Commit `feat(notification-service): block users in chat`.
+- [x] Tests: `TestChatSend_BlockedEitherWay_ReturnsErrChatBlocked`, `TestStartCall_Blocked_NoInviteSignal`, `TestChatOpen_Blocked_ReturnsErrChatBlocked`, `TestChatOpenAbout_Blocked_ReturnsErrChatBlocked`, `TestChatUsers_Blocked_ExcludedBothWays`, `TestAnswerCall_BlockedAfterRinging_Rejected`, `TestChatBlock_Self_ReturnsValidation`, `TestChatBlock_Twice_Idempotent`.
+- [x] Không báo cho người bị chặn. Lịch sử giữ nguyên.
+- [x] V-G `notification-service`. Commit `feat(notification-service): block users in chat`.
 
 ### Task D2: Báo cáo người dùng, tin nhắn, job
 
@@ -460,9 +460,9 @@ Schema: `notification.safety_reports(id, reporter_id, target_kind CHECK IN ('use
 
 **Interfaces — Produces:** `POST /chat/reports {target_kind, target_id, conversation_id?, reason, note?}` → `201`, lặp lại → `200` cùng `report_id`.
 
-- [ ] Tests: `TestReportMessage_Member_StoresServerSnapshot` (nội dung lấy từ DB, bỏ qua client), `TestReportMessage_NonMember_ReturnsNotFound`, `TestReport_Duplicate_ReturnsSameID`, `TestReport_NoteTooLong_ReturnsValidation` (tối đa 1000), `TestReport_DailyLimit_Returns429` (20/ngày).
-- [ ] View không có email. Thêm test migration đọc view.
-- [ ] V-G. Commit `feat(notification-service): accept safety reports`.
+- [x] Tests: `TestReportMessage_Member_StoresServerSnapshot` (nội dung lấy từ DB, bỏ qua client), `TestReportMessage_NonMember_ReturnsNotFound`, `TestReport_Duplicate_ReturnsSameID`, `TestReport_NoteTooLong_ReturnsValidation` (tối đa 1000), `TestReport_DailyLimit_Returns429` (20/ngày).
+- [x] View không có email. Thêm test migration đọc view.
+- [x] V-G. Commit `feat(notification-service): accept safety reports`.
 
 ### Task D3: Giao diện chặn và báo cáo
 

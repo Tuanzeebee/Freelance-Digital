@@ -100,6 +100,9 @@ func (u *ChatUsecase) StartCall(ctx context.Context, self, id uuid.UUID, media, 
 	if (media != "audio" && media != "video") || !validSDP(sdp) {
 		return nil, fmt.Errorf("usecase.StartCall: %w", ErrValidation)
 	}
+	if err := u.ensurePeerReachable(ctx, self, id); err != nil {
+		return nil, chatError("StartCall", err)
+	}
 	call, err := u.store.StartChatCall(ctx, self, id, uuid.New(), media)
 	if err != nil {
 		return nil, chatError("StartCall", err)
@@ -123,6 +126,9 @@ func (u *ChatUsecase) AnswerCall(ctx context.Context, self, id, callID uuid.UUID
 	}
 	if !validSDP(sdp) {
 		return nil, fmt.Errorf("usecase.AnswerCall: %w", ErrValidation)
+	}
+	if err := u.ensurePeerReachable(ctx, self, id); err != nil {
+		return nil, chatError("AnswerCall", err)
 	}
 	call, err := u.store.AnswerChatCall(ctx, self, id, callID, int(u.calls.RingFor.Seconds()))
 	if err != nil {
