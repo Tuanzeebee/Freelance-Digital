@@ -423,8 +423,8 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Interfaces — Produces:** `ReportRepository.submit(assetId, ReportInput) → ReportReceipt`; route `/project/:assetId/report`.
 
-- [ ] Test body đúng `claim_type, is_rights_holder, original_url, statement, good_faith_ack`; `statement` 30–5000 ký tự theo rune; URL chỉ http/https, tối đa 2000; phải có cam kết.
-- [ ] Sau khi gửi hiện `case_no`, mở được vụ. V-M. Commit `feat(mobile): report asset violations`.
+- [x] Test body đúng `claim_type, is_rights_holder, original_url, statement, good_faith_ack`; `statement` 30–5000 ký tự theo rune; URL chỉ http/https, tối đa 2000; phải có cam kết.
+- [x] Sau khi gửi hiện `case_no`, mở được vụ. V-M. Commit `feat(mobile): report asset violations`.
 
 ### Task C6: Giấy phép của tôi
 

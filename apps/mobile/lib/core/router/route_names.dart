@@ -105,6 +105,9 @@ class RouteNames {
   static String checkoutPath(String assetId) =>
       '$_checkout/${Uri.encodeComponent(assetId)}';
 
+  static const String reportAsset = '$projectDetail/:assetId/report';
+  static String reportAssetPath(String assetId) =>
+      '${projectDetailPath(assetId)}/report';
   static String projectDetailPath(String assetId) =>
       '$projectDetail/${Uri.encodeComponent(assetId)}';
 

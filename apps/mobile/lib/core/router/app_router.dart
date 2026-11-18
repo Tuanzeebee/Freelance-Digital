@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/marketplace/presentation/report_asset_screen.dart';
 import '../config/app_config.dart';
 import '../network/api_client.dart';
 import '../providers/core_providers.dart';
@@ -505,6 +506,11 @@ List<RouteBase> _routes(
         initialQuery: state.uri.queryParameters['q'] ?? '',
         initialKind: AssetKind.fromApi(state.uri.queryParameters['type']),
       ),
+    ),
+    GoRoute(
+      path: RouteNames.reportAsset,
+      builder: (_, state) =>
+          ReportAssetScreen(assetId: state.pathParameters['assetId']!),
     ),
     GoRoute(
       path: RouteNames.checkout,

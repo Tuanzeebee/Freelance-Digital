@@ -106,6 +106,28 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         label: 'Chia sẻ',
                         onPressed: _share,
                       ),
+                      const SizedBox(width: 6),
+                      PopupMenuButton<void>(
+                        tooltip: 'Tuỳ chọn khác',
+                        icon: const Icon(Icons.more_horiz_rounded, size: 21),
+                        style: IconButton.styleFrom(
+                          fixedSize: const Size.square(44),
+                          backgroundColor: AppColors.borderSoft,
+                          foregroundColor: _ink,
+                          side: const BorderSide(color: AppColors.border),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.cardSM,
+                          ),
+                        ),
+                        itemBuilder: (_) => [
+                          PopupMenuItem<void>(
+                            onTap: () => context.push(
+                              RouteNames.reportAssetPath(asset.id),
+                            ),
+                            child: const Text('Báo cáo vi phạm'),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                   const SizedBox(height: 7),
