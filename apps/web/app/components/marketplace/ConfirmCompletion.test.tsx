@@ -106,6 +106,12 @@ describe('ConfirmCompletion', () => {
     expect(d.queryByText(/within 14 days/)).toBeNull();
   });
 
+  it('ContractWalletOrder_PromisesTheReportLikeABankOrder', () => {
+    const d = mount({ ...order, payment_rail: 'ONCHAIN_WALLET', post_release_claims: true } as Order);
+    expect(d.getByRole('note').textContent).toContain('My orders');
+    expect(d.getByRole('note').textContent).not.toContain('cannot report a problem after confirming');
+  });
+
   it('MessageSeller_OpensTheChatAboutThisOrder', () => {
     const d = mount();
     fireEvent.click(d.getByRole('button', { name: 'Message the seller' }));

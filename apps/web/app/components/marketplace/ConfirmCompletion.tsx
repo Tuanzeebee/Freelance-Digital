@@ -40,6 +40,7 @@ function CheckDialog({ lang, order, returnFocusTo, onClose }: {
   const within = days ? t(lang, `${days} ngày`, `${days} days`) : t(lang, 'thời hạn quy định', 'the allowed period');
   const close = () => { if (!confirm.isPending) onClose(); };
   const label = t(lang, 'Xác nhận hoàn tất', 'Confirm completion');
+  const claims = order.post_release_claims || order.payment_rail === 'FIAT_QR';
 
   return (
     <Dialog
@@ -59,7 +60,7 @@ function CheckDialog({ lang, order, returnFocusTo, onClose }: {
           'Open the downloaded files, source code and documents, and review your usage rights before you confirm.')}</p>
         <div role="note" className="flex items-start gap-2 p-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 font-medium dark:border-rose-500/20 dark:bg-rose-500/[0.07] dark:text-rose-300">
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={2} aria-hidden />
-          {order.payment_rail !== 'FIAT_QR' ? (
+          {!claims ? (
             <p>{t(lang, 'Đơn trả bằng ví không báo lỗi được sau khi xác nhận.', 'With a wallet order, you cannot report a problem after confirming.')}</p>
           ) : lang === 'VN' ? (
             <p>Phát sinh lỗi sau khi xác nhận? Bạn báo được ngay, bất cứ lúc nào trong {within}: vào <strong>Đơn hàng của tôi</strong>, bấm <strong>Chi tiết và báo vấn đề</strong> ở đơn này, rồi bấm <strong>Báo lỗi sau mua</strong>.</p>
@@ -69,7 +70,7 @@ function CheckDialog({ lang, order, returnFocusTo, onClose }: {
         </div>
         <ul className="list-disc pl-4 space-y-1.5">
           <li>{t(lang, 'Tiền sẽ chuyển cho người bán và đơn được đánh dấu hoàn tất.', 'The money goes to the seller and the order is marked complete.')}</li>
-          {order.payment_rail === 'FIAT_QR' && (
+          {claims && (
             <li>{t(lang, 'Khi báo lỗi sau xác nhận, số tiền hoàn tối đa chỉ còn phần Prova đang giữ lại của đơn, không phải toàn bộ đơn.',
               'If you report after confirming, the most you can get back is only what Prova still holds from this order, not the full price.')}</li>
           )}

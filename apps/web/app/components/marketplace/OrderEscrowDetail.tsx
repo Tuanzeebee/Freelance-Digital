@@ -60,7 +60,7 @@ function AfterPurchase({ lang, order, fetchedAt, open, onOpen, children }: {
   lang: Lang; order: Order; fetchedAt: number; open: boolean; onOpen: () => void; children: React.ReactNode;
 }) {
   const pr = order.post_release!;
-  const money = (a: string) => (order.currency === 'VND' ? formatVND(Number(a)) : a);
+  const money = (a: string) => (order.currency === 'VND' ? formatVND(Number(a)) : formatAVAX(a, 6));
   const left = secondsLeft(pr.deadline, order.now, fetchedAt);
   const days = left === null ? 0 : Math.max(0, Math.ceil(left / 86400));
   return (
@@ -86,8 +86,14 @@ function AfterPurchase({ lang, order, fetchedAt, open, onOpen, children }: {
       ) : (
         <>
           <p className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
-            {t(lang, 'Đã hết thời hạn báo lỗi. Nếu có mã độc hoặc vi phạm bản quyền, hãy dùng Báo cáo vi phạm ở trang tài sản.',
-              'The period to report a problem has ended. If the asset contains malware or infringes copyright, use Report a violation on the asset page.')}
+            {pr.blocked === 'RAIL'
+              ? t(lang, 'Đơn này không có khoản giữ lại để hoàn nên không báo lỗi sau mua được. Nếu có mã độc hoặc vi phạm bản quyền, hãy dùng Báo cáo vi phạm ở trang tài sản.',
+                'This order has no held amount to refund, so a problem cannot be reported after purchase. If the asset contains malware or infringes copyright, use Report a violation on the asset page.')
+              : pr.blocked === 'NO_HOLDBACK'
+                ? t(lang, 'Đơn này không còn khoản giữ lại nào để hoàn. Nếu có mã độc hoặc vi phạm bản quyền, hãy dùng Báo cáo vi phạm ở trang tài sản.',
+                  'Nothing is held back on this order any more. If the asset contains malware or infringes copyright, use Report a violation on the asset page.')
+                : t(lang, 'Đã hết thời hạn báo lỗi. Nếu có mã độc hoặc vi phạm bản quyền, hãy dùng Báo cáo vi phạm ở trang tài sản.',
+                  'The period to report a problem has ended. If the asset contains malware or infringes copyright, use Report a violation on the asset page.')}
           </p>
           <Button size="sm" variant="ghost" onClick={() => requestOpen({ tab: 'asset-details', assetId: order.asset_id })}>
             {t(lang, 'Mở trang tài sản', 'Open the asset page')}
@@ -144,7 +150,7 @@ export default function OrderEscrowDetail({ lang, orderId, role, onOpenCase }: {
   const step = orderStep(o.status);
   const done = o.status === 'COMPLETED' || o.status === 'REFUNDED';
   const caseNo = cases.data?.[0]?.case_no;
-  const money = (cur: string, amount: string) => (cur === 'VND' ? formatVND(Number(amount)) : `${formatAVAX(amount)} AVAX (demo)`);
+  const money = (cur: string, amount: string) => (cur === 'VND' ? formatVND(Number(amount)) : `${formatAVAX(amount, 6)} (demo)`);
 
   return (
     <div className="px-5 pb-5 pt-2 space-y-4 bg-slate-50/40 dark:bg-white/[0.01]">
@@ -170,7 +176,7 @@ export default function OrderEscrowDetail({ lang, orderId, role, onOpenCase }: {
                 <ConfirmCompletion lang={lang} order={o} size="sm" />
                 <Button size="sm" variant="secondary" onClick={() => setDisputing(true)}><Gavel className="w-3.5 h-3.5" />{t(lang, 'Báo vấn đề', 'Report a problem')}</Button>
               </div>
-              {!!o.post_release_claim_days && o.payment_rail === 'FIAT_QR' && (
+              {!!o.post_release_claim_days && (o.post_release_claims || o.payment_rail === 'FIAT_QR') && (
                 <p className="text-[12px] text-slate-500">
                   {t(lang, `Xác nhận hoàn tất sẽ chuyển tiền cho người bán. Nếu sau đó mới phát hiện lỗi, bạn báo được ngay, bất cứ lúc nào trong ${o.post_release_claim_days} ngày.`,
                     `Confirming pays the seller. If you find a problem later, you can report it right away, any time within ${o.post_release_claim_days} days.`)}
