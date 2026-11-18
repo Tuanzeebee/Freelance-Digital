@@ -271,6 +271,12 @@ export async function privySync(identityToken: string): Promise<{ type: string; 
   return out.linked_methods;
 }
 
+/** Asks to delete the account (ADR-055); returns when its personal data will be erased. */
+export async function requestAccountDeletion(email: string): Promise<string> {
+  const out = await api<{ purge_at: string }>('/me/deletion', { body: { email: email.trim() } });
+  return out.purge_at;
+}
+
 export function isRestrictedError(err: unknown): boolean {
   return err instanceof ApiError && (err.code === 'ACCOUNT_BANNED' || err.code === 'ACCOUNT_SUSPENDED');
 }

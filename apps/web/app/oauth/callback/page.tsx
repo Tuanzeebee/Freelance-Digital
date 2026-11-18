@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   OAUTH_NOT_CONFIGURED: 'Phương thức đăng nhập này chưa được bật.',
   ACCOUNT_BANNED: 'Tài khoản đã bị cấm.',
   ACCOUNT_SUSPENDED: 'Tài khoản đang bị tạm khoá.',
+  ACCOUNT_DELETION_PENDING: 'Tài khoản này đang chờ xoá nên không đăng nhập được. Liên hệ Prova nếu bạn cần hỗ trợ.',
 };
 
 export default function OAuthCallbackPage({ searchParams }: { searchParams: { status?: string; code?: string } }) {

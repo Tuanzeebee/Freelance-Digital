@@ -535,8 +535,8 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Files:** Modify `apps/web/lib/session.ts`, `apps/web/app/components/shared/SettingsView.tsx`, thông báo đăng nhập. Tests cạnh file.
 
-- [ ] Test: phải nhập đúng email mới bật nút; thành công thì đăng xuất; `ACCOUNT_DELETION_PENDING` có câu hướng dẫn liên hệ.
-- [ ] V-W. Commit `feat(web): let users delete their account`.
+- [x] Test: phải nhập đúng email mới bật nút; thành công thì đăng xuất; `ACCOUNT_DELETION_PENDING` có câu hướng dẫn liên hệ.
+- [x] V-W. Commit `feat(web): let users delete their account`.
 
 ### Task E6: Xoá tài khoản và link pháp lý trên mobile
 

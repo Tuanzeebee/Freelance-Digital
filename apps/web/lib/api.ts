@@ -238,6 +238,9 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
   if (err instanceof ApiError) {
     const vn: Record<string, string> = {
       UNAUTHORIZED: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.',
+      ACCOUNT_DELETION_PENDING: 'Tài khoản này đang chờ xoá nên không đăng nhập được. Liên hệ Prova nếu bạn cần hỗ trợ.',
+      DELETION_EMAIL_MISMATCH: 'Thông tin xác nhận không khớp với tài khoản.',
+      STAFF_ACCOUNT: 'Tài khoản nhân sự không tự xoá được. Hãy liên hệ quản trị viên.',
       FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
       NOT_FOUND: 'Không tìm thấy dữ liệu.',
       // Also the 10 jobs / 24h posting quota (same code), so no "a few minutes" promise.
