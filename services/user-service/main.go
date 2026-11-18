@@ -161,6 +161,7 @@ func main() {
 		SIWEChainIDs:   cfg.SIWEChainIDs,
 	})
 	rbacUC := usecase.NewRBACUsecase(accountRepo, rbacRepo)
+	rbacUC.SetTx(txRunner)
 
 	// Module 02: profile storage + usecase
 	mediaStore, err := storage.NewDisk(cfg.MediaDir, cfg.MediaBaseURL)

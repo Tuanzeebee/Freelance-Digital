@@ -29,6 +29,14 @@ var (
 // privileged roles (ADMIN, MODERATOR, ...) are only granted by admins.
 var PersonaRoles = []string{"CLIENT", "FREELANCER", "BOTH"}
 
+// RoleSandbox opens the testnet wallet module to an account (ADR-054). Only
+// admins grant it; escrow-service and asset-service follow it through
+// TopicSandboxChanged because a seller's role is not in the buyer's token.
+const RoleSandbox = "SANDBOX"
+
+// TopicSandboxChanged is published in the same transaction as the role change.
+const TopicSandboxChanged = "account.sandbox_changed"
+
 // PermissionDecision is the result of CheckPermission. Failure reasons are
 // surfaced via Reason so handlers / middleware can attach them to audit logs.
 type PermissionDecision struct {
@@ -41,11 +49,37 @@ type PermissionDecision struct {
 type RBACUsecase struct {
 	accounts repository.AccountRepository
 	rbac     repository.RBACRepository
+	tx       repository.Tx // required for RoleSandbox changes (role + event commit together)
+	now      func() time.Time
 }
 
 // NewRBACUsecase constructs an RBACUsecase.
 func NewRBACUsecase(accounts repository.AccountRepository, rbac repository.RBACRepository) *RBACUsecase {
-	return &RBACUsecase{accounts: accounts, rbac: rbac}
+	return &RBACUsecase{accounts: accounts, rbac: rbac, now: time.Now}
+}
+
+// SetTx enables RoleSandbox changes.
+func (u *RBACUsecase) SetTx(tx repository.Tx) { u.tx = tx }
+
+// setSandbox changes the role and records the event atomically.
+func (u *RBACUsecase) setSandbox(ctx context.Context, accountID uuid.UUID, roleID int, sandbox bool, by *uuid.UUID) error {
+	if u.tx == nil {
+		return errors.New("transaction manager not configured")
+	}
+	return u.tx.WithinTx(ctx, func(r repository.Repos) error {
+		var err error
+		if sandbox {
+			err = r.RBAC.AssignRole(ctx, accountID, roleID, by)
+		} else {
+			err = r.RBAC.RevokeRole(ctx, accountID, roleID)
+		}
+		if err != nil {
+			return err
+		}
+		return r.Outbox.Insert(ctx, TopicSandboxChanged, map[string]any{
+			"event_id": uuid.New(), "account_id": accountID, "sandbox": sandbox, "at": u.now().UTC(),
+		})
+	})
 }
 
 // ListRoles returns every role in the system.
@@ -82,6 +116,12 @@ func (u *RBACUsecase) AssignRole(ctx context.Context, accountID uuid.UUID, roleC
 		return ErrAccountNotFound
 	} else if err != nil {
 		return fmt.Errorf("RBACUsecase.AssignRole: %w", err)
+	}
+	if role.Code == RoleSandbox {
+		if err := u.setSandbox(ctx, accountID, role.ID, true, assignedBy); err != nil {
+			return fmt.Errorf("RBACUsecase.AssignRole: %w", err)
+		}
+		return nil
 	}
 	if err := u.rbac.AssignRole(ctx, accountID, role.ID, assignedBy); err != nil {
 		return fmt.Errorf("RBACUsecase.AssignRole: %w", err)
@@ -131,6 +171,12 @@ func (u *RBACUsecase) RevokeRole(ctx context.Context, accountID uuid.UUID, roleC
 	}
 	if err != nil {
 		return fmt.Errorf("RBACUsecase.RevokeRole: %w", err)
+	}
+	if role.Code == RoleSandbox {
+		if err := u.setSandbox(ctx, accountID, role.ID, false, nil); err != nil {
+			return fmt.Errorf("RBACUsecase.RevokeRole: %w", err)
+		}
+		return nil
 	}
 	if err := u.rbac.RevokeRole(ctx, accountID, role.ID); err != nil {
 		return fmt.Errorf("RBACUsecase.RevokeRole: %w", err)
