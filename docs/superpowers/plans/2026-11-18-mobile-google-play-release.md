@@ -342,9 +342,9 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Files:** Modify `features/inbox/data/notification_text.dart`. Test `test/notification_text_test.dart`.
 
-- [ ] Bảng test cho 7 `dispute.*`, 6 `violation.*`, 4 `billing.*`, 2 `wallet.topup.*`: không loại nào ra `Bạn có thông báo mới`. Case có mã vụ mở `RouteNames.casePath(no)`; không có mã mở `RouteNames.cases`.
-- [ ] Chép ngữ nghĩa từ `apps/web/lib/notifications.ts`, gồm `case_kind`, `post_release`. `billing.*` tạm không có route (Task G1 gắn). Trong bản Play, câu `billing.renewal_due` không chứa lời mời trả tiền.
-- [ ] V-M. Commit `fix(mobile): show dispute, violation and billing notifications`.
+- [x] Bảng test cho 7 `dispute.*`, 6 `violation.*`, 4 `billing.*`, 2 `wallet.topup.*`: không loại nào ra `Bạn có thông báo mới`. Case có mã vụ mở `RouteNames.casePath(no)`; không có mã mở `RouteNames.cases`.
+- [x] Chép ngữ nghĩa từ `apps/web/lib/notifications.ts`, gồm `case_kind`, `post_release`. `billing.*` tạm không có route (Task G1 gắn). Trong bản Play, câu `billing.renewal_due` không chứa lời mời trả tiền.
+- [x] V-M. Commit `fix(mobile): show dispute, violation and billing notifications`.
 
 ### Task B4: Mã lỗi tiếng Việt
 
