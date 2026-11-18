@@ -21,6 +21,13 @@ const eslintConfig = defineConfig([
     rules: {
       "@next/next/no-img-element": "off"
     }
+  },
+  // Browser UAT scripts run by plain Node (CommonJS), not bundled with the app.
+  {
+    files: ["e2e/**/*.cjs"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off"
+    }
   }
 ]);
 

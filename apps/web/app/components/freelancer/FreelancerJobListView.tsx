@@ -163,7 +163,7 @@ export default function FreelancerJobListView({ lang, theme, onSelectJob }: Free
         </ul>
       </header>
 
-      <section className={styles.filters} aria-label={isVN ? 'Lọc dự án' : 'Filter projects'}>
+      <section data-tour="joblist-filters" className={styles.filters} aria-label={isVN ? 'Lọc dự án' : 'Filter projects'}>
         <div className={styles.filterBar}>
           <label className={styles.search}><Search aria-hidden="true" /><input aria-label={isVN ? 'Tìm kiếm job' : 'Search jobs'} value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder={t.searchPlaceholder} /></label>
           <select aria-label={t.catSelect} value={activeTab} onChange={e => setActiveTab(e.target.value as JobTab)}>
@@ -191,7 +191,7 @@ export default function FreelancerJobListView({ lang, theme, onSelectJob }: Free
       </nav>
 
       <div className={styles.columns}>
-        <section className={styles.results} aria-label={isVN ? 'Danh sách dự án' : 'Project list'}>
+        <section data-tour="joblist-results" className={styles.results} aria-label={isVN ? 'Danh sách dự án' : 'Project list'}>
           <div className={styles.resultBar}>
             <p>{isVN ? 'Tìm thấy' : 'Showing'} <strong>{jobs.length}{hasNextPage ? '+' : ''} {isVN ? 'dự án' : 'projects'}</strong>{hasNextPage && <small> ({isVN ? 'đã tải' : 'loaded'})</small>}</p>
             <label className={styles.sort}><ListFilter aria-hidden="true" /><select aria-label={isVN ? 'Sắp xếp job' : 'Sort jobs'} value={sort} onChange={e => setSort(e.target.value)}><option value="newest">{t.sortBy}</option><option value="budget">{isVN ? 'Ngân sách cao nhất' : 'Highest budget'}</option><option value="duration">{isVN ? 'Thời gian ngắn nhất' : 'Shortest duration'}</option></select></label>
@@ -227,7 +227,7 @@ export default function FreelancerJobListView({ lang, theme, onSelectJob }: Free
           </>}
         </section>
 
-        <aside className={styles.sidebar}>
+        <aside data-tour="joblist-side" className={styles.sidebar}>
           <FreelancerRecommendations compact lang={lang} theme={theme} onSelectJob={onSelectJob} onViewAllJobs={resetFilters} />
           <section className={styles.tip}><Zap aria-hidden="true" /><div><h2>{isVN ? 'Tạo hồ sơ ấn tượng' : 'Make your profile stand out'}</h2><p>{isVN ? 'Hoàn chỉnh hồ sơ để nhà tuyển dụng hiểu rõ kỹ năng của bạn.' : 'Complete your profile to help clients understand your skills.'}</p></div></section>
           <section className={styles.sidePanel}><h2>{isVN ? 'Thống kê Job' : 'Job overview'}</h2><p className={styles.scope}>{isVN ? 'Trong kết quả đã tải' : 'In loaded results'}</p>

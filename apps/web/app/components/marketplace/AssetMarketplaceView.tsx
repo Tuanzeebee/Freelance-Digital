@@ -49,7 +49,7 @@ export default function AssetMarketplaceView({
             </p>
           </div>
 
-          <form
+          <form data-tour="market-search"
             onSubmit={(e) => {
               e.preventDefault();
               onNavigateToSearch(q.trim());
@@ -72,7 +72,7 @@ export default function AssetMarketplaceView({
           </form>
 
           {/* everyone sees it: a buyer-only account gets the become-a-seller step on the upload screen */}
-          <div className={styles.sell}>
+          <div data-tour="market-sell" className={styles.sell}>
             <Button variant="dark" size="lg" onClick={onNavigateToUpload}>
               <PlusCircle className="w-4 h-4" strokeWidth={2} />
               {t(lang, 'Đăng bán tài sản', 'Sell an asset')}
@@ -103,7 +103,7 @@ export default function AssetMarketplaceView({
       </section>
 
       <section className={styles.catalog}>
-        <div className={styles.toolbar}>
+        <div data-tour="market-filters" className={styles.toolbar}>
           <div className={styles.tabs}>
             <Segmented<AssetType | ''>
               id="market-type"

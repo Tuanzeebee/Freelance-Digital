@@ -38,6 +38,8 @@ export interface Session {
   createdAt: number;
   /** When the first-sign-in survey was saved (ms); unset = not done yet. */
   onboardingCompletedAt?: number;
+  /** Product tours finished or skipped (ADR-052), from GET /me. */
+  toursSeen?: string[];
 }
 
 type Listener = () => void;
@@ -113,7 +115,7 @@ export function hasPermission(s: Session | null, code: string) {
 }
 
 interface MeResponse {
-  account: { id: string; email: string; username?: string; display_name?: string; avatar_url?: string; created_at?: string; onboarding_completed_at?: string };
+  account: { id: string; email: string; username?: string; display_name?: string; avatar_url?: string; created_at?: string; onboarding_completed_at?: string; tours_seen?: string[] | null };
   roles: { code: string }[] | string[];
   permissions?: { code: string }[] | string[];
   wallets: { id: string; wallet_address: string; wallet_type?: string; is_primary?: boolean; created_at?: string }[] | null;
@@ -140,6 +142,7 @@ export async function loadMe(): Promise<Session> {
     }])),
     createdAt: me.account.created_at ? Date.parse(me.account.created_at) : 0,
     onboardingCompletedAt: me.account.onboarding_completed_at ? Date.parse(me.account.onboarding_completed_at) : undefined,
+    toursSeen: me.account.tours_seen ?? [],
   };
   emit(s);
   return s;
@@ -213,6 +216,21 @@ export async function completeOnboarding(a: OnboardingAnswers): Promise<Session>
   }
   if (!(await refreshSession())) throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
   return loadMe();
+}
+
+/**
+ * Records a finished or skipped product tour (ADR-052). The session updates
+ * first, so a failed save still keeps the tour from starting again this
+ * session; the next sign-in offers it once more.
+ */
+export async function markTourSeen(id: string): Promise<void> {
+  if (!current || current.toursSeen?.includes(id)) return;
+  emit({ ...current, toursSeen: [...(current.toursSeen ?? []), id] });
+  try {
+    await api(`/me/tours/${encodeURIComponent(id)}`, { method: 'PUT' });
+  } catch {
+    console.warn('markTourSeen: could not save', id);
+  }
 }
 
 type MaybeMFA = AuthPayload & { mfa_required?: boolean; mfa_token?: string };

@@ -9,6 +9,7 @@ import { useConversations } from '@/lib/chat';
 import MyProfileView from './MyProfileView';
 import { ProfileLevelNudge } from './ProfileLevelCard';
 import SettingsView from '../shared/SettingsView';
+import { TourProvider } from '../tour/TourProvider';
 import BillingWorkspace, { type BillingView } from '../billing/BillingWorkspace';
 import LimitBanner from '../billing/LimitBanner';
 import LimitReachedDialog from '../billing/LimitReachedDialog';
@@ -487,6 +488,7 @@ export default function DashboardView({
   // Class .dark chỉ nằm trên <html> (do ClientLayout + inline script quản lý).
   // Không add thêm ở wrapper này để mọi variant dark: ăn theo một nguồn duy nhất.
   return (
+    <TourProvider role={userRole} screen={activeSidebar} lang={lang}>
     <WorkspaceShell
       page={`${userRole}/${activeSidebar}`}
       section={lang === 'VN' ? 'Bảng điều khiển' : 'Dashboard'}
@@ -502,7 +504,7 @@ export default function DashboardView({
       }
       groups={[
         { items: roleItems },
-        { title: lang === 'VN' ? "CHỢ TÀI SẢN SỐ" : "ASSET MARKETPLACE", items: assetItems },
+        { title: lang === 'VN' ? "CHỢ TÀI SẢN SỐ" : "ASSET MARKETPLACE", items: assetItems, tourId: 'sidebar-assets' },
       ]}
       mobileTabs={mobileTabs}
       isActive={isActive}
@@ -961,6 +963,8 @@ export default function DashboardView({
                   theme={theme} 
                   setTheme={setTheme} 
                   onNavigateToProfile={() => setActiveSidebar('profile')}
+                  role={userRole}
+                  onOpenScreen={setActiveSidebar}
                 />
               </motion.div>
             )}
@@ -1244,5 +1248,6 @@ export default function DashboardView({
 
           </AnimatePresence>
     </WorkspaceShell>
+    </TourProvider>
   );
 }

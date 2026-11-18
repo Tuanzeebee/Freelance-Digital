@@ -41,6 +41,8 @@ type AccountRepository interface {
 	// MarkOnboarded records the first-sign-in survey as done; false when it
 	// already was (a second submit, or another tab won the race).
 	MarkOnboarded(ctx context.Context, id uuid.UUID, at time.Time) (bool, error)
+	// MarkTourSeen adds a product tour id to tours_seen once and returns the list (ADR-052).
+	MarkTourSeen(ctx context.Context, id uuid.UUID, tour string) ([]string, error)
 }
 
 type pgAccountRepository struct {
@@ -58,7 +60,7 @@ const accountColumns = `
 	primary_wallet, nonce, is_active, is_banned, ban_reason, ban_until,
 	on_chain_banned, violation_count, stake_amount,
 	status, email_verified_at, totp_enabled, failed_login_count, locked_until, token_version,
-	created_at, updated_at, last_login_at, deleted_at, onboarding_completed_at`
+	created_at, updated_at, last_login_at, deleted_at, onboarding_completed_at, tours_seen`
 
 func (r *pgAccountRepository) scan(row pgx.Row) (*entity.Account, error) {
 	var a entity.Account
@@ -74,7 +76,7 @@ func (r *pgAccountRepository) scan(row pgx.Row) (*entity.Account, error) {
 		&primaryWallet, &nonce, &a.IsActive, &a.IsBanned, &banReason, &banUntil,
 		&a.OnChainBanned, &a.ViolationCnt, &stakeAmt,
 		&a.Status, &emailVerifiedAt, &a.TOTPEnabled, &a.FailedLoginCount, &lockedUntil, &a.TokenVersion,
-		&a.CreatedAt, &a.UpdatedAt, &lastLogin, &deletedAt, &onboardedAt,
+		&a.CreatedAt, &a.UpdatedAt, &lastLogin, &deletedAt, &onboardedAt, &a.ToursSeen,
 	)
 	if err != nil {
 		return nil, err
@@ -95,6 +97,9 @@ func (r *pgAccountRepository) scan(row pgx.Row) (*entity.Account, error) {
 	a.LastLoginAt = lastLogin
 	a.DeletedAt = deletedAt
 	a.OnboardingCompletedAt = onboardedAt
+	if a.ToursSeen == nil {
+		a.ToursSeen = []string{}
+	}
 	return &a, nil
 }
 
@@ -283,4 +288,20 @@ func (r *pgAccountRepository) MarkOnboarded(ctx context.Context, id uuid.UUID, a
 		return false, fmt.Errorf("pgAccountRepository.MarkOnboarded: %w", err)
 	}
 	return tag.RowsAffected() == 1, nil
+}
+
+func (r *pgAccountRepository) MarkTourSeen(ctx context.Context, id uuid.UUID, tour string) ([]string, error) {
+	// Append only when absent; an already-seen id matches no row, so read the list instead.
+	var seen []string
+	err := r.db.QueryRow(ctx,
+		`UPDATE accounts SET tours_seen = array_append(tours_seen, $2), updated_at = NOW()
+		 WHERE id = $1 AND deleted_at IS NULL AND NOT ($2 = ANY(tours_seen))
+		 RETURNING tours_seen`, id, tour).Scan(&seen)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = r.db.QueryRow(ctx, `SELECT tours_seen FROM accounts WHERE id = $1 AND deleted_at IS NULL`, id).Scan(&seen)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("pgAccountRepository.MarkTourSeen: %w", err)
+	}
+	return seen, nil
 }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, setAccessToken } from './api';
 import { setPrivyLogout } from './privy';
-import { canUseRole, completeOnboarding, ensureWalletSession, getSession, isRestrictedError,loadMe, logout, privyExchange, privySync, restoreSession } from './session';
+import { canUseRole, completeOnboarding, ensureWalletSession, getSession, isRestrictedError, loadMe, logout, markTourSeen, privyExchange, privySync, restoreSession } from './session';
 
 const ok = (data: unknown, status = 200) =>
   new Response(JSON.stringify({ success: true, data, meta: {} }), { status });
@@ -205,5 +205,46 @@ describe('canUseRole', () => {
     expect(canUseRole(s('ADMIN'), 'admin')).toBe(true);
     expect(canUseRole(null, 'client')).toBe(false);
     expect(canUseRole(s('BOTH'), 'owner')).toBe(false);
+  });
+});
+
+describe('product tours (ADR-052)', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => vi.stubGlobal('fetch', fetchMock));
+  afterEach(() => { fetchMock.mockReset(); vi.unstubAllGlobals(); });
+
+  it('TestLoadMe_MapsToursSeen_MissingIsEmpty', async () => {
+    fetchMock.mockResolvedValueOnce(ok(me));
+    expect((await loadMe()).toursSeen).toEqual([]);
+    fetchMock.mockResolvedValueOnce(ok({ ...me, account: { ...me.account, tours_seen: ['main'] } }));
+    expect((await loadMe()).toursSeen).toEqual(['main']);
+  });
+
+  it('TestMarkTourSeen_PutsAndUpdatesTheSession', async () => {
+    fetchMock.mockResolvedValueOnce(ok(me));
+    await loadMe();
+    fetchMock.mockResolvedValueOnce(ok({ tours_seen: ['main'] }));
+    await markTourSeen('main');
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe('/api/v1/me/tours/main');
+    expect(init.method).toBe('PUT');
+    expect(getSession()?.toursSeen).toEqual(['main']);
+  });
+
+  it('TestMarkTourSeen_SaveFails_StillSeenNoThrow', async () => {
+    fetchMock.mockResolvedValueOnce(ok(me));
+    await loadMe();
+    fetchMock.mockRejectedValue(new TypeError('offline'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await expect(markTourSeen('wallet')).resolves.toBeUndefined();
+    expect(getSession()?.toursSeen).toEqual(['wallet']);
+    warn.mockRestore();
+  });
+
+  it('TestMarkTourSeen_AlreadySeen_NoRequest', async () => {
+    fetchMock.mockResolvedValueOnce(ok({ ...me, account: { ...me.account, tours_seen: ['main'] } }));
+    await loadMe();
+    await markTourSeen('main');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -96,7 +96,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
               : 'Track recruitment status, budgets and applicants for your posted jobs.'}
           </p>
         </div>
-        <button
+        <button data-tour="jobs-post"
           type="button"
           onClick={onNavigateToPostJob}
           className="px-5 py-3 bg-[#0052FF] hover:bg-[#0042D0] text-white font-extrabold text-xs rounded-xl shadow-[0_4px_12px_rgba(0,82,255,0.18)] transition-all flex items-center justify-center gap-2 cursor-pointer"
@@ -106,7 +106,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
         </button>
       </div>
 
-      <section aria-label={isVN ? 'Thống kê job' : 'Job stats'} className={styles.stats}>
+      <section data-tour="jobs-stats" aria-label={isVN ? 'Thống kê job' : 'Job stats'} className={styles.stats}>
         {[
           { label: isVN ? 'Đang tuyển' : 'Recruiting', value: n('open'), sub: isVN ? 'Job đang nhận đề xuất' : 'Jobs taking proposals', icon: Users, tone: 'green' },
           { label: isVN ? 'Ứng viên mới' : 'New applicants', value: n('new_applicants'), sub: isVN ? 'Chưa xem' : 'Not opened yet', icon: Users, tone: 'blue' },
@@ -120,7 +120,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
         ))}
       </section>
 
-      <div className={styles.tabs}>
+      <div data-tour="jobs-status" className={styles.tabs}>
         <FilterTabs<TabId>
           ariaLabel={isVN ? 'Lọc job theo trạng thái' : 'Filter jobs by status'}
           active={activeTab}
@@ -135,7 +135,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
           ]}
         />
       </div>
-      <div className={styles.filters}>
+      <div data-tour="jobs-filters" className={styles.filters}>
         <div className={styles.search}>
           <Search aria-hidden="true" className="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
           <input
