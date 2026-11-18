@@ -80,3 +80,21 @@ describe('CheckoutPanel after payment (ADR-053)', () => {
     expect(nav.open).toHaveBeenCalledWith({ tab: 'asset-orders' });
   });
 });
+
+describe('CheckoutPanel with the way to pay chosen on the asset page', () => {
+  afterEach(() => { cleanup(); h.session = null; });
+
+  it('offers only that way to pay', async () => {
+    h.session = { accountId: 'buyer' };
+    h.api.mockReset().mockImplementation((path: string) => Promise.resolve(path.startsWith('/me/orders') ? { items: [] }
+      : path.startsWith('/orders/payment-methods') ? { methods: ['vietqr', 'evm_escrow'] } : {}));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CheckoutPanel lang="EN" assetId="a1" priceVnd={100000} priceWei="10000000000000000" pay="wallet" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('button', { name: /Pay with wallet \(testnet\)/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Bank QR/ })).toBeNull();
+    expect(screen.queryByText('Choose how to pay')).toBeNull();
+  });
+});

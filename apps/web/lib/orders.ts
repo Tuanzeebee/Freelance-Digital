@@ -22,6 +22,20 @@ export const DISPUTE_REASON_MIN = 10;
 export const DISPUTE_REASON_MAX = 2000;
 export type PaymentMethod = 'vietqr' | 'avalanche_fuji_native' | 'evm_escrow';
 
+/** What the asset page lets a buyer choose between. */
+export type PayChoice = 'vietqr' | 'wallet';
+export interface PayOption { id: PayChoice; enabled: boolean }
+
+/**
+ * The choices for one asset. Sandbox accounts always see both, so they can tell why one is
+ * off; anyone else sees the wallet only where a wallet rail is really offered (ADR-011).
+ */
+export function payOptions(methods: PaymentMethod[] | undefined, sandbox: boolean): PayOption[] {
+  const wallet = !!methods?.some((m) => m !== 'vietqr');
+  const bank = { id: 'vietqr' as const, enabled: methods ? methods.includes('vietqr') : true };
+  return sandbox || wallet ? [bank, { id: 'wallet', enabled: wallet }] : [bank];
+}
+
 export interface QRPayment {
   provider: string;
   qr_url: string;
@@ -99,12 +113,16 @@ export interface Order {
   post_release_claim_days?: number;
   /** ADR-053: what the buyer of a COMPLETED order may still claim; null otherwise. */
   post_release?: PostRelease | null;
+  /** A problem can still be reported after completion on this order's rail. */
+  post_release_claims?: boolean;
 }
 
 /** Post-release claim rights on a COMPLETED order (ADR-053). Amounts are integer strings. */
 export interface PostRelease {
-  /** FIAT_QR, before deadline, holdback still held and free, no claim yet. */
+  /** Refundable rail, before deadline, holdback still held and free, no claim yet. */
   available: boolean;
+  /** Why no claim can be opened; absent when one can, or already exists. */
+  blocked?: 'RAIL' | 'EXPIRED' | 'NO_HOLDBACK';
   deadline: string;
   claim_days: number;
   /** Holdback still held: the most a claim can get back. */

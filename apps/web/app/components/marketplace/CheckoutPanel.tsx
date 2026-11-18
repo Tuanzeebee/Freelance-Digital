@@ -15,7 +15,7 @@ import { MAX_PROJECT_NAME, projectNameError, TERMS_VERSION, tierName } from '@/l
 import { formatAVAX, formatDate, formatVND, shortAddress } from '@/lib/format';
 import {
   currentOrder, DEV_PAYMENTS, EscrowPayment, isEscrowPayment, isQRPayment, isWalletPayment, Order, orderStatusLabel, orderStep,
-  PaymentMethod, TERMINAL, useMyOrders, useOrder, useOrderMutations, usePaymentMethods,
+  PayChoice, PaymentMethod, TERMINAL, useMyOrders, useOrder, useOrderMutations, usePaymentMethods,
 } from '@/lib/orders';
 import { requestOpen } from '@/lib/nav';
 import { provaEscrowAbi } from '@/lib/provaEscrowAbi';
@@ -54,7 +54,12 @@ export function DownloadButton({ lang, assetId }: { lang: Lang; assetId: string 
 const box = 'rounded-xl border border-slate-200 dark:border-white/[0.08]';
 
 /** `license`: the tier the buyer picked (ADR-050); its price replaces the asset's "from" price. */
-type CheckoutProps = { lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null; license?: Pick<AssetLicense, 'tier' | 'price_vnd' | 'price_avax_wei'> | null };
+type CheckoutProps = {
+  lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null;
+  license?: Pick<AssetLicense, 'tier' | 'price_vnd' | 'price_avax_wei'> | null;
+  /** Chosen on the asset page: only that way to pay is offered here. */
+  pay?: PayChoice;
+};
 
 /** The checkout, under the N5 banner wherever money is simulated. */
 export function CheckoutPanel(props: CheckoutProps) {
@@ -66,7 +71,7 @@ export function CheckoutPanel(props: CheckoutProps) {
   );
 }
 
-function Checkout({ lang, assetId, priceVnd, priceWei, license }: CheckoutProps) {
+function Checkout({ lang, assetId, priceVnd, priceWei, license, pay }: CheckoutProps) {
   const session = useSession();
   const mine = useMyOrders('buyer', assetId, !!session);
   const [picked, setPicked] = useState<string | null>(null); // order id chosen in this visit
@@ -96,7 +101,7 @@ function Checkout({ lang, assetId, priceVnd, priceWei, license }: CheckoutProps)
     return (
       <div className="space-y-2">
         <RailChooser lang={lang} assetId={assetId} priceVnd={license?.price_vnd ?? priceVnd} priceWei={license ? license.price_avax_wei || null : priceWei}
-          license={license ?? null} onOrder={(id) => { setPicked(id); setRestart(false); }} />
+          license={license ?? null} only={pay} onOrder={(id) => { setPicked(id); setRestart(false); }} />
         {order && !over && (
           <Button variant="ghost" size="sm" className="w-full" onClick={() => setRestart(false)}>{t(lang, 'Quay lại đơn đã mua', 'Back to my order')}</Button>
         )}
@@ -122,8 +127,9 @@ function Checkout({ lang, assetId, priceVnd, priceWei, license }: CheckoutProps)
   return <AfterPayment lang={lang} order={order} onBuyAnother={license ? () => setRestart(true) : undefined} />;
 }
 
-function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
-  lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null; license: CheckoutProps['license']; onOrder: (id: string) => void;
+function RailChooser({ lang, assetId, priceVnd, priceWei, license, only, onOrder }: {
+  lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null; license: CheckoutProps['license'];
+  only?: PayChoice; onOrder: (id: string) => void;
 }) {
   const [project, setProject] = useState('');
   const [accepted, setAccepted] = useState(false);
@@ -159,7 +165,7 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
     }
   }
 
-  const rails = [
+  const allRails = [
     ...(qrOn ? [{
       method: 'vietqr' as const, icon: QrCode, price: formatVND(priceVnd), off: priceVnd == null,
       title: t(lang, 'Chuyển khoản QR — không cần ví', 'Bank QR — no wallet needed'),
@@ -176,6 +182,7 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
       body: priceWei ? t(lang, 'Bản demo: token thử nghiệm, không có giá trị thật.', 'Demo: test tokens, no real value.') : t(lang, 'Người bán chưa đặt giá testnet.', 'The seller has not set a testnet price.'),
     }] : []),
   ];
+  const rails = only ? allRails.filter((r) => (r.method === 'vietqr') === (only === 'vietqr')) : allRails;
   return (
     <div className="space-y-2">
       {tier && tier !== 'personal' && (
@@ -199,7 +206,7 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
             : t(lang, `Tôi đồng ý điều khoản giấy phép (phiên bản ${TERMS_VERSION}).`, `I accept the license terms (version ${TERMS_VERSION}).`)}
         </span>
       </label>
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-1">{t(lang, 'Chọn cách thanh toán', 'Choose how to pay')}</p>
+      {!only && <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-1">{t(lang, 'Chọn cách thanh toán', 'Choose how to pay')}</p>}
       {rails.map((r) => (
         <button
           key={r.method}
@@ -216,7 +223,7 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
           {!r.off && <span className="text-[13px] font-semibold tabular-nums text-[#0A2540] dark:text-white">{r.price}</span>}
         </button>
       ))}
-      {methods && !rails.length && (
+      {methods && !allRails.length && (
         <p className="text-xs text-slate-500">{t(lang, 'Đây là tài sản demo, chỉ tài khoản sandbox mua được bằng token testnet.', 'This is a demo asset. Only sandbox accounts can buy it, with testnet tokens.')}</p>
       )}
       <p className="flex items-center gap-1.5 text-xs text-slate-500">
