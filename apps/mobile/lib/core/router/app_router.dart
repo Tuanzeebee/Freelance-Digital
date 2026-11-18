@@ -412,6 +412,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.settingsWallets,
+      redirect: storeBuild ? (_, __) => RouteNames.settings : null,
       builder: (_, __) => LinkedWalletsScreen(inbox: inbox),
     ),
     GoRoute(
@@ -469,6 +470,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.loginWallet,
+      redirect: storeBuild ? (_, __) => RouteNames.login : null,
       builder: (_, state) => WalletLoginScreen(
         initialProvider: state.uri.queryParameters['provider'],
         auth: auth,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_typography.dart';
@@ -168,11 +169,12 @@ class _Overview extends ConsumerWidget {
         ),
         stat(Icons.task_alt_rounded, o.completedProjects, 'Dự án hoàn thành'),
         stat(Icons.token_outlined, o.nftsOwned, 'NFT sở hữu'),
-        stat(
-          Icons.account_balance_wallet_outlined,
-          o.linkedWallets,
-          'Ví đã liên kết',
-        ),
+        if (!storeBuildOf(context))
+          stat(
+            Icons.account_balance_wallet_outlined,
+            o.linkedWallets,
+            'Ví đã liên kết',
+          ),
         for (final m in o.earnings)
           stat(Icons.storage_rounded, moneyText(m), 'Thu nhập'),
         if (o.reputationScore != null)
@@ -229,7 +231,8 @@ class _OnChain extends ConsumerWidget {
       children: [
         ProfileChainCard(
           facts: [
-            ('${o.linkedWallets}', 'Ví đã liên kết'),
+            if (!storeBuildOf(context))
+              ('${o.linkedWallets}', 'Ví đã liên kết'),
             ('${o.nftsOwned}', 'NFT sở hữu'),
           ],
           proofs: [

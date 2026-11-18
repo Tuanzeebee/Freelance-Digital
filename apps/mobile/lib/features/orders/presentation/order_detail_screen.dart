@@ -158,8 +158,10 @@ class _OrderDetailView extends StatelessWidget {
                     weight: FontWeight.w800,
                   ),
                   const SizedBox(height: 3),
-                  const AppText.bodySM(
-                    'Mỗi bước được nối thành chuỗi hash và neo lên Avalanche.',
+                  AppText.bodySM(
+                    storeBuildOf(context)
+                        ? 'Mỗi bước được nối thành chuỗi hash để đối chiếu.'
+                        : 'Mỗi bước được nối thành chuỗi hash và neo lên Avalanche.',
                     color: RefTokens.cardMeta,
                   ),
                   const SizedBox(height: 12),

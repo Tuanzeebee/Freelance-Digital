@@ -306,11 +306,11 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Files:** Modify nơi gọi `ensureEmbeddedWallet`, `login_screen.dart`, `prova_settings.dart`, `wallet_balance_screen.dart`, nhãn "Ví" ở More và màn ví, `nft_ownership_screen.dart`. Test `test/store_build_wallet_test.dart`.
 
-- [ ] Test `storeBuild_login_doesNotCreateEmbeddedWallet`: fake gateway ghi nhận 0 lần gọi, đăng nhập vẫn hoàn tất.
-- [ ] Test `storeBuild_hidesWalletLoginLinkedWalletsAndAvax`: không có đăng nhập ví, `Ví đã liên kết`, `AVAX`, `Fuji`.
-- [ ] Test `storeBuild_walletTitle_isEarningsAndSpending`: tiêu đề là `Thu nhập & chi tiêu`; số liệu VND từ `/me/escrow-summary` còn.
-- [ ] NFT proof chỉ hiện dữ liệu xác minh, không có giá hay giao dịch.
-- [ ] Chạy V-M. Commit `feat(mobile): hide crypto wallet features in the Play build`.
+- [x] Test `storeBuild_login_doesNotCreateEmbeddedWallet`: fake gateway ghi nhận 0 lần gọi, đăng nhập vẫn hoàn tất.
+- [x] Test `storeBuild_hidesWalletLoginLinkedWalletsAndAvax`: không có đăng nhập ví, `Ví đã liên kết`, `AVAX`, `Fuji`.
+- [x] Test `storeBuild_walletTitle_isEarningsAndSpending`: tiêu đề là `Thu nhập & chi tiêu`; số liệu VND từ `/me/escrow-summary` còn.
+- [x] NFT proof chỉ hiện dữ liệu xác minh, không có giá hay giao dịch.
+- [x] Chạy V-M. Commit `feat(mobile): hide crypto wallet features in the Play build`.
 
 **Definition of Done Phase A:** AAB qua `verify-play-bundle.py`; bản Play không tạo đơn, không tạo ví nhúng, không hiện AVAX.
 

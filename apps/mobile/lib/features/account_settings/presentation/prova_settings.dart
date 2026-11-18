@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_shadows.dart';
@@ -175,12 +176,13 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                                 onTap: () =>
                                     context.push(RouteNames.profileTotp),
                               ),
-                              ProvaSettingsRow(
-                                icon: HomeIcons.wallet,
-                                title: 'Ví đã liên kết',
-                                onTap: () =>
-                                    context.push(RouteNames.settingsWallets),
-                              ),
+                              if (!storeBuildOf(context))
+                                ProvaSettingsRow(
+                                  icon: HomeIcons.wallet,
+                                  title: 'Ví đã liên kết',
+                                  onTap: () =>
+                                      context.push(RouteNames.settingsWallets),
+                                ),
                               MergeSemantics(
                                 child: ProvaSettingsRow(
                                   icon: HomeIcons.fingerprint,

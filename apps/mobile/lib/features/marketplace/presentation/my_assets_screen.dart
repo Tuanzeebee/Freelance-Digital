@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/async_view.dart';
@@ -175,7 +176,9 @@ class NftProofScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => JobWorkspaceFrame(
     title: 'Chứng nhận NFT',
-    subtitle: 'Bản ghi trên Avalanche',
+    subtitle: storeBuildOf(context)
+        ? 'Bản ghi xác minh tài sản'
+        : 'Bản ghi trên Avalanche',
     backFallback: RouteNames.more,
     children: [
       AsyncView(
@@ -195,7 +198,9 @@ class NftProofScreen extends ConsumerWidget {
                     for (final (label, value) in [
                       (
                         'Mạng',
-                        o.chainId == 43113
+                        storeBuildOf(context)
+                            ? 'Mạng thử nghiệm'
+                            : o.chainId == 43113
                             ? 'Avalanche Fuji (demo)'
                             : 'Chain ${o.chainId}',
                       ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_typography.dart';
@@ -208,47 +209,49 @@ class LoginScreen extends StatelessWidget {
                                     context.push(RouteNames.loginEmail),
                               ),
                               SizedBox(height: 14 * scale),
-                              _card(
-                                context,
-                                scale,
-                                title: 'Đăng nhập bằng Ví',
-                                subtitle: 'Core.app, MetaMask, OKX Wallet',
-                                leading: LoginReferenceIcon(
-                                  region: const Rect.fromLTWH(
-                                    151,
-                                    885,
-                                    106,
-                                    106,
+                              if (!storeBuildOf(context)) ...[
+                                _card(
+                                  context,
+                                  scale,
+                                  title: 'Đăng nhập bằng Ví',
+                                  subtitle: 'Core.app, MetaMask, OKX Wallet',
+                                  leading: LoginReferenceIcon(
+                                    region: const Rect.fromLTWH(
+                                      151,
+                                      885,
+                                      106,
+                                      106,
+                                    ),
+                                    width: 53 * scale,
+                                    height: 53 * scale,
                                   ),
-                                  width: 53 * scale,
-                                  height: 53 * scale,
+                                  onTap: () => _openWallet(context),
+                                  providers: [
+                                    _walletProvider(
+                                      context,
+                                      scale,
+                                      'Core.app',
+                                      'core',
+                                      const Rect.fromLTWH(180, 1025, 49, 48),
+                                    ),
+                                    _walletProvider(
+                                      context,
+                                      scale,
+                                      'MetaMask',
+                                      'metamask',
+                                      const Rect.fromLTWH(404, 1027, 47, 45),
+                                    ),
+                                    _walletProvider(
+                                      context,
+                                      scale,
+                                      'OKX',
+                                      'okx',
+                                      const Rect.fromLTWH(633, 1025, 51, 48),
+                                    ),
+                                  ],
                                 ),
-                                onTap: () => _openWallet(context),
-                                providers: [
-                                  _walletProvider(
-                                    context,
-                                    scale,
-                                    'Core.app',
-                                    'core',
-                                    const Rect.fromLTWH(180, 1025, 49, 48),
-                                  ),
-                                  _walletProvider(
-                                    context,
-                                    scale,
-                                    'MetaMask',
-                                    'metamask',
-                                    const Rect.fromLTWH(404, 1027, 47, 45),
-                                  ),
-                                  _walletProvider(
-                                    context,
-                                    scale,
-                                    'OKX',
-                                    'okx',
-                                    const Rect.fromLTWH(633, 1025, 51, 48),
-                                  ),
-                                ],
-                              ),
-                              SizedBox(height: 14 * scale),
+                                SizedBox(height: 14 * scale),
+                              ],
                               // Privy Flutter has no GitHub OAuth (ADR-045).
                               SizedBox(
                                 width: double.infinity,

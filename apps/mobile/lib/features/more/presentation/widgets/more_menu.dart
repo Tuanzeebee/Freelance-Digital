@@ -145,6 +145,7 @@ const utilityMenu = [
     HomeIcons.clock,
     AppColors.aiAccent,
     route: RouteNames.walletHistory,
+    storeSubtitle: 'Giao dịch theo đơn hàng',
   ),
   MoreMenuEntry(
     'security',
@@ -183,5 +184,7 @@ const utilityMenu = [
     HomeIcons.wallet,
     AppColors.primary,
     route: RouteNames.wallet,
+    storeTitle: 'Thu nhập & chi tiêu',
+    storeSubtitle: 'Tiền bảo chứng theo đơn hàng',
   ),
 ];

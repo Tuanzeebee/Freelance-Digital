@@ -18,6 +18,7 @@ AuthController _mobileAuth(AppConfig config) => AuthController(
   api: AuthApi(baseUrl: config.apiOrigin),
   device: SecureDeviceCredentials(),
   privy: config.privyConfigured ? PrivySdkGateway(config) : null,
+  storeBuild: config.storeBuild,
 );
 
 class AuthController extends ChangeNotifier implements SessionTokens {
@@ -27,6 +28,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     PrivyGateway? privy,
     WalletConnector? wallets,
     DateTime Function()? now,
+    this.storeBuild = false,
   }) : privy = privy ?? const UnconfiguredPrivy(),
        wallets = wallets ?? const UnconfiguredWallets(),
        _now = now ?? DateTime.now;
@@ -37,6 +39,9 @@ class AuthController extends ChangeNotifier implements SessionTokens {
   /// without it email falls back to the backend OTP (ADR-044).
   final PrivyGateway privy;
   final WalletConnector wallets;
+
+  /// The Play build never creates an embedded wallet (ADR-055).
+  final bool storeBuild;
   final DateTime Function() _now;
   Future<void>? _initialization;
   Completer<void>? _idle;
@@ -153,7 +158,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     quickLoginEnabled = false;
     session = verified;
     _mfaToken = null;
-    if (_viaPrivy) await _linkEmbeddedWallet(verified);
+    if (_viaPrivy && !storeBuild) await _linkEmbeddedWallet(verified);
     return true;
   }
 
