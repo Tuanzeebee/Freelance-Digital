@@ -65,6 +65,9 @@ func main() {
 	anchors := usecase.NewAnchorUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL)
 	payouts := usecase.NewPayoutUsecase(store, cfg.DataKey)
 	chainSettle := usecase.NewChainSettleUsecase(store)
+	sandboxCfg := usecase.SandboxSettings{Enabled: cfg.SandboxEnabled, ChainID: cfg.SandboxChainID, Contract: cfg.EscrowContract}
+	topups := usecase.NewTopupUsecase(store, usecase.TopupSettings{Sandbox: sandboxCfg, DailyMax: cfg.TopupQuotaDaily, PublicURL: cfg.TopupPublicURL})
+	chainSettle.OnFaucetResult = topups.ApplyResult
 	payouts.SetProviderManaged(cfg.EscrowProvider != config.ProviderManual)
 	if p := provider.New(cfg.EscrowProvider, store); p != nil { // admin Lookup before approving "not transferred"
 		payouts.SetProvider(p, cfg.ProviderCallTimeout)
@@ -129,6 +132,7 @@ func main() {
 	(&handler.Handler{
 		Orders: orders, Funding: funding, Settle: settle, Payouts: payouts, Anchors: anchors,
 		Dev:     usecase.NewDevUsecase(store),
+		Topups:  topupsRoute(cfg.SandboxEnabled, topups),
 		Sandbox: sandbox, SePay: sepay, SandboxWebhook: cfg.SandboxWebhook(), Limiter: redisx.NewRateLimiter(rdb),
 		DevRoute: cfg.DevRoutes(), ChainID: cfg.ChainID, Treasury: cfg.Treasury,
 	}).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
@@ -148,4 +152,12 @@ func main() {
 	<-sig
 	log.Println("shutting down...")
 	_ = app.ShutdownWithTimeout(10 * time.Second)
+}
+
+// topupsRoute keeps the wallet routes unregistered while the sandbox is off.
+func topupsRoute(enabled bool, t *usecase.TopupUsecase) *usecase.TopupUsecase {
+	if !enabled {
+		return nil
+	}
+	return t
 }

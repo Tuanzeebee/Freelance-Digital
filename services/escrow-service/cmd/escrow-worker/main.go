@@ -47,7 +47,7 @@ func main() {
 		provider.NewSandbox(cfg.SandboxSecret, cfg.VietQRBankBIN, cfg.VietQRAccountNo, cfg.VietQRAccountName),
 		usecase.OrderSettings{FeeBps: cfg.FeeBps, QRTTL: cfg.QRTTL, WalletTTL: cfg.WalletTTL, ChainID: cfg.ChainID, Treasury: cfg.Treasury,
 			RiskHoldbackBps: cfg.RiskHoldbackBps,
-			Sandbox: usecase.SandboxSettings{Enabled: cfg.SandboxEnabled, ChainID: cfg.SandboxChainID, Contract: cfg.EscrowContract}})
+			Sandbox:         usecase.SandboxSettings{Enabled: cfg.SandboxEnabled, ChainID: cfg.SandboxChainID, Contract: cfg.EscrowContract}})
 
 	settle := usecase.NewSettleUsecase(store, cfg.ReserveBps)
 	settle.SetClaimDays(cfg.PostReleaseClaimDays)
@@ -63,6 +63,7 @@ func main() {
 	if cfg.SandboxEnabled {
 		go every(ctx, 15*time.Second, "escrow-sweep", usecase.NewQuoteUsecase(store).Sweep)
 		go every(ctx, 15*time.Second, "chain-settle", usecase.NewChainSettleUsecase(store).Run)
+		go every(ctx, time.Minute, "topup-expire", usecase.NewTopupUsecase(store, usecase.TopupSettings{}).ExpireDue)
 	}
 
 	// ADR-038 D5: VND payouts through the escrow provider (refunds stay manual

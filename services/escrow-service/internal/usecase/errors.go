@@ -35,6 +35,8 @@ var (
 	ErrSandboxRequired     = errors.New("this payment method is only open to sandbox accounts")
 	ErrSellerWalletMissing = errors.New("the seller has no wallet to receive testnet payments yet")
 	ErrChainManaged        = errors.New("this payment is executed on chain by the relayer, not marked by hand")
+	ErrTopupQuota          = errors.New("the daily testnet top-up limit is reached")
+	ErrTopupInvalid        = errors.New("this top-up link is not valid")
 )
 
 func trimmed(s string) string { return strings.TrimSpace(s) }

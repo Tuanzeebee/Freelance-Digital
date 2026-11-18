@@ -43,6 +43,7 @@ type Config struct {
 //   - POST /payments/webhook/:provider escrow-service, public (provider-signed)
 //   - GET /orders/:id/proof            escrow-service, public (hashes only)
 //   - GET /offers/:id/licenses         escrow-service, public (ADR-050 slots left)
+//   - POST /sandbox/topups/:id/*       escrow-service, public (one-time token, ADR-054)
 //   - GET /cases/:case_no/proof        dispute-service, public (hashes only)
 //   - /cases*, /me/cases, /staff/*     dispute-service, require access token
 //   - GET /evidence-links/:token       dispute-service, public (signed 60s token)
@@ -173,7 +174,11 @@ func Register(app *fiber.App, cfg Config) {
 	api.Post("/payments/webhook/:provider", escrow)
 	api.Get("/orders/:id/proof", escrow)    // anyone can verify an order's anchored history
 	api.Get("/offers/:id/licenses", escrow) // ADR-050: licenses still on sale, no buyer data
+	// ADR-054: the Sandbox Bank page has no session; its one-time token is checked by escrow-service.
+	api.Post("/sandbox/topups/:id/preview", escrow)
+	api.Post("/sandbox/topups/:id/confirm", escrow)
 	for _, p := range []string{"/orders", "/orders/*", "/me/orders", "/me/orders/*", "/me/escrow-summary",
+		"/wallet/topups", "/wallet/topups/*", "/me/wallet/activity",
 		"/me/payout-accounts", "/me/payout-accounts/*", "/admin/payments/*", "/admin/refunds", "/admin/refunds/*",
 		"/admin/payouts", "/admin/payouts/*", "/admin/orders/*",
 		"/admin/provider-commands", "/admin/provider-commands/*", "/dev/*"} {

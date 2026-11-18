@@ -295,3 +295,29 @@ func TestHandler_PaymentMethods_BadAssetID_400(t *testing.T) {
 		t.Fatalf("code = %d", code)
 	}
 }
+
+// ADR-054: every failure on the public Sandbox Bank routes looks the same.
+func TestSandboxBank_BadLink_SameError(t *testing.T) {
+	app := fiber.New()
+	(&Handler{Topups: usecase.NewTopupUsecase(nil, usecase.TopupSettings{})}).Register(app, goauth.InternalAuth("hmac"))
+	id := "11111111-1111-1111-1111-111111111111"
+	for _, c := range []struct{ path, body string }{
+		{"/api/v1/sandbox/topups/" + id + "/confirm", `{"token":"abc"}`},
+		{"/api/v1/sandbox/topups/" + id + "/preview", `{"token":"abc"}`},
+		{"/api/v1/sandbox/topups/" + id + "/confirm", `{}`},
+		{"/api/v1/sandbox/topups/not-a-uuid/confirm", `{"token":"abc"}`},
+		{"/api/v1/sandbox/topups/" + id + "/confirm", `{"token":"` + strings.Repeat("a", 65) + `"}`},
+	} {
+		if code, env := do(t, app, "POST", c.path, c.body, nil); code != 400 || errCode(env) != "TOPUP_INVALID" {
+			t.Fatalf("%s %s: %d %v", c.path, c.body, code, env)
+		}
+	}
+}
+
+func TestSandboxBank_SwitchOff_RoutesAbsent(t *testing.T) {
+	app := fiber.New()
+	(&Handler{}).Register(app, goauth.InternalAuth("hmac"))
+	if code, _ := do(t, app, "POST", "/api/v1/sandbox/topups/11111111-1111-1111-1111-111111111111/confirm", `{"token":"abc"}`, nil); code != 404 {
+		t.Fatalf("code = %d", code)
+	}
+}

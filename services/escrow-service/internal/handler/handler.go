@@ -33,7 +33,8 @@ type Handler struct {
 	Settle         *usecase.SettleUsecase
 	Payouts        *usecase.PayoutUsecase
 	Anchors        *usecase.AnchorUsecase
-	Dev            *usecase.DevUsecase // backs /dev/* (served only when DevRoute)
+	Dev            *usecase.DevUsecase   // backs /dev/* (served only when DevRoute)
+	Topups         *usecase.TopupUsecase // testnet wallet routes (ADR-054); nil = off
 	Sandbox        *provider.Sandbox
 	SePay          *provider.SePay // nil = SePay webhook off (no secret configured)
 	Limiter        Limiter
@@ -71,6 +72,9 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	api.Post("/admin/orders/:id/resolve", requireIdentity, write, h.resolveOrder)
 	api.Get("/admin/payments/unmatched", requireIdentity, read, h.unmatched)
 	h.registerPayouts(api, requireIdentity, read, write)
+	if h.Topups != nil {
+		h.registerTopups(api, requireIdentity, read)
+	}
 	if h.DevRoute {
 		api.Post("/dev/simulate-payment", requireIdentity, write, h.simulatePayment)
 		api.Post("/dev/faults", requireIdentity, write, h.setFault)
@@ -139,6 +143,10 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusForbidden, "SANDBOX_REQUIRED", "testnet wallet payment is only open to sandbox accounts")
 	case errors.Is(err, usecase.ErrSellerWalletMissing):
 		return Fail(c, fiber.StatusConflict, "SELLER_WALLET_MISSING", "the seller has not added a wallet for testnet payments")
+	case errors.Is(err, usecase.ErrTopupQuota):
+		return Fail(c, fiber.StatusTooManyRequests, "TOPUP_QUOTA", "the daily testnet top-up limit is reached")
+	case errors.Is(err, usecase.ErrTopupInvalid):
+		return Fail(c, fiber.StatusBadRequest, "TOPUP_INVALID", "this top-up link is invalid or has expired")
 	case errors.Is(err, usecase.ErrChainManaged):
 		return Fail(c, fiber.StatusConflict, "CHAIN_MANAGED", "this payment is executed on chain; it cannot be marked by hand")
 	case errors.Is(err, usecase.ErrLicenseSoldOut):

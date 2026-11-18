@@ -51,3 +51,27 @@ func TestBuild_BillingEvent_NoAccount_Permanent(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestBuild_TopupEvents_TellTheAccount(t *testing.T) {
+	topup := uuid.MustParse("99999999-9999-9999-9999-999999999999")
+	base := map[string]any{"account_id": clientID, "topup_id": topup, "chain_id": 43113, "amount_wei": "50000000000000000"}
+	got, err := BuildNotifications(ExchangePlatformEvents, TopicTopupSent, dot1Payload(t, base), "m1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertNotifications(t, got, []want{{clientID, TopicTopupSent, map[string]any{"topup_id": topup.String(),
+		"chain_id": "43113", "amount_wei": "50000000000000000"}}}, "m1")
+	base["reason"] = "FAUCET_LOW"
+	got, err = BuildNotifications(ExchangePlatformEvents, TopicTopupFailed, dot1Payload(t, base), "m2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertNotifications(t, got, []want{{clientID, TopicTopupFailed, map[string]any{"topup_id": topup.String(),
+		"chain_id": "43113", "amount_wei": "50000000000000000", "reason": "FAUCET_LOW"}}}, "m2")
+}
+
+func TestBuild_TopupEvent_NoAccount_Permanent(t *testing.T) {
+	if _, err := BuildNotifications(ExchangePlatformEvents, TopicTopupSent, dot1Payload(t, map[string]any{"amount_wei": "1"}), "m"); !errors.Is(err, ErrPermanent) {
+		t.Fatalf("err = %v", err)
+	}
+}

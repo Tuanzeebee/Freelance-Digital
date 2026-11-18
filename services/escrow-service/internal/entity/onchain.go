@@ -59,3 +59,41 @@ type EscrowLookup struct {
 	QuoteSigned   bool
 	QuoteDeadline time.Time
 }
+
+// Top-up statuses.
+const (
+	TopupCreated   = "CREATED"
+	TopupConfirmed = "CONFIRMED"
+	TopupSent      = "SENT"
+	TopupFailed    = "FAILED"
+	TopupExpired   = "EXPIRED"
+)
+
+// WalletTopup is one testnet top-up through the Sandbox Bank page.
+type WalletTopup struct {
+	ID          uuid.UUID
+	AccountID   uuid.UUID
+	ChainID     int64
+	Address     string
+	Amount      *big.Int
+	TokenHash   []byte
+	Status      string
+	TxHash      string
+	Reason      string
+	ExpiresAt   time.Time
+	ConfirmedAt *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+// WalletActivity is one row of an account's testnet history.
+type WalletActivity struct {
+	Kind      string // topup | payment | release | refund
+	ChainID   int64
+	AmountWei string
+	Address   string
+	TxHash    string
+	Status    string
+	OrderID   *uuid.UUID
+	At        time.Time
+}

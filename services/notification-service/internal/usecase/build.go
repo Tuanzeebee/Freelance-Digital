@@ -74,6 +74,9 @@ const (
 	TopicSubscriptionActivated = "billing.subscription.activated"
 	TopicSubscriptionExpired   = "billing.subscription.expired"
 	TopicPaymentMismatch       = "billing.payment_mismatch"
+	// ADR-054: testnet wallet top-ups.
+	TopicTopupSent   = "wallet.topup.sent"
+	TopicTopupFailed = "wallet.topup.failed"
 )
 
 // SignalBoardChanged is the socket message type of a board change.
@@ -160,6 +163,8 @@ func BuildNotifications(exchange, routingKey string, payload []byte, messageID s
 		TopicViolationFrozen, TopicViolationUnfrozen, TopicViolationRejected, TopicViolationEnforced,
 		TopicViolationClosed, TopicViolationRestored:
 		out, err = caseNotifications(routingKey, payload)
+	case TopicTopupSent, TopicTopupFailed:
+		out, err = buildTopup(routingKey, payload)
 	case TopicRenewalDue, TopicSubscriptionActivated, TopicSubscriptionExpired, TopicPaymentMismatch:
 		out, err = billingNotifications(routingKey, payload)
 	case TopicBoardChanged: // a signal, not a notification: see BuildSignals
@@ -382,4 +387,23 @@ func BuildSignals(exchange, routingKey string, payload []byte) ([]Signal, error)
 		out = append(out, Signal{RecipientID: id, ContractID: p.ContractID, Type: SignalBoardChanged})
 	}
 	return out, nil
+}
+
+// buildTopup tells an account how its testnet top-up ended.
+func buildTopup(kind string, payload []byte) ([]entity.Notification, error) {
+	var p struct {
+		AccountID uuid.UUID `json:"account_id"`
+		TopupID   uuid.UUID `json:"topup_id"`
+		ChainID   int64     `json:"chain_id"`
+		AmountWei string    `json:"amount_wei"`
+		Reason    string    `json:"reason"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil || p.AccountID == uuid.Nil || p.TopupID == uuid.Nil {
+		return nil, fmt.Errorf("%w: bad %s", ErrPermanent, kind)
+	}
+	data := map[string]any{"topup_id": p.TopupID.String(), "chain_id": strconv.FormatInt(p.ChainID, 10), "amount_wei": p.AmountWei}
+	if kind == TopicTopupFailed {
+		data["reason"] = p.Reason
+	}
+	return []entity.Notification{{RecipientID: p.AccountID, Kind: kind, Data: data}}, nil
 }
