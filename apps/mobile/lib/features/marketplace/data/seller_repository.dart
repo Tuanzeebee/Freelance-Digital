@@ -61,6 +61,7 @@ class SellerAsset {
     required this.status,
     required this.saleStatus,
     required this.updatedAt,
+    this.description = '',
     this.priceVnd,
     this.statusReason = '',
     this.licenses = const [],
@@ -69,6 +70,7 @@ class SellerAsset {
   factory SellerAsset.fromApi(Map<String, Object?> j) => SellerAsset(
     id: '${j['id']}',
     title: '${j['title'] ?? ''}',
+    description: '${j['description'] ?? ''}',
     status: '${j['status'] ?? ''}',
     saleStatus: '${j['sale_status'] ?? ''}',
     priceVnd: (j['price_vnd'] as num?)?.toInt(),
@@ -80,7 +82,7 @@ class SellerAsset {
     ],
   );
 
-  final String id, title, status, saleStatus, statusReason;
+  final String id, title, description, status, saleStatus, statusReason;
   final int? priceVnd;
   final List<SellerLicense> licenses;
 
@@ -129,6 +131,13 @@ abstract interface class SellerRepository {
   Future<ProjectLimit> assetLimit();
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd);
 
+  /// Changes the fields given; null leaves one as it is.
+  Future<SellerAsset> setDetails(
+    SellerAsset asset, {
+    String? title,
+    String? description,
+  });
+
   /// Replaces the whole license set; the seller has confirmed the rights.
   Future<SellerAsset> setLicenses(
     SellerAsset asset,
@@ -176,6 +185,18 @@ class ApiSellerRepository implements SellerRepository {
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd) => _api.patch(
     '/assets/${Uri.encodeComponent(asset.id)}',
     body: {'price_vnd': vnd},
+    headers: {'If-Match': asset.etag},
+    decode: _one,
+  );
+
+  @override
+  Future<SellerAsset> setDetails(
+    SellerAsset asset, {
+    String? title,
+    String? description,
+  }) => _api.patch(
+    '/assets/${Uri.encodeComponent(asset.id)}',
+    body: {'title': ?title, 'description': ?description},
     headers: {'If-Match': asset.etag},
     decode: _one,
   );
@@ -250,9 +271,12 @@ class PreviewSellerRepository implements SellerRepository {
     int? price,
     String? sale,
     List<SellerLicense>? licenses,
+    String? title,
+    String? description,
   }) => _assets[a.id] = SellerAsset(
     id: a.id,
-    title: a.title,
+    title: title ?? a.title,
+    description: description ?? a.description,
     status: a.status,
     saleStatus: sale ?? a.saleStatus,
     priceVnd: price ?? a.priceVnd,
@@ -273,6 +297,13 @@ class PreviewSellerRepository implements SellerRepository {
   @override
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd) async =>
       _with(_get(asset.id), price: vnd);
+
+  @override
+  Future<SellerAsset> setDetails(
+    SellerAsset asset, {
+    String? title,
+    String? description,
+  }) async => _with(_get(asset.id), title: title, description: description);
 
   @override
   Future<SellerAsset> setLicenses(

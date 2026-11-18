@@ -648,8 +648,8 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Files:** Modify `seller_repository.dart`, `my_assets_screen.dart` hoặc màn sửa mới. Test thêm.
 
-- [ ] Test sửa tiêu đề, mô tả với `If-Match`; lỗi validate hiện đúng trường. Không làm upload hay đổi ảnh trong plan này.
-- [ ] V-M. Commit `feat(mobile): edit asset title and description`.
+- [x] Test sửa tiêu đề, mô tả với `If-Match`; lỗi validate hiện đúng trường. Không làm upload hay đổi ảnh trong plan này.
+- [x] V-M. Commit `feat(mobile): edit asset title and description`.
 
 **Definition of Done Phase H:** G03 đóng hoàn toàn.
 
