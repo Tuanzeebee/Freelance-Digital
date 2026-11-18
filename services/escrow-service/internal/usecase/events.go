@@ -26,13 +26,24 @@ const (
 	// consumed from blockchain-service
 	TopicChainConfirmed = "payment.chain_confirmed"
 	TopicChainRejected  = "payment.chain_rejected"
+
+	// ADR-054: testnet wallet sandbox.
+	TopicSandboxChanged   = "account.sandbox_changed"
+	TopicQuoteRequested   = "escrow.quote_requested"
+	TopicQuoteSigned      = "escrow.quote_signed"
+	TopicEscrowLookup     = "payment.escrow_lookup"
+	TopicDealFunded       = "payment.escrow_funded"
+	TopicChainCommand     = "chain.command"
+	TopicChainCommandDone = "chain.command_result"
 )
 
 // Payment methods accepted by POST /orders (Ke_hoach §8.1).
 const (
 	MethodVietQR       = "vietqr"
 	MethodFujiNative   = "avalanche_fuji_native"
+	MethodEVMEscrow    = "evm_escrow" // ProvaEscrow, sandbox accounts only (ADR-054)
 	providerFuji       = "fuji"
+	providerEVMEscrow  = "evm_escrow"
 	eventSchemaVersion = 1
 )
 

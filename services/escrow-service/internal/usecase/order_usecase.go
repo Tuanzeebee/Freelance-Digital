@@ -27,6 +27,8 @@ type OrderSettings struct {
 	// RiskHoldbackBps is the holdback kept on a seller with an enforced
 	// violation (seller_risk tier > 0, M05 D5b) when the policy keeps less.
 	RiskHoldbackBps int64
+	// Sandbox is the testnet wallet module (ADR-054).
+	Sandbox SandboxSettings
 	// ClaimDays is POST_RELEASE_CLAIM_DAYS (ADR-053); 0 means the default 14.
 	ClaimDays int
 }
@@ -56,6 +58,8 @@ type Viewer struct {
 	// StepUp: the access token came from a password + TOTP login in the last
 	// access-token TTL (amr contains "otp"; a refresh drops it).
 	StepUp bool
+	// Sandbox: the token carries the SANDBOX role (ADR-054).
+	Sandbox bool
 }
 
 var (
@@ -97,10 +101,19 @@ func (u *OrderUsecase) CreateOrder(ctx context.Context, buyer Viewer, in OrderIn
 	if amount == nil {
 		return nil, false, ErrRailUnavailable
 	}
+	var seller *entity.PayoutAccount
+	if in.Method == MethodEVMEscrow {
+		if seller, err = u.escrowSeller(ctx, offer.SellerID); err != nil {
+			return nil, false, err
+		}
+	}
 
 	for attempt := 0; ; attempt++ {
 		if o, created, err := u.existing(ctx, buyer.AccountID, assetID, rail, lic.Tier); err != nil || o != nil {
-			return o, created, err
+			if err != nil {
+				return o, created, err
+			}
+			return u.sameSettlement(ctx, o, in.Method, created)
 		}
 		o, err := u.newOrder(ctx, buyer, offer, rail, amount)
 		if err != nil {
@@ -108,6 +121,9 @@ func (u *OrderUsecase) CreateOrder(ctx context.Context, buyer Viewer, in OrderIn
 		}
 		o.LicenseTier, o.LicenseSlots, o.ProjectName = lic.Tier, lic.Slots, lic.ProjectName
 		o.TermsVersion, o.TermsAcceptedAt = lic.TermsVersion, lic.TermsAcceptedAt
+		if seller != nil {
+			o.ChainID, o.Destination = u.cfg.Sandbox.ChainID, strings.ToLower(u.cfg.Sandbox.Contract)
+		}
 		err = u.store.InTx(ctx, func(tx *repository.Tx) error {
 			if err := u.checkLicenseFree(ctx, tx, o, o.CreatedAt); err != nil {
 				return err
@@ -117,6 +133,11 @@ func (u *OrderUsecase) CreateOrder(ctx context.Context, buyer Viewer, in OrderIn
 			}
 			if err := appendEvent(ctx, tx, o.ID, "", entity.StatusAwaitingPayment, entity.ActorBuyer, nil, o.CreatedAt); err != nil {
 				return err
+			}
+			if seller != nil {
+				if err := u.openContractOrder(ctx, tx, o, seller); err != nil {
+					return err
+				}
 			}
 			return enqueue(ctx, tx, TopicEscrowCreated, newOrderEvent(o, o.CreatedAt))
 		})
@@ -138,6 +159,17 @@ func (u *OrderUsecase) railFor(method string, buyer Viewer) (entity.Rail, error)
 	case MethodFujiNative:
 		if u.cfg.Treasury == "" {
 			return "", ErrRailUnavailable
+		}
+		if !addressRe.MatchString(buyer.Wallet) {
+			return "", ErrWalletRequired
+		}
+		return entity.RailOnchainWallet, nil
+	case MethodEVMEscrow:
+		if !u.cfg.Sandbox.Enabled {
+			return "", ErrRailUnavailable
+		}
+		if !buyer.Sandbox {
+			return "", ErrSandboxRequired
 		}
 		if !addressRe.MatchString(buyer.Wallet) {
 			return "", ErrWalletRequired
@@ -222,6 +254,7 @@ type OrderView struct {
 	Order           *entity.Order
 	QR              *provider.QR            // FIAT_QR, while payable
 	Wallet          *WalletPayment          // ONCHAIN_WALLET, while payable
+	Escrow          *EscrowPayment          // contract-held order, while payable (ADR-054)
 	ChainSubmission *entity.ChainSubmission // latest reported tx
 	// Now is the business clock (demo clock in development/test): the
 	// deadlines above are on it, so the web counts down from here.
@@ -278,8 +311,14 @@ func (u *OrderUsecase) View(ctx context.Context, viewer Viewer, o *entity.Order)
 			qr := u.qr.QRFor(o.OrderCode, o.Amount.Int64())
 			v.QR = &qr
 		} else {
-			v.Wallet = &WalletPayment{Method: MethodFujiNative, ChainID: o.ChainID, From: o.PayerWallet, To: o.Destination,
-				AmountWei: o.Amount.String(), Data: refHex(o.ChainRef), ExpiresAt: o.PaymentExpiresAt}
+			escrow, err := u.escrowPayment(ctx, o)
+			if err != nil {
+				return nil, fmt.Errorf("OrderUsecase.view: %w", err)
+			}
+			if v.Escrow = escrow; escrow == nil {
+				v.Wallet = &WalletPayment{Method: MethodFujiNative, ChainID: o.ChainID, From: o.PayerWallet, To: o.Destination,
+					AmountWei: o.Amount.String(), Data: refHex(o.ChainRef), ExpiresAt: o.PaymentExpiresAt}
+			}
 		}
 	}
 	if o.Rail == entity.RailOnchainWallet {
@@ -370,6 +409,12 @@ func (u *OrderUsecase) SubmitChainTx(ctx context.Context, buyer Viewer, id uuid.
 		out = &cs
 		if !inserted {
 			return nil // same hash reported again: already being verified
+		}
+		// A contract order is funded from the deal itself; the hash only says "look now".
+		if c, err := tx.ContractOrderTx(ctx, o.ID); err == nil {
+			return enqueue(ctx, tx, TopicEscrowLookup, newEscrowLookup(o.ID, c.ChainID, o.ChainRef, o.PayerWallet, c.SellerWallet, o.Amount))
+		} else if !errors.Is(err, repository.ErrNotFound) {
+			return err
 		}
 		return enqueue(ctx, tx, TopicChainSubmitted, chainSubmitted{
 			EventID: cs.EventID.String(), SchemaVersion: eventSchemaVersion, OrderID: o.ID.String(), ChainID: o.ChainID,

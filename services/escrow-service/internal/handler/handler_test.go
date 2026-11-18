@@ -252,3 +252,46 @@ func TestToJSON_CarriesPostReleaseClaimDays(t *testing.T) {
 		t.Fatalf("post_release_claim_days = %d", j.PostReleaseClaimDays)
 	}
 }
+
+// ADR-054: a regular account never sees the contract rail; a sandbox account
+// pays through it instead of the treasury.
+func TestHandler_PaymentMethods_NonSandbox_NoEVMEscrow(t *testing.T) {
+	app := fiber.New()
+	(&Handler{ChainID: 43113, Treasury: "0x7777777777777777777777777777777777777777",
+		Orders: usecase.NewOrderUsecase(nil, nil, usecase.OrderSettings{Sandbox: usecase.SandboxSettings{Enabled: true}})}).
+		Register(app, goauth.InternalAuth("hmac"))
+	_, env := do(t, app, "GET", "/api/v1/orders/payment-methods", "", signed(uuid.NewString(), "CLIENT", ""))
+	if got := fmt.Sprint(env["data"].(map[string]any)["methods"]); got != "[vietqr avalanche_fuji_native]" {
+		t.Fatalf("methods = %s", got)
+	}
+}
+
+func TestHandler_PaymentMethods_SandboxEnabled_HasEVMEscrow(t *testing.T) {
+	app := fiber.New()
+	(&Handler{ChainID: 43113, Treasury: "0x7777777777777777777777777777777777777777",
+		Orders: usecase.NewOrderUsecase(nil, nil, usecase.OrderSettings{Sandbox: usecase.SandboxSettings{Enabled: true}})}).
+		Register(app, goauth.InternalAuth("hmac"))
+	_, env := do(t, app, "GET", "/api/v1/orders/payment-methods", "", signed(uuid.NewString(), "CLIENT,SANDBOX", ""))
+	if got := fmt.Sprint(env["data"].(map[string]any)["methods"]); got != "[vietqr evm_escrow]" {
+		t.Fatalf("methods = %s", got)
+	}
+}
+
+func TestHandler_PaymentMethods_SwitchOff_NoEVMEscrow(t *testing.T) {
+	app := fiber.New()
+	(&Handler{ChainID: 43113, Orders: usecase.NewOrderUsecase(nil, nil, usecase.OrderSettings{})}).
+		Register(app, goauth.InternalAuth("hmac"))
+	_, env := do(t, app, "GET", "/api/v1/orders/payment-methods", "", signed(uuid.NewString(), "SANDBOX", ""))
+	if got := fmt.Sprint(env["data"].(map[string]any)["methods"]); got != "[vietqr]" {
+		t.Fatalf("methods = %s", got)
+	}
+}
+
+func TestHandler_PaymentMethods_BadAssetID_400(t *testing.T) {
+	app := fiber.New()
+	(&Handler{Orders: usecase.NewOrderUsecase(nil, nil, usecase.OrderSettings{Sandbox: usecase.SandboxSettings{Enabled: true}})}).
+		Register(app, goauth.InternalAuth("hmac"))
+	if code, _ := do(t, app, "GET", "/api/v1/orders/payment-methods?asset_id=nope", "", signed(uuid.NewString(), "SANDBOX", "")); code != 400 {
+		t.Fatalf("code = %d", code)
+	}
+}

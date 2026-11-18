@@ -235,6 +235,12 @@ func (u *PayoutUsecase) MarkPayoutPaid(ctx context.Context, admin Viewer, id uui
 		if u.providerManaged && p.Currency == entity.CurrencyVND {
 			return ErrProviderManaged
 		}
+		// ADR-054: the relayer pays contract orders.
+		if managed, err := tx.ChainManaged(ctx, p.OrderID, p.ID); err != nil {
+			return err
+		} else if managed {
+			return ErrChainManaged
+		}
 		a, err := tx.ActivePayoutAccount(ctx, p.SellerID, accountKindOf(p.Currency))
 		if errors.Is(err, repository.ErrNotFound) {
 			return ErrPayoutAccountMissing
@@ -517,47 +523,60 @@ func (u *PayoutUsecase) MarkRefundExecuted(ctx context.Context, admin Viewer, id
 		if r.Status != "REQUESTED" {
 			return ErrInvalidState
 		}
-		now := u.now().UTC().Truncate(time.Microsecond)
-		entries, err := ledgerTxn(r.OrderID, r.Currency, debit(entity.AccountBuyerRefundable, r.Amount), credit(clearingOf(r.Currency), r.Amount))
-		if err != nil {
-			return err
+		if r.OrderID != nil { // ADR-054: the relayer refunds contract orders.
+			if managed, err := tx.ChainManaged(ctx, *r.OrderID, r.ID); err != nil {
+				return err
+			} else if managed {
+				return ErrChainManaged
+			}
 		}
-		if err := tx.PostLedger(ctx, entries); err != nil {
-			return err
-		}
-		if err := tx.MarkRefundExecuted(ctx, r.ID, admin.AccountID, ref, now); err != nil {
-			return err
-		}
-		r.Status, r.ExecutedRef, r.ExecutedAt = "REFUNDED", ref, &now
 		out = r
-		if r.OrderID == nil {
-			return nil
-		}
-		o, err := tx.LockOrder(ctx, *r.OrderID)
-		if err != nil {
-			return err
-		}
-		if o.Status == entity.StatusRefundPending && r.Reason == "dispute_buyer" {
-			if err := transition(ctx, tx, o, entity.StatusRefunded, entity.ActorAdmin, nil, now); err != nil {
-				return err
-			}
-		}
-		revokes := r.Reason == "dispute_buyer"
-		if r.Reason == "clawback" { // undone only once the buyer has everything back
-			total, err := tx.RefundedTotal(ctx, r.PaymentID)
-			if err != nil {
-				return err
-			}
-			revokes = total.Cmp(o.Amount) >= 0
-		}
-		return enqueue(ctx, tx, TopicEscrowRefunded, escrowRefunded{EventID: uuid.NewString(), SchemaVersion: eventSchemaVersion,
-			RefundID: r.ID.String(), OrderID: o.ID.String(), BuyerID: o.BuyerID.String(), AssetID: o.AssetID.String(),
-			Currency: string(r.Currency), Amount: r.Amount.String(), Reason: r.Reason, RevokesPurchase: revokes, RefundedAt: now})
+		return executeRefund(ctx, tx, r, &admin.AccountID, entity.ActorAdmin, ref, u.now())
 	})
 	if err != nil {
 		return nil, fmt.Errorf("PayoutUsecase.MarkRefundExecuted: %w", err)
 	}
 	return out, nil
+}
+
+// executeRefund records a locked REQUESTED refund as sent. by is nil when the
+// relayer sent it on chain.
+func executeRefund(ctx context.Context, tx *repository.Tx, r *entity.Refund, by *uuid.UUID, actor entity.Actor, ref string, at time.Time) error {
+	now := at.UTC().Truncate(time.Microsecond)
+	entries, err := ledgerTxn(r.OrderID, r.Currency, debit(entity.AccountBuyerRefundable, r.Amount), credit(clearingOf(r.Currency), r.Amount))
+	if err != nil {
+		return err
+	}
+	if err := tx.PostLedger(ctx, entries); err != nil {
+		return err
+	}
+	if err := tx.MarkRefundExecuted(ctx, r.ID, by, ref, now); err != nil {
+		return err
+	}
+	r.Status, r.ExecutedRef, r.ExecutedAt = "REFUNDED", ref, &now
+	if r.OrderID == nil {
+		return nil
+	}
+	o, err := tx.LockOrder(ctx, *r.OrderID)
+	if err != nil {
+		return err
+	}
+	if o.Status == entity.StatusRefundPending && r.Reason == "dispute_buyer" {
+		if err := transition(ctx, tx, o, entity.StatusRefunded, actor, nil, now); err != nil {
+			return err
+		}
+	}
+	revokes := r.Reason == "dispute_buyer"
+	if r.Reason == "clawback" { // undone only once the buyer has everything back
+		total, err := tx.RefundedTotal(ctx, r.PaymentID)
+		if err != nil {
+			return err
+		}
+		revokes = total.Cmp(o.Amount) >= 0
+	}
+	return enqueue(ctx, tx, TopicEscrowRefunded, escrowRefunded{EventID: uuid.NewString(), SchemaVersion: eventSchemaVersion,
+		RefundID: r.ID.String(), OrderID: o.ID.String(), BuyerID: o.BuyerID.String(), AssetID: o.AssetID.String(),
+		Currency: string(r.Currency), Amount: r.Amount.String(), Reason: r.Reason, RevokesPurchase: revokes, RefundedAt: now})
 }
 
 // escrowRefunded is escrow.refunded (spec §10; consumers: asset-service

@@ -108,8 +108,11 @@ func viewer(c *fiber.Ctx) (usecase.Viewer, bool) {
 	}
 	v := usecase.Viewer{AccountID: ident.AccountID, Wallet: ident.Wallet, StepUp: ident.HasAMR("otp")}
 	for _, r := range ident.Roles {
-		if r == "ADMIN" {
+		switch r {
+		case "ADMIN":
 			v.Admin = true
+		case "SANDBOX":
+			v.Sandbox = true
 		}
 	}
 	return v, true
@@ -132,6 +135,12 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusBadRequest, "RAIL_UNAVAILABLE", "this payment method is not available for this asset")
 	case errors.Is(err, usecase.ErrWalletRequired):
 		return Fail(c, fiber.StatusForbidden, "WALLET_REQUIRED", "connect and verify a wallet (SIWE) to pay with a wallet, or pay by QR")
+	case errors.Is(err, usecase.ErrSandboxRequired):
+		return Fail(c, fiber.StatusForbidden, "SANDBOX_REQUIRED", "testnet wallet payment is only open to sandbox accounts")
+	case errors.Is(err, usecase.ErrSellerWalletMissing):
+		return Fail(c, fiber.StatusConflict, "SELLER_WALLET_MISSING", "the seller has not added a wallet for testnet payments")
+	case errors.Is(err, usecase.ErrChainManaged):
+		return Fail(c, fiber.StatusConflict, "CHAIN_MANAGED", "this payment is executed on chain; it cannot be marked by hand")
 	case errors.Is(err, usecase.ErrLicenseSoldOut):
 		return Fail(c, fiber.StatusConflict, "LICENSE_SOLD_OUT", "every slot of this license is taken")
 	case errors.Is(err, usecase.ErrOfferUnavailable):
@@ -299,6 +308,8 @@ func toJSON(v *usecase.OrderView) orderJSON {
 		}{*v.QR, o.PaymentExpiresAt}
 	case v.Wallet != nil:
 		j.Payment = v.Wallet
+	case v.Escrow != nil:
+		j.Payment = v.Escrow
 	}
 	j.PostRelease, j.PostReleaseClaimDays = toPostReleaseJSON(v.PostRelease), v.ClaimDays
 	return j
@@ -308,8 +319,26 @@ func toJSON(v *usecase.OrderView) orderJSON {
 // the UI only offers the wallet demo where it is enabled (ADR-011).
 func (h *Handler) paymentMethods(c *fiber.Ctx) error {
 	methods := []string{usecase.MethodVietQR}
-	if h.Treasury != "" {
+	v, _ := viewer(c)
+	if h.Treasury != "" && !v.Sandbox { // sandbox accounts pay through the contract
 		methods = append(methods, usecase.MethodFujiNative)
+	}
+	if v.Sandbox && h.Orders != nil {
+		var assetID *uuid.UUID
+		if raw := c.Query("asset_id"); raw != "" {
+			id, err := uuid.Parse(raw)
+			if err != nil {
+				return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "asset_id must be a UUID")
+			}
+			assetID = &id
+		}
+		ok, err := h.Orders.EscrowAvailable(c.Context(), v, assetID)
+		if err != nil {
+			return fail(c, "payment methods", err)
+		}
+		if ok {
+			methods = append(methods, usecase.MethodEVMEscrow)
+		}
 	}
 	// sandbox: money here is simulated (development/test: sandbox webhook and
 	// provider); the web shows the N5 banner on it (01_DESIGN §5).

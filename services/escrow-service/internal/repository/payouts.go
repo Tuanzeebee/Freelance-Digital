@@ -315,7 +315,8 @@ func (t *Tx) LockRefund(ctx context.Context, id uuid.UUID) (*entity.Refund, erro
 }
 
 // MarkRefundExecuted records the manual execution.
-func (t *Tx) MarkRefundExecuted(ctx context.Context, id, adminID uuid.UUID, ref string, at time.Time) error {
+// adminID is nil when the relayer executed it on chain (ADR-054).
+func (t *Tx) MarkRefundExecuted(ctx context.Context, id uuid.UUID, adminID *uuid.UUID, ref string, at time.Time) error {
 	if _, err := t.tx.Exec(ctx, `UPDATE escrow.refunds SET status = 'REFUNDED', executed_by = $2, executed_ref = $3,
 		executed_at = $4 WHERE id = $1`, id, adminID, ref, at); err != nil {
 		return fmt.Errorf("Tx.MarkRefundExecuted: %w", err)

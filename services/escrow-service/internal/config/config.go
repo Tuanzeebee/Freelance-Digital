@@ -13,7 +13,11 @@ import (
 
 var addressRe = regexp.MustCompile(`^0x[0-9a-fA-F]{40}$`)
 
-const fujiChainID = 43113
+const (
+	fujiChainID    = 43113
+	sepoliaChainID = 11155111
+	localChainID   = 31337
+)
 
 // Config holds runtime configuration for escrow-service and escrow-worker.
 type Config struct {
@@ -54,6 +58,13 @@ type Config struct {
 	// Empty disables the rail; keep it empty wherever real users pay.
 	ChainID  int64
 	Treasury string
+
+	// Testnet wallet sandbox (ADR-054), off by default. Holds no key.
+	SandboxEnabled  bool
+	SandboxChainID  int64
+	EscrowContract  string
+	TopupQuotaDaily int
+	TopupPublicURL  string
 
 	// DataKey seals payer bank data (AES-256-GCM, needed for refunds).
 	DataKey []byte
@@ -195,10 +206,44 @@ func Load() (*Config, error) {
 	if prod && cfg.ChainID != fujiChainID {
 		return nil, fmt.Errorf("config.Load: PAYMENT_CHAIN_ID must be %d (Fuji) in production, see ADR-011", fujiChainID)
 	}
+	if err := cfg.loadSandbox(); err != nil {
+		return nil, err
+	}
 	if cfg.DataKey, err = loadDataKey(prod); err != nil {
 		return nil, err
 	}
 	return cfg, nil
+}
+
+// loadSandbox reads the testnet wallet module (ADR-054): testnets only, and a
+// local chain only where the dev routes are on.
+func (c *Config) loadSandbox() error {
+	c.SandboxEnabled = os.Getenv("CRYPTO_SANDBOX_ENABLED") == "true"
+	if !c.SandboxEnabled {
+		return nil
+	}
+	var err error
+	if c.SandboxChainID, err = strconv.ParseInt(getEnv("ESCROW_CHAIN_ID", "43113"), 10, 64); err != nil {
+		return fmt.Errorf("config.Load: ESCROW_CHAIN_ID: %w", err)
+	}
+	switch c.SandboxChainID {
+	case fujiChainID, sepoliaChainID:
+	case localChainID:
+		if !c.SandboxWebhook() {
+			return fmt.Errorf("config.Load: ESCROW_CHAIN_ID %d is only allowed with APP_ENV development or test", localChainID)
+		}
+	default:
+		return fmt.Errorf("config.Load: ESCROW_CHAIN_ID must be a testnet (ADR-054), got %d", c.SandboxChainID)
+	}
+	c.EscrowContract = os.Getenv("ESCROW_CONTRACT_ADDRESS")
+	if !addressRe.MatchString(c.EscrowContract) {
+		return fmt.Errorf("config.Load: ESCROW_CONTRACT_ADDRESS must be set when CRYPTO_SANDBOX_ENABLED=true")
+	}
+	if c.TopupQuotaDaily, err = count("TOPUP_QUOTA_PER_DAY", 3); err != nil {
+		return err
+	}
+	c.TopupPublicURL = strings.TrimRight(getEnv("TOPUP_PUBLIC_URL", "http://localhost:3000"), "/")
+	return nil
 }
 
 // devDataKey is public: payer data sealed with it is NOT protected.
