@@ -11,7 +11,7 @@ vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/
 vi.mock('@/lib/wagmi', () => ({ CHAIN: { id: 43113, name: 'Avalanche Fuji' } }));
 vi.mock('../marketplace/ui', () => ({
   t: (lang: string, vn: string, en: string) => (lang === 'VN' ? vn : en),
-  useWalletGate: () => ({ ensure: h.ensure }),
+  useWalletGate: () => ({ accountWallet: h.ensure }),
   ErrorBox: ({ error }: { error: Error }) => <p role="alert">{error.message}</p>,
 }));
 

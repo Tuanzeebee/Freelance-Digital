@@ -16,6 +16,7 @@ const s = vi.hoisted(() => ({
   account: {} as { address?: string; chainId?: number; isConnected?: boolean; connector?: { id: string } },
   session: null as Session | null,
   embedded: undefined as string | undefined,
+  whenProvider: vi.fn(),
   connectAsync: vi.fn(),
   switchAccountAsync: vi.fn(),
   connectors: [] as { id: string }[],
@@ -31,7 +32,7 @@ vi.mock('wagmi', () => ({
   useWriteContract: () => ({}),
 }));
 vi.mock('../../../lib/wagmi', () => ({ CHAIN: { id: 43113, name: 'Avalanche Fuji' } }));
-vi.mock('../../../lib/privyWallet', () => ({ PRIVY_CONNECTOR_ID: 'privy', privyWalletAddress: () => s.embedded }));
+vi.mock('../../../lib/privyWallet', () => ({ PRIVY_CONNECTOR_ID: 'privy', privyWalletAddress: () => s.embedded, whenPrivyProvider: s.whenProvider }));
 vi.mock('../../../lib/session', () => ({ useSession: () => s.session, ensureWalletSession: vi.fn() }));
 
 const session = (wallet: string | undefined, wallets: string[]): Session => ({
@@ -45,6 +46,7 @@ describe('useWalletGate', () => {
     s.account = {};
     s.embedded = undefined;
     s.connectors = [injected, privy];
+    s.whenProvider.mockResolvedValue(true);
     s.connectAsync.mockImplementation(async ({ connector }) => ({ accounts: [connector.id === 'privy' ? EMBEDDED : METAMASK] }));
   });
 
@@ -111,6 +113,43 @@ describe('useWalletGate', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     await waitFor(() => expect(core.getAccounts).toHaveBeenCalled());
     expect(s.connectAsync).not.toHaveBeenCalled();
+  });
+
+  it('waits for the Prova wallet to be restored after a reload before connecting it', async () => {
+    s.session = { ...session(EMBEDDED, [EMBEDDED]), walletInfo: { [EMBEDDED]: { id: 'w1', type: 'embedded', primary: true } } };
+    let restored: (ok: boolean) => void = () => undefined;
+    s.whenProvider.mockReturnValue(new Promise<boolean>((r) => { restored = r; }));
+    const pending = renderHook(() => useWalletGate()).result.current.ensure();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(s.connectAsync).not.toHaveBeenCalled();
+    restored(true);
+    expect(await pending).toBe(EMBEDDED);
+  });
+
+  it('says the wallet is missing when the Prova wallet never comes back', async () => {
+    s.session = { ...session(EMBEDDED, [EMBEDDED]), walletInfo: { [EMBEDDED]: { id: 'w1', type: 'embedded', primary: true } } };
+    s.whenProvider.mockResolvedValue(false);
+    await expect(renderHook(() => useWalletGate()).result.current.ensure()).rejects.toMatchObject({ code: 'WALLET_NOT_FOUND' });
+    expect(s.connectAsync).not.toHaveBeenCalled();
+  });
+
+  it('says the wallet is missing when this browser has no extension for it', async () => {
+    s.session = session(METAMASK, [METAMASK]);
+    s.connectAsync.mockRejectedValue(Object.assign(new Error('Provider not found.'), { name: 'ProviderNotFoundError' }));
+    await expect(renderHook(() => useWalletGate()).result.current.ensure()).rejects.toMatchObject({ code: 'WALLET_NOT_FOUND' });
+  });
+
+  it('accountWallet answers from the token without needing the wallet in this browser', async () => {
+    s.session = session(METAMASK, [METAMASK]);
+    expect(await renderHook(() => useWalletGate()).result.current.accountWallet()).toBe(METAMASK);
+    expect(s.connectAsync).not.toHaveBeenCalled();
+  });
+
+  it('accountWallet connects a wallet when the token has none yet', async () => {
+    s.embedded = EMBEDDED;
+    s.session = session(undefined, [EMBEDDED]);
+    expect(await renderHook(() => useWalletGate()).result.current.accountWallet()).toBe(EMBEDDED);
+    expect(s.connectAsync).toHaveBeenCalledWith(expect.objectContaining({ connector: privy }));
   });
 
   it('is ready only when the connected wallet is the one the token carries', () => {

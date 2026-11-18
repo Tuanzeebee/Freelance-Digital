@@ -73,7 +73,7 @@ function PayoutWallet({ lang, address }: { lang: Lang; address?: string }) {
     setBusy(true);
     setErr(null);
     try {
-      await set.mutateAsync(await gate.ensure());
+      await set.mutateAsync(await gate.accountWallet());
     } catch (e) {
       setErr(e);
     } finally {

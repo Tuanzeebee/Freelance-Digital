@@ -106,7 +106,7 @@ export default function TopupDialog({ lang, returnFocusTo, onClose, onSent }: {
     setBusy(pack);
     setErr(null);
     try {
-      await gate.ensure(); // the access token must carry the wallet that receives the tokens
+      await gate.accountWallet(); // the access token must carry the wallet that receives the tokens
       setMade(await create.mutateAsync({ chainId: CHAIN.id, pack }));
     } catch (e) {
       setErr(e);

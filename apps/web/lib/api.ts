@@ -242,6 +242,7 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       NOT_FOUND: 'Không tìm thấy dữ liệu.',
       // Also the 10 jobs / 24h posting quota (same code), so no "a few minutes" promise.
       RATE_LIMITED: 'Bạn đã vượt giới hạn thao tác cho phép, vui lòng thử lại sau.',
+      WALLET_NOT_FOUND: 'Không thấy ví của tài khoản trong cửa sổ này. Hãy mở bằng trình duyệt có cài ví đó (cửa sổ ẩn danh thường tắt tiện ích ví), hoặc tải lại trang rồi thử lại.',
       WALLET_REQUIRED: 'Cần đăng nhập bằng ví đã liên kết để thực hiện thao tác này.',
       EMBEDDED_WALLET_USE_PRIVY: 'Ví Prova (ví nhúng) chỉ đăng nhập được bằng Google, GitHub hoặc mã email.',
       WALLET_NOT_PRIMARY: 'Ví đang kết nối không phải ví chính của tài khoản. Hãy chuyển sang ví chính trong ví của bạn rồi thử lại.',

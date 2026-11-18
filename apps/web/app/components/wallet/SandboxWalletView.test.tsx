@@ -15,7 +15,7 @@ vi.mock('wagmi', () => ({ useBalance: () => ({ data: { value: BigInt('2500000000
 vi.mock('./TopupDialog', () => ({ default: () => <div role="dialog" aria-label="top up" /> }));
 vi.mock('../marketplace/ui', () => ({
   t: (lang: string, vn: string, en: string) => (lang === 'VN' ? vn : en),
-  useWalletGate: () => ({ ensure: h.ensure }),
+  useWalletGate: () => ({ accountWallet: h.ensure }),
   Button: ({ loading: _l, variant: _v, size: _s, ...p }: Record<string, unknown>) => <button {...p} />,
   Chip: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   CopyValue: ({ display }: { display: string }) => <span>{display}</span>,

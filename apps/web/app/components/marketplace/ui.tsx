@@ -11,14 +11,14 @@ import {
 } from 'lucide-react';
 import { useAccount, useConnect, useSignMessage, useSwitchAccount, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from 'wagmi';
 
-import { errorMessage } from '@/lib/api';
+import { ApiError, errorMessage } from '@/lib/api';
 import {
   Asset, AssetStatus, AssetType, assetImageUrl, fetchRegisterParams, Preview, PublicAsset, RegisterParams, shownImages, track, useAssetMutations,
   useMyAssets,
 } from '@/lib/assets';
 import { formatAVAX, formatBytes, formatVND, shortAddress } from '@/lib/format';
 import { assetRegistryAbi } from '@/lib/registry';
-import { PRIVY_CONNECTOR_ID, privyWalletAddress } from '@/lib/privyWallet';
+import { PRIVY_CONNECTOR_ID, privyWalletAddress, whenPrivyProvider } from '@/lib/privyWallet';
 import { isSandbox } from '@/lib/sandboxWallet';
 import { ensureWalletSession, useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
@@ -937,6 +937,9 @@ export function useWalletGate() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- connect/connectorFor read the latest render
   }, [sessionWallet, ready, connectors]);
 
+  const walletNotFound = () => new ApiError(0, 'WALLET_NOT_FOUND',
+    "This account's wallet is not available in this window. Open the browser that has it, or reload the page and try again.");
+
   async function ensure(): Promise<`0x${string}`> {
     const embedded = privyWalletAddress();
     // The token's wallet, or the attached Prova wallet a refreshed token will carry.
@@ -946,14 +949,24 @@ export function useWalletGate() {
     let used = activeConnector;
     if (!isConnected || !addr || (target && addr.toLowerCase() !== target)) {
       if (!connector) throw new Error('No browser wallet found. Install MetaMask.');
-      addr = await connect(connector);
+      if (connector.id === PRIVY_CONNECTOR_ID && !(await whenPrivyProvider())) throw walletNotFound();
+      try {
+        addr = await connect(connector);
+      } catch (e) {
+        throw (e as Error).name === 'ProviderNotFoundError' ? walletNotFound() : e;
+      }
       used = connector;
     }
     if (chainId !== CHAIN.id) await switchChainAsync({ chainId: CHAIN.id });
     await ensureWalletSession(addr, CHAIN.id, (message) => signMessageAsync({ message, account: addr }), used && walletBrandForConnector(used.id));
     return addr;
   }
-  return { ready, address, ensure };
+
+  /** The account's wallet for actions that send nothing from this browser: the token already proves it. */
+  async function accountWallet(): Promise<`0x${string}`> {
+    return (sessionWallet as `0x${string}` | undefined) ?? ensure();
+  }
+  return { ready, address, ensure, accountWallet };
 }
 
 export function WalletGate({ lang, children }: { lang: Lang; children: React.ReactNode }) {
