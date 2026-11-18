@@ -94,7 +94,11 @@ void main() {
     await orders.simulatePaid(paid);
     expect(paid.status, OrderStatus.claimWindow);
     expect(paid.claimWindowEndsAt, now.add(const Duration(days: 7)));
-    await orders.dispute(paid, 'Thiếu thư mục backend');
+    await orders.dispute(
+      paid,
+      category: 'other',
+      reason: 'Thiếu thư mục backend',
+    );
     expect(paid.status, OrderStatus.disputed);
     expect(paid.caseNo, startsWith('DSP-'));
     expect(paid.events.map((e) => e.to), [

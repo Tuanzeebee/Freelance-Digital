@@ -385,9 +385,9 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Interfaces — Produces:** `Order.licenseTier`, `projectName`, `postRelease: PostRelease?`, `postReleaseClaimDays`, `postReleaseClaims`; `PostRelease{available, blocked, deadline, claimDays, maxAmountVnd, claim}`; `OrderClaim{status, requestedVnd, approvedVnd, createdAt}`; `OrdersStore.claim(Order, {category, reason, requestedVnd})`; `dispute(Order, {category, reason})`.
 
-- [ ] Test parse đủ trường; `claim` gửi `requested_amount` là chuỗi số nguyên; `dispute` gửi `category`.
-- [ ] Đơn hiện gói từ `license_tier`; `null` là đơn cũ, dùng giấy phép của tài sản.
-- [ ] V-M. Commit `feat(mobile): read license and post-release data on orders`.
+- [x] Test parse đủ trường; `claim` gửi `requested_amount` là chuỗi số nguyên; `dispute` gửi `category`.
+- [x] Đơn hiện gói từ `license_tier`; `null` là đơn cũ, dùng giấy phép của tài sản.
+- [x] V-M. Commit `feat(mobile): read license and post-release data on orders`.
 
 ### Task C2: Xác nhận hoàn tất
 

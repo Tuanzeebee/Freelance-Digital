@@ -393,7 +393,7 @@ class _OrderDetailView extends StatelessWidget {
     if (reason == null || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await orders.dispute(order, reason);
+      await orders.dispute(order, category: 'other', reason: reason);
       final no = orders.find(order.id)?.caseNo;
       messenger.showSnackBar(
         SnackBar(
@@ -668,6 +668,9 @@ class _OrderFacts extends StatelessWidget {
   Widget build(BuildContext context) {
     final facts = [
       ('Số tiền', formatVnd(order.amountVnd), AppTypography.price),
+      ('Giấy phép', order.licenseLabel, AppTypography.bodySM),
+      if (order.projectName case final name?)
+        ('Dự án', name, AppTypography.bodySM),
       ('Thanh toán qua', 'VietQR', AppTypography.bodySM),
       (counterpartLabel, order.counterpart, AppTypography.bodySM),
       ('Ngày tạo', formatDateTime(order.createdAt), AppTypography.bodySM),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../cases/data/cases_repository.dart' show caseClosed;
 import '../../jobs/data/jobs_repository.dart';
 import '../../marketplace/data/market_repository.dart';
 import '../../marketplace/data/marketplace_preview.dart';
@@ -34,7 +35,22 @@ abstract class OrdersStore extends ChangeNotifier {
   Future<void> cancel(Order order);
   Future<void> simulatePaid(Order order);
   Future<void> confirm(Order order);
-  Future<void> dispute(Order order, String reason);
+  Future<void> dispute(
+    Order order, {
+    required String category,
+    required String reason,
+  });
+
+  /// A problem reported after completion (ADR-053).
+  Future<void> claim(
+    Order order, {
+    required String category,
+    required String reason,
+    required int requestedVnd,
+  });
+
+  /// The open case of [kind] on [order], once escrow's event has opened it.
+  Future<String?> openCaseNo(Order order, String kind);
 
   /// A one-off download link for a bought asset; null in the demo.
   Future<Uri?> downloadLink(Order order);
@@ -214,8 +230,39 @@ class ApiOrdersStore extends OrdersStore {
       claimWindowEnds: _t(j['claim_window_ends_at']),
       caseNo: _cases[id] ?? previous?.caseNo,
       events: events ?? previous?.events,
+      paymentRail: _s(j['payment_rail']).isEmpty
+          ? 'FIAT_QR'
+          : _s(j['payment_rail']),
+      licenseTier: _s(j['license_tier']).isEmpty ? null : _s(j['license_tier']),
+      projectName: _s(j['project_name']).isEmpty ? null : _s(j['project_name']),
+      postRelease: _postRelease(j['post_release']),
+      postReleaseClaimDays: _i(j['post_release_claim_days']),
+      postReleaseClaims: j['post_release_claims'] == true,
     );
     return _orders[id] = order;
+  }
+
+  PostRelease? _postRelease(Object? raw) {
+    if (raw is! Map) return null;
+    final p = _map(raw);
+    final c = p['claim'] is Map ? _map(p['claim']) : null;
+    return PostRelease(
+      available: p['available'] == true,
+      blocked: _s(p['blocked']),
+      deadline: _t(p['deadline']) ?? now,
+      claimDays: _i(p['claim_days']),
+      maxAmountVnd: _i(p['max_amount']),
+      claim: c == null
+          ? null
+          : OrderClaim(
+              status: _s(c['status']),
+              requestedVnd: _i(c['requested_amount']),
+              approvedVnd: c['approved_amount'] == null
+                  ? null
+                  : _i(c['approved_amount']),
+              createdAt: _t(c['created_at']) ?? now,
+            ),
+    );
   }
 
   @override
@@ -354,11 +401,51 @@ class ApiOrdersStore extends OrdersStore {
   Future<void> confirm(Order order) => _write('${_o(order)}/confirm');
 
   @override
-  Future<void> dispute(Order order, String reason) async {
-    final o = await _write('${_o(order)}/dispute', body: {'reason': reason});
+  Future<void> dispute(
+    Order order, {
+    required String category,
+    required String reason,
+  }) async {
+    final o = await _write(
+      '${_o(order)}/dispute',
+      body: {'category': category, 'reason': reason},
+    );
     await _readCase(o);
     notifyListeners();
   }
+
+  @override
+  Future<void> claim(
+    Order order, {
+    required String category,
+    required String reason,
+    required int requestedVnd,
+  }) async {
+    await _write(
+      '${_o(order)}/claims',
+      body: {
+        'category': category,
+        'reason': reason,
+        'requested_amount': '$requestedVnd',
+      },
+    );
+    await load(order.id);
+  }
+
+  @override
+  Future<String?> openCaseNo(Order order, String kind) => _api.get(
+    '/me/cases',
+    query: {'order_id': order.id},
+    decode: (d) {
+      for (final raw in _map(d)['cases'] as List? ?? const []) {
+        final c = _map(raw);
+        if (_s(c['kind']) == kind && !caseClosed(_s(c['status']))) {
+          return _s(c['case_no']);
+        }
+      }
+      return null;
+    },
+  );
 
   @override
   Future<Uri?> downloadLink(Order order) => _api.post(
