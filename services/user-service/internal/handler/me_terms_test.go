@@ -45,6 +45,39 @@ func TestMeHandler_Terms_Current_ShownInMeAndKeepsFirstTime(t *testing.T) {
 	}
 }
 
+func TestMeHandler_Deletion_RightEmail_Returns202ThenRepeatKeepsDate(t *testing.T) {
+	app, id := newTourAccount(t)
+	var email string
+	_, me := callMe(t, app, http.MethodGet, "/api/v1/me", id)
+	email, _ = me["data"].(map[string]any)["account"].(map[string]any)["email"].(string)
+	post := func(value string) (int, map[string]any) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/me/deletion", strings.NewReader(`{"email":"`+value+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Test-Account", id)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var env map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&env)
+		return resp.StatusCode, env
+	}
+	if status, env := post("wrong@example.test"); status != http.StatusBadRequest || errorCode(env) != "DELETION_EMAIL_MISMATCH" {
+		t.Fatalf("status %d %v", status, env)
+	}
+	if email == "" {
+		email, _ = me["data"].(map[string]any)["account"].(map[string]any)["username"].(string)
+	}
+	status, first := post(email)
+	if status != http.StatusAccepted {
+		t.Fatalf("status %d %v", status, first)
+	}
+	_, again := post(email)
+	if first["data"].(map[string]any)["purge_at"] != again["data"].(map[string]any)["purge_at"] {
+		t.Fatalf("first %v again %v", first, again)
+	}
+}
+
 func TestMeHandler_Terms_OldVersion_Returns400(t *testing.T) {
 	app, id := newTourAccount(t)
 	status, env := putTerms(t, app, id, "2020-01")

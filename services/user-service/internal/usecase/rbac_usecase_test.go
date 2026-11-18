@@ -28,6 +28,15 @@ type fakeTerms struct {
 	at      time.Time
 }
 
+func (f *fakeAccountRepo) RequestDeletion(_ context.Context, id uuid.UUID, requestedAt, purgeAt time.Time) (time.Time, bool, error) {
+	a := f.accounts[id]
+	if a.DeletionPurgeAt != nil {
+		return *a.DeletionPurgeAt, false, nil
+	}
+	a.DeletionRequestedAt, a.DeletionPurgeAt = &requestedAt, &purgeAt
+	return purgeAt, true, nil
+}
+
 func (f *fakeAccountRepo) AcceptTerms(_ context.Context, id uuid.UUID, version string, at time.Time) (time.Time, error) {
 	if f.markTourErr != nil {
 		return time.Time{}, f.markTourErr

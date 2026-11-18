@@ -41,6 +41,8 @@ type AccountRepository interface {
 	// MarkOnboarded records the first-sign-in survey as done; false when it
 	// already was (a second submit, or another tab won the race).
 	MarkOnboarded(ctx context.Context, id uuid.UUID, at time.Time) (bool, error)
+	// RequestDeletion schedules the purge once and returns its date; first is false on a repeat.
+	RequestDeletion(ctx context.Context, id uuid.UUID, requestedAt, purgeAt time.Time) (stored time.Time, first bool, err error)
 	// AcceptTerms stores the accepted terms version and returns when it was first accepted.
 	AcceptTerms(ctx context.Context, id uuid.UUID, version string, at time.Time) (time.Time, error)
 	// MarkTourSeen adds a product tour id to tours_seen once and returns the list (ADR-052).
@@ -63,7 +65,7 @@ const accountColumns = `
 	on_chain_banned, violation_count, stake_amount,
 	status, email_verified_at, totp_enabled, failed_login_count, locked_until, token_version,
 	created_at, updated_at, last_login_at, deleted_at, onboarding_completed_at, tours_seen,
-	terms_accepted_version, terms_accepted_at`
+	terms_accepted_version, terms_accepted_at, deletion_requested_at, deletion_purge_at`
 
 func (r *pgAccountRepository) scan(row pgx.Row) (*entity.Account, error) {
 	var a entity.Account
@@ -81,7 +83,7 @@ func (r *pgAccountRepository) scan(row pgx.Row) (*entity.Account, error) {
 		&a.OnChainBanned, &a.ViolationCnt, &stakeAmt,
 		&a.Status, &emailVerifiedAt, &a.TOTPEnabled, &a.FailedLoginCount, &lockedUntil, &a.TokenVersion,
 		&a.CreatedAt, &a.UpdatedAt, &lastLogin, &deletedAt, &onboardedAt, &a.ToursSeen,
-		&termsVersion, &a.TermsAcceptedAt,
+		&termsVersion, &a.TermsAcceptedAt, &a.DeletionRequestedAt, &a.DeletionPurgeAt,
 	)
 	if err != nil {
 		return nil, err
@@ -294,6 +296,24 @@ func (r *pgAccountRepository) MarkOnboarded(ctx context.Context, id uuid.UUID, a
 		return false, fmt.Errorf("pgAccountRepository.MarkOnboarded: %w", err)
 	}
 	return tag.RowsAffected() == 1, nil
+}
+
+func (r *pgAccountRepository) RequestDeletion(ctx context.Context, id uuid.UUID, requestedAt, purgeAt time.Time) (time.Time, bool, error) {
+	var stored time.Time
+	err := r.db.QueryRow(ctx,
+		`UPDATE accounts SET deletion_requested_at = $2, deletion_purge_at = $3, updated_at = NOW()
+		 WHERE id = $1 AND deleted_at IS NULL AND deletion_purge_at IS NULL
+		 RETURNING deletion_purge_at`, id, requestedAt, purgeAt).Scan(&stored)
+	first := err == nil
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = r.db.QueryRow(ctx,
+			`SELECT deletion_purge_at FROM accounts WHERE id = $1 AND deleted_at IS NULL AND deletion_purge_at IS NOT NULL`,
+			id).Scan(&stored)
+	}
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("pgAccountRepository.RequestDeletion: %w", err)
+	}
+	return stored, first, nil
 }
 
 func (r *pgAccountRepository) AcceptTerms(ctx context.Context, id uuid.UUID, version string, at time.Time) (time.Time, error) {

@@ -87,6 +87,8 @@ func oauthErrorCode(err error) string {
 		return "OAUTH_NOT_CONFIGURED"
 	case errors.Is(err, usecase.ErrAccountBanned):
 		return "ACCOUNT_BANNED"
+	case errors.Is(err, usecase.ErrAccountDeletionPending):
+		return "ACCOUNT_DELETION_PENDING"
 	case errors.Is(err, usecase.ErrAccountSuspended), errors.Is(err, usecase.ErrAccountLocked):
 		return "ACCOUNT_SUSPENDED"
 	default:

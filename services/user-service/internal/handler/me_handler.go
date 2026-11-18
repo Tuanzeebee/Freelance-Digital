@@ -21,11 +21,12 @@ type MeHandler struct {
 	onboarding *usecase.OnboardingUsecase
 	tours      *usecase.TourUsecase
 	terms      *usecase.TermsUsecase
+	deletion   *usecase.AccountDeletionUsecase
 }
 
 // NewMeHandler constructs a MeHandler.
-func NewMeHandler(accounts repository.AccountRepository, rbac *usecase.RBACUsecase, wallets repository.WalletRepository, onboarding *usecase.OnboardingUsecase, tours *usecase.TourUsecase, terms *usecase.TermsUsecase) *MeHandler {
-	return &MeHandler{accounts: accounts, rbac: rbac, wallets: wallets, onboarding: onboarding, tours: tours, terms: terms}
+func NewMeHandler(accounts repository.AccountRepository, rbac *usecase.RBACUsecase, wallets repository.WalletRepository, onboarding *usecase.OnboardingUsecase, tours *usecase.TourUsecase, terms *usecase.TermsUsecase, deletion *usecase.AccountDeletionUsecase) *MeHandler {
+	return &MeHandler{accounts: accounts, rbac: rbac, wallets: wallets, onboarding: onboarding, tours: tours, terms: terms, deletion: deletion}
 }
 
 // Register wires /me. requireAuth must be supplied so the route is JWT-guarded.
@@ -33,6 +34,7 @@ func (h *MeHandler) Register(r fiber.Router, requireAuth fiber.Handler, rl func(
 	r.Get("/me", requireAuth, h.me)
 	r.Put("/me/role", requireAuth, rl(RouteLimit{"me-role", 10, time.Hour}), h.selectRole)
 	r.Put("/me/onboarding", requireAuth, rl(RouteLimit{"me-onboarding", 10, time.Hour}), h.completeOnboarding)
+	r.Post("/me/deletion", requireAuth, rl(RouteLimit{"me-deletion", 5, time.Hour}), h.requestDeletion)
 	r.Put("/me/terms", requireAuth, rl(RouteLimit{"me-terms", 20, time.Hour}), h.acceptTerms)
 	r.Put("/me/tours/:id", requireAuth, rl(RouteLimit{"me-tours", 60, time.Hour}), h.markTourSeen)
 }
@@ -70,6 +72,33 @@ func (h *MeHandler) completeOnboarding(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", "could not load roles")
 	}
 	return OK(c, fiber.Map{"onboarding_completed_at": at, "roles": roles})
+}
+
+// requestDeletion locks the account and schedules its purge (ADR-055).
+func (h *MeHandler) requestDeletion(c *fiber.Ctx) error {
+	id, ok := middleware.AccountIDFromContext(c)
+	if !ok {
+		return Fail(c, fiber.StatusUnauthorized, "UNAUTHENTICATED", "missing account context")
+	}
+	var body struct {
+		Email string `json:"email"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
+	}
+	purgeAt, err := h.deletion.Request(c.Context(), id, body.Email, middleware.JTIFromContext(c), middleware.TokenExpiryFromContext(c))
+	switch {
+	case errors.Is(err, usecase.ErrDeletionEmailMismatch):
+		return Fail(c, fiber.StatusBadRequest, "DELETION_EMAIL_MISMATCH", "email does not match this account")
+	case errors.Is(err, usecase.ErrDeletionStaffAccount):
+		return Fail(c, fiber.StatusForbidden, "STAFF_ACCOUNT", "staff accounts cannot be deleted here")
+	case errors.Is(err, usecase.ErrAccountNotFound):
+		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "account not found")
+	case err != nil:
+		log.Printf("me.requestDeletion: %v", err)
+		return Fail(c, fiber.StatusInternalServerError, "INTERNAL", "could not request deletion")
+	}
+	return Accepted(c, fiber.Map{"purge_at": purgeAt})
 }
 
 // acceptTerms records agreement to the current platform terms (ADR-055).

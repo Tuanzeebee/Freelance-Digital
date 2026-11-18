@@ -614,6 +614,27 @@ paths:
         "409": {description: ONBOARDING_ALREADY_DONE}
         "429": {description: RATE_LIMITED}
 
+  /api/v1/me/deletion:
+    post:
+      tags: [profile]
+      summary: Request account deletion; sign-in stops now, personal data is purged after 30 days (ADR-055)
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: {type: string}
+      responses:
+        "202": {description: "purge_at: when personal data will be erased"}
+        "400": {description: DELETION_EMAIL_MISMATCH}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: STAFF_ACCOUNT}
+        "429": {description: RATE_LIMITED}
+
   /api/v1/me/terms:
     put:
       tags: [profile]

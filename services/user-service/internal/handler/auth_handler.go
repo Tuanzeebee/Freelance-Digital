@@ -356,6 +356,8 @@ func mapAuthError(c *fiber.Ctx, err error) error {
 		return Fail(c, fiber.StatusForbidden, "ACCOUNT_SUSPENDED", "tài khoản đang bị đình chỉ")
 	case errors.Is(err, usecase.ErrAccountBanned):
 		return Fail(c, fiber.StatusForbidden, "ACCOUNT_BANNED", "tài khoản đã bị cấm")
+	case errors.Is(err, usecase.ErrAccountDeletionPending):
+		return Fail(c, fiber.StatusForbidden, "ACCOUNT_DELETION_PENDING", "tài khoản đang chờ xoá")
 	case errors.Is(err, usecase.ErrMFATokenInvalid):
 		return Fail(c, fiber.StatusUnauthorized, "MFA_TOKEN_INVALID", "mfa_token không hợp lệ hoặc đã hết hạn — đăng nhập lại")
 	case errors.Is(err, usecase.ErrMFACodeInvalid):

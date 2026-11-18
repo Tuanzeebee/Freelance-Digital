@@ -507,9 +507,9 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Interfaces — Produces:** `POST /me/deletion {email}` → `202 {purge_at}`; `AccountDeletionUsecase.Request(ctx, accountID, email, jti, accessExpiresAt)`; lỗi đăng nhập `403 ACCOUNT_DELETION_PENDING`; event `auth.account.deletion_requested {account_id, purge_at}`.
 
-- [ ] Tests: `TestDeletionRequest_EmailMatches_SetsPurgeIn30Days`, `TestDeletionRequest_WrongEmail_NoChange`, `TestDeletionRequest_RevokesSessionsAndDenylistsToken`, `TestDeletionRequest_Repeat_KeepsPurgeDate`, `TestLogin_PendingDeletion_ReturnsPending`, `TestRefresh_PendingDeletion_Rejected`, `TestDeletionRequest_StaffRole_Refused`.
-- [ ] So email không phân biệt hoa thường. Cập nhật tài khoản, thu hồi token, outbox trong một transaction. Route có rate limit 5/giờ.
-- [ ] V-G. Commit `feat(user-service): request account deletion`.
+- [x] Tests: `TestDeletionRequest_EmailMatches_SetsPurgeIn30Days`, `TestDeletionRequest_WrongEmail_NoChange`, `TestDeletionRequest_RevokesSessionsAndDenylistsToken`, `TestDeletionRequest_Repeat_KeepsPurgeDate`, `TestLogin_PendingDeletion_ReturnsPending`, `TestRefresh_PendingDeletion_Rejected`, `TestDeletionRequest_StaffRole_Refused`.
+- [x] So email không phân biệt hoa thường. Cập nhật tài khoản, thu hồi token, outbox trong một transaction. Route có rate limit 5/giờ.
+- [x] V-G. Commit `feat(user-service): request account deletion`.
 
 ### Task E3: Xoá dữ liệu sau 30 ngày
 

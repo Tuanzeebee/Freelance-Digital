@@ -55,6 +55,9 @@ type Account struct {
 	// Platform terms the account agreed to (ADR-055); empty until the first acceptance.
 	TermsAcceptedVersion string     `json:"terms_accepted_version,omitempty"`
 	TermsAcceptedAt      *time.Time `json:"terms_accepted_at,omitempty"`
+	// Set when the owner asks to delete the account: sign-in stops at once, data goes at purge time.
+	DeletionRequestedAt *time.Time `json:"-"`
+	DeletionPurgeAt     *time.Time `json:"-"`
 }
 
 // PlatformTermsVersion is the version users must accept. Raising it asks everyone again.
