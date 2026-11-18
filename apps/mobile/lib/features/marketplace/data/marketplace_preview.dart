@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/formatters.dart';
 import '../../../core/config/theme/app_colors.dart';
 
 /// Asset types of asset-service (`PublicAsset.asset_type`).
@@ -114,6 +115,7 @@ class MarketAsset {
     this.files = const [],
     this.readme,
     this.languages = const {},
+    this.licensePrices = const [],
   });
 
   final String id;
@@ -146,6 +148,18 @@ class MarketAsset {
   final List<({String path, int size})> files;
   final String? readme;
   final Map<String, int> languages;
+
+  /// VND price of each license tier on offer (ADR-050); empty on old listings.
+  final List<int> licensePrices;
+
+  /// `1.490.000đ`, or `Từ 1.490.000đ` when several tiers are on offer.
+  String get priceLabel {
+    if (licensePrices.isEmpty) return formatVnd(priceVnd);
+    final lowest = licensePrices.reduce((a, b) => a < b ? a : b);
+    return licensePrices.length > 1
+        ? 'Từ ${formatVnd(lowest)}'
+        : formatVnd(lowest);
+  }
 }
 
 class MarketFilter {

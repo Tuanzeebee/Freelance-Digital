@@ -71,6 +71,10 @@ MarketAsset marketAssetFromApi(
     languages: {
       for (final e in _map(preview['languages']).entries) e.key: _i(e.value),
     },
+    licensePrices: [
+      for (final l in j['licenses'] as List? ?? const [])
+        _i(_map(l)['price_vnd']),
+    ],
   );
 }
 
@@ -78,7 +82,12 @@ class ApiMarketRepository implements MarketRepository {
   ApiMarketRepository(this._api);
   final ApiClient _api;
 
-  Future<List<MarketAsset>> _named(List<Map<String, Object?>> raw) async {
+  /// Sandbox listings have only a testnet price and stay off mobile (ADR-054).
+  Future<List<MarketAsset>> _named(List<Map<String, Object?>> all) async {
+    final raw = [
+      for (final a in all)
+        if (a['demo'] != true) a,
+    ];
     final cards = await fetchProfileCards(_api, [
       for (final a in raw) _s(a['seller_id']),
     ]).catchError((Object _) => <String, Never>{});
@@ -142,7 +151,8 @@ class ApiMarketRepository implements MarketRepository {
       '/assets/${Uri.encodeComponent(id)}',
       decode: _map,
     );
-    return (await _named([raw])).single;
+    return (await _named([raw])).firstOrNull ??
+        (throw ApiException.of(404, 'NOT_FOUND'));
   }
 }
 

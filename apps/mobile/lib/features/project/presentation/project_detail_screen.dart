@@ -136,7 +136,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       AppText(
-                        formatVnd(asset.priceVnd),
+                        asset.priceLabel,
                         style: AppTypography.sized(
                           20,
                           base: AppTypography.price,
@@ -205,7 +205,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
               child: _ProductColumn(
                 child: store
                     ? _StoreProductBar(
-                        priceVnd: asset.priceVnd,
+                        price: asset.priceLabel,
                         onChat: reference || widget.inbox != null
                             ? _openChat
                             : null,
@@ -252,9 +252,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
 
 /// Bottom bar of the Play build: price and chat, no purchase (ADR-055).
 class _StoreProductBar extends StatelessWidget {
-  const _StoreProductBar({required this.priceVnd, required this.onChat});
+  const _StoreProductBar({required this.price, required this.onChat});
 
-  final int priceVnd;
+  final String price;
   final VoidCallback? onChat;
 
   @override
@@ -265,7 +265,7 @@ class _StoreProductBar extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppText.price(formatVnd(priceVnd)),
+            AppText.price(price),
             const SizedBox(height: 2),
             const StorePurchaseNotice(),
           ],
@@ -492,14 +492,14 @@ class _TrustPanel extends StatelessWidget {
           HomeIcons.shieldCheck,
           'Đã đăng ký trên blockchain',
           'Thông tin quyền sở hữu có thể xác minh on-chain.',
-          'Tài sản này có trạng thái đăng ký on-chain trong dữ liệu xem trước.',
+          'Tài sản này đã có bản ghi đăng ký on-chain.',
         ),
       if (aiChecked)
         (
           HomeIcons.sparkles,
           'Đã kiểm tra trùng lặp bằng AI',
           'Xem kết quả kiểm tra trong hồ sơ tài sản.',
-          'Trạng thái kiểm tra AI được lấy từ dữ liệu mẫu của tài sản.',
+          'Prova đã chạy kiểm tra trùng lặp cho tài sản này.',
         ),
     ];
     return Material(

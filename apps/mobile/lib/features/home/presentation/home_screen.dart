@@ -12,7 +12,6 @@ import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/route_names.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../inbox/data/inbox_preview.dart';
@@ -178,9 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     ProjectCard(
                                       title: item.title,
-                                      priceLabel: formatVnd(
-                                        item.asset.priceVnd,
-                                      ),
+                                      priceLabel: item.asset.priceLabel,
                                       thumbnail: item.cover ?? '',
                                       artwork: item.cover == null
                                           ? AssetThumb(

@@ -358,10 +358,10 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Files:** Modify `marketplace_preview.dart` (model), `market_repository.dart`, `project_detail_screen.dart`, `marketplace_screen.dart`. Test thêm vào `test/marketplace_*_test.dart`.
 
-- [ ] Test `demoAsset_isHiddenFromMobileListing`: asset `demo:true` không xuất hiện.
-- [ ] Test `realAsset_trustInfo_hasNoSampleWording`: không còn `dữ liệu mẫu`, `dữ liệu xem trước`.
-- [ ] Test `multipleLicenses_showsFromPrice`: giá hiện `Từ ...`.
-- [ ] V-M. Commit `fix(mobile): hide demo listings and correct asset wording`.
+- [x] Test `demoAsset_isHiddenFromMobileListing`: asset `demo:true` không xuất hiện.
+- [x] Test `realAsset_trustInfo_hasNoSampleWording`: không còn `dữ liệu mẫu`, `dữ liệu xem trước`.
+- [x] Test `multipleLicenses_showsFromPrice`: giá hiện `Từ ...`.
+- [x] V-M. Commit `fix(mobile): hide demo listings and correct asset wording`.
 
 **Definition of Done Phase B:** G01, G03, G06, G07, G08, G13 (phần giá), G15, G16 có test xanh.
 
