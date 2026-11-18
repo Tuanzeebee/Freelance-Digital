@@ -32,4 +32,4 @@
 
 - Người mua không mất quyền phản ánh vì đã xác nhận sớm; người bán chịu rủi ro tối đa bằng holdback.
 - Mã độc hoặc vi phạm bản quyền sau 14 ngày vẫn đi qua báo cáo vi phạm (ADR-006), không đổi.
-- Ngoài phạm vi: rail ví, bù vượt holdback, mục "mong muốn giải quyết" có cấu trúc, ngày hoàn tất của đơn trên console staff (case không mang `completed_at`).
+- Ngoài phạm vi: rail ví treasury (đơn qua `ProvaEscrow` được hỗ trợ từ ADR-054 A19), bù vượt holdback, mục "mong muốn giải quyết" có cấu trúc, ngày hoàn tất của đơn trên console staff (case không mang `completed_at`).

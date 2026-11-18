@@ -25,6 +25,7 @@ Dành cho người chạy buổi demo và người vận hành môi trường c�
    ```
 
 5. Deploy theo `docs/runbooks/deploy.md`. Kiểm tra `/health` của blockchain-service có `escrow: enabled` và `faucet: ok`.
+6. Chạy một lần `docker compose exec asset-worker /asset-worker reindex` để tài sản demo vào được ô tìm kiếm của tài khoản sandbox.
 
 ## 2. Cấp quyền
 
@@ -32,7 +33,7 @@ Dành cho người chạy buổi demo và người vận hành môi trường c�
 - Local: đăng nhập web một lần rồi chạy `make seed-sandbox BUYER=<email> SELLER=<email>`. Lệnh tạo sẵn một tài sản demo có file mẫu tải được (cần `asset-worker` đang chạy).
 - Người được cấp đăng xuất và đăng nhập lại để phiên nhận role.
 
-Tài sản của tài khoản sandbox biến mất khỏi Marketplace công khai và chỉ thanh toán được bằng token testnet.
+Tài sản của tài khoản sandbox biến mất khỏi Marketplace công khai, chỉ các tài khoản sandbox thấy nhau, và chỉ thanh toán được bằng token testnet. Mỗi tài khoản nạp tối đa 5 lần một ngày (`TOPUP_QUOTA_PER_DAY`).
 
 ## 3. Kịch bản demo
 
