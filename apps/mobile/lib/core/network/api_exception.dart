@@ -174,6 +174,9 @@ class ApiException implements Exception {
     'CHAT_BLOCKED' => 'Không thể gửi tin nhắn trong cuộc trò chuyện này.',
     'ACCOUNT_DELETION_PENDING' =>
       'Tài khoản đang chờ xoá nên không đăng nhập được. Liên hệ hỗ trợ nếu đây là nhầm lẫn.',
+    'DELETION_EMAIL_MISMATCH' => 'Thông tin xác nhận không khớp với tài khoản.',
+    'STAFF_ACCOUNT' =>
+      'Tài khoản nhân sự không tự xoá được. Hãy liên hệ quản trị viên.',
     'TERMS_VERSION_INVALID' =>
       'Điều khoản vừa được cập nhật. Hãy đọc lại rồi đồng ý.',
     _ => switch (status) {

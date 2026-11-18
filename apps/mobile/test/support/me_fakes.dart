@@ -23,6 +23,14 @@ class FakeMeRepository implements MeRepository {
   final calls = <String>[];
   Object? fetchError;
   Object? termsError;
+  Object? deletionError;
+
+  @override
+  Future<DateTime> requestDeletion(String email) async {
+    if (deletionError != null) throw deletionError!;
+    calls.add('deletion:$email');
+    return DateTime.utc(2026, 12, 19, 12);
+  }
 
   @override
   Future<void> acceptTerms(String version) async {

@@ -544,9 +544,9 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Interfaces — Produces:** `openUrlProvider`, chỉ mở `$origin/privacy`, `/terms`, `/delete-account`.
 
-- [ ] Test Cài đặt có `Xoá tài khoản`, `Điều khoản`, `Chính sách bảo mật`; các chữ ở màn đăng nhập bấm được.
-- [ ] Test màn xoá nêu dữ liệu bị xoá, dữ liệu được giữ, 30 ngày, cảnh báo đơn đang chạy; sai email không gửi; thành công thì xoá phiên, token sinh trắc học và về đăng nhập.
-- [ ] V-M. Commit `feat(mobile): delete account and open legal pages`.
+- [x] Test Cài đặt có `Xoá tài khoản`, `Điều khoản`, `Chính sách bảo mật`; các chữ ở màn đăng nhập bấm được.
+- [x] Test màn xoá nêu dữ liệu bị xoá, dữ liệu được giữ, 30 ngày, cảnh báo đơn đang chạy; sai email không gửi; thành công thì xoá phiên, token sinh trắc học và về đăng nhập.
+- [x] V-M. Commit `feat(mobile): delete account and open legal pages`.
 
 ### Task E7: Thông báo dữ liệu nhạy cảm
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/media/open_url.dart';
 import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
@@ -304,28 +305,34 @@ class LoginScreen extends StatelessWidget {
                               SizedBox(height: 5 * scale),
                               Text.rich(
                                 key: const Key('login-legal'),
-                                const TextSpan(
+                                TextSpan(
                                   children: [
-                                    TextSpan(
+                                    const TextSpan(
                                       text:
                                           'Bằng việc tiếp tục, bạn đồng ý với\n',
                                     ),
-                                    TextSpan(
-                                      text: 'Điều khoản',
-                                      style: TextStyle(
-                                        color: Color(0xFF0067FF),
-                                        fontWeight: FontWeight.w600,
+                                    legalLinkSpan(
+                                      context,
+                                      'Điều khoản',
+                                      LegalPage.terms,
+                                      _text(
+                                        11,
+                                        color: const Color(0xFF0067FF),
+                                        weight: FontWeight.w600,
                                       ),
                                     ),
-                                    TextSpan(text: ' và '),
-                                    TextSpan(
-                                      text: 'Chính sách bảo mật',
-                                      style: TextStyle(
-                                        color: Color(0xFF0067FF),
-                                        fontWeight: FontWeight.w600,
+                                    const TextSpan(text: ' và '),
+                                    legalLinkSpan(
+                                      context,
+                                      'Chính sách bảo mật',
+                                      LegalPage.privacy,
+                                      _text(
+                                        11,
+                                        color: const Color(0xFF0067FF),
+                                        weight: FontWeight.w600,
                                       ),
                                     ),
-                                    TextSpan(text: ' của Prova.'),
+                                    const TextSpan(text: ' của Prova.'),
                                   ],
                                 ),
                                 textAlign: TextAlign.center,

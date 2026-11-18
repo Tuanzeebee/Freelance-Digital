@@ -5,6 +5,7 @@ import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../shared/media/open_url.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../data/auth_controller.dart';
 import '../data/me.dart';
@@ -97,10 +98,6 @@ class _AcceptTermsScreenState extends ConsumerState<AcceptTermsScreen> {
     }
   }
 
-  void _openLegal(String title) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text('$title có trên website Prova.')));
-
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: false,
@@ -132,15 +129,15 @@ class _AcceptTermsScreenState extends ConsumerState<AcceptTermsScreen> {
               Wrap(
                 spacing: AppSpacing.sm,
                 children: [
-                  for (final title in const [
-                    'Điều khoản sử dụng',
-                    'Chính sách bảo mật',
+                  for (final (title, page) in const [
+                    ('Điều khoản sử dụng', LegalPage.terms),
+                    ('Chính sách bảo mật', LegalPage.privacy),
                   ])
                     TextButton(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(44, 44),
                       ),
-                      onPressed: () => _openLegal(title),
+                      onPressed: () => openLegalPage(context, page),
                       child: Text(title),
                     ),
                 ],

@@ -12,6 +12,7 @@ import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../shared/media/open_url.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/prova_logo.dart';
 import '../../home/presentation/widgets/home_icons.dart';
@@ -210,10 +211,36 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                           ],
                         ),
                         const SizedBox(height: AppSpacing.sm),
-                        const AppText.bodySM(
-                          'Bằng việc tiếp tục, bạn đồng ý với\nĐiều khoản và Chính sách bảo mật của Prova.',
-                          align: TextAlign.center,
-                          color: AppColors.textSecondary,
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              const TextSpan(
+                                text: 'Bằng việc tiếp tục, bạn đồng ý với\n',
+                              ),
+                              legalLinkSpan(
+                                context,
+                                'Điều khoản',
+                                LegalPage.terms,
+                                AppTypography.bodySM.copyWith(
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              const TextSpan(text: ' và '),
+                              legalLinkSpan(
+                                context,
+                                'Chính sách bảo mật',
+                                LegalPage.privacy,
+                                AppTypography.bodySM.copyWith(
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              const TextSpan(text: ' của Prova.'),
+                            ],
+                          ),
+                          textAlign: TextAlign.center,
+                          style: AppTypography.bodySM.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),

@@ -21,6 +21,13 @@ class MeRepository {
     }
   }
 
+  /// POST `/me/deletion`: returns when the personal data will be erased.
+  Future<DateTime> requestDeletion(String email) => _api.post(
+    '/me/deletion',
+    body: {'email': email},
+    decode: (data) => DateTime.parse((data! as Map)['purge_at'] as String),
+  );
+
   Future<void> acceptTerms(String version) =>
       _api.put('/me/terms', body: {'version': version}, decode: (_) {});
 

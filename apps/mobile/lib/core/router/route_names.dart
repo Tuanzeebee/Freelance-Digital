@@ -33,6 +33,7 @@ class RouteNames {
   static const String settings = '/settings';
   static const String settingsWallets = '/settings/wallets';
   static const String settingsBlocked = '/settings/blocked';
+  static const String settingsDelete = '/settings/delete-account';
   static const String profileEdit = '/profile/edit';
   static const String profileTotp = '/profile/security/totp';
   static const String profileSkills = '/profile/skills';

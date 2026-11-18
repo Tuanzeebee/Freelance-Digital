@@ -10,6 +10,7 @@ import '../providers/core_providers.dart';
 import '../../features/account_settings/data/account_settings_preview.dart';
 import '../../features/account_settings/presentation/blocked_users_screen.dart';
 import '../../features/auth/presentation/accept_terms_screen.dart';
+import '../../features/account_settings/presentation/delete_account_screen.dart';
 import '../../features/account_settings/presentation/kyc_settings_screen.dart';
 import '../../features/account_settings/presentation/payout_account_screen.dart';
 import '../../features/account_settings/presentation/linked_wallets_screen.dart';
@@ -449,6 +450,10 @@ List<RouteBase> _routes(
     GoRoute(
       path: RouteNames.termsAccept,
       builder: (_, __) => const AcceptTermsScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.settingsDelete,
+      builder: (_, __) => const DeleteAccountScreen(),
     ),
     GoRoute(
       path: RouteNames.settingsBlocked,
