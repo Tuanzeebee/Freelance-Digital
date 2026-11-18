@@ -567,9 +567,9 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Files:** Create `features/profile/data/profile_level.dart`, `features/profile/presentation/widgets/profile_level_card.dart`, `features/jobs/presentation/widgets/apply_profile_sheet.dart`. Modify `profile_screen.dart`, `job_application_screen.dart`. Test `test/profile_level_test.dart`.
 
-- [ ] Bảng test giống `apps/web/lib/profileLevel.test.ts`: L1, L2 (`headline`, `bio`, 1 kỹ năng), L3 (KYC approved, không cần L2), `applyMissing`.
-- [ ] Test thiếu tiêu đề hoặc kỹ năng: nút gửi tắt, sheet mở, điền xong form vẫn giữ nội dung.
-- [ ] V-M. Commit `feat(mobile): profile levels and the apply check`.
+- [x] Bảng test giống `apps/web/lib/profileLevel.test.ts`: L1, L2 (`headline`, `bio`, 1 kỹ năng), L3 (KYC approved, không cần L2), `applyMissing`.
+- [x] Test thiếu tiêu đề hoặc kỹ năng: nút gửi tắt, sheet mở, điền xong form vẫn giữ nội dung.
+- [x] V-M. Commit `feat(mobile): profile levels and the apply check`.
 
 ### Task F2: Trình độ và đề xuất kỹ năng
 

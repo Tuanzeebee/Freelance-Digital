@@ -14,6 +14,7 @@ import '../../../shared/widgets/async_view.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../data/profile_models.dart';
 import '../providers/profile_providers.dart';
+import 'widgets/profile_level_card.dart';
 import 'widgets/profile_ui.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -127,6 +128,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 )
               : null,
         ),
+        const SizedBox(height: 12),
+        ProfileLevelCard(profile: p),
         const SizedBox(height: 16),
         ProfileTabs(
           labels: const [
