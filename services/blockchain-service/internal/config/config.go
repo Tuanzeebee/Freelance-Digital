@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"math/big"
 	"os"
 	"strconv"
 
@@ -28,6 +29,70 @@ type Config struct {
 	// in production; empty disables anchoring (escrow keeps batches pending).
 	AnchorPrivateKey    string
 	AnchorConfirmations uint64
+
+	// Testnet wallet sandbox (ADR-054), off by default. Each key has one job:
+	// sign deposit quotes, call release/refund, pay out top-ups.
+	AppEnv          string
+	SandboxEnabled  bool
+	EscrowContract  string
+	QuoteSignerKey  string
+	RelayerKey      string
+	FaucetKey       string
+	FaucetMaxSend   *big.Int
+	FaucetRecipient *big.Int
+	FaucetFloor     *big.Int
+}
+
+// AllowedSandboxChain reports whether the sandbox may run on a chain: testnets
+// only, and a local chain only in development or test.
+func (c *Config) AllowedSandboxChain(id int64) bool {
+	switch id {
+	case 43113, 11155111:
+		return true
+	case 31337:
+		return c.AppEnv == "development" || c.AppEnv == "test"
+	}
+	return false
+}
+
+func (c *Config) loadSandbox() error {
+	c.AppEnv = os.Getenv("APP_ENV")
+	c.SandboxEnabled = os.Getenv("CRYPTO_SANDBOX_ENABLED") == "true"
+	c.EscrowContract = os.Getenv("ESCROW_CONTRACT_ADDRESS")
+	c.QuoteSignerKey = os.Getenv("QUOTE_SIGNER_PRIVATE_KEY")
+	c.RelayerKey = os.Getenv("RELAYER_PRIVATE_KEY")
+	c.FaucetKey = os.Getenv("FAUCET_PRIVATE_KEY")
+	if !c.SandboxEnabled {
+		if c.QuoteSignerKey != "" || c.RelayerKey != "" || c.FaucetKey != "" {
+			return fmt.Errorf("config.Load: sandbox keys are set but CRYPTO_SANDBOX_ENABLED is not true")
+		}
+		return nil
+	}
+	if !common.IsHexAddress(c.EscrowContract) {
+		return fmt.Errorf("config.Load: ESCROW_CONTRACT_ADDRESS must be set when CRYPTO_SANDBOX_ENABLED=true")
+	}
+	if c.QuoteSignerKey == "" || c.RelayerKey == "" {
+		return fmt.Errorf("config.Load: QUOTE_SIGNER_PRIVATE_KEY and RELAYER_PRIVATE_KEY are required when CRYPTO_SANDBOX_ENABLED=true")
+	}
+	var err error
+	if c.FaucetMaxSend, err = weiEnv("FAUCET_MAX_SEND_WEI", "100000000000000000"); err != nil { // 0.1
+		return err
+	}
+	if c.FaucetRecipient, err = weiEnv("FAUCET_MAX_RECIPIENT_WEI", "500000000000000000"); err != nil { // 0.5
+		return err
+	}
+	if c.FaucetFloor, err = weiEnv("FAUCET_FLOOR_WEI", "200000000000000000"); err != nil { // 0.2
+		return err
+	}
+	return nil
+}
+
+func weiEnv(key, fallback string) (*big.Int, error) {
+	v, ok := new(big.Int).SetString(getEnv(key, fallback), 10)
+	if !ok || v.Sign() < 0 {
+		return nil, fmt.Errorf("config.Load: %s must be a non-negative integer", key)
+	}
+	return v, nil
 }
 
 // Load reads configuration from the environment.
@@ -59,6 +124,9 @@ func Load() (*Config, error) {
 			return nil, fmt.Errorf("config.Load: ANCHOR_CONFIRMATIONS must be a positive integer")
 		}
 		cfg.AnchorConfirmations = n
+	}
+	if err := cfg.loadSandbox(); err != nil {
+		return nil, err
 	}
 	return cfg, nil
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/anchor"
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/payment"
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/registrar"
+	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/relay"
 )
 
 const (
@@ -34,6 +35,7 @@ const (
 	registrarQueue               = "blockchain-service.registrar"
 	paymentsQueue                = "blockchain-service.payments"
 	anchorsQueue                 = "blockchain-service.anchors"
+	sandboxQueue                 = "blockchain-service.sandbox"
 	// prefetch bounds concurrent tx verifications (each may wait for mining).
 	prefetch = 16
 )
@@ -166,6 +168,15 @@ func (b *Broker) ConsumeAnchorsForever(ctx context.Context, a *anchor.Anchorer) 
 	})
 }
 
+// ConsumeSandboxForever serves the testnet wallet sandbox (ADR-054).
+func (b *Broker) ConsumeSandboxForever(ctx context.Context, r *relay.Relay) {
+	b.consumeForever(ctx, route{
+		name: "sandbox", exchange: ExchangePlatformEvents, queue: sandboxQueue,
+		keys:   []string{relay.TopicQuoteRequested, relay.TopicLookup, relay.TopicCommand},
+		handle: func(ctx context.Context, msg amqp.Delivery) error { return b.handleSandbox(ctx, r, msg) },
+	})
+}
+
 // consumeForever redials + rebinds with capped backoff until ctx is cancelled.
 func (b *Broker) consumeForever(ctx context.Context, r route) {
 	backoff := time.Second
@@ -250,7 +261,7 @@ func (b *Broker) settle(msg amqp.Delivery, err error) {
 	case err == nil:
 		_ = msg.Ack(false)
 	case errors.Is(err, registrar.ErrInvalidRequest), errors.Is(err, payment.ErrInvalidRequest),
-		errors.Is(err, anchor.ErrInvalidRequest):
+		errors.Is(err, anchor.ErrInvalidRequest), errors.Is(err, relay.ErrInvalidRequest):
 		log.Printf("dropping %s: %v", msg.RoutingKey, err)
 		_ = msg.Ack(false)
 	default:
@@ -325,6 +336,53 @@ func (b *Broker) handleAnchor(ctx context.Context, a *anchor.Anchorer, msg amqp.
 	// A redelivered request after a sent tx anchors the same root twice:
 	// harmless (escrow keeps the first confirmation), costs only gas.
 	return b.publish(context.Background(), ExchangePlatformEvents, topic, "anchor:"+req.EventID, res)
+}
+
+func (b *Broker) handleSandbox(ctx context.Context, r *relay.Relay, msg amqp.Delivery) error {
+	publish := func(topic, id string, v any) error {
+		return b.publish(context.Background(), ExchangePlatformEvents, topic, id, v)
+	}
+	switch msg.RoutingKey {
+	case relay.TopicQuoteRequested:
+		var req relay.QuoteRequested
+		if err := json.Unmarshal(msg.Body, &req); err != nil {
+			return fmt.Errorf("%w: %v", relay.ErrInvalidRequest, err)
+		}
+		signed, err := r.SignQuote(req)
+		if err != nil {
+			return err
+		}
+		return publish(relay.TopicQuoteSigned, "quote:"+req.EventID, signed)
+	case relay.TopicLookup:
+		var req relay.Lookup
+		if err := json.Unmarshal(msg.Body, &req); err != nil {
+			return fmt.Errorf("%w: %v", relay.ErrInvalidRequest, err)
+		}
+		funded, err := r.LookupDeal(ctx, req)
+		if err != nil {
+			if errors.Is(err, relay.ErrInvalidRequest) || ctx.Err() != nil {
+				return err
+			}
+			log.Printf("escrow lookup for order %s failed: %v", req.OrderID, err)
+			return nil // the worker asks again in a few seconds
+		}
+		if funded == nil {
+			return nil
+		}
+		return publish(relay.TopicFunded, "funded:"+req.EventID, funded)
+	case relay.TopicCommand:
+		var req relay.Command
+		if err := json.Unmarshal(msg.Body, &req); err != nil {
+			return fmt.Errorf("%w: %v", relay.ErrInvalidRequest, err)
+		}
+		res, err := r.Execute(ctx, req)
+		if err != nil {
+			return err
+		}
+		log.Printf("chain command %s %s → %s (tx %s, reason=%q)", req.Kind, req.CommandID, res.Status, res.TxHash, res.Reason)
+		return publish(relay.TopicCommandResult, "result:"+req.EventID, res)
+	}
+	return fmt.Errorf("%w: unexpected routing key %s", relay.ErrInvalidRequest, msg.RoutingKey)
 }
 
 // Close shuts down the channel and connection.
