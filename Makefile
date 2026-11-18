@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 .PHONY: help up up-assets up-full up-dev ai-artifacts down logs ps build clean clean-volumes web mobile emu emu-run emu-kill contracts \
-	gateway user asset escrow job billing matching-backfill seed-demo seed-deliveries seed-admin blockchain ai notification \
+	gateway user asset escrow job billing matching-backfill seed-demo seed-deliveries seed-admin seed-sandbox blockchain ai notification \
 	lint test fmt health e2e-reset mem migrate-up migrate-down \
 	jenkins-up jenkins-down jenkins-logs
 
@@ -83,6 +83,9 @@ seed-demo: ## Demo freelancers, clients, jobs and proposals on the local dev sta
 
 seed-deliveries: ## Local dev: EMAIL=<your Privy email> gets two signed contracts to try deliveries (client on one, freelancer on the other); needs make seed-demo and role BOTH
 	python scripts/seed_deliveries.py "$(EMAIL)"
+
+seed-sandbox: ## Local dev: BUYER=<email> SELLER=<email> get the testnet wallet role and one demo listing (ADR-054)
+	python scripts/seed_sandbox.py "$(BUYER)" "$(SELLER)"
 
 seed-admin: ## Local dev: EMAIL=<your Privy email> makes your web account ADMIN + SUPER_ADMIN; without EMAIL, password accounts admin@/admin2@example.com for scripts only
 	python scripts/seed_admin.py $(if $(EMAIL),--email "$(EMAIL)",)

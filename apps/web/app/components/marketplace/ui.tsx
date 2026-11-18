@@ -326,14 +326,23 @@ export const licenseDetail = (lang: Lang, l: string) =>
     extended: t(lang, 'Thương mại + được bán lại sản phẩm cuối xây dựng từ tài sản.', 'Commercial, plus resale of end products built with it.'),
   })[l] ?? '';
 
-export function Price({ vnd, wei, size = 'sm' }: { vnd: number | null; wei: string | null; size?: 'sm' | 'lg' }) {
-  const sandbox = isSandbox(useSession()); // testnet prices are for sandbox accounts only (ADR-054)
+/**
+ * One price. A demo listing shows only its testnet price: next to a VND amount
+ * it would read as an exchange rate (ADR-054 D3).
+ */
+export const demoPrice = (wei: string | null | undefined) => (wei ? `${formatAVAX(wei)} testnet` : '—');
+
+export function Price({ vnd, wei, size = 'sm', demo }: { vnd: number | null; wei?: string | null; size?: 'sm' | 'lg'; demo?: boolean }) {
   return (
     <div className="leading-tight">
-      <div className={`${size === 'lg' ? 'text-[2rem] tracking-tight' : 'text-[15px]'} font-extrabold tabular-nums ${heading}`}>{formatVND(vnd)}</div>
-      {sandbox && wei && <div className={`${size === 'lg' ? 'text-sm mt-1' : 'text-xs'} font-medium tabular-nums text-slate-500`}>{formatAVAX(wei)} testnet</div>}
+      <div className={`${size === 'lg' ? 'text-[2rem] tracking-tight' : 'text-[15px]'} font-extrabold tabular-nums ${heading}`}>{demo ? demoPrice(wei) : formatVND(vnd)}</div>
     </div>
   );
+}
+
+/** The price on a seller's own listing: every listing of a sandbox seller is a demo. */
+export function OwnListingPrice({ vnd, wei }: { vnd: number | null; wei: string | null }) {
+  return <Price vnd={vnd} wei={wei} demo={isSandbox(useSession())} />;
 }
 
 /**

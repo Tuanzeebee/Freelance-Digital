@@ -68,7 +68,7 @@ func main() {
 		redisx.NewListCache(rdb, 60*time.Second))
 	limitUC := usecase.NewLimitUsecase(repository.NewLimitRepository(pool))
 	marketUC.Limits = limitUC
-	marketUC.SetSandbox(assetRepo)
+	marketUC.SetSandbox(repository.NewSandboxRepository(pool))
 	buckets := usecase.Buckets{Staging: cfg.BucketStaging, Originals: cfg.BucketOriginals}
 	commerceUC := usecase.NewCommerceUsecase(assetRepo, store, buckets, cfg.KEK,
 		redisx.NewDownloadTokens(rdb), redisx.NewTracker(rdb), cfg.ExplorerBase)

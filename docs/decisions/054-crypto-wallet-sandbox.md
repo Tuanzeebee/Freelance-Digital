@@ -22,9 +22,9 @@ Rail ví hiện có gửi AVAX Fuji vào một EOA treasury. Glossary định ng
 | D1 | **Chỉ testnet.** Fuji 43113, Sepolia 11155111; 31337 chỉ cho local/E2E. `config.Load` từ chối chain khác; constructor của `ProvaEscrow` revert với chain lạ. |
 | D2 | **Không nhận VND thật để đổi token.** QR nạp là URL tới trang Sandbox Bank của Prova, không phải VietQR, nên app ngân hàng thật không trả được. |
 | D3 | **Không tỉ giá, không quy đổi, không rút token ra tiền.** Giá testnet do seller nhập tay. |
-| D4 | **Thay ADR-011 D4:** rail `evm_escrow` và nạp token chỉ mở cho tài khoản có role `SANDBOX` do admin cấp; đơn hàng cần cả buyer lẫn seller đều sandbox. Asset của seller sandbox bị ẩn khỏi danh sách của người dùng thường. |
+| D4 | **Thay ADR-011 D4:** rail `evm_escrow` và nạp token chỉ mở cho tài khoản có role `SANDBOX` do admin cấp; đơn hàng cần cả buyer lẫn seller đều sandbox. Asset của seller sandbox bị ẩn khỏi danh sách công khai và không mua được bằng rail tiền thật. |
 | D5 | **Công tắc tổng** `CRYPTO_SANDBOX_ENABLED`, mặc định tắt. Khi tắt, blockchain-service từ chối khởi động nếu vẫn có key quote/relayer/faucet. |
-| D6 | **Rail mới `ONCHAIN_ESCROW`** qua contract `ProvaEscrow`. State machine, ledger và hash chain của M05 giữ nguyên. Rail treasury cũ giữ code. |
+| D6 | **Đơn trả qua contract `ProvaEscrow`** (`payment_method=evm_escrow`, rail vẫn là `ONCHAIN_WALLET`, đánh dấu bằng `escrow.contract_orders`). State machine, ledger và hash chain của M05 giữ nguyên. Rail treasury cũ giữ code. |
 | D7 | **escrow-service không giữ key nào.** blockchain-service giữ ba key testnet, tách vai trò: `QUOTE_SIGNER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY` (role `ARBITER`), `FAUCET_PRIVATE_KEY`. Ở prod các key nằm trong Vault. |
 | D8 | **Giao tiếp chỉ qua RabbitMQ:** `escrow.quote_requested/signed`, `payment.escrow_lookup/funded`, `chain.command/command_result`. Trạng thái nạp tiền của đơn đọc từ `deals(orderRef)` tại block đã đủ confirmations. |
 | D9 | **Nhãn** `Demo · testnet, không có giá trị` trên mọi màn hình của module. |
@@ -32,6 +32,21 @@ Rail ví hiện có gửi AVAX Fuji vào một EOA treasury. Glossary định ng
 **Câu diễn đạt về quyền của Prova** (dùng nguyên văn trong tài liệu, luận văn và UI):
 
 > Prova không có quyền chuyển tài sản trong escrow đến một địa chỉ tuỳ ý. Việc phân phối tiền bị giới hạn bởi các địa chỉ và điều kiện đã được xác định trong contract. Tuy nhiên, các role được cấp quyền vẫn có thể quyết định thời điểm và tỷ lệ release/refund trong phạm vi số dư còn lại.
+
+## 2a. Điều chỉnh khi triển khai
+
+| # | Nội dung | Lý do |
+|---|---|---|
+| A6 | Rail vẫn là `ONCHAIN_WALLET`; đơn qua contract có dòng trong `escrow.contract_orders`, API dùng `payment_method=evm_escrow` | asset-service từ chối `payment_rail` lạ trong `payment.completed` |
+| A7 | Danh sách công khai ẩn với **mọi người**; tài khoản sandbox xem ở `GET /assets/sandbox` | Cache và search dùng chung, không đổi theo người xem |
+| A8 | Phí đi cùng lần release đầu; `seller_account_id` chốt khi tạo đơn; dispatch lỗi thử lại tối đa 4 lần rồi admin xử lý | Contract chỉ cần một lệnh, tránh đổi ví giữa chừng |
+| A9 | `/health` và log cảnh báo | blockchain-service chưa có metrics |
+| A10 | Asset của seller sandbox **không mua được bằng VietQR hay rail treasury**; `GET /orders/payment-methods?asset_id=` chỉ trả `evm_escrow` cho tài khoản sandbox và rỗng cho người khác | Tiền thật không được đi vào tài sản demo, kể cả khi công tắc tắt |
+| A11 | Giá AVAX thành **tuỳ chọn** ở asset-service (migration `0016`); người bán thường chỉ nhập VND | Trước đây niêm yết bắt buộc có giá AVAX, bỏ tỉ giá sẽ chặn người bán thường |
+| A12 | Tài khoản sandbox được đặt **đúng ví trong phiên của mình** làm ví nhận EVM mà không cần step-up | Web chưa có màn step-up cho payout; ví đã được SIWE chứng minh và không có giá trị thật |
+| A13 | Thay màn mẫu ở tab `wallet` của dashboard cho tài khoản sandbox | Màn mẫu hiện số dư USD giả và nút rút về ngân hàng, trái ranh giới của module |
+| A14 | Thêm `POST /sandbox/topups/:id/preview`; token luôn đi trong body | Trang cần hiện số lượng trước khi xác nhận mà không đưa token vào URL server thấy |
+| A15 | Giá AVAX chỉ hiện trên tài sản demo, và khi đó **không hiện giá VND**; tài sản demo không vào giỏ hàng | Đặt cạnh nhau, hai giá đọc như một tỉ giá |
 
 ## 3. Hệ quả
 
@@ -41,6 +56,7 @@ Rail ví hiện có gửi AVAX Fuji vào một EOA treasury. Glossary định ng
 - Sau lần `release` đầu tiên, phần holdback do arbiter quyết. Không có `claimHoldback` vì nó phá cơ chế ghim holdback khi có vi phạm (ADR-006). Relayer chết vĩnh viễn thì holdback testnet bị kẹt.
 - Quỹ faucet do owner nạp tay; faucet công khai cấp ít nên gói nạp giữ nhỏ.
 - Role mới có hiệu lực ở header sau khi access token được làm mới (tối đa 15 phút).
+- Tài khoản được cấp SANDBOX không còn bán được tài sản cho người dùng thường cho tới khi bị thu hồi role.
 
 **Điều kiện để đổi:** muốn dùng mainnet hay tiền thật phải có ADR mới theo ADR-011 D5. Chỉ đổi config là không đủ, và contract này không deploy được trên chain khác.
 

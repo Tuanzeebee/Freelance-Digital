@@ -4,8 +4,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 vi.mock('@/lib/wagmi', () => ({ CHAIN: { id: 43113, name: 'Avalanche Fuji' } }));
 vi.mock('./AddToCartButton', () => ({ default: () => <div data-testid="add-to-cart" /> })); // has its own tests
+const pay = vi.hoisted(() => ({ methods: undefined as string[] | undefined }));
 vi.mock('@/lib/orders', async (original) => ({
   ...(await original<typeof import('@/lib/orders')>()),
+  usePaymentMethods: () => ({ data: pay.methods }),
   useMyOrders: () => ({ data: fixture.orders }),
   useLicenseAvailability: () => ({ data: undefined }),
 }));
@@ -66,6 +68,13 @@ describe('AssetDetailsView', () => {
     fixture.orders = [{ order: { order_id: 'o1', status: 'CLAIM_WINDOW' }, asset_title: '' }];
     render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={() => undefined} />);
     expect(screen.queryByTestId('add-to-cart')).toBeNull();
+  });
+
+  it('keeps a demo listing out of the cart (ADR-054)', () => {
+    pay.methods = ['evm_escrow'];
+    render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={() => undefined} />);
+    expect(screen.queryByTestId('add-to-cart')).toBeNull();
+    pay.methods = undefined;
   });
 
   it('lets the buyer pick one of the offered licenses, cheapest first (ADR-050)', () => {

@@ -146,11 +146,12 @@ export default function SandboxWalletView({ lang }: { lang: Lang }) {
           'Demo: testnet tokens have no value and cannot be sold or exchanged for money.')}
       </p>
 
-      <section className={`${card} p-5`}>
+      <section aria-label={t(lang, 'Số dư', 'Balance')} className={`${card} p-5`}>
         <p className="text-xs text-slate-500">{t(lang, `Số dư trên ${CHAIN.name}`, `Balance on ${CHAIN.name}`)}</p>
         <p className="mt-1 text-3xl font-extrabold tracking-tight tabular-nums text-slate-900 dark:text-white">
           {balance.data ? formatAVAX(balance.data.value.toString()) : '—'}
         </p>
+        {balance.isError && <p className="text-xs text-slate-500">{t(lang, 'Chưa đọc được số dư từ mạng.', 'Could not read the balance from the network.')}</p>}
         {address ? (
           <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
             <Wallet className="w-3.5 h-3.5" aria-hidden /> <CopyValue lang={lang} value={address} display={shortAddress(address)} />

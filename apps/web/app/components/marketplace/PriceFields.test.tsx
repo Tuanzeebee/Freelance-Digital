@@ -35,13 +35,13 @@ describe('prices without an exchange rate (ADR-011 D3, ADR-054)', () => {
     expect(onChange).toHaveBeenCalledWith({ vnd: '100.000', avax: '0.05' }); // the VND price is untouched
   });
 
-  it('shows a testnet price to sandbox accounts only', () => {
-    h.session = { roles: ['CLIENT'] };
-    const { rerender } = render(<Price vnd={100000} wei="50000000000000000" />);
-    expect(screen.queryByText(/AVAX/)).toBeNull();
+  it('never shows VND and a testnet price side by side', () => {
     h.session = { roles: ['SANDBOX'] };
-    rerender(<Price vnd={100000} wei="50000000000000000" />);
-    expect(screen.getByText('0.05 AVAX testnet')).toBeTruthy();
+    const { rerender, container } = render(<Price vnd={100000} wei="50000000000000000" />);
+    expect(container.textContent).toContain('100.000');
+    expect(container.textContent).not.toContain('AVAX'); // a real listing, even for a sandbox account
+    rerender(<Price vnd={100000} wei="50000000000000000" demo />);
+    expect(container.textContent).toBe('0.05 AVAX testnet');
   });
 
   it('a license needs a VND price, the testnet price is optional but must be valid', () => {

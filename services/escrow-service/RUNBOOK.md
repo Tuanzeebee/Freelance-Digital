@@ -148,6 +148,9 @@ escrow-worker is down or failing: check `escrow_worker_job_runs_total{result="er
 ### A participant says an order's history was altered
 Run `verify_proof.py` on the order. Exit 1 means a stored event no longer matches its hash, or no longer matches the root anchored on chain: treat it as a security incident (DB access audit). Exit 2 means some events are not anchored yet.
 
+### Wallet sandbox (ADR-054)
+Full demo and operations guide: `docs/runbooks/wallet-sandbox-demo.md`. Kill switch: set `CRYPTO_SANDBOX_ENABLED=false`, remove the three testnet keys and redeploy. A dispatch stuck in `FAILED` after 4 attempts: read `escrow.chain_dispatches.reason`, fund the relayer, then settle by hand.
+
 ## 4. Secrets & keys
 
 | Secret | Where | Notes |
@@ -157,6 +160,7 @@ Run `verify_proof.py` on the order. Exit 1 means a stored event no longer matche
 | `SEPAY_WEBHOOK_SECRET` | escrow-secrets | SePay webhook HMAC. **Empty in production** (route off, 404) until a new ADR allows real money. Test secret for dev/staging; the Live secret only in Vault and different from Test |
 | `ESCROW_DATA_KEY` | escrow-secrets | AES-256-GCM key sealing payer and seller bank accounts. No rotation in v1. Losing it means refunds to bank payers need the account re-collected by hand |
 | `ANCHOR_PRIVATE_KEY` | blockchain-secrets | pays gas for anchor self-transfers only; keep a small balance |
+| `QUOTE_SIGNER_PRIVATE_KEY`, `RELAYER_PRIVATE_KEY`, `FAUCET_PRIVATE_KEY` | blockchain-secrets | ADR-054, testnet only, three separate wallets; never in escrow-service |
 | treasury key | **nowhere in the cluster** | held by the admin's wallet (MetaMask); services only know `PAYMENT_TREASURY_ADDRESS` |
 
 ## 5. Security scans

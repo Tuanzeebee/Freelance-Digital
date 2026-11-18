@@ -242,9 +242,10 @@ const methodsQuery = {
 };
 
 /** With an asset, what can pay for that asset: a sandbox seller's listing takes the contract rail only. */
-export function usePaymentMethods(assetId?: string) {
+export function usePaymentMethods(assetId?: string, enabled = true) {
   return useQuery({
     ...methodsQuery,
+    enabled,
     queryKey: [...orderKeys.methods, assetId ?? ''],
     queryFn: () => api<{ methods: PaymentMethod[]; sandbox?: boolean }>(`/orders/payment-methods${assetId ? `?asset_id=${assetId}` : ''}`),
     select: (r) => r.methods,

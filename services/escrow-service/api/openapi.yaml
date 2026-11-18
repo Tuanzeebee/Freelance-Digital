@@ -37,7 +37,7 @@ paths:
               required: [asset_id, payment_method]
               properties:
                 asset_id: { type: string, format: uuid }
-                payment_method: { type: string, enum: [vietqr, avalanche_fuji_native] }
+                payment_method: { type: string, enum: [vietqr, avalanche_fuji_native, evm_escrow] }
                 license:
                   type: string
                   enum: [personal, commercial, extended]
@@ -68,7 +68,7 @@ paths:
               schema:
                 type: object
                 properties:
-                  methods: { type: array, items: { type: string, enum: [vietqr, avalanche_fuji_native] } }
+                  methods: { type: array, items: { type: string, enum: [vietqr, avalanche_fuji_native, evm_escrow] } }
                   sandbox: { type: boolean }
   /orders/{id}:
     get:
@@ -148,6 +148,67 @@ paths:
                         amount: { type: string }
                         at: { type: string, format: date-time }
         "404": { description: NOT_FOUND }
+  /wallet/topups:
+    post:
+      summary: Opens a testnet top-up for the caller's primary wallet (ADR-054, role SANDBOX)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [chain_id, pack]
+              properties:
+                chain_id: { type: integer, example: 43113 }
+                pack: { type: string, enum: [small, large] }
+      responses:
+        '201': { description: 'The top-up and its one-time link; the token is in the URL fragment and is shown only here' }
+        '403': { description: SANDBOX_REQUIRED or WALLET_REQUIRED }
+        '429': { description: TOPUP_QUOTA }
+  /wallet/topups/{id}:
+    get:
+      summary: The caller's top-up (polled until SENT, FAILED or EXPIRED)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Top-up }
+        '404': { description: Unknown, or another account's }
+  /sandbox/topups/{id}/preview:
+    post:
+      summary: What a one-time link will confirm. Public; the token is the credential
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [token], properties: { token: { type: string, maxLength: 64 } } }
+      responses:
+        '200': { description: Amount, network and a shortened address }
+        '400': { description: TOPUP_INVALID for every bad, used or expired link }
+        '429': { description: RATE_LIMITED }
+  /sandbox/topups/{id}/confirm:
+    post:
+      summary: Spends the link once and asks the faucet to send testnet tokens. Public
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [token], properties: { token: { type: string, maxLength: 64 } } }
+      responses:
+        '200': { description: Top-up in status CONFIRMED }
+        '400': { description: TOPUP_INVALID }
+        '429': { description: RATE_LIMITED }
+  /me/wallet/activity:
+    get:
+      summary: Testnet top-ups, payments, releases and refunds of the caller, newest first (at most 50)
+      responses:
+        '200': { description: 'items: kind, chain_id, amount_wei, address, tx_hash, status, order_id, at' }
+        '403': { description: SANDBOX_REQUIRED }
   /me/escrow-summary:
     get:
       x-phase: 7

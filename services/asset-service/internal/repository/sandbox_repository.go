@@ -6,10 +6,24 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository/sqlcdb"
 )
+
+// SandboxRepository is the part of the asset store behind the sandbox rules (ADR-054).
+type SandboxRepository interface {
+	SetSandboxAccount(ctx context.Context, accountID uuid.UUID, sandbox bool, at time.Time,
+		eventFor func(assetID uuid.UUID) OutboxEvent) (bool, error)
+	IsSandboxAccount(ctx context.Context, accountID uuid.UUID) (bool, error)
+	ListSandboxListed(ctx context.Context, limit int32) ([]*entity.Asset, error)
+}
+
+// NewSandboxRepository returns the sandbox view of the asset store.
+func NewSandboxRepository(pool *pgxpool.Pool) SandboxRepository {
+	return NewAssetRepository(pool).(*pgAssetRepository)
+}
 
 // SetSandboxAccount applies account.sandbox_changed and, when it changed
 // anything, queues eventFor each listed asset of the account so the search

@@ -238,5 +238,15 @@ Các điều chỉnh này thắng phần tương ứng ở trên.
 | A3 | Listener quét log `Deposited` | Đọc `deals(orderRef)` tại block `head − confirmations + 1`, theo yêu cầu `payment.escrow_lookup` | blockchain-service không có DB để lưu con trỏ log |
 | A4 | `OnchainEscrowProvider` trong executor ADR-038 | `ChainSettleUsecase` trong escrow-worker, dùng lại đường trả tiền/hoàn tiền hiện có | Executor ADR-038 chỉ xử lý payout VND |
 | A5 | — | Tách phần gửi tx của anchor thành `internal/txsend` | Ba key dùng chung một bộ gửi |
+| A6 | Rail mới `ONCHAIN_ESCROW` | Rail vẫn là `ONCHAIN_WALLET`; đơn qua contract có dòng trong `escrow.contract_orders`, API dùng `payment_method=evm_escrow` | asset-service từ chối `payment_rail` lạ trong `payment.completed` |
+| A7 | Chỉ ẩn asset sandbox với người thường | Danh sách công khai ẩn với **mọi người**; tài khoản sandbox xem ở `GET /assets/sandbox` | Cache và search dùng chung, không đổi theo người xem |
+| A8 | Phí trả riêng | Phí đi cùng lần release đầu; `seller_account_id` chốt khi tạo đơn; dispatch lỗi thử lại tối đa 4 lần rồi admin xử lý | Contract chỉ cần một lệnh, tránh đổi ví giữa chừng |
+| A9 | Gauge Prometheus cho faucet | `/health` và log cảnh báo | blockchain-service chưa có metrics |
+| A10 | Chỉ chặn rail ví | Asset của seller sandbox **không mua được bằng VietQR hay rail treasury**; `GET /orders/payment-methods?asset_id=` chỉ trả `evm_escrow` cho tài khoản sandbox và rỗng cho người khác | Tiền thật không được đi vào tài sản demo, kể cả khi công tắc tắt |
+| A11 | Bỏ gợi ý tỉ giá ở web | Giá AVAX thành **tuỳ chọn** ở asset-service (migration `0016`); người bán thường chỉ nhập VND | Trước đây niêm yết bắt buộc có giá AVAX, bỏ tỉ giá sẽ chặn người bán thường |
+| A12 | Đổi tài khoản nhận tiền luôn cần 2FA | Tài khoản sandbox được đặt **đúng ví trong phiên của mình** làm ví nhận EVM mà không cần step-up | Web chưa có màn step-up cho payout; ví đã được SIWE chứng minh và không có giá trị thật |
+| A13 | Ví của tôi nằm trong tab ví của hồ sơ | Thay màn mẫu ở tab `wallet` của dashboard cho tài khoản sandbox | Màn mẫu hiện số dư USD giả và nút rút về ngân hàng, trái ranh giới của module |
+| A14 | Trang Sandbox Bank đọc token từ URL rồi xác nhận | Thêm `POST /sandbox/topups/:id/preview`; token luôn đi trong body | Trang cần hiện số lượng trước khi xác nhận mà không đưa token vào URL server thấy |
+| A15 | `Price` hiện AVAX cho mọi tài khoản sandbox | Chỉ tài sản demo hiện giá testnet, thay cho giá VND; tài sản demo không vào giỏ | Đặt cạnh nhau, hai giá đọc như một tỉ giá |
 
 Số ADR đổi thành 054 vì 053 đã dùng cho báo cáo sự cố đơn hàng.

@@ -251,6 +251,12 @@ services:
       ESCROW_DATA_KEY: ${ESCROW_DATA_KEY:-}
       # ONCHAIN_WALLET: public Fuji treasury address (no key anywhere). Empty = QR only.
       PAYMENT_TREASURY_ADDRESS: ${PAYMENT_TREASURY_ADDRESS:-}
+      # Crypto wallet sandbox (ADR-054): testnet only, off unless the operator turns it on.
+      CRYPTO_SANDBOX_ENABLED: ${CRYPTO_SANDBOX_ENABLED:-false}
+      ESCROW_CHAIN_ID: ${ESCROW_CHAIN_ID:-43113}
+      ESCROW_CONTRACT_ADDRESS: ${ESCROW_CONTRACT_ADDRESS:-}
+      TOPUP_QUOTA_PER_DAY: ${TOPUP_QUOTA_PER_DAY:-3}
+      TOPUP_PUBLIC_URL: ${TOPUP_PUBLIC_URL:-http://localhost:3000}
     depends_on:
       postgres:
         condition: service_healthy
@@ -504,6 +510,12 @@ services:
       # only pays gas for 0-value self-transfers carrying a Merkle root. Never
       # the treasury or registrar key; Vault in production. Empty disables it.
       ANCHOR_PRIVATE_KEY: ${ANCHOR_PRIVATE_KEY:-}
+      # Crypto wallet sandbox (ADR-054). Three separate testnet keys; never a key that holds value.
+      CRYPTO_SANDBOX_ENABLED: ${CRYPTO_SANDBOX_ENABLED:-false}
+      ESCROW_CONTRACT_ADDRESS: ${ESCROW_CONTRACT_ADDRESS:-}
+      QUOTE_SIGNER_PRIVATE_KEY: ${QUOTE_SIGNER_PRIVATE_KEY:-}
+      RELAYER_PRIVATE_KEY: ${RELAYER_PRIVATE_KEY:-}
+      FAUCET_PRIVATE_KEY: ${FAUCET_PRIVATE_KEY:-}
     depends_on:
       rabbitmq:
         condition: service_healthy

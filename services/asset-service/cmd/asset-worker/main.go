@@ -60,7 +60,7 @@ func main() {
 
 	index := search.New(cfg.MeiliURL, cfg.MeiliKey)
 	searchSync := usecase.NewSearchSync(assets, index)
-	searchSync.SetSandbox(assets)
+	searchSync.SetSandbox(repository.NewSandboxRepository(pool))
 	if len(os.Args) > 1 && os.Args[1] == "reindex" {
 		n, err := searchSync.Reindex(ctx)
 		if err != nil {

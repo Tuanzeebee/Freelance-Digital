@@ -11,7 +11,7 @@ import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 import { formatBytes, formatDate, shortAddress } from '@/lib/format';
 import type { License } from '@/lib/assets';
 import { offeredLicenses, slotLabel, tierName } from '@/lib/licenses';
-import { currentOrder, orderStep, useLicenseAvailability, useMyOrders } from '@/lib/orders';
+import { currentOrder, orderStep, useLicenseAvailability, useMyOrders, usePaymentMethods } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
@@ -102,7 +102,11 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
   const q = useAsset(assetId);
   const categories = useCategories();
   const { list, unlist } = useAssetMutations();
-  const myOrders = useMyOrders('buyer', assetId, !!useSession());
+  const signedIn = !!useSession();
+  const myOrders = useMyOrders('buyer', assetId, signedIn);
+  // A listing without the bank rail belongs to a sandbox seller (ADR-054).
+  const methods = usePaymentMethods(assetId, signedIn).data;
+  const demo = !!methods && !methods.includes('vietqr');
   const availability = useLicenseAvailability(assetId);
   const [picked, setPicked] = useState<License | null>(null);
 
@@ -214,9 +218,9 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
                 </span>
               )}
             </div>
-            <div className={styles.priceValue}><Price vnd={chosen?.price_vnd ?? a.price_vnd} wei={chosen ? chosen.price_avax_wei || null : a.price_avax_wei} size="lg" /></div>
+            <div className={styles.priceValue}><Price vnd={chosen?.price_vnd ?? a.price_vnd} wei={chosen ? chosen.price_avax_wei || null : a.price_avax_wei} size="lg" demo={demo} /></div>
             {!owner && offered.length > 0 && (
-              <LicensePicker lang={lang} licenses={offered} availability={availability.data} value={chosenTier} onChange={setPicked} />
+              <LicensePicker lang={lang} demo={demo} licenses={offered} availability={availability.data} value={chosenTier} onChange={setPicked} />
             )}
 
             {/* Buyers download through their paid order; the owner always can. */}
@@ -225,7 +229,7 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
             ) : (
               <>
                 {(!soldOut || bought) && <CheckoutPanel lang={lang} assetId={a.id} priceVnd={a.price_vnd} priceWei={a.price_avax_wei} license={chosen} />}
-                {!bought && !soldOut && <AddToCartButton lang={lang} assetId={a.id} license={chosenTier ?? undefined} />}
+                {!bought && !soldOut && !demo && <AddToCartButton lang={lang} assetId={a.id} license={chosenTier ?? undefined} />}
               </>
             )}
             {a.preview && (
