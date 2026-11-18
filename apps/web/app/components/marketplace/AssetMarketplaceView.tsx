@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, PackageSearch, PlusCircle, Search, LayoutGrid } from 'lucide-react';
 
-import { AssetType, BrowseFilters, useBrowse, useCategories } from '@/lib/assets';
+import { AssetType, BrowseFilters, MARKET_PAGE_SIZE, useBrowse, useCategories } from '@/lib/assets';
+import { Pager, usePager } from '../project-ui';
 
 import {
   TypeIcon, Button, EmptyState, ErrorBox, GridSkeleton, Lang, Segmented, Stagger, assetTypeLabel, input, t, trustChecks,
@@ -30,6 +31,18 @@ export default function AssetMarketplaceView({
   const browse = useBrowse(filters);
   const items = browse.data?.pages.flatMap((p) => p.items) ?? [];
   const filtered = !!(filters.asset_type || filters.category);
+  const filterKey = `${filters.asset_type}|${filters.category}|${filters.sort}`;
+  const pager = usePager(items, browse, filterKey, MARKET_PAGE_SIZE);
+
+  // A new page starts at the top of the catalog, not at the pager the buyer just pressed.
+  const catalog = useRef<HTMLElement>(null);
+  const shownPage = useRef(pager.page);
+  useEffect(() => {
+    if (shownPage.current === pager.page) return;
+    shownPage.current = pager.page;
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    catalog.current?.scrollIntoView?.({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  }, [pager.page]);
 
   return (
     <div className={styles.page}>
@@ -102,7 +115,7 @@ export default function AssetMarketplaceView({
         </aside>
       </section>
 
-      <section className={styles.catalog}>
+      <section ref={catalog} className={styles.catalog}>
         <div data-tour="market-filters" className={styles.toolbar}>
           <div className={styles.tabs}>
             <Segmented<AssetType | ''>
@@ -155,18 +168,12 @@ export default function AssetMarketplaceView({
               : <Button onClick={onNavigateToUpload}><PlusCircle className="w-4 h-4" /> {t(lang, 'Đăng tài sản đầu tiên', 'List the first asset')}</Button>}
           />
         ) : (
-          <Stagger key={`${filters.asset_type}|${filters.category}|${filters.sort}`} className={styles.grid}>
-            {items.map((a) => <MarketplaceAssetCard key={a.id} lang={lang} asset={a} onOpen={onSelectAsset} />)}
+          <Stagger key={`${filterKey}|${pager.page}`} className={styles.grid}>
+            {pager.pageItems.map((a) => <MarketplaceAssetCard key={a.id} lang={lang} asset={a} onOpen={onSelectAsset} />)}
           </Stagger>
         )}
 
-        {browse.hasNextPage && (
-          <div className="flex justify-center pt-2">
-            <Button variant="secondary" loading={browse.isFetchingNextPage} onClick={() => browse.fetchNextPage()}>
-              {t(lang, 'Xem thêm tài sản', 'Load more assets')}
-            </Button>
-          </div>
-        )}
+        {items.length > 0 && <Pager pager={pager} lang={lang} />}
       </section>
     </div>
   );

@@ -736,7 +736,7 @@ export function AssetCard({ lang, asset, onOpen }: { lang: Lang; asset: PublicAs
         )}
       </div>
       <div className="mx-2 mb-1 pt-3 border-t border-slate-100 dark:border-white/[0.06] flex items-end justify-between gap-3">
-        <Price vnd={asset.price_vnd} wei={asset.price_avax_wei} />
+        <Price vnd={asset.price_vnd} wei={asset.price_avax_wei} demo={asset.demo} />
         <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-500">
           <WalletAvatar address={asset.seller_wallet} size={18} />
           {shortAddress(asset.seller_wallet)}

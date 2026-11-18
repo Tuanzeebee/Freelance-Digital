@@ -44,6 +44,8 @@ export interface AssetLicense {
 /** What anyone sees of a LISTED asset. */
 export interface PublicAsset {
   id: string;
+  /** Sold by a sandbox account: testnet price only. Sent to sandbox viewers (ADR-054). */
+  demo?: boolean;
   title: string;
   description?: string;
   category: string;
@@ -186,10 +188,13 @@ export interface BrowseFilters {
   asset_type?: AssetType | '';
 }
 
+/** Marketplace pages: four columns, four rows. */
+export const MARKET_PAGE_SIZE = 16;
+
 export function useBrowse(f: BrowseFilters) {
   return useInfiniteQuery({
     queryKey: assetKeys.browse(f),
-    queryFn: ({ pageParam }) => api<Page<PublicAsset>>(`/assets${qs({ ...f, limit: 24, cursor: pageParam })}`),
+    queryFn: ({ pageParam }) => api<Page<PublicAsset>>(`/assets${qs({ ...f, limit: MARKET_PAGE_SIZE, cursor: pageParam })}`),
     initialPageParam: '',
     getNextPageParam: (last) => last.next_cursor || undefined,
     staleTime: 30_000,
@@ -207,7 +212,7 @@ export interface SearchFilters extends Omit<BrowseFilters, 'sort'> {
 export function useSearch(f: SearchFilters, enabled = true) {
   return useQuery({
     queryKey: assetKeys.search(f),
-    queryFn: () => api<SearchResult>(`/assets/search${qs({ ...f })}`),
+    queryFn: () => api<SearchResult>(`/assets/search${qs({ ...f, limit: MARKET_PAGE_SIZE })}`),
     placeholderData: keepPreviousData,
     enabled,
     retry: false, // 503 SEARCH_UNAVAILABLE is shown, not retried
