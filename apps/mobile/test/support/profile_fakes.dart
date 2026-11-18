@@ -146,18 +146,10 @@ class FakeProfileRepository implements ProfileRepository {
   Future<List<CatalogSkill>> catalog() => _call('catalog', () => skills);
 
   @override
-  Future<void> setSkills(List<String> skillIds) =>
-      _call('skills:${skillIds.join(',')}', () {
-        me_ = me_.copyWith(
-          skills: [
-            for (final id in skillIds)
-              ProfileSkill(
-                skillId: id,
-                name: skills.firstWhere((s) => s.id == id).name,
-              ),
-          ],
-        );
-      });
+  Future<void> setSkills(List<ProfileSkill> skills) => _call(
+    'skills:${skills.map((s) => s.skillId).join(',')}',
+    () => me_ = me_.copyWith(skills: skills),
+  );
 
   @override
   Future<ProfileOverview> overview({String? cursor}) => _call(

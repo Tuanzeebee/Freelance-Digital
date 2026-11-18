@@ -210,7 +210,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
     await _guard(() async {
       final repo = ref.read(profileRepositoryProvider);
       if (changes.isNotEmpty) await repo.update(changes);
-      if (skillsChanged) await repo.setSkills(ids);
+      if (skillsChanged) await repo.setSkills(_skills);
       await ref.read(myProfileProvider.notifier).reload();
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);

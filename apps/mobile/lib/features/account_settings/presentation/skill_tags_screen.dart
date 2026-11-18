@@ -62,8 +62,11 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
+      final current = {for (final s in widget.profile.skills) s.skillId: s};
       await ref.read(profileRepositoryProvider).setSkills([
-        for (final s in _selected) s.id,
+        for (final s in _selected)
+          current[s.id] ??
+              ProfileSkill(skillId: s.id, name: s.name, category: s.category),
       ]);
       await ref.read(myProfileProvider.notifier).reload();
       if (!mounted) return;

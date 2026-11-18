@@ -336,7 +336,7 @@ as DateTime?,
 /// @nodoc
 mixin _$ProfileSkill {
 
- String get skillId; String get name; String? get category;
+ String get skillId; String get name; String? get category; String? get level; int? get years; String get status;
 /// Create a copy of ProfileSkill
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -347,16 +347,16 @@ $ProfileSkillCopyWith<ProfileSkill> get copyWith => _$ProfileSkillCopyWithImpl<P
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ProfileSkill&&(identical(other.skillId, skillId) || other.skillId == skillId)&&(identical(other.name, name) || other.name == name)&&(identical(other.category, category) || other.category == category));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ProfileSkill&&(identical(other.skillId, skillId) || other.skillId == skillId)&&(identical(other.name, name) || other.name == name)&&(identical(other.category, category) || other.category == category)&&(identical(other.level, level) || other.level == level)&&(identical(other.years, years) || other.years == years)&&(identical(other.status, status) || other.status == status));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,skillId,name,category);
+int get hashCode => Object.hash(runtimeType,skillId,name,category,level,years,status);
 
 @override
 String toString() {
-  return 'ProfileSkill(skillId: $skillId, name: $name, category: $category)';
+  return 'ProfileSkill(skillId: $skillId, name: $name, category: $category, level: $level, years: $years, status: $status)';
 }
 
 
@@ -367,7 +367,7 @@ abstract mixin class $ProfileSkillCopyWith<$Res>  {
   factory $ProfileSkillCopyWith(ProfileSkill value, $Res Function(ProfileSkill) _then) = _$ProfileSkillCopyWithImpl;
 @useResult
 $Res call({
- String skillId, String name, String? category
+ String skillId, String name, String? category, String? level, int? years, String status
 });
 
 
@@ -384,12 +384,15 @@ class _$ProfileSkillCopyWithImpl<$Res>
 
 /// Create a copy of ProfileSkill
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? skillId = null,Object? name = null,Object? category = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? skillId = null,Object? name = null,Object? category = freezed,Object? level = freezed,Object? years = freezed,Object? status = null,}) {
   return _then(_self.copyWith(
 skillId: null == skillId ? _self.skillId : skillId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,category: freezed == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,level: freezed == level ? _self.level : level // ignore: cast_nullable_to_non_nullable
+as String?,years: freezed == years ? _self.years : years // ignore: cast_nullable_to_non_nullable
+as int?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 
@@ -474,10 +477,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String skillId,  String name,  String? category)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String skillId,  String name,  String? category,  String? level,  int? years,  String status)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ProfileSkill() when $default != null:
-return $default(_that.skillId,_that.name,_that.category);case _:
+return $default(_that.skillId,_that.name,_that.category,_that.level,_that.years,_that.status);case _:
   return orElse();
 
 }
@@ -495,10 +498,10 @@ return $default(_that.skillId,_that.name,_that.category);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String skillId,  String name,  String? category)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String skillId,  String name,  String? category,  String? level,  int? years,  String status)  $default,) {final _that = this;
 switch (_that) {
 case _ProfileSkill():
-return $default(_that.skillId,_that.name,_that.category);case _:
+return $default(_that.skillId,_that.name,_that.category,_that.level,_that.years,_that.status);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -515,10 +518,10 @@ return $default(_that.skillId,_that.name,_that.category);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String skillId,  String name,  String? category)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String skillId,  String name,  String? category,  String? level,  int? years,  String status)?  $default,) {final _that = this;
 switch (_that) {
 case _ProfileSkill() when $default != null:
-return $default(_that.skillId,_that.name,_that.category);case _:
+return $default(_that.skillId,_that.name,_that.category,_that.level,_that.years,_that.status);case _:
   return null;
 
 }
@@ -529,13 +532,16 @@ return $default(_that.skillId,_that.name,_that.category);case _:
 /// @nodoc
 
 
-class _ProfileSkill implements ProfileSkill {
-  const _ProfileSkill({required this.skillId, required this.name, this.category});
+class _ProfileSkill extends ProfileSkill {
+  const _ProfileSkill({required this.skillId, required this.name, this.category, this.level, this.years, this.status = 'active'}): super._();
   
 
 @override final  String skillId;
 @override final  String name;
 @override final  String? category;
+@override final  String? level;
+@override final  int? years;
+@override@JsonKey() final  String status;
 
 /// Create a copy of ProfileSkill
 /// with the given fields replaced by the non-null parameter values.
@@ -547,16 +553,16 @@ _$ProfileSkillCopyWith<_ProfileSkill> get copyWith => __$ProfileSkillCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ProfileSkill&&(identical(other.skillId, skillId) || other.skillId == skillId)&&(identical(other.name, name) || other.name == name)&&(identical(other.category, category) || other.category == category));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ProfileSkill&&(identical(other.skillId, skillId) || other.skillId == skillId)&&(identical(other.name, name) || other.name == name)&&(identical(other.category, category) || other.category == category)&&(identical(other.level, level) || other.level == level)&&(identical(other.years, years) || other.years == years)&&(identical(other.status, status) || other.status == status));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,skillId,name,category);
+int get hashCode => Object.hash(runtimeType,skillId,name,category,level,years,status);
 
 @override
 String toString() {
-  return 'ProfileSkill(skillId: $skillId, name: $name, category: $category)';
+  return 'ProfileSkill(skillId: $skillId, name: $name, category: $category, level: $level, years: $years, status: $status)';
 }
 
 
@@ -567,7 +573,7 @@ abstract mixin class _$ProfileSkillCopyWith<$Res> implements $ProfileSkillCopyWi
   factory _$ProfileSkillCopyWith(_ProfileSkill value, $Res Function(_ProfileSkill) _then) = __$ProfileSkillCopyWithImpl;
 @override @useResult
 $Res call({
- String skillId, String name, String? category
+ String skillId, String name, String? category, String? level, int? years, String status
 });
 
 
@@ -584,12 +590,15 @@ class __$ProfileSkillCopyWithImpl<$Res>
 
 /// Create a copy of ProfileSkill
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? skillId = null,Object? name = null,Object? category = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? skillId = null,Object? name = null,Object? category = freezed,Object? level = freezed,Object? years = freezed,Object? status = null,}) {
   return _then(_ProfileSkill(
 skillId: null == skillId ? _self.skillId : skillId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,category: freezed == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,level: freezed == level ? _self.level : level // ignore: cast_nullable_to_non_nullable
+as String?,years: freezed == years ? _self.years : years // ignore: cast_nullable_to_non_nullable
+as int?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

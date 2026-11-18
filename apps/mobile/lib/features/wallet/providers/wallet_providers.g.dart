@@ -130,7 +130,7 @@ final class WalletAddressProvider
   }
 }
 
-String _$walletAddressHash() => r'fcf17ac4bd684cd4c282d957d1515883889fc508';
+String _$walletAddressHash() => r'db35e1325950d8c4778a34ad5933ef27eb4d2cb9';
 
 @ProviderFor(fujiBalance)
 const fujiBalanceProvider = FujiBalanceFamily._();

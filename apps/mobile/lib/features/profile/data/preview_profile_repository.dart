@@ -77,14 +77,8 @@ class PreviewProfileRepository implements ProfileRepository {
   ];
 
   @override
-  Future<void> setSkills(List<String> skillIds) async {
-    final names = {for (final s in await catalog()) s.id: s.name};
-    _me = _me.copyWith(
-      skills: [
-        for (final id in skillIds)
-          ProfileSkill(skillId: id, name: names[id] ?? id),
-      ],
-    );
+  Future<void> setSkills(List<ProfileSkill> skills) async {
+    _me = _me.copyWith(skills: skills);
   }
 
   @override

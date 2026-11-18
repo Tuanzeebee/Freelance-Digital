@@ -324,9 +324,9 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Interfaces — Produces:** `ProfileSkill{skillId, name, category, String? level, int? years, String status}`; `ProfileRepository.setSkills(List<ProfileSkill>)`.
 
-- [ ] Test `setSkills_keepsLevelAndYears`: body gồm `{'skill_id':'s1','level':'expert','years':4}`; kỹ năng mới chỉ có `skill_id`.
-- [ ] Test `fromApi_missingLevelAndYears_sendsNeither`.
-- [ ] Code, build_runner, V-M. Commit `fix(mobile): keep skill level and years when saving skills`.
+- [x] Test `setSkills_keepsLevelAndYears`: body gồm `{'skill_id':'s1','level':'expert','years':4}`; kỹ năng mới chỉ có `skill_id`.
+- [x] Test `fromApi_missingLevelAndYears_sendsNeither`.
+- [x] Code, build_runner, V-M. Commit `fix(mobile): keep skill level and years when saving skills`.
 
 ### Task B2: Không gửi sửa giá kiểu cũ
 
