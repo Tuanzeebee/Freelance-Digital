@@ -1,6 +1,6 @@
 # ADR-053: Báo vấn đề đơn hàng: bằng chứng trong form, khiếu nại sau hoàn tất
 
-- **Trạng thái:** Proposed (18/11/2026), nhánh `feature/order-claims`
+- **Trạng thái:** Accepted (owner duyệt 18/11/2026). Đề xuất ban đầu ở nhánh `feature/order-claims`
 - **Thực hiện:** [ADR-038](038-verified-escrow-workflow.md) D8 và `docs/escrow/01_DESIGN.md` §8 (phase P7), chưa từng được code
 - **Bổ sung cho:** [ADR-006](006-dispute-violation.md) (Module 06), [ADR-051](051-dispute-notifications-reports-buyer-abuse.md) D6 (form dùng chung)
 - **Không thay đổi:** ADR-011 (chỉ `FIAT_QR` là tiền thật), domain và struct EIP-712 của quyết định (trường `amount` đã có), luồng tiền của tranh chấp trong hạn kiểm
@@ -27,6 +27,33 @@
 | D9 | Thông báo dùng event `dispute.*` có sẵn, câu chữ theo `kind` ở web; vẫn chỉ mã vụ và enum (ADR-051 D2). `buyer_history` đếm cả `post_release`; strike khiếu nại ác ý vẫn chỉ cho `order_dispute`. |
 | D10 | **Xác nhận hoàn tất phải qua một hộp kiểm tra** (`ConfirmCompletion`, ở trang đơn và trang thanh toán): đọc điều sẽ thay đổi, tick "đã kiểm tra", chờ 3 giây rồi nút mới bật. Hộp nói rõ người mua báo lỗi được **ngay**, trong 14 ngày, nhưng số hoàn khi đó chỉ còn phần Prova đang giữ; đang có vấn đề thì không xác nhận mà nhắn người bán rồi Báo vấn đề, kèm ảnh chụp tin nhắn nếu họ không xử lý. 3 giây chỉ là khoảng dừng để đọc ở web, server không kiểm. |
 | D11 | **Trang đơn hàng dùng lời của người dùng cuối.** Dòng đơn có nút chữ "Chi tiết và báo vấn đề" (đơn đang kiểm tra hoặc đã hoàn tất của người mua), "Xem chi tiết" (còn lại) thay cho biểu tượng khiên. Lịch sử và chi tiết tiền đi qua `lib/orderHistory.ts`: mã trạng thái, tác nhân, trạng thái neo không hiện ra; ghi chú nội bộ của hệ thống bị ẩn. Bằng chứng kỹ thuật vẫn ở trang `/verify`. |
+
+## Đối chiếu với code (19/11/2026)
+
+Đã đọc code và chạy `WITH_RABBIT=1 bash scripts/go-test.sh escrow-service`, `WITH_RABBIT=1 bash scripts/go-test.sh dispute-service` (đều đạt) và test web của đơn hàng, vụ việc, thông báo (24 tệp, 226 test đạt). Không có điểm lệch nào ảnh hưởng tiền.
+
+| # | Kết quả | Bằng chứng |
+|---|---|---|
+| D1 | Đạt, có một bổ sung | `escrow-service/internal/usecase/claim_usecase.go` `OpenClaim`, handler `POST /orders/:id/claims`. Ngoài `FIAT_QR`, đơn qua `ProvaEscrow` cũng được claim theo ADR-054. Đơn ví treasury vẫn bị từ chối (`TestOpenClaim_WalletRail_ReturnsInvalidState`) |
+| D2 | Đạt | `settleClaim` kẹp theo holdback còn lại, refund lý do `post_release_claim` (`TestApplyDisputeResolved_PostReleaseAmountAboveHoldback_Clamps`) |
+| D3 | Đạt | `DueHoldbacks` bỏ qua claim đang mở (`TestReleaseDueHoldbacks_OpenClaim_SkipsUntilClosed`) |
+| D4 | Đạt | `TestDispute_CompletedWithinClaimDays_ReturnsUsePostReleaseClaim` |
+| D5 | Đạt | `OpenFromClaim`, `postReleaseEdges` bỏ `ANALYZING` (`TestPostRelease_SellerSilent_GoesToReviewWithoutA…`) |
+| D6 | Đạt | `needsFourEyes`, `rulingAmount` (`TestPostRelease_ModeratorSmallAmount_StillNeedsSe…`, `TestPostRelease_SignedDecision_AmountInTypedData`) |
+| D7 | Đạt | `apps/web/lib/cases.ts` `checkEvidenceFiles`, `uploadAfterOpen` |
+| D8 | Đạt | `OrderEscrowDetail.tsx` `AfterPurchase`; `post_release_claim_days` có trên mọi đơn |
+| D9 | Đạt | `TestBuyerHistory_CountsPostRelease`; strike khiếu nại ác ý chỉ cho `order_dispute` trong `buyer_abuse_usecase.go` |
+| D10 | Đạt | `ConfirmCompletion.tsx` |
+| D11 | Đạt | `apps/web/lib/orderHistory.ts` |
+
+## Áp dụng cho mobile
+
+Mobile dùng cùng API và cùng quy tắc, không có đường riêng:
+
+- Chi tiết đơn có `Báo vấn đề` và `Xác nhận hoàn tất`. Xác nhận đi qua sheet có ô tick và chờ 3 giây như D10. Số ngày lấy từ `post_release_claim_days`.
+- Đơn `COMPLETED` có thẻ `Quyền lợi sau mua` theo `post_release`. Số tiền nhập được kiểm `1 ≤ số tiền ≤ max_amount` ở máy, server vẫn là nơi quyết định.
+- Bằng chứng theo D7: gửi khiếu nại trước, chờ vụ tối đa 20 giây, rồi tải từng tệp. Tệp lỗi không làm mất khiếu nại, người dùng nộp lại ở trang vụ việc.
+- Bản Google Play không có thanh toán (ADR-055), nhưng người mua trên web vẫn xác nhận và khiếu nại được trên mobile.
 
 ## Hệ quả
 

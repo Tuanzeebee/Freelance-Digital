@@ -373,11 +373,11 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Files:** Modify `docs/decisions/053-order-problem-reports-post-release-claims.md`.
 
-- [ ] Đối chiếu D1–D11 với escrow, dispute, web; ghi mỗi quyết định: đạt, lệch, hoặc còn thiếu. Bổ sung phần áp dụng cho mobile.
-- [ ] Chạy `WITH_RABBIT=1 bash scripts/go-test.sh escrow-service`, `WITH_RABBIT=1 bash scripts/go-test.sh dispute-service`, và test web liên quan.
-- [ ] Sửa lệch nhỏ kèm test. Lệch ảnh hưởng tiền: STOP.
-- [ ] Đổi trạng thái thành `Accepted (owner duyệt 18/11/2026)`.
-- [ ] Commit `docs(escrow): complete and accept ADR-053`.
+- [x] Đối chiếu D1–D11 với escrow, dispute, web; ghi mỗi quyết định: đạt, lệch, hoặc còn thiếu. Bổ sung phần áp dụng cho mobile.
+- [x] Chạy `WITH_RABBIT=1 bash scripts/go-test.sh escrow-service`, `WITH_RABBIT=1 bash scripts/go-test.sh dispute-service`, và test web liên quan.
+- [x] Sửa lệch nhỏ kèm test. Lệch ảnh hưởng tiền: STOP.
+- [x] Đổi trạng thái thành `Accepted (owner duyệt 18/11/2026)`.
+- [x] Commit `docs(escrow): complete and accept ADR-053`.
 
 ### Task C1: Model đơn hàng
 
