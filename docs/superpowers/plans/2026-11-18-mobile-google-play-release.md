@@ -661,9 +661,9 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Files:** Create `docs/store/google-play-submission.md`.
 
-- [ ] Viết: thông tin store tiếng Việt; hướng dẫn reviewer không chứa mật khẩu hay OTP thật; bảng Data safety theo từng SDK và dữ liệu; đề xuất Financial features là câu trả lời **cần owner xác nhận**; content rating; đối tượng 18+; danh sách quyền và lý do; quy trình moderation; closed test; UAT máy thật; checklist O1–O9.
-- [ ] Mỗi khai báo trỏ tới code tương ứng. Không ghi "đảm bảo được duyệt".
-- [ ] Commit `docs(mobile): prepare the Google Play submission pack`.
+- [x] Viết: thông tin store tiếng Việt; hướng dẫn reviewer không chứa mật khẩu hay OTP thật; bảng Data safety theo từng SDK và dữ liệu; đề xuất Financial features là câu trả lời **cần owner xác nhận**; content rating; đối tượng 18+; danh sách quyền và lý do; quy trình moderation; closed test; UAT máy thật; checklist O1–O9.
+- [x] Mỗi khai báo trỏ tới code tương ứng. Không ghi "đảm bảo được duyệt".
+- [x] Commit `docs(mobile): prepare the Google Play submission pack`.
 
 ### Task I2: Kiểm tra toàn bộ
 
