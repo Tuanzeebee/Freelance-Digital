@@ -183,7 +183,9 @@ class ApiInbox extends InboxPreview {
     c
       .._unreadCount = _int(j['unread'])
       .._peerRead = _int(j['peer_read'])
-      .._archived = j['archived'] == true;
+      .._archived = j['archived'] == true
+      .._blockedByMe = j['blocked_by_me'] == true
+      .._canMessage = j['can_message'] != false;
     if (!_loaded.contains(id)) {
       c._messages
         ..clear()
@@ -331,6 +333,7 @@ class ApiInbox extends InboxPreview {
                 ? 'Đã gửi một tệp'
                 : _str(r['body']),
             _clock(_str(r['created_at'])),
+            id: _str(r['id']),
             isMine: _str(r['sender_id']) != c.peerId,
             sequence: _int(r['sequence']),
             attachment: switch (r['attachment']) {
@@ -420,6 +423,35 @@ class ApiInbox extends InboxPreview {
       rethrow;
     }
     await loadMessages(c);
+  }
+
+  @override
+  Iterable<PreviewConversation> get _threads => [..._inbox, ..._archive];
+
+  @override
+  Future<void> applyBlock(String accountId, {required bool blocked}) async {
+    final threads = _threads.where((c) => c.safetyId == accountId).toList();
+    for (final c in threads) {
+      c
+        .._blockedByMe = blocked
+        .._canMessage = !blocked;
+    }
+    _changed();
+    if (blocked) return;
+    // The other person may have blocked too: only the server knows.
+    for (final c in threads) {
+      try {
+        _thread(
+          await _api.get(
+            '/chat/conversations/${Uri.encodeComponent(c.id)}',
+            decode: _m,
+          ),
+        );
+      } on Object catch (_) {
+        // A refused send closes the thread later.
+      }
+    }
+    _changed();
   }
 
   @override

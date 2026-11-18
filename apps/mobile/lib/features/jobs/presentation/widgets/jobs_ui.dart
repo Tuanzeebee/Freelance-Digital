@@ -68,11 +68,15 @@ class JobsPage extends StatelessWidget {
     this.headingArt,
     this.appBar,
     this.showBack = true,
+    this.menu,
   });
   final String title;
   final String subtitle;
   final List<Widget> children;
   final Widget? action;
+
+  /// Sits at the end of the top bar, opposite the back button.
+  final Widget? menu;
   final Widget? headingArt;
   final bool showBack;
   final PreferredSizeWidget? appBar;
@@ -150,6 +154,8 @@ class JobsPage extends StatelessWidget {
                             proColor: JobsStyle.ink,
                             vaColor: JobsStyle.blue,
                           ),
+                          if (menu case final menu?)
+                            Positioned(right: 10 * s, child: menu),
                         ],
                       ),
                     ),

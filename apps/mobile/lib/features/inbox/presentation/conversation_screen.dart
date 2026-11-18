@@ -6,10 +6,13 @@ import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_shadows.dart';
 import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../data/call_controller.dart';
 import '../data/inbox_preview.dart';
+import '../data/safety_repository.dart';
 import 'widgets/inbox_ui.dart';
+import 'widgets/safety_sheets.dart';
 
 /// Finds a server thread that is not in the loaded list yet.
 class ConversationLoader extends StatefulWidget {
@@ -111,6 +114,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
     });
     try {
       await widget.inbox.send(widget.conversation, text);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _composer.text = text;
+      if (e.code == 'CHAT_BLOCKED') {
+        widget.inbox.markUnreachable(widget.conversation);
+      } else {
+        _showFeedback(e.message);
+      }
     } on Object catch (e) {
       if (!mounted) return;
       _composer.text = text;
@@ -125,6 +136,47 @@ class _ConversationScreenState extends State<ConversationScreen> {
       archived ? 'Đã lưu trữ hội thoại' : 'Đã đưa hội thoại về hộp thư',
     );
   }
+
+  void _block() => blockUser(
+    context,
+    widget.inbox,
+    accountId: widget.conversation.safetyId,
+    name: widget.conversation.name,
+  );
+
+  void _unblock() => unblockUser(
+    context,
+    widget.inbox,
+    accountId: widget.conversation.safetyId,
+    name: widget.conversation.name,
+  );
+
+  void _report(ReportKind kind, String targetId) => showReportSheet(
+    context,
+    kind: kind,
+    targetId: targetId,
+    onBlock: widget.conversation.blockedByMe ? null : _block,
+  );
+
+  Future<void> _messageActions(PreviewMessage message) async {
+    final report = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: ListTile(
+          leading: const Icon(Icons.flag_outlined),
+          title: const Text('Báo cáo tin nhắn'),
+          onTap: () => Navigator.pop(sheet, true),
+        ),
+      ),
+    );
+    if (report == true && mounted) _report(ReportKind.message, message.id);
+  }
+
+  /// Own messages cannot be reported, and a thread's placeholder preview has
+  /// no server id until its messages load.
+  bool _reportable(PreviewMessage message) =>
+      !message.isMine && (message.id.isNotEmpty || !widget.inbox.remote);
 
   Future<void> _call() async {
     final calls = widget.inbox.calls;
@@ -225,11 +277,19 @@ class _ConversationScreenState extends State<ConversationScreen> {
       child: SafeArea(
         child: Column(
           children: [
-            _ConversationHeader(
-              conversation: widget.conversation,
-              onCall: _call,
-              onCopySubject: _copySubject,
-              onArchive: _toggleArchive,
+            ListenableBuilder(
+              listenable: widget.inbox,
+              builder: (context, _) => _ConversationHeader(
+                conversation: widget.conversation,
+                onCall: _call,
+                onCopySubject: _copySubject,
+                onArchive: _toggleArchive,
+                onReport: () =>
+                    _report(ReportKind.user, widget.conversation.safetyId),
+                onToggleBlock: widget.conversation.blockedByMe
+                    ? _unblock
+                    : _block,
+              ),
             ),
             Expanded(
               child: ListenableBuilder(
@@ -253,9 +313,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
                         if (index == 0 ||
                             _day(messages[index - 1]) != _day(message))
                           _ConversationDay(label: _day(message)),
-                        _MessageBubble(
-                          message: message,
-                          conversation: widget.conversation,
+                        GestureDetector(
+                          onLongPress: _reportable(message)
+                              ? () => _messageActions(message)
+                              : null,
+                          child: _MessageBubble(
+                            message: message,
+                            conversation: widget.conversation,
+                          ),
                         ),
                       ],
                     ],
@@ -263,13 +328,22 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 },
               ),
             ),
-            _ConversationComposer(
-              controller: _composer,
-              onAttach: () => _showFeedback(
-                'Gửi tệp trong chat chưa có trên ứng dụng. Hãy gửi từ web Prova.',
-              ),
-              onEmoji: _pickEmoji,
-              onSend: _send,
+            ListenableBuilder(
+              listenable: widget.inbox,
+              builder: (context, _) => widget.conversation.canMessage
+                  ? _ConversationComposer(
+                      controller: _composer,
+                      onAttach: () => _showFeedback(
+                        'Gửi tệp trong chat chưa có trên ứng dụng. Hãy gửi từ web Prova.',
+                      ),
+                      onEmoji: _pickEmoji,
+                      onSend: _send,
+                    )
+                  : _ClosedComposer(
+                      onUnblock: widget.conversation.blockedByMe
+                          ? _unblock
+                          : null,
+                    ),
             ),
           ],
         ),
@@ -284,12 +358,16 @@ class _ConversationHeader extends StatelessWidget {
     required this.onCall,
     required this.onCopySubject,
     required this.onArchive,
+    required this.onReport,
+    required this.onToggleBlock,
   });
 
   final PreviewConversation conversation;
   final VoidCallback onCall;
   final VoidCallback onCopySubject;
   final VoidCallback onArchive;
+  final VoidCallback onReport;
+  final VoidCallback onToggleBlock;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -327,15 +405,17 @@ class _ConversationHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppSpacing.xs),
-        DecoratedBox(
-          decoration: _actionSurface,
-          child: IconButton(
-            tooltip: 'Gọi điện',
-            onPressed: onCall,
-            icon: const Icon(Icons.call_outlined),
+        if (conversation.canMessage) ...[
+          DecoratedBox(
+            decoration: _actionSurface,
+            child: IconButton(
+              tooltip: 'Gọi điện',
+              onPressed: onCall,
+              icon: const Icon(Icons.call_outlined),
+            ),
           ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
+          const SizedBox(width: AppSpacing.xs),
+        ],
         DecoratedBox(
           decoration: _actionSurface,
           child: PopupMenuButton<_ConversationAction>(
@@ -344,6 +424,8 @@ class _ConversationHeader extends StatelessWidget {
             onSelected: (action) => switch (action) {
               _ConversationAction.copySubject => onCopySubject(),
               _ConversationAction.archive => onArchive(),
+              _ConversationAction.report => onReport(),
+              _ConversationAction.block => onToggleBlock(),
             },
             itemBuilder: (context) => [
               const PopupMenuItem(
@@ -355,6 +437,14 @@ class _ConversationHeader extends StatelessWidget {
                 child: Text(
                   conversation.archived ? 'Bỏ lưu trữ' : 'Lưu trữ hội thoại',
                 ),
+              ),
+              const PopupMenuItem(
+                value: _ConversationAction.report,
+                child: Text('Báo cáo'),
+              ),
+              PopupMenuItem(
+                value: _ConversationAction.block,
+                child: Text(conversation.blockedByMe ? 'Bỏ chặn' : 'Chặn'),
               ),
             ],
           ),
@@ -370,7 +460,49 @@ class _ConversationHeader extends StatelessWidget {
   );
 }
 
-enum _ConversationAction { copySubject, archive }
+enum _ConversationAction { copySubject, archive, report, block }
+
+/// Replaces the composer when messages cannot be sent. Only the person who
+/// blocked sees why; [onUnblock] is null for everyone else.
+class _ClosedComposer extends StatelessWidget {
+  const _ClosedComposer({required this.onUnblock});
+
+  final VoidCallback? onUnblock;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(AppRadius.xxl),
+      ),
+      border: Border(top: BorderSide(color: InboxUi.tint(0.03))),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.sm,
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                onUnblock == null
+                    ? 'Không thể gửi tin nhắn trong cuộc trò chuyện này.'
+                    : 'Bạn đã chặn người này',
+                style: AppTypography.bodyMD,
+              ),
+            ),
+            if (onUnblock != null)
+              TextButton(onPressed: onUnblock, child: const Text('Bỏ chặn')),
+          ],
+        ),
+      ),
+    ),
+  );
+}
 
 class _ConversationTopic extends StatelessWidget {
   const _ConversationTopic({required this.subject});

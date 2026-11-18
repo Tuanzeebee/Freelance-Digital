@@ -468,10 +468,10 @@ Schema: `notification.safety_reports(id, reporter_id, target_kind CHECK IN ('use
 
 **Files:** Create `features/inbox/data/safety_repository.dart`, `features/inbox/presentation/widgets/safety_sheets.dart`, `features/account_settings/presentation/blocked_users_screen.dart`. Modify `conversation_screen.dart`, `public_profile_screen.dart`, màn chi tiết job, `prova_settings.dart`, router, call layer. Test `test/safety_flow_test.dart`.
 
-- [ ] Test menu hội thoại có `Báo cáo` và `Chặn`; nhấn giữ tin nhắn có `Báo cáo tin nhắn`; hồ sơ công khai và job có báo cáo.
-- [ ] Test chặn xong: ô nhập bị khoá, nút gọi ẩn, Cài đặt có danh sách và `Bỏ chặn`.
-- [ ] Test `CHAT_BLOCKED` hiện câu trung tính, không nói ai chặn ai.
-- [ ] V-M. Commit `feat(mobile): report and block users`.
+- [x] Test menu hội thoại có `Báo cáo` và `Chặn`; nhấn giữ tin nhắn có `Báo cáo tin nhắn`; hồ sơ công khai và job có báo cáo.
+- [x] Test chặn xong: ô nhập bị khoá, nút gọi ẩn, Cài đặt có danh sách và `Bỏ chặn`.
+- [x] Test `CHAT_BLOCKED` hiện câu trung tính, không nói ai chặn ai.
+- [x] V-M. Commit `feat(mobile): report and block users`.
 
 ### Task D4: Đồng ý Điều khoản trước khi tạo nội dung
 

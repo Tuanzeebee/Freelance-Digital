@@ -8,6 +8,7 @@ import '../config/app_config.dart';
 import '../network/api_client.dart';
 import '../providers/core_providers.dart';
 import '../../features/account_settings/data/account_settings_preview.dart';
+import '../../features/account_settings/presentation/blocked_users_screen.dart';
 import '../../features/account_settings/presentation/kyc_settings_screen.dart';
 import '../../features/account_settings/presentation/payout_account_screen.dart';
 import '../../features/account_settings/presentation/linked_wallets_screen.dart';
@@ -411,6 +412,10 @@ List<RouteBase> _routes(
         preview: settings,
         auth: auth.api.configured ? auth : null,
       ),
+    ),
+    GoRoute(
+      path: RouteNames.settingsBlocked,
+      builder: (_, __) => BlockedUsersScreen(inbox: inbox),
     ),
     GoRoute(
       path: RouteNames.settingsWallets,

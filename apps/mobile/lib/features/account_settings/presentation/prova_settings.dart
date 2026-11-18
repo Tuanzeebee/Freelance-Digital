@@ -176,6 +176,12 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                                 onTap: () =>
                                     context.push(RouteNames.profileTotp),
                               ),
+                              ProvaSettingsRow(
+                                icon: Icons.block_rounded,
+                                title: 'Người đã chặn',
+                                onTap: () =>
+                                    context.push(RouteNames.settingsBlocked),
+                              ),
                               if (!storeBuildOf(context))
                                 ProvaSettingsRow(
                                   icon: HomeIcons.wallet,

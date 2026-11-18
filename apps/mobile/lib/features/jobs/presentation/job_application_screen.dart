@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../../inbox/data/safety_repository.dart';
+import '../../inbox/presentation/widgets/safety_sheets.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
@@ -122,8 +124,18 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
   @override
   Widget build(BuildContext context) {
     final s = JobsStyle.scale(context);
-    final verified = ref.watch(myProfileProvider).value?.kycVerified ?? false;
+    final me = ref.watch(myProfileProvider).value;
+    final verified = me?.kycVerified ?? false;
     return JobsPage(
+      menu: job.clientId != null && job.clientId == me?.id
+          ? null
+          : ReportMenuButton(
+              onReport: () => showReportSheet(
+                context,
+                kind: ReportKind.job,
+                targetId: job.id,
+              ),
+            ),
       title: 'Ứng tuyển',
       subtitle: locked
           ? 'Job bảo mật: ký NDA để xem chi tiết và ứng tuyển'
