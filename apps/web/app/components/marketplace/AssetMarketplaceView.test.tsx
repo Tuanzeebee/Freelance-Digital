@@ -50,9 +50,33 @@ describe('AssetMarketplaceView', () => {
     fireEvent.change(screen.getByLabelText('Danh mục'), { target: { value: 'web' } });
     fireEvent.change(screen.getByLabelText('Sắp xếp'), { target: { value: 'price_asc' } });
     await waitFor(() => expect(fetcher.mock.calls.some(([u]) => u.includes('asset_type=source_code') && u.includes('category=web') && u.includes('sort=price_asc'))).toBe(true));
-    fireEvent.click(await screen.findByRole('button', { name: 'Xem thêm tài sản' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Trang sau' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([u]) => u.includes('cursor=next'))).toBe(true));
     expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('shows sixteen assets a page and moves between pages', async () => {
+    const page = (from: number) => Array.from({ length: 16 }, (_, i) => ({ ...asset, id: `a${from + i}`, title: `Tài sản ${from + i}` }));
+    const fetcher = vi.fn((url: string) => Promise.resolve(url.startsWith('/api/v1/categories') ? ok([])
+      : url.includes('cursor=p2') ? ok({ items: page(17) }) : ok({ items: page(1), next_cursor: 'p2' })));
+    vi.stubGlobal('fetch', fetcher);
+    renderView();
+    await screen.findByText('Tài sản 16');
+    expect(fetcher.mock.calls.some(([u]) => u.includes('limit=16'))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
+    await screen.findByText('Tài sản 17');
+    expect(screen.queryByText('Tài sản 16')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Trang trước' }));
+    await screen.findByText('Tài sản 1');
+    expect(screen.queryByText('Tài sản 17')).toBeNull();
+  });
+
+  it('shows a demo listing with its testnet price and no cart button', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.startsWith('/api/v1/categories') ? ok([])
+      : ok({ items: [{ ...asset, demo: true, price_avax_wei: '10000000000000000' }] }))));
+    renderView();
+    await screen.findByText('0.01 AVAX testnet');
+    expect(screen.queryByText(/250\.000/)).toBeNull();
   });
 
   it('clears an empty type filter without fabricating assets or seller ratings', async () => {
@@ -68,12 +92,12 @@ describe('AssetMarketplaceView', () => {
     expect(screen.queryByText(/4\.9|Trần Minh/)).toBeNull();
   });
 
-  it('renders listed assets with VND + AVAX prices and opens details', async () => {
+  it('renders listed assets with VND prices and opens details', async () => {
     vi.stubGlobal('fetch', vi.fn((url: string) =>
       Promise.resolve(url.startsWith('/api/v1/categories') ? ok([]) : ok({ items: [asset] }))));
     const onSelect = renderView();
     const title = await screen.findByText('Next.js SaaS starter');
-    expect(screen.getByText('0.5 AVAX')).toBeTruthy();
+    expect(screen.queryByText(/AVAX/)).toBeNull(); // testnet prices are for sandbox accounts
     expect(screen.getByText(/250\.000/)).toBeTruthy();
     fireEvent.click(title);
     expect(onSelect).toHaveBeenCalledWith('a1');

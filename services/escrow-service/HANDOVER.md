@@ -15,6 +15,7 @@
 
 Buyer mua một asset và **chọn đúng một trong hai cách trả** (mỗi đơn chỉ một rail, không đổi giữa chừng):
 - **Chuyển khoản QR (`FIAT_QR`), kênh tiền thật duy nhất (ADR-011):** không cần ví. Ảnh VietQR có sẵn số tiền và mã đơn; ngân hàng/provider gọi webhook có chữ ký. Có hai provider: `sandbox` (chỉ development/test, giả lập) và `sepay` (ADR-037, bật khi đặt `SEPAY_WEBHOOK_SECRET`; **chỉ Test mode**, chưa được nhận tiền thật). Cả hai dịch webhook thành `entity.IncomingPayment` rồi đi qua cùng `Fund()`.
+- **Ví testnet qua contract (ADR-054):** chỉ tài khoản `SANDBOX`, xem mục riêng ở §3.
 - **Ví Web3 (`ONCHAIN_WALLET`), chỉ demo (ADR-011):** AVAX testnet trên Fuji, gửi từ ví của chính buyer tới địa chỉ treasury, kèm mã tham chiếu 32 byte trong `data`. blockchain-service verify receipt. Vẫn giữ và vẫn làm tiếp cho demo, nhưng tắt ở môi trường có người dùng thật.
 
 Sau khi tiền vào, cả hai rail đi chung một state machine:
@@ -121,6 +122,15 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 - `ApplyDisputeResolved` / `ApplyDisputeWithdrawn` rẽ nhánh theo `kind = post_release` của `caseMessage` (`amount` là số staff quyết).
 - Code: migration 0018 (`escrow.post_release_claims`, view `admin_read.post_release_claims` không có lý do), `usecase/claim_usecase.go`, `settle_usecase.go`, `repository/claims.go`, `order_usecase.go` (`postRelease`), `handler.go` (`claimOrder`). Test: `claim_integration_test.go`, `repository/claims_integration_test.go`, `read_integration_test.go`; E2E `e2e_dispute.py` mục ADR-053.
 
+### Ví testnet qua `ProvaEscrow` (ADR-054, 18/11/2026)
+- Bật bằng `CRYPTO_SANDBOX_ENABLED`, chỉ cho tài khoản role `SANDBOX`. Projection: `escrow.sandbox_accounts` (`account.sandbox_changed`).
+- Đơn: `payment_method=evm_escrow`, rail vẫn `ONCHAIN_WALLET`, đánh dấu bằng `escrow.contract_orders`. Code: `usecase/onchain_escrow.go`, `repository/onchain.go`, nhánh trong `order_usecase.go`.
+- Luồng: `escrow.quote_requested` → blockchain-service ký → `escrow.quote_signed` → web gọi `deposit` → sweep 15 giây gửi `payment.escrow_lookup` → `payment.escrow_funded` (đọc `deals(orderRef)` ở block đủ xác nhận) → `FundingUsecase`.
+- Giải ngân/hoàn tiền: job `chain-settle` tạo `escrow.chain_dispatches` và `chain.command`; kết quả về `chain.command_result`. `commandId` chống chạy hai lần trên contract.
+- Nạp token: `usecase/topup_usecase.go`, `repository/topups.go`, `handler/topup_handler.go`. Token một lần, DB chỉ giữ SHA-256. Faucet ở blockchain-service (`internal/relay`).
+- **Asset của seller sandbox không nhận VietQR hay rail treasury** (`OrderUsecase.DemoListing`), kể cả khi công tắc tắt.
+- E2E: `services/asset-service/test/e2e/e2e_wallet_escrow.py`, `e2e_wallet_topup.py`. Vận hành và demo: `docs/runbooks/wallet-sandbox-demo.md`.
+
 ### Frontend `apps/web`
 - `lib/orders.ts`: hook và helper.
 - `marketplace/CheckoutPanel.tsx`: chọn rail, QR, ví, sau khi trả; chứa luôn `DownloadButton`. Có `license` (ADR-050) thì hỏi tên dự án (cảnh báo hiện công khai) + đồng ý điều khoản trước khi bật rail, và "Mua thêm một giấy phép" sau khi đã trả.
@@ -158,6 +168,8 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 **Dataset nghiên cứu:** view `escrow.research_dataset`. Mỗi đơn đã trả tiền là một dòng, gồm: `order_ref` (hash), rail, mức kiểm định, số ngày window, bucket số tiền, tháng, trạng thái cuối, có dispute không, kết quả dispute, số giờ tới dispute, số giờ tới lúc hoàn tất, ai hoàn tất (buyer hay hết window), tiền muộn, số lỗi thanh toán, clawback. **Không có id nào.**
 
 ---
+
+- **Ví testnet (ADR-054):** `POST /wallet/topups`, `GET /wallet/topups/:id`, `GET /me/wallet/activity` (cần role `SANDBOX`); `POST /sandbox/topups/:id/preview|confirm` công khai, token trong body, mọi lỗi là `400 TOPUP_INVALID`, 10 lần/phút/IP. `GET /orders/payment-methods?asset_id=` trả đúng rail dùng được cho asset đó.
 
 ## 5. Kiểm tra sau khi sửa
 
@@ -200,12 +212,14 @@ Số liệu lần cuối (2026-09-29, Go 1.26.8):
 
 ---
 
+- **Tài khoản sandbox và rail tiền thật:** thêm rail mới thì phải giữ kiểm tra `IsSandbox(seller)` trong `CreateOrder`, nếu không tiền thật có thể vào tài sản demo.
+- **Đơn contract không chờ chain-submission:** hash từ web chỉ báo "xem ngay"; đóng trình duyệt sau khi ký thì sweep vẫn ghi nhận đơn. Đừng biến hash thành điều kiện.
+
 ## 7. Việc còn mở / nợ kỹ thuật
 
 | Việc | Ghi chú |
 |---|---|
 | **Làm lại escrow theo pháp lý** (owner quyết 2026-10-16) | M05 hiện là **mô hình C** (Prova nhận tiền tập trung rồi phân phối; rail ví = treasury Prova giữ AVAX). NĐ 52/2024/NĐ-CP xếp thu hộ/chi hộ, ví điện tử, cổng thanh toán vào dịch vụ trung gian thanh toán, cần giấy phép. Ba mô hình A/B/C và các lưu ý ở [ADR-010 §3.7](../../docs/decisions/010-independent-login-privy-wallet.md). Cần tư vấn pháp lý trước khi chạy tiền thật. |
-| Giá AVAX phía seller còn lệch ADR-011 D3 | `PriceFields` (`marketplace/ui.tsx`) và `AssetAssist.tsx` tự quy đổi VND ↔ AVAX theo tỉ giá thật (`lib/rate.ts`); `Price` hiện giá AVAX dưới giá VND mà không có nhãn demo. Checkout đã sửa (nhãn demo, ẩn ví khi rail tắt) |
 | Bật rail ví với tiền thật | chờ luật cho phép + luật sư xác nhận + ADR mới (ADR-011 D5) |
 | Provider thật (SePay/Casso/PayOS…) + reconcile sao kê (spec test 12) | SePay **đã code** (`sepay.go`, ADR-037) nhưng **chưa bật tiền thật**: chỉ Test mode, production để trống secret; tiền thật chờ pháp lý + ADR mới. Chưa tách `PaymentProvider`: `handler.webhook` `switch` theo tên (ADR-037 D7); tách khi có provider thứ ba hoặc khi `switch` khó giữ (ADR-004 P10) |
 | **Đối soát tự động** (ADR-037 D13) | Bắt buộc trước tiền thật vì retry SePay yếu. Plan riêng. Khoá ghép: `referenceCode` (webhook) = `reference_number` (API v2) → cần `provider_ref` (S1). Client phải đặt User-Agent riêng |

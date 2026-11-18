@@ -252,3 +252,72 @@ func TestToJSON_CarriesPostReleaseClaimDays(t *testing.T) {
 		t.Fatalf("post_release_claim_days = %d", j.PostReleaseClaimDays)
 	}
 }
+
+// ADR-054: a regular account never sees the contract rail; a sandbox account
+// pays through it instead of the treasury.
+func TestHandler_PaymentMethods_NonSandbox_NoEVMEscrow(t *testing.T) {
+	app := fiber.New()
+	(&Handler{ChainID: 43113, Treasury: "0x7777777777777777777777777777777777777777",
+		Orders: usecase.NewOrderUsecase(nil, nil, usecase.OrderSettings{Sandbox: usecase.SandboxSettings{Enabled: true}})}).
+		Register(app, goauth.InternalAuth("hmac"))
+	_, env := do(t, app, "GET", "/api/v1/orders/payment-methods", "", signed(uuid.NewString(), "CLIENT", ""))
+	if got := fmt.Sprint(env["data"].(map[string]any)["methods"]); got != "[vietqr avalanche_fuji_native]" {
+		t.Fatalf("methods = %s", got)
+	}
+}
+
+func TestHandler_PaymentMethods_SandboxEnabled_HasEVMEscrow(t *testing.T) {
+	app := fiber.New()
+	(&Handler{ChainID: 43113, Treasury: "0x7777777777777777777777777777777777777777",
+		Orders: usecase.NewOrderUsecase(nil, nil, usecase.OrderSettings{Sandbox: usecase.SandboxSettings{Enabled: true}})}).
+		Register(app, goauth.InternalAuth("hmac"))
+	_, env := do(t, app, "GET", "/api/v1/orders/payment-methods", "", signed(uuid.NewString(), "CLIENT,SANDBOX", ""))
+	if got := fmt.Sprint(env["data"].(map[string]any)["methods"]); got != "[vietqr evm_escrow]" {
+		t.Fatalf("methods = %s", got)
+	}
+}
+
+func TestHandler_PaymentMethods_SwitchOff_NoEVMEscrow(t *testing.T) {
+	app := fiber.New()
+	(&Handler{ChainID: 43113, Orders: usecase.NewOrderUsecase(nil, nil, usecase.OrderSettings{})}).
+		Register(app, goauth.InternalAuth("hmac"))
+	_, env := do(t, app, "GET", "/api/v1/orders/payment-methods", "", signed(uuid.NewString(), "SANDBOX", ""))
+	if got := fmt.Sprint(env["data"].(map[string]any)["methods"]); got != "[vietqr]" {
+		t.Fatalf("methods = %s", got)
+	}
+}
+
+func TestHandler_PaymentMethods_BadAssetID_400(t *testing.T) {
+	app := fiber.New()
+	(&Handler{Orders: usecase.NewOrderUsecase(nil, nil, usecase.OrderSettings{Sandbox: usecase.SandboxSettings{Enabled: true}})}).
+		Register(app, goauth.InternalAuth("hmac"))
+	if code, _ := do(t, app, "GET", "/api/v1/orders/payment-methods?asset_id=nope", "", signed(uuid.NewString(), "SANDBOX", "")); code != 400 {
+		t.Fatalf("code = %d", code)
+	}
+}
+
+// ADR-054: every failure on the public Sandbox Bank routes looks the same.
+func TestSandboxBank_BadLink_SameError(t *testing.T) {
+	app := fiber.New()
+	(&Handler{Topups: usecase.NewTopupUsecase(nil, usecase.TopupSettings{})}).Register(app, goauth.InternalAuth("hmac"))
+	id := "11111111-1111-1111-1111-111111111111"
+	for _, c := range []struct{ path, body string }{
+		{"/api/v1/sandbox/topups/" + id + "/confirm", `{"token":"abc"}`},
+		{"/api/v1/sandbox/topups/" + id + "/preview", `{"token":"abc"}`},
+		{"/api/v1/sandbox/topups/" + id + "/confirm", `{}`},
+		{"/api/v1/sandbox/topups/not-a-uuid/confirm", `{"token":"abc"}`},
+		{"/api/v1/sandbox/topups/" + id + "/confirm", `{"token":"` + strings.Repeat("a", 65) + `"}`},
+	} {
+		if code, env := do(t, app, "POST", c.path, c.body, nil); code != 400 || errCode(env) != "TOPUP_INVALID" {
+			t.Fatalf("%s %s: %d %v", c.path, c.body, code, env)
+		}
+	}
+}
+
+func TestSandboxBank_SwitchOff_RoutesAbsent(t *testing.T) {
+	app := fiber.New()
+	(&Handler{}).Register(app, goauth.InternalAuth("hmac"))
+	if code, _ := do(t, app, "POST", "/api/v1/sandbox/topups/11111111-1111-1111-1111-111111111111/confirm", `{"token":"abc"}`, nil); code != 404 {
+		t.Fatalf("code = %d", code)
+	}
+}

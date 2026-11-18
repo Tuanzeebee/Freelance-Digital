@@ -53,8 +53,9 @@ func checkLicenses(in []LicenseInput, warranty bool, now time.Time) ([]entity.As
 		if l.PriceVND < 1 || l.PriceVND > maxPriceVND {
 			return nil, &ValidationError{field("price_vnd"), "must be a positive integer amount of VND"}
 		}
-		if !weiRe.MatchString(l.PriceAVAXWei) {
-			return nil, &ValidationError{field("price_avax_wei"), "must be a positive integer amount of wei as a decimal string"}
+		// Optional: only sandbox sellers set a testnet price (ADR-054).
+		if l.PriceAVAXWei != "" && !weiRe.MatchString(l.PriceAVAXWei) {
+			return nil, &ValidationError{field("price_avax_wei"), "must be empty or a positive integer amount of wei as a decimal string"}
 		}
 		extended := l.Tier == entity.LicenseExtended
 		switch {
@@ -106,13 +107,13 @@ func checkPrior(l LicenseInput, exclusive bool) (*string, *string, *ValidationEr
 }
 
 // fromPrice is the asset's "from" price (ADR-050 D4): the lowest VND and
-// lowest AVAX price, and the tier of the lowest VND price.
+// lowest AVAX price ("" when none has one), and the tier of the lowest VND price.
 func fromPrice(ls []entity.AssetLicense) (vnd int64, wei, tier string) {
 	for i, l := range ls {
 		if i == 0 || l.PriceVND < vnd {
 			vnd, tier = l.PriceVND, l.Tier
 		}
-		if i == 0 || weiLess(l.PriceAVAXWei, wei) {
+		if l.PriceAVAXWei != "" && (wei == "" || weiLess(l.PriceAVAXWei, wei)) {
 			wei = l.PriceAVAXWei
 		}
 	}
@@ -133,8 +134,12 @@ func eventLicenses(a *entity.Asset) []map[string]any {
 	ls := a.EffectiveLicenses()
 	out := make([]map[string]any, 0, len(ls))
 	for _, l := range ls {
+		var wei any // null when the license has no testnet price
+		if l.PriceAVAXWei != "" {
+			wei = l.PriceAVAXWei
+		}
 		out = append(out, map[string]any{
-			"tier": l.Tier, "price_vnd": l.PriceVND, "price_avax_wei": l.PriceAVAXWei,
+			"tier": l.Tier, "price_vnd": l.PriceVND, "price_avax_wei": wei,
 			"slots": l.Slots, "attribution_required": l.AttributionRequired,
 		})
 	}

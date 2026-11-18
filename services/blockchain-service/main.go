@@ -2,11 +2,14 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
+	"math/big"
 	"net/http"
 	"os"
 	"os/signal"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -21,6 +24,8 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/payment"
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/registrar"
+	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/relay"
+	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/txsend"
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/wallet"
 )
 
@@ -38,10 +43,13 @@ func main() {
 	registrarOn := cfg.ContractAddress != "" && cfg.RegistrarPrivateKey != ""
 	paymentsOn := cfg.PaymentTreasury != ""
 	anchorsOn := cfg.AnchorPrivateKey != ""
-	registrarState, paymentsState, anchorsState := "disabled", "disabled", "disabled"
+	sandboxOn := cfg.SandboxEnabled
+	registrarState, paymentsState, anchorsState, sandboxState := "disabled", "disabled", "disabled", "disabled"
+	var faucetState atomic.Value
+	faucetState.Store("disabled")
 	var consumers sync.WaitGroup
 
-	if registrarOn || paymentsOn || anchorsOn {
+	if registrarOn || paymentsOn || anchorsOn || sandboxOn {
 		// Bounded calls: without a timeout a black-holed RPC (stale keep-alive
 		// socket, dead node) hangs a consumer forever instead of failing into
 		// the retry/FAILED paths.
@@ -102,6 +110,20 @@ func main() {
 			anchorsState = "enabled"
 			log.Printf("evidence anchorer %s, %d confirmations (chain %s)", a.Address(), cfg.AnchorConfirmations, chainID)
 		}
+		if sandboxOn {
+			r, err := newSandboxRelay(cfg, client, chainID)
+			if err != nil {
+				log.Fatalf("sandbox: %v", err)
+			}
+			consumers.Add(1)
+			go func() {
+				defer consumers.Done()
+				broker.ConsumeSandboxForever(ctx, r)
+			}()
+			go watchFaucet(ctx, r, &faucetState)
+			sandboxState = "enabled"
+			log.Printf("testnet wallet sandbox on (escrow %s, chain %s)", cfg.EscrowContract, chainID)
+		}
 	}
 	if !registrarOn {
 		log.Println("ASSET_REGISTRY_ADDRESS / REGISTRAR_PRIVATE_KEY not set — registrar pipeline disabled")
@@ -119,7 +141,8 @@ func main() {
 		// register-params forever). payments=disabled: wallet-rail orders are
 		// never confirmed. The service itself is still up.
 		return c.JSON(fiber.Map{"status": "ok", "service": "blockchain-service",
-			"registrar": registrarState, "payments": paymentsState, "anchors": anchorsState})
+			"registrar": registrarState, "payments": paymentsState, "anchors": anchorsState,
+			"escrow": sandboxState, "faucet": faucetState.Load()})
 	})
 
 	go func() {
@@ -141,4 +164,50 @@ func main() {
 	case <-time.After(10 * time.Second):
 	}
 	_ = app.ShutdownWithTimeout(10 * time.Second)
+}
+
+// newSandboxRelay builds the testnet wallet relay (ADR-054). It refuses any
+// chain that is not an allowed testnet, whatever the configuration says.
+func newSandboxRelay(cfg *config.Config, client *ethclient.Client, chainID *big.Int) (*relay.Relay, error) {
+	if !cfg.AllowedSandboxChain(chainID.Int64()) {
+		return nil, fmt.Errorf("chain %s is not an allowed sandbox testnet", chainID)
+	}
+	escrow, err := contract.NewProvaEscrow(common.HexToAddress(cfg.EscrowContract))
+	if err != nil {
+		return nil, err
+	}
+	signer, err := wallet.New(cfg.QuoteSignerKey)
+	if err != nil {
+		return nil, fmt.Errorf("quote signer: %w", err)
+	}
+	arbiter, err := txsend.New(client, cfg.RelayerKey, chainID, cfg.PaymentConfirmations)
+	if err != nil {
+		return nil, fmt.Errorf("relayer: %w", err)
+	}
+	var faucet *txsend.Sender
+	if cfg.FaucetKey != "" {
+		if faucet, err = txsend.New(client, cfg.FaucetKey, chainID, cfg.PaymentConfirmations); err != nil {
+			return nil, fmt.Errorf("faucet: %w", err)
+		}
+	}
+	return relay.New(client, escrow, chainID, signer, arbiter, faucet, relay.FaucetLimits{MaxSend: cfg.FaucetMaxSend,
+		MaxRecipient: cfg.FaucetRecipient, Floor: cfg.FaucetFloor}, cfg.PaymentConfirmations), nil
+}
+
+// watchFaucet keeps /health current without an RPC call per probe.
+func watchFaucet(ctx context.Context, r *relay.Relay, state *atomic.Value) {
+	for {
+		c, cancel := context.WithTimeout(ctx, 10*time.Second)
+		s := r.FaucetState(c)
+		cancel()
+		if s == "low" && state.Load() != "low" {
+			log.Println("WARNING: testnet faucet is low, top-ups will start failing")
+		}
+		state.Store(s)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Minute):
+		}
+	}
 }

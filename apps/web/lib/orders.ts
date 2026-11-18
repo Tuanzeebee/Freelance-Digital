@@ -20,7 +20,21 @@ export type DisputeCategory = (typeof DISPUTE_CATEGORIES)[number];
 /** escrow's bounds on the reason (runes, trimmed). */
 export const DISPUTE_REASON_MIN = 10;
 export const DISPUTE_REASON_MAX = 2000;
-export type PaymentMethod = 'vietqr' | 'avalanche_fuji_native';
+export type PaymentMethod = 'vietqr' | 'avalanche_fuji_native' | 'evm_escrow';
+
+/** What the asset page lets a buyer choose between. */
+export type PayChoice = 'vietqr' | 'wallet';
+export interface PayOption { id: PayChoice; enabled: boolean }
+
+/**
+ * The choices for one asset. Sandbox accounts always see both, so they can tell why one is
+ * off; anyone else sees the wallet only where a wallet rail is really offered (ADR-011).
+ */
+export function payOptions(methods: PaymentMethod[] | undefined, sandbox: boolean): PayOption[] {
+  const wallet = !!methods?.some((m) => m !== 'vietqr');
+  const bank = { id: 'vietqr' as const, enabled: methods ? methods.includes('vietqr') : true };
+  return sandbox || wallet ? [bank, { id: 'wallet', enabled: wallet }] : [bank];
+}
 
 export interface QRPayment {
   provider: string;
@@ -41,6 +55,20 @@ export interface WalletPayment {
   to: `0x${string}`;
   amount_wei: string;
   data: `0x${string}`;
+  expires_at: string;
+}
+
+/** Arguments of ProvaEscrow.deposit (ADR-054). `signature` is "" until the quote is signed. */
+export interface EscrowPayment {
+  method: 'evm_escrow';
+  chain_id: number;
+  contract: `0x${string}`;
+  order_ref: `0x${string}`;
+  buyer: `0x${string}`;
+  seller: `0x${string}`;
+  amount_wei: string;
+  deadline: number;
+  signature: `0x${string}` | '';
   expires_at: string;
 }
 
@@ -71,7 +99,7 @@ export interface Order {
   claim_window_ends_at: string | null;
   completed_at: string | null;
   created_at: string;
-  payment?: QRPayment | WalletPayment;
+  payment?: QRPayment | WalletPayment | EscrowPayment;
   chain_submission?: ChainSubmission;
   /** Business clock when the server answered (demo clock in development/test); GET /orders/:id only. */
   now?: string;
@@ -85,12 +113,16 @@ export interface Order {
   post_release_claim_days?: number;
   /** ADR-053: what the buyer of a COMPLETED order may still claim; null otherwise. */
   post_release?: PostRelease | null;
+  /** A problem can still be reported after completion on this order's rail. */
+  post_release_claims?: boolean;
 }
 
 /** Post-release claim rights on a COMPLETED order (ADR-053). Amounts are integer strings. */
 export interface PostRelease {
-  /** FIAT_QR, before deadline, holdback still held and free, no claim yet. */
+  /** Refundable rail, before deadline, holdback still held and free, no claim yet. */
   available: boolean;
+  /** Why no claim can be opened; absent when one can, or already exists. */
+  blocked?: 'RAIL' | 'EXPIRED' | 'NO_HOLDBACK';
   deadline: string;
   claim_days: number;
   /** Holdback still held: the most a claim can get back. */
@@ -150,6 +182,7 @@ export interface OrderListItem {
 
 export const isQRPayment = (p: Order['payment']): p is QRPayment => !!p && 'qr_url' in p;
 export const isWalletPayment = (p: Order['payment']): p is WalletPayment => !!p && 'amount_wei' in p && 'data' in p;
+export const isEscrowPayment = (p: Order['payment']): p is EscrowPayment => !!p && 'order_ref' in p;
 
 /** Orders that end the buyer's journey for this asset. */
 export const TERMINAL: OrderStatus[] = ['COMPLETED', 'REFUNDED', 'EXPIRED', 'CANCELLED'];
@@ -226,8 +259,15 @@ const methodsQuery = {
   staleTime: 5 * 60_000,
 };
 
-export function usePaymentMethods() {
-  return useQuery({ ...methodsQuery, select: (r) => r.methods });
+/** With an asset, what can pay for that asset: a sandbox seller's listing takes the contract rail only. */
+export function usePaymentMethods(assetId?: string, enabled = true) {
+  return useQuery({
+    ...methodsQuery,
+    enabled,
+    queryKey: [...orderKeys.methods, assetId ?? ''],
+    queryFn: () => api<{ methods: PaymentMethod[]; sandbox?: boolean }>(`/orders/payment-methods${assetId ? `?asset_id=${assetId}` : ''}`),
+    select: (r) => r.methods,
+  });
 }
 
 /** true when money here is simulated (sandbox provider, development/test): the UI must say so (N5). */

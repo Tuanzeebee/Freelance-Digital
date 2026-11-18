@@ -139,4 +139,15 @@ describe('DisputeForm after completion (ADR-053)', () => {
     mountClaim();
     expect((screen.getByLabelText('What is wrong with the bundle') as HTMLTextAreaElement).placeholder).toMatch(/steps/);
   });
+  it('ClaimOnATestnetOrder_TypesAvaxAndSendsWei', () => {
+    const onSubmit = vi.fn();
+    render(<DisputeForm lang="EN" pending={false} onSubmit={onSubmit} onCancel={() => {}} claim={{ maxAmount: '920000000000000', currency: 'AVAX_WEI' }} />);
+    const amount = screen.getByLabelText('Amount to get back') as HTMLInputElement;
+    expect(amount.value).toBe('0.00092');
+    expect(screen.getByText(/at most 0\.00092 AVAX/)).toBeTruthy();
+    fireEvent.change(amount, { target: { value: '0,001' } });
+    expect(amount.getAttribute('aria-invalid')).toBe('true'); // above what is held
+    fireEvent.change(amount, { target: { value: '0.0005' } });
+    expect(amount.getAttribute('aria-invalid')).toBe('false');
+  });
 });

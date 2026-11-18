@@ -120,6 +120,24 @@ describe('OrderEscrowDetail problems (ADR-053)', () => {
     expect(h.open).toHaveBeenCalledWith({ tab: 'asset-details', assetId: 'a1' });
   });
 
+  it('Completed_RailWithoutRefund_DoesNotSayThePeriodEnded', async () => {
+    mount(completed({ ...rights, available: false, blocked: 'RAIL' }));
+    expect(await screen.findByText(/no held amount to refund/)).toBeTruthy();
+    expect(screen.queryByText(/The period to report a problem has ended/)).toBeNull();
+  });
+
+  it('Completed_HoldbackGone_DoesNotSayThePeriodEnded', async () => {
+    mount(completed({ ...rights, available: false, blocked: 'NO_HOLDBACK', max_amount: '0' }));
+    expect(await screen.findByText(/Nothing is held back/)).toBeTruthy();
+    expect(screen.queryByText(/The period to report a problem has ended/)).toBeNull();
+  });
+
+  it('Completed_ContractWalletOrder_OffersTheReportInAvax', async () => {
+    mount({ ...completed({ ...rights, max_amount: '920000000000000' }), payment_rail: 'ONCHAIN_WALLET', currency: 'AVAX_WEI', amount: '10000000000000000' } as Order);
+    expect(await screen.findByRole('button', { name: 'Report a problem after purchase' })).toBeTruthy();
+    expect(screen.getByText(/0\.00092 AVAX back/)).toBeTruthy();
+  });
+
   it('Completed_WithAClaim_ShowsItsStateAndTheCase_NoSecondReport', async () => {
     const claim = { status: 'UPHELD' as const, requested_amount: '13800', approved_amount: '6900', created_at: NOW };
     mount(completed({ ...rights, available: false, claim }), [{ case_no: 'DSP-2026-000003', kind: 'post_release', status: 'CLOSED' }]);

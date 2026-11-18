@@ -43,7 +43,7 @@ function useBusinessNow() {
 
 function money(c: Pick<StaffCase, 'amount' | 'currency'>) {
   if (!c.amount) return '—';
-  return c.currency === 'AVAX_WEI' ? `${formatAVAX(c.amount)} AVAX (demo)` : formatVND(Number(c.amount));
+  return c.currency === 'AVAX_WEI' ? `${formatAVAX(c.amount, 6)} (demo)` : formatVND(Number(c.amount));
 }
 
 const kindLabel = (lang: Lang, k: StaffCase['kind'], short = false) =>
@@ -703,7 +703,7 @@ function SignedRuling({ lang, c, action, onOpenWallets, onDone }: {
       </fieldset>
       {needsAmount && (
         <label className="flex flex-col gap-1.5">
-          <span className={sub}>{tr('Số tiền hoàn', 'Amount to refund')}</span>
+          <span className={sub}>{tr('Số tiền hoàn', 'Amount to refund')}{c.currency === 'AVAX_WEI' ? ' (wei)' : ''}</span>
           <input type="text" inputMode="numeric" value={amount} aria-label={tr('Số tiền hoàn', 'Amount to refund')} aria-invalid={!amountOk || undefined}
             onChange={(e) => { setAmount(e.target.value.trim()); setStep(0); setErr(null); }}
             className="w-full px-3 py-2 rounded-xl bg-bg-secondary border border-border-primary text-[13px] text-text-primary font-mono focus:outline-none focus:border-brand-cobalt focus:ring-4 focus:ring-brand-cobalt/10" />

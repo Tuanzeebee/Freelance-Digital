@@ -22,7 +22,6 @@ vi.mock('@/lib/assets', async original => ({
   useAssetMutations: () => ({ create: { mutateAsync: m.create }, update: { mutateAsync: m.update }, completeUpload: { mutateAsync: m.complete }, remove: { mutate: (id: string, o?: { onSettled?: () => void }) => { m.remove(id); o?.onSettled?.(); }, mutateAsync: m.remove }, list: { mutate: m.list }, uploadImage: { mutateAsync: m.uploadImage }, removeImage: { mutate: vi.fn() }, setCover: { mutate: vi.fn() } }),
   sha256Hex: m.hash, uploadParts: m.upload, isZipFile: m.isZip,
 }));
-vi.mock('@/lib/rate', () => ({ useAvaxVndRate: () => ({ data: undefined, isLoading: false, refetch: vi.fn() }) }));
 vi.mock('./ui', async original => ({ ...await original<typeof import('./ui')>(), WalletGate: ({ children }: { children: React.ReactNode }) => <>{children}</>, RegisterOnChain: ({ onSubmitted, render: renderContent }: { onSubmitted: () => void; render?: (controls: import('./ui').RegistrationControls) => React.ReactNode }) => <>{renderContent?.({ step: m.walletStep, address: '0x1111111111111111111111111111111111111111', onRegister: m.register })}<button onClick={onSubmitted}>Sign registration</button></> }));
 vi.mock('@/lib/assist', async original => ({ ...await original<typeof import('@/lib/assist')>(), suggestTags: async () => [] }));
 
@@ -40,11 +39,10 @@ function fill() {
   // ADR-050: a license is a row whose dialog sets its price.
   fireEvent.click(screen.getByRole('button', { name: /^Thương mại/ }));
   fireEvent.change(screen.getByLabelText(/^Giá \(VND\)/), { target: { value: '1.500.000' } });
-  fireEvent.change(screen.getByLabelText(/^Giá \(AVAX\)/), { target: { value: '0.5' } });
   fireEvent.click(screen.getByRole('button', { name: 'Bán gói này' }));
   fireEvent.click(screen.getByRole('checkbox', { name: /Tôi cam kết/ }));
 }
-const COMMERCIAL = [{ tier: 'commercial', price_vnd: 1500000, price_avax_wei: '500000000000000000' }];
+const COMMERCIAL = [{ tier: 'commercial', price_vnd: 1500000, price_avax_wei: '' }];
 const pickFile = (file: File) => fireEvent.change(screen.getByLabelText('Gói mã nguồn ZIP'), { target: { files: [file] } });
 const submit = () => fireEvent.click(screen.getByRole('button', { name: /Tải lên & kiểm định/ }));
 
@@ -311,7 +309,7 @@ describe('UploadAssetView', () => {
 
     const off = { on: false, price_vnd: '', price_avax: '', slots: 3, attribution: false, prior: '', note: '' };
     const FORM = { title: 'Bộ dashboard Next.js', description: '', category: 'web', asset_type: 'source_code', tags: [], customCategory: '', warranty: true,
-      licenses: { personal: off, commercial: { ...off, on: true, price_vnd: '1.500.000', price_avax: '0.5' }, extended: off } };
+      licenses: { personal: off, commercial: { ...off, on: true, price_vnd: '1.500.000', price_avax: '' }, extended: off } };
     /** A draft whose bundle (hash abc123) was uploaded as asset "created", now in `status`. */
     function seed(status: string, extra: Record<string, unknown> = {}) {
       localStorage.setItem(KEY, JSON.stringify({ v: 1, savedAt: Date.now(), assetId: 'created', bundle: { name: 'source.zip', size: 3, lastModified: 1, hash: 'abc123' }, form: FORM }));

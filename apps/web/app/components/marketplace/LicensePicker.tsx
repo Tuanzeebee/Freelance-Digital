@@ -5,12 +5,12 @@ import React, { useState } from 'react';
 import { FileText, TriangleAlert } from 'lucide-react';
 
 import type { AssetLicense, License } from '../../../lib/assets';
-import { formatAVAX, formatDate, formatVND } from '../../../lib/format';
+import { formatDate, formatVND } from '../../../lib/format';
 import { slotLabel, termsClauses, TERMS_VERSION, tierName } from '../../../lib/licenses';
 import type { LicenseAvailability } from '../../../lib/orders';
 import { DIALOG_BTN, Dialog } from '../project-ui';
 import { RightsList, TIER_ICON } from './LicensesEditor';
-import { heading, Lang, t } from './ui';
+import { demoPrice, heading, Lang, t } from './ui';
 
 type Avail = LicenseAvailability['licenses'][number] | undefined;
 
@@ -22,8 +22,10 @@ function badge(lang: Lang, l: AssetLicense, a: Avail): { text: string; warn: boo
   return { text: `${t(lang, 'Còn', '')} ${left}/${l.slots} ${t(lang, 'suất', 'left')} · ${slotLabel(lang, l.slots)}`.trim(), warn: left <= 1 };
 }
 
-export function LicensePicker({ lang, licenses, availability, value, onChange }: {
+export function LicensePicker({ lang, licenses, availability, value, onChange, demo }: {
   lang: Lang;
+  /** A sandbox seller's listing: testnet prices only (ADR-054). */
+  demo?: boolean;
   licenses: AssetLicense[];
   availability?: LicenseAvailability;
   value: License | null;
@@ -59,7 +61,7 @@ export function LicensePicker({ lang, licenses, availability, value, onChange }:
                   <span className={`block text-[13px] font-semibold ${heading}`}>{tierName(lang, l.tier)}</span>
                   {b && <span className={`block text-[11px] font-semibold ${b.warn ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'}`}>{b.text}</span>}
                 </span>
-                <span className={`text-[13px] font-bold tabular-nums ${heading}`}>{formatVND(l.price_vnd)}</span>
+                <span className={`text-[13px] font-bold tabular-nums ${heading}`}>{demo ? demoPrice(l.price_avax_wei) : formatVND(l.price_vnd)}</span>
               </button>
               <button
                 type="button"
@@ -79,13 +81,13 @@ export function LicensePicker({ lang, licenses, availability, value, onChange }:
           {t(lang, 'Giấy phép độc quyền đã được bán, tài sản ngừng bán.', 'The exclusive license has sold; this asset is no longer for sale.')}
         </p>
       )}
-      {terms && <TermsDialog lang={lang} license={terms} returnFocusTo={opener} onClose={() => setTerms(null)} />}
+      {terms && <TermsDialog lang={lang} demo={demo} license={terms} returnFocusTo={opener} onClose={() => setTerms(null)} />}
     </div>
   );
 }
 
-function TermsDialog({ lang, license: l, onClose, returnFocusTo }: {
-  lang: Lang; license: AssetLicense; onClose: () => void; returnFocusTo: HTMLElement | null;
+function TermsDialog({ lang, license: l, onClose, returnFocusTo, demo }: {
+  lang: Lang; demo?: boolean; license: AssetLicense; onClose: () => void; returnFocusTo: HTMLElement | null;
 }) {
   const exclusive = l.tier === 'extended' && l.slots === 1;
   return (
@@ -98,8 +100,7 @@ function TermsDialog({ lang, license: l, onClose, returnFocusTo }: {
     >
       <div className="max-h-[62vh] overflow-y-auto -mx-1 px-1 space-y-5">
         <p className={`text-sm font-semibold tabular-nums ${heading}`}>
-          {formatVND(l.price_vnd)}
-          {l.price_avax_wei && <span className="ml-2 text-xs font-medium text-slate-500">{formatAVAX(l.price_avax_wei)} {t(lang, '(demo Fuji)', '(Fuji demo)')}</span>}
+          {demo ? demoPrice(l.price_avax_wei) : formatVND(l.price_vnd)}
         </p>
         <RightsList lang={lang} tier={l.tier} who="you" />
         {l.attribution_required && (

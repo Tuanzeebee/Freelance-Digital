@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { avaxToVndInput, formatAVAX, formatDay, formatDayTime, formatVND, parseAVAX, parseVND, shortAddress, vndToAvaxInput } from './format';
+import { formatAVAX, formatDay, formatDayTime, formatVND, parseAVAX, parseVND, shortAddress } from './format';
 import { partRanges } from './assets';
 
 describe('format', () => {
@@ -36,21 +36,6 @@ describe('format', () => {
     expect(parseVND('250.000')).toBe(250000);
     expect(parseVND('199000 ₫')).toBe(199000);
     for (const bad of ['0', '1.5e3', '-5', '']) expect(parseVND(bad)).toBeNull();
-  });
-
-  it('suggests the other price from an integer VND/AVAX rate', () => {
-    const rate = 600000;
-    expect(vndToAvaxInput('300.000', rate)).toBe('0.5');
-    expect(vndToAvaxInput('349000', rate)).toBe('0.5817'); // 0.581666… rounded
-    expect(vndToAvaxInput('1', rate)).toBe('0.0001'); // never suggests 0
-    expect(avaxToVndInput('0.5', rate).replace(/\D/g, '')).toBe('300000');
-    expect(avaxToVndInput('0.58', rate).replace(/\D/g, '')).toBe('348000');
-    expect(avaxToVndInput('0,0001', rate).replace(/\D/g, '')).toBe('1000'); // rounds to ≥ 1.000 ₫
-    for (const bad of ['', 'abc', '0']) {
-      expect(vndToAvaxInput(bad, rate)).toBe('');
-      expect(avaxToVndInput(bad, rate)).toBe('');
-    }
-    expect(vndToAvaxInput('300000', 0)).toBe('');
   });
 
   it('shortens addresses', () => {

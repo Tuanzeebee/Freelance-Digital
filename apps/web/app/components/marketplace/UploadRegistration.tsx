@@ -79,7 +79,7 @@ function RegistrationLayout({ lang, asset, bundle, onOpenAsset, step, address, h
       </div>
       <dl className={styles.details}>
         <div><dt><ShieldCheck size={16} />{t(lang, 'Giấy phép', 'License')}</dt><dd>{licenseText(lang, asset.license)}</dd></div>
-        <div><dt><Wallet size={16} />{t(lang, 'Giá', 'Price')}</dt><dd>{formatVND(asset.price_vnd)} <span>·</span> {formatAVAX(asset.price_avax_wei)}</dd></div>
+        <div><dt><Wallet size={16} />{t(lang, 'Giá', 'Price')}</dt><dd>{formatVND(asset.price_vnd)}{asset.price_avax_wei && <> <span>·</span> {formatAVAX(asset.price_avax_wei)}</>}</dd></div>
         <div><dt><FileArchive size={16} />{t(lang, 'Dung lượng', 'File size')}</dt><dd>{formatBytes(bundle?.size ?? asset.size_bytes)}</dd></div>
         <div><dt><Fingerprint size={16} />Checksum (SHA-256)</dt><dd>{asset.content_hash || bundle?.hash ? <CopyValue lang={lang} value={asset.content_hash || bundle?.hash || ''} /> : '—'}</dd></div>
       </dl>

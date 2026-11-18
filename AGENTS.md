@@ -82,6 +82,7 @@ return fmt.Errorf("usecase.CreateAsset: %w", err)
 - Verify transaction receipt trước khi cập nhật DB
 - Private key chỉ nằm trong Vault (prod), không bao giờ trong code hay `.env` commit lên git
 - **Thanh toán (ADR-011):** tiền thật chỉ đi qua VietQR, giá tính bằng VND. Rail ví crypto (`ONCHAIN_WALLET`) vẫn giữ và vẫn làm tiếp, nhưng chỉ là demo trên Fuji 43113: gắn nhãn demo, không quy đổi ra VND, tắt ở môi trường có người dùng thật. Chỉ bật với tiền thật khi có ADR mới sau khi luật cho phép
+- **Ví testnet (ADR-054):** tài khoản role `SANDBOX` (admin cấp) trả tài sản demo qua contract `ProvaEscrow` (`evm_escrow`) và nạp token qua QR tới trang Sandbox Bank. Chỉ Fuji/Sepolia, tắt mặc định bằng `CRYPTO_SANDBOX_ENABLED`, không tỉ giá, không đổi ra tiền; asset của seller sandbox không nhận rail tiền thật. Key chỉ ở blockchain-service. Demo: `docs/runbooks/wallet-sandbox-demo.md`
 
 ### API response — chuẩn cố định, không thay đổi
 ```json
@@ -149,7 +150,7 @@ HTTP status theo chuẩn REST (200, 201, 400, 401, 403, 404, 500). Quy ước ri
 | Module | Handover | Quyết định |
 |--------|----------|------------|
 | 03 Asset Management | `services/asset-service/HANDOVER.md` | `docs/decisions/003-asset-management-v2.md`, `050-asset-license-tiers.md` |
-| 05 Escrow & Transactions (VietQR thật, ví crypto demo; provider SePay chỉ Test mode, chưa cho phép tiền thật) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md`, `011-payment-vietqr-primary-crypto-demo.md`, `037-sepay-bank-transfer-provider.md`, `050-asset-license-tiers.md`, `053-order-problem-reports-post-release-claims.md` |
+| 05 Escrow & Transactions (VietQR thật, ví crypto demo; provider SePay chỉ Test mode, chưa cho phép tiền thật) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md`, `011-payment-vietqr-primary-crypto-demo.md`, `037-sepay-bank-transfer-provider.md`, `050-asset-license-tiers.md`, `053-order-problem-reports-post-release-claims.md`, `054-crypto-wallet-sandbox.md` |
 | 06 Dispute & Violation (tranh chấp, báo cáo vi phạm, appeal) | `services/dispute-service/HANDOVER.md` (+ `RUNBOOK.md`) | `docs/decisions/006-dispute-violation.md`, `053-order-problem-reports-post-release-claims.md` |
 | Job Posting & quy trình job (đăng job, NDA, đề xuất, mời ứng tuyển, sửa job, thông báo, hợp đồng, bảng task) | `services/job-service/HANDOVER.md` | `docs/decisions/008-job-posting.md`, `012-job-confidentiality.md`, `014-nda-templates-versions.md`, `015-notifications-outbox-websocket-auth.md`, `016-job-workflow-dot1.md`, `017-contracts-nda-lock-chain.md`, `018-task-board.md` |
 

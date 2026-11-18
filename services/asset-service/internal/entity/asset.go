@@ -159,8 +159,9 @@ type PublicAsset struct {
 	ListedAt       *time.Time      `json:"listed_at,omitempty"`
 	Version        int             `json:"version"`
 	ParentAssetID  *uuid.UUID      `json:"parent_asset_id,omitempty"`
-	Images         []PublicImage   `json:"images"`   // approved only, first = cover
-	Licenses       []AssetLicense  `json:"licenses"` // what a buyer can pick, cheapest tier first
+	Demo           bool            `json:"demo,omitempty"` // sold by a sandbox account, testnet price only (ADR-054)
+	Images         []PublicImage   `json:"images"`         // approved only, first = cover
+	Licenses       []AssetLicense  `json:"licenses"`       // what a buyer can pick, cheapest tier first
 }
 
 // EffectiveLicenses is what the asset sells (never nil): its asset_licenses
@@ -169,10 +170,14 @@ func (a *Asset) EffectiveLicenses() []AssetLicense {
 	if len(a.Licenses) > 0 {
 		return a.Licenses
 	}
-	if a.PriceVND == nil || a.PriceAVAXWei == nil {
+	if a.PriceVND == nil {
 		return []AssetLicense{}
 	}
-	return []AssetLicense{{Tier: a.License, PriceVND: *a.PriceVND, PriceAVAXWei: *a.PriceAVAXWei}}
+	l := AssetLicense{Tier: a.License, PriceVND: *a.PriceVND}
+	if a.PriceAVAXWei != nil {
+		l.PriceAVAXWei = *a.PriceAVAXWei
+	}
+	return []AssetLicense{l}
 }
 
 // LicenseFor returns the offered license of a tier, or nil.

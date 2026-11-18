@@ -89,7 +89,7 @@ func (q *Queries) GetIssuedLicense(ctx context.Context, code string) (GetIssuedL
 const insertAssetLicense = `-- name: InsertAssetLicense :exec
 INSERT INTO asset_licenses (asset_id, tier, price_vnd, price_avax_wei, slots, attribution_required,
                             prior_licenses, prior_licenses_note, warranty_at)
-VALUES ($1, $2, $3, CAST($4::text AS numeric), $5,
+VALUES ($1, $2, $3, CAST(NULLIF($4::text, '') AS numeric), $5,
         $6, $7, $8, $9)
 `
 

@@ -170,6 +170,26 @@ func TestOpsStats_ReflectsQueues(t *testing.T) {
 }
 
 // ADR-053: the buyer of a COMPLETED order sees what they may still claim.
+func TestOrderView_TreasuryWalletCompleted_BlockedByRail(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	b := Viewer{AccountID: uuid.New(), Wallet: buyerW}
+	o := e.create(b, e.listed().AssetID, MethodFujiNative)
+	if err := e.chainConfirmed(o, tx64(uuid.NewString()[:8]), buyerW, o.Amount.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewSettleUsecase(e.store, 100).Confirm(ctx, b, o.ID); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.orders.Get(ctx, b, o.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.ClaimsAfterRelease || v.PostRelease.Available || v.PostRelease.Blocked != ClaimBlockedRail {
+		t.Fatalf("view = %+v", v.PostRelease)
+	}
+}
+
 func TestOrderView_CompletedBuyer_HasPostRelease(t *testing.T) {
 	e := newEnv(t)
 	o, _ := e.completed()

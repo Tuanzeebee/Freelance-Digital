@@ -1,22 +1,25 @@
 'use client';
 // Checkout (ADR-004, ADR-011): VietQR bank transfer is the real rail; native
-// AVAX on Fuji is a labelled demo, offered only where escrow-service enables it.
+// AVAX on Fuji is a labelled demo, offered only where escrow-service enables it;
+// sandbox accounts pay demo listings through ProvaEscrow (ADR-054).
 // The page never decides an order is paid — it only shows what escrow-service
 // reports (webhook / chain verifier).
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Clock, Download, Eye, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
-import { useSendTransaction } from 'wagmi';
+import { useBalance, useSendTransaction, useWriteContract } from 'wagmi';
 
 import { ApiError } from '@/lib/api';
 import { track, useAssetMutations, type AssetLicense } from '@/lib/assets';
 import { MAX_PROJECT_NAME, projectNameError, TERMS_VERSION, tierName } from '@/lib/licenses';
 import { formatAVAX, formatDate, formatVND, shortAddress } from '@/lib/format';
 import {
-  currentOrder, DEV_PAYMENTS, isQRPayment, isWalletPayment, Order, orderStatusLabel, orderStep,
-  PaymentMethod, TERMINAL, useMyOrders, useOrder, useOrderMutations, usePaymentMethods,
+  currentOrder, DEV_PAYMENTS, EscrowPayment, isEscrowPayment, isQRPayment, isWalletPayment, Order, orderStatusLabel, orderStep,
+  PayChoice, PaymentMethod, TERMINAL, useMyOrders, useOrder, useOrderMutations, usePaymentMethods,
 } from '@/lib/orders';
 import { requestOpen } from '@/lib/nav';
+import { provaEscrowAbi } from '@/lib/provaEscrowAbi';
+import { walletFailure } from '@/lib/sandboxWallet';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 import PaymentQR, { Countdown } from '../billing/PaymentQR';
@@ -51,7 +54,12 @@ export function DownloadButton({ lang, assetId }: { lang: Lang; assetId: string 
 const box = 'rounded-xl border border-slate-200 dark:border-white/[0.08]';
 
 /** `license`: the tier the buyer picked (ADR-050); its price replaces the asset's "from" price. */
-type CheckoutProps = { lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null; license?: Pick<AssetLicense, 'tier' | 'price_vnd' | 'price_avax_wei'> | null };
+type CheckoutProps = {
+  lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null;
+  license?: Pick<AssetLicense, 'tier' | 'price_vnd' | 'price_avax_wei'> | null;
+  /** Chosen on the asset page: only that way to pay is offered here. */
+  pay?: PayChoice;
+};
 
 /** The checkout, under the N5 banner wherever money is simulated. */
 export function CheckoutPanel(props: CheckoutProps) {
@@ -63,7 +71,7 @@ export function CheckoutPanel(props: CheckoutProps) {
   );
 }
 
-function Checkout({ lang, assetId, priceVnd, priceWei, license }: CheckoutProps) {
+function Checkout({ lang, assetId, priceVnd, priceWei, license, pay }: CheckoutProps) {
   const session = useSession();
   const mine = useMyOrders('buyer', assetId, !!session);
   const [picked, setPicked] = useState<string | null>(null); // order id chosen in this visit
@@ -93,7 +101,7 @@ function Checkout({ lang, assetId, priceVnd, priceWei, license }: CheckoutProps)
     return (
       <div className="space-y-2">
         <RailChooser lang={lang} assetId={assetId} priceVnd={license?.price_vnd ?? priceVnd} priceWei={license ? license.price_avax_wei || null : priceWei}
-          license={license ?? null} onOrder={(id) => { setPicked(id); setRestart(false); }} />
+          license={license ?? null} only={pay} onOrder={(id) => { setPicked(id); setRestart(false); }} />
         {order && !over && (
           <Button variant="ghost" size="sm" className="w-full" onClick={() => setRestart(false)}>{t(lang, 'Quay lại đơn đã mua', 'Back to my order')}</Button>
         )}
@@ -111,13 +119,17 @@ function Checkout({ lang, assetId, priceVnd, priceWei, license }: CheckoutProps)
     );
   }
   if (order.status === 'AWAITING_PAYMENT' || verifying) {
-    return order.payment_rail === 'FIAT_QR' ? <QRPay lang={lang} order={order} /> : <WalletPay lang={lang} order={order} />;
+    if (order.payment_rail === 'FIAT_QR') return <QRPay lang={lang} order={order} />;
+    if (isEscrowPayment(order.payment)) return <EscrowPay lang={lang} order={order} p={order.payment} />;
+    if (!order.payment && q.isLoading) return <Shimmer className="h-40" />; // the list row has no payment details
+    return <WalletPay lang={lang} order={order} />;
   }
   return <AfterPayment lang={lang} order={order} onBuyAnother={license ? () => setRestart(true) : undefined} />;
 }
 
-function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
-  lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null; license: CheckoutProps['license']; onOrder: (id: string) => void;
+function RailChooser({ lang, assetId, priceVnd, priceWei, license, only, onOrder }: {
+  lang: Lang; assetId: string; priceVnd: number | null; priceWei: string | null; license: CheckoutProps['license'];
+  only?: PayChoice; onOrder: (id: string) => void;
 }) {
   const [project, setProject] = useState('');
   const [accepted, setAccepted] = useState(false);
@@ -126,8 +138,11 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
   const blocked = !accepted || !!nameErr;
   const { create } = useOrderMutations();
   const gate = useWalletGate();
-  // Unknown (loading / failed) counts as off: QR always works.
-  const walletOn = usePaymentMethods().data?.includes('avalanche_fuji_native') ?? false;
+  // Unknown (loading / failed) keeps QR only; the server refuses what does not apply.
+  const methods = usePaymentMethods(assetId).data;
+  const walletOn = methods?.includes('avalanche_fuji_native') ?? false;
+  const escrowOn = methods?.includes('evm_escrow') ?? false;
+  const qrOn = methods?.includes('vietqr') ?? true;
   const [busy, setBusy] = useState<PaymentMethod | null>(null);
   const [err, setErr] = useState<unknown>(null);
 
@@ -137,7 +152,7 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
     setErr(null);
     try {
       // The wallet rail needs the wallet inside the access token (SIWE).
-      if (method === 'avalanche_fuji_native') await gate.ensure();
+      if (method !== 'vietqr') await gate.ensure();
       const choice = tier ? { license: tier, projectName: tier === 'personal' ? '' : project.trim(), acceptTerms: accepted } : undefined;
       onOrder((await create.mutateAsync({ assetId, method, choice })).order_id);
     } catch (e) {
@@ -150,18 +165,24 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
     }
   }
 
-  const rails = [
-    {
+  const allRails = [
+    ...(qrOn ? [{
       method: 'vietqr' as const, icon: QrCode, price: formatVND(priceVnd), off: priceVnd == null,
       title: t(lang, 'Chuyển khoản QR — không cần ví', 'Bank QR — no wallet needed'),
       body: t(lang, 'Quét mã bằng app ngân hàng bất kỳ.', 'Scan with any banking app.'),
-    },
+    }] : []),
     ...(walletOn ? [{
       method: 'avalanche_fuji_native' as const, icon: Wallet, price: formatAVAX(priceWei), off: !priceWei,
       title: t(lang, 'Ví Web3 — bản demo', 'Web3 wallet — demo'),
       body: priceWei ? t(lang, 'AVAX thử nghiệm trên Fuji, không có giá trị thật.', 'Test AVAX on Fuji, no real value.') : t(lang, 'Người bán chưa đặt giá AVAX.', 'The seller has not set an AVAX price.'),
     }] : []),
+    ...(escrowOn ? [{
+      method: 'evm_escrow' as const, icon: Wallet, price: priceWei ? `${formatAVAX(priceWei)} testnet` : '', off: !priceWei,
+      title: t(lang, 'Trả bằng ví (testnet)', 'Pay with wallet (testnet)'),
+      body: priceWei ? t(lang, 'Bản demo: token thử nghiệm, không có giá trị thật.', 'Demo: test tokens, no real value.') : t(lang, 'Người bán chưa đặt giá testnet.', 'The seller has not set a testnet price.'),
+    }] : []),
   ];
+  const rails = only ? allRails.filter((r) => (r.method === 'vietqr') === (only === 'vietqr')) : allRails;
   return (
     <div className="space-y-2">
       {tier && tier !== 'personal' && (
@@ -185,7 +206,7 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
             : t(lang, `Tôi đồng ý điều khoản giấy phép (phiên bản ${TERMS_VERSION}).`, `I accept the license terms (version ${TERMS_VERSION}).`)}
         </span>
       </label>
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-1">{t(lang, 'Chọn cách thanh toán', 'Choose how to pay')}</p>
+      {!only && <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 pt-1">{t(lang, 'Chọn cách thanh toán', 'Choose how to pay')}</p>}
       {rails.map((r) => (
         <button
           key={r.method}
@@ -202,6 +223,9 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
           {!r.off && <span className="text-[13px] font-semibold tabular-nums text-[#0A2540] dark:text-white">{r.price}</span>}
         </button>
       ))}
+      {methods && !allRails.length && (
+        <p className="text-xs text-slate-500">{t(lang, 'Đây là tài sản demo, chỉ tài khoản sandbox mua được bằng token testnet.', 'This is a demo asset. Only sandbox accounts can buy it, with testnet tokens.')}</p>
+      )}
       <p className="flex items-center gap-1.5 text-xs text-slate-500">
         <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" strokeWidth={2} />
         {t(lang, 'Tiền được giữ trung gian đến khi bạn xác nhận đã nhận.', 'Funds are held in escrow until you confirm receipt.')}
@@ -211,12 +235,12 @@ function RailChooser({ lang, assetId, priceVnd, priceWei, license, onOrder }: {
   );
 }
 
-function CancelAndSimulate({ lang, order }: { lang: Lang; order: Order }) {
+function CancelAndSimulate({ lang, order, simulate: canSimulate = true }: { lang: Lang; order: Order; simulate?: boolean }) {
   const { cancel, simulate } = useOrderMutations();
   return (
     <div className="space-y-2">
       <div className="flex gap-2">
-        {DEV_PAYMENTS && (
+        {DEV_PAYMENTS && canSimulate && (
           <Button variant="secondary" size="sm" className="flex-1" loading={simulate.isPending} onClick={() => simulate.mutate(order.order_id)}>
             {t(lang, 'Giả lập đã thanh toán (dev)', 'Simulate payment (dev)')}
           </Button>
@@ -319,6 +343,95 @@ function WalletPay({ lang, order }: { lang: Lang; order: Order }) {
             <Wallet className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Thanh toán bằng ví', 'Pay with wallet')}
           </Button>
           <CancelAndSimulate lang={lang} order={order} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function escrowErrorText(lang: Lang, err: unknown): string | null {
+  switch (walletFailure(err)) {
+    case 'rejected': return t(lang, 'Bạn đã huỷ ký giao dịch.', 'You cancelled the transaction.');
+    case 'funds': return t(lang, 'Ví không đủ token testnet cho số tiền và phí gas.', 'The wallet lacks testnet tokens for the amount and gas.');
+    case 'quote_expired': return t(lang, 'Báo giá đã hết hạn. Hãy huỷ đơn rồi tạo đơn mới.', 'The quote expired. Cancel this order and start a new one.');
+    case 'already_paid': return t(lang, 'Đơn này đã được trả vào ký quỹ, hệ thống đang xác nhận.', 'This order is already paid into escrow and is being confirmed.');
+    case 'paused': return t(lang, 'Hợp đồng ký quỹ đang tạm dừng nhận thanh toán.', 'The escrow contract is not accepting payments right now.');
+    case 'bad_quote': return t(lang, 'Báo giá không khớp với ví hoặc số tiền. Hãy huỷ đơn rồi tạo đơn mới.', 'The quote does not match the wallet or amount. Cancel this order and start a new one.');
+    default: return null;
+  }
+}
+
+/** Pays ProvaEscrow from the wallet the quote is bound to (ADR-054). The order is paid only when the server reads the deal on chain. */
+function EscrowPay({ lang, order, p }: { lang: Lang; order: Order; p: EscrowPayment }) {
+  const gate = useWalletGate();
+  const { writeContractAsync } = useWriteContract();
+  const { submitTx } = useOrderMutations();
+  const balance = useBalance({ address: p.buyer, chainId: CHAIN.id });
+  const [hash, setHash] = useState<`0x${string}`>();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const cs = order.chain_submission;
+  const pending = cs?.status === 'PENDING';
+  const signature = p.signature;
+  const amount = BigInt(p.amount_wei);
+  const short = !!balance.data && balance.data.value < amount;
+  const noFunds = short || walletFailure(err) === 'funds';
+
+  async function pay() {
+    if (!signature) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      if (p.chain_id !== CHAIN.id) throw new Error(`Unsupported chain ${p.chain_id}`);
+      const addr = await gate.ensure(); // connects the wallet and switches it to the right network
+      if (addr.toLowerCase() !== p.buyer.toLowerCase()) {
+        throw new Error(t(lang, `Đơn này gắn với ví ${shortAddress(p.buyer)}. Hãy chọn ví đó.`, `This order is bound to wallet ${shortAddress(p.buyer)}. Select that wallet.`));
+      }
+      const tx = await writeContractAsync({
+        account: addr, address: p.contract, abi: provaEscrowAbi, functionName: 'deposit', chainId: CHAIN.id, value: amount,
+        args: [p.order_ref, p.seller, amount, BigInt(p.deadline), signature],
+      });
+      setHash(tx);
+      submitTx.mutate({ id: order.order_id, chainId: p.chain_id, txHash: tx }); // only says "look now"
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const known = err ? escrowErrorText(lang, err) : null;
+  const shown = hash ?? cs?.tx_hash;
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        {pending || hash
+          ? <Chip tone="progress" live>{t(lang, 'Đang xác minh trên chain', 'Verifying on-chain')}</Chip>
+          : <Chip tone="progress" live>{t(lang, 'Chờ thanh toán từ ví', 'Awaiting wallet payment')}</Chip>}
+        <Countdown lang={lang} until={order.payment_expires_at} />
+      </div>
+      <p className="text-xs text-slate-500">{t(lang, 'Bản demo: token testnet không có giá trị thật. Tiền được giữ trong hợp đồng ký quỹ.', 'Demo: testnet tokens have no real value. The payment is held in the escrow contract.')}</p>
+      <dl className="space-y-2 text-[13px]">
+        <div className="flex justify-between gap-3"><dt className="text-slate-500">{t(lang, 'Số tiền', 'Amount')}</dt><dd className="font-semibold tabular-nums">{formatAVAX(p.amount_wei, 6)} testnet</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-slate-500">{t(lang, 'Từ ví', 'From')}</dt><dd className="font-mono text-[12px]">{shortAddress(p.buyer)}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-slate-500">{t(lang, 'Người bán nhận', 'Seller receives at')}</dt><dd className="font-mono text-[12px]">{shortAddress(p.seller)}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-slate-500">{t(lang, 'Hợp đồng ký quỹ', 'Escrow contract')}</dt><dd><CopyValue lang={lang} value={p.contract} display={shortAddress(p.contract)} /></dd></div>
+      </dl>
+      {shown && CHAIN.blockExplorers && <TxStatus lang={lang} hash={shown} explorer={CHAIN.blockExplorers.default.url} />}
+      {noFunds && !hash && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-300 bg-amber-500/[0.08] rounded-xl px-3 py-2">
+          <span>{t(lang, 'Ví chưa đủ token testnet.', 'This wallet needs more testnet tokens.')}</span>
+          <button type="button" className="font-bold underline cursor-pointer" onClick={() => requestOpen({ tab: 'wallet' })}>{t(lang, 'Nạp trong Ví của tôi', 'Top up in My wallet')}</button>
+        </div>
+      )}
+      {!!err && <ErrorBox lang={lang} error={known ? new Error(known) : err} />}
+      {!pending && !hash && (
+        <>
+          <Button size="lg" className="w-full" loading={busy || !signature} disabled={short} onClick={pay}>
+            <Wallet className="w-4 h-4" strokeWidth={2} />
+            {signature ? t(lang, 'Trả bằng ví (testnet)', 'Pay with wallet (testnet)') : t(lang, 'Đang chuẩn bị báo giá…', 'Preparing the quote…')}
+          </Button>
+          <CancelAndSimulate lang={lang} order={order} simulate={false} />
         </>
       )}
     </div>

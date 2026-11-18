@@ -7,7 +7,7 @@ import { Asset, AssetStatus, useAssetMutations, useMyAssets } from '@/lib/assets
 import { formatBytes, formatDate } from '@/lib/format';
 
 import {
-  BackLink, Button, Chip, EmptyState, ErrorBox, Lang, PageHeader, PipelineTrack, Price, ReasonCard, Segmented, Shimmer, Stagger, StatusBadge,
+  BackLink, Button, Chip, EmptyState, ErrorBox, Lang, PageHeader, PipelineTrack, OwnListingPrice, ReasonCard, Segmented, Shimmer, Stagger, StatusBadge,
   TypeIcon, card, heading, t,
 } from './ui';
 
@@ -68,7 +68,7 @@ function Row({ lang, a, onOpenAsset, onEdit }: { lang: Lang; a: Asset; onOpenAss
         </div>
 
         <div className="flex md:flex-col md:items-end items-center justify-between gap-3">
-          <Price vnd={a.price_vnd} wei={a.price_avax_wei} />
+          <OwnListingPrice vnd={a.price_vnd} wei={a.price_avax_wei} />
           <div className="flex flex-wrap justify-end gap-1.5">
             {a.status === 'PASSED' && (
               <Button size="sm" onClick={() => onOpenAsset(a.id)}><ShieldCheck className="w-3.5 h-3.5" strokeWidth={2} /> {t(lang, 'Đăng ký on-chain', 'Register')}</Button>

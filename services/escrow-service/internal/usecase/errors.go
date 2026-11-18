@@ -31,6 +31,12 @@ var (
 	ErrNoHoldback          = errors.New("nothing is held back on this order any more")
 	ErrAlreadyClaimed      = errors.New("this order already has a post-release claim")
 	ErrUsePostReleaseClaim = errors.New("the order is completed: report the problem as a post-release claim")
+	// ADR-054 — testnet wallet sandbox
+	ErrSandboxRequired     = errors.New("this payment method is only open to sandbox accounts")
+	ErrSellerWalletMissing = errors.New("the seller has no wallet to receive testnet payments yet")
+	ErrChainManaged        = errors.New("this payment is executed on chain by the relayer, not marked by hand")
+	ErrTopupQuota          = errors.New("the daily testnet top-up limit is reached")
+	ErrTopupInvalid        = errors.New("this top-up link is not valid")
 )
 
 func trimmed(s string) string { return strings.TrimSpace(s) }

@@ -4,8 +4,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 vi.mock('@/lib/wagmi', () => ({ CHAIN: { id: 43113, name: 'Avalanche Fuji' } }));
 vi.mock('./AddToCartButton', () => ({ default: () => <div data-testid="add-to-cart" /> })); // has its own tests
+const pay = vi.hoisted(() => ({ methods: undefined as string[] | undefined }));
 vi.mock('@/lib/orders', async (original) => ({
   ...(await original<typeof import('@/lib/orders')>()),
+  usePaymentMethods: () => ({ data: pay.methods }),
   useMyOrders: () => ({ data: fixture.orders }),
   useLicenseAvailability: () => ({ data: undefined }),
 }));
@@ -22,7 +24,7 @@ const fixture = vi.hoisted(() => ({
     preview: { tree: [{ path: 'src/app.tsx', size: 1024 }], languages: { tsx: 1 }, readme: { path: 'README.md', text: 'Setup instructions' } },
   } as import('@/lib/assets').PublicAsset | import('@/lib/assets').Asset,
   list: vi.fn(), unlist: vi.fn(),
-  session: { accountId: 'buyer-ui' } as { accountId: string } | null,
+  session: { accountId: 'buyer-ui' } as { accountId: string; roles?: string[] } | null,
   openConversation: vi.fn(), openConversationAbout: vi.fn(), requestOpen: vi.fn(),
   orders: [] as { order: { order_id: string; status: string }; asset_title: string }[],
 }));
@@ -66,6 +68,41 @@ describe('AssetDetailsView', () => {
     fixture.orders = [{ order: { order_id: 'o1', status: 'CLAIM_WINDOW' }, asset_title: '' }];
     render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={() => undefined} />);
     expect(screen.queryByTestId('add-to-cart')).toBeNull();
+  });
+
+  it('lets a sandbox account pay a demo asset by wallet only, and says why', () => {
+    pay.methods = ['evm_escrow'];
+    fixture.session = { accountId: 'buyer-ui', roles: ['SANDBOX'] };
+    render(<AssetDetailsView lang="VN" assetId="asset-ui" onBack={() => undefined} />);
+    expect((screen.getByRole('radio', { name: 'Ví testnet' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('radio', { name: 'VietQR' }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(/chỉ nhận token testnet/)).toBeTruthy();
+    fixture.session = { accountId: 'buyer-ui' };
+    pay.methods = undefined;
+  });
+
+  it('lets a sandbox account pay a regular asset by VietQR only', () => {
+    pay.methods = ['vietqr'];
+    fixture.session = { accountId: 'buyer-ui', roles: ['SANDBOX'] };
+    render(<AssetDetailsView lang="VN" assetId="asset-ui" onBack={() => undefined} />);
+    expect((screen.getByRole('radio', { name: 'VietQR' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('radio', { name: 'Ví testnet' }) as HTMLInputElement).disabled).toBe(true);
+    fixture.session = { accountId: 'buyer-ui' };
+    pay.methods = undefined;
+  });
+
+  it('shows a regular account no wallet choice', () => {
+    pay.methods = ['vietqr'];
+    render(<AssetDetailsView lang="VN" assetId="asset-ui" onBack={() => undefined} />);
+    expect(screen.queryByRole('radio', { name: 'Ví testnet' })).toBeNull();
+    pay.methods = undefined;
+  });
+
+  it('keeps a demo listing out of the cart (ADR-054)', () => {
+    pay.methods = ['evm_escrow'];
+    render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={() => undefined} />);
+    expect(screen.queryByTestId('add-to-cart')).toBeNull();
+    pay.methods = undefined;
   });
 
   it('lets the buyer pick one of the offered licenses, cheapest first (ADR-050)', () => {

@@ -46,7 +46,8 @@ func main() {
 	orders := usecase.NewOrderUsecase(store,
 		provider.NewSandbox(cfg.SandboxSecret, cfg.VietQRBankBIN, cfg.VietQRAccountNo, cfg.VietQRAccountName),
 		usecase.OrderSettings{FeeBps: cfg.FeeBps, QRTTL: cfg.QRTTL, WalletTTL: cfg.WalletTTL, ChainID: cfg.ChainID, Treasury: cfg.Treasury,
-			RiskHoldbackBps: cfg.RiskHoldbackBps})
+			RiskHoldbackBps: cfg.RiskHoldbackBps,
+			Sandbox:         usecase.SandboxSettings{Enabled: cfg.SandboxEnabled, ChainID: cfg.SandboxChainID, Contract: cfg.EscrowContract}})
 
 	settle := usecase.NewSettleUsecase(store, cfg.ReserveBps)
 	settle.SetClaimDays(cfg.PostReleaseClaimDays)
@@ -56,6 +57,14 @@ func main() {
 	go every(ctx, time.Minute, "auto-complete", func(ctx context.Context) (int, error) { return settle.AutoCompleteDue(ctx) })
 	go every(ctx, 5*time.Minute, "holdback-release", func(ctx context.Context) (int, error) { return payouts.ReleaseDueHoldbacks(ctx) })
 	go every(ctx, cfg.AnchorInterval, "anchor", usecase.NewAnchorUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL).Run)
+
+	// ADR-054: unpaid contract orders are looked up on chain, so one funds even
+	// if the buyer closed the browser; payouts and refunds go to the relayer.
+	if cfg.SandboxEnabled {
+		go every(ctx, 15*time.Second, "escrow-sweep", usecase.NewQuoteUsecase(store).Sweep)
+		go every(ctx, 15*time.Second, "chain-settle", usecase.NewChainSettleUsecase(store).Run)
+		go every(ctx, time.Minute, "topup-expire", usecase.NewTopupUsecase(store, usecase.TopupSettings{}).ExpireDue)
+	}
 
 	// ADR-038 D5: VND payouts through the escrow provider (refunds stay manual
 	// until Checkpoint 2B). manual = nothing runs, the admin marks payouts.

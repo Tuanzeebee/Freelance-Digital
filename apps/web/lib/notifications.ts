@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, getAccessToken, refreshSession } from './api';
 import { boardKeys } from './boards';
 import { emitChatEvent, type ChatSocketEvent } from './chat';
-import { formatDay, formatVND } from './format';
+import { formatAVAX, formatDay, formatVND } from './format';
 import { fieldLabel } from './jobs';
 import type { OpenRequest } from './nav';
 import { useSession } from './session';
@@ -297,6 +297,11 @@ export function notificationText(n: AppNotification, lang: Lang): string {
         `Đã nhận ${formatVND(Number(n.data.amount_vnd))} nhưng không khớp hoá đơn. Prova sẽ kiểm tra và xử lý.`,
         `We received ${formatVND(Number(n.data.amount_vnd))} that does not match the invoice. Prova will review it.`,
       );
+    // testnet wallet (ADR-054)
+    case 'wallet.topup.sent':
+      return t(`Đã gửi ${formatAVAX(n.data.amount_wei)} testnet tới ví của bạn`, `${formatAVAX(n.data.amount_wei)} testnet sent to your wallet`);
+    case 'wallet.topup.failed':
+      return t('Nạp token testnet không thành công', 'The testnet top-up failed');
     default:
       return t('Bạn có thông báo mới', 'You have a new notification');
   }
@@ -512,6 +517,9 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
     case 'billing.subscription.expired':
     case 'billing.payment_mismatch':
       return { tab: 'billing' };
+    case 'wallet.topup.sent':
+    case 'wallet.topup.failed':
+      return { tab: 'wallet' };
     default:
       // Disputes and violations open their case on the disputes tab, in whichever role is current.
       if (n.kind.startsWith('dispute.') || n.kind.startsWith('violation.')) {

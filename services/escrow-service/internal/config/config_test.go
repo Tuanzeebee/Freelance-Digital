@@ -208,3 +208,63 @@ func TestLoad_ProviderTimeoutNotBelowLease_Refused(t *testing.T) {
 		}
 	}
 }
+
+func sandboxEnv(t *testing.T, appEnv, chain, contract string) {
+	t.Helper()
+	t.Setenv("INTERNAL_HMAC_SECRET", "s")
+	t.Setenv("SANDBOX_WEBHOOK_SECRET", "s")
+	t.Setenv("ESCROW_DATA_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	t.Setenv("APP_ENV", appEnv)
+	t.Setenv("CRYPTO_SANDBOX_ENABLED", "true")
+	t.Setenv("ESCROW_CHAIN_ID", chain)
+	t.Setenv("ESCROW_CONTRACT_ADDRESS", contract)
+}
+
+const testContract = "0x9999999999999999999999999999999999999999"
+
+// ADR-054: the sandbox runs on testnets only.
+func TestConfig_SandboxMainnetChain_Refused(t *testing.T) {
+	for _, chain := range []string{"43114", "1"} {
+		sandboxEnv(t, "staging", chain, testContract)
+		if _, err := Load(); err == nil {
+			t.Fatalf("accepted mainnet chain %s", chain)
+		}
+	}
+}
+
+func TestConfig_SandboxLocalChain_OnlyInDevelopment(t *testing.T) {
+	sandboxEnv(t, "staging", "31337", testContract)
+	if _, err := Load(); err == nil {
+		t.Fatal("staging accepted the local chain")
+	}
+	sandboxEnv(t, "development", "31337", testContract)
+	if _, err := Load(); err != nil {
+		t.Fatalf("development refused the local chain: %v", err)
+	}
+}
+
+func TestConfig_SandboxEnabledWithoutContract_Refused(t *testing.T) {
+	sandboxEnv(t, "staging", "43113", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("accepted a missing contract address")
+	}
+}
+
+func TestConfig_SandboxTestnets_Accepted(t *testing.T) {
+	for _, chain := range []string{"43113", "11155111"} {
+		sandboxEnv(t, "staging", chain, testContract)
+		cfg, err := Load()
+		if err != nil || !cfg.SandboxEnabled || cfg.TopupQuotaDaily != 5 {
+			t.Fatalf("chain %s: %+v %v", chain, cfg, err)
+		}
+	}
+}
+
+func TestConfig_SandboxOffByDefault(t *testing.T) {
+	sandboxEnv(t, "staging", "43114", "")
+	t.Setenv("CRYPTO_SANDBOX_ENABLED", "")
+	cfg, err := Load()
+	if err != nil || cfg.SandboxEnabled {
+		t.Fatalf("%+v %v", cfg, err)
+	}
+}

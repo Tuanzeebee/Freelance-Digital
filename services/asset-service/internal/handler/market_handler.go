@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -126,12 +127,34 @@ func (h *AssetHandler) saleStatus(list bool) fiber.Handler {
 func (h *AssetHandler) browse(c *fiber.Ctx) error {
 	page, err := h.Market.Browse(c.Context(), usecase.BrowseInput{
 		Sort: c.Query("sort"), Category: c.Query("category"), AssetType: c.Query("asset_type"),
-		Cursor: c.Query("cursor"), Limit: c.QueryInt("limit"),
+		Cursor: c.Query("cursor"), Limit: c.QueryInt("limit"), Sandbox: sandboxViewer(c),
 	})
 	if err != nil {
 		return fail(c, "browse", err)
 	}
 	return OK(c, page)
+}
+
+// sandboxViewer: the caller has the SANDBOX role, so demo listings are for them too (ADR-054).
+func sandboxViewer(c *fiber.Ctx) bool {
+	ident, ok := goauth.IdentityFromContext(c)
+	return ok && slices.Contains(ident.Roles, "SANDBOX")
+}
+
+// sandboxCatalog lists the demo listings, for sandbox accounts only (ADR-054).
+func (h *AssetHandler) sandboxCatalog(c *fiber.Ctx) error {
+	ident, ok := goauth.IdentityFromContext(c)
+	if !ok {
+		return Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "authentication required")
+	}
+	if !slices.Contains(ident.Roles, "SANDBOX") {
+		return Fail(c, fiber.StatusForbidden, "SANDBOX_REQUIRED", "only sandbox accounts can see demo listings")
+	}
+	items, err := h.Market.SandboxCatalog(c.Context())
+	if err != nil {
+		return fail(c, "sandbox catalog", err)
+	}
+	return OK(c, fiber.Map{"items": items})
 }
 
 func queryInt64(c *fiber.Ctx, key string) (*int64, error) {
@@ -158,6 +181,7 @@ func (h *AssetHandler) searchAssets(c *fiber.Ctx) error {
 	res, err := h.Market.Search(c.Context(), usecase.SearchInput{
 		Q: c.Query("q"), Category: c.Query("category"), AssetType: c.Query("asset_type"),
 		Sort: c.Query("sort"), MinVND: minVND, MaxVND: maxVND, Page: c.QueryInt("page", 1),
+		Limit: c.QueryInt("limit"), Sandbox: sandboxViewer(c),
 	})
 	if err != nil {
 		return fail(c, "search", err)

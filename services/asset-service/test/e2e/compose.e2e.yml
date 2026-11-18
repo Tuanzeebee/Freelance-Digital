@@ -40,16 +40,29 @@ services:
       # Anchor key = Anvil dev account #8 (public test key) -> 0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f.
       ANCHOR_PRIVATE_KEY: "0xdbda1821b80551c9d65939329250298aa3472ba22feea921c0cf5d620ea67b97"
       ANCHOR_CONFIRMATIONS: "1"
+      # ADR-054 wallet sandbox; public test values, see e2e_wallet_lib.py.
+      CRYPTO_SANDBOX_ENABLED: "true"
+      ESCROW_CONTRACT_ADDRESS: "0xffca8c48160725Bb49418711F4FCbCff183013D2"
+      QUOTE_SIGNER_PRIVATE_KEY: "0x00000000000000000000000000000000000000000000000000000000000e2e51"
+      RELAYER_PRIVATE_KEY: "0x00000000000000000000000000000000000000000000000000000000000e2e52"
+      FAUCET_PRIVATE_KEY: "0x00000000000000000000000000000000000000000000000000000000000e2e53"
   escrow-service:
     ports: !override ["28086:8086"]
     environment:
       # test-only value (public, no value anywhere): turns the SePay webhook route on
       SEPAY_WEBHOOK_SECRET: "dev-sepay-webhook-secret"
+      TOPUP_QUOTA_PER_DAY: "3" # e2e_wallet_topup.py counts up to this limit
       PAYMENT_TREASURY_ADDRESS: "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720"
+      # ADR-054 wallet sandbox; public test values, see e2e_wallet_lib.py.
+      CRYPTO_SANDBOX_ENABLED: "true"
+      ESCROW_CONTRACT_ADDRESS: "0xffca8c48160725Bb49418711F4FCbCff183013D2"
   escrow-worker:
     ports: ["29091:9090"]
     environment:
       PAYMENT_TREASURY_ADDRESS: "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720"
+      # ADR-054 wallet sandbox; public test values, see e2e_wallet_lib.py.
+      CRYPTO_SANDBOX_ENABLED: "true"
+      ESCROW_CONTRACT_ADDRESS: "0xffca8c48160725Bb49418711F4FCbCff183013D2"
       # Each anchor tx mines an Anvil block (automine), which would add
       # confirmations to the payment checks; the E2E triggers anchoring rounds
       # itself by restarting the worker (every job runs once at start).

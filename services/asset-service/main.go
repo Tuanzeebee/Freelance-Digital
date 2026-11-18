@@ -68,6 +68,7 @@ func main() {
 		redisx.NewListCache(rdb, 60*time.Second))
 	limitUC := usecase.NewLimitUsecase(repository.NewLimitRepository(pool))
 	marketUC.Limits = limitUC
+	marketUC.SetSandbox(repository.NewSandboxRepository(pool))
 	buckets := usecase.Buckets{Staging: cfg.BucketStaging, Originals: cfg.BucketOriginals}
 	commerceUC := usecase.NewCommerceUsecase(assetRepo, store, buckets, cfg.KEK,
 		redisx.NewDownloadTokens(rdb), redisx.NewTracker(rdb), cfg.ExplorerBase)
@@ -88,6 +89,8 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicEntitlementChanged, Handle: limitUC.OnEntitlement},
 		// Module 06 (ADR-006 Q8): violation review freezes.
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationFrozen, Handle: marketUC.ApplyViolationFrozen},
+		// ADR-054: listings of sandbox accounts leave the public marketplace.
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicSandboxChanged, Handle: marketUC.ApplySandboxChanged},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationUnfrozen, Handle: marketUC.ApplyViolationUnfrozen},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationEnforced, Handle: marketUC.ApplyViolationEnforced},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationRestored, Handle: marketUC.ApplyViolationRestored},

@@ -57,12 +57,17 @@ func main() {
 	offers := usecase.NewOfferUsecase(store)
 	orders := usecase.NewOrderUsecase(store, sandbox, usecase.OrderSettings{
 		FeeBps: cfg.FeeBps, QRTTL: cfg.QRTTL, WalletTTL: cfg.WalletTTL, ChainID: cfg.ChainID, Treasury: cfg.Treasury,
-		RiskHoldbackBps: cfg.RiskHoldbackBps, ClaimDays: cfg.PostReleaseClaimDays})
+		RiskHoldbackBps: cfg.RiskHoldbackBps, ClaimDays: cfg.PostReleaseClaimDays,
+		Sandbox: usecase.SandboxSettings{Enabled: cfg.SandboxEnabled, ChainID: cfg.SandboxChainID, Contract: cfg.EscrowContract}})
 	funding := usecase.NewFundingUsecase(store, cfg.DataKey, cfg.ChainID, cfg.Treasury)
 	settle := usecase.NewSettleUsecase(store, cfg.ReserveBps)
 	settle.SetClaimDays(cfg.PostReleaseClaimDays)
 	anchors := usecase.NewAnchorUsecase(store, cfg.AnchorRetryAfter, cfg.ExplorerURL)
 	payouts := usecase.NewPayoutUsecase(store, cfg.DataKey)
+	chainSettle := usecase.NewChainSettleUsecase(store)
+	sandboxCfg := usecase.SandboxSettings{Enabled: cfg.SandboxEnabled, ChainID: cfg.SandboxChainID, Contract: cfg.EscrowContract}
+	topups := usecase.NewTopupUsecase(store, usecase.TopupSettings{Sandbox: sandboxCfg, DailyMax: cfg.TopupQuotaDaily, PublicURL: cfg.TopupPublicURL})
+	chainSettle.OnFaucetResult = topups.ApplyResult
 	payouts.SetProviderManaged(cfg.EscrowProvider != config.ProviderManual)
 	if p := provider.New(cfg.EscrowProvider, store); p != nil { // admin Lookup before approving "not transferred"
 		payouts.SetProvider(p, cfg.ProviderCallTimeout)
@@ -74,6 +79,8 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAssetListed, Handle: offers.ApplyListed},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAssetPriceChanged, Handle: offers.ApplyListed},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAssetDelisted, Handle: offers.ApplyDelisted},
+		// ADR-054: a seller's SANDBOX role is not in the buyer's token.
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicSandboxChanged, Handle: usecase.NewSandboxUsecase(store).Apply},
 	})
 	// Wallet rail outcomes from blockchain-service (ADR-004 P13).
 	go rabbit.ConsumeForever(ctx, queue.PaymentsQueue, []queue.Binding{
@@ -81,6 +88,10 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicChainRejected, Handle: funding.ApplyChainRejected},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorConfirmed, Handle: anchors.ApplyConfirmed},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorFailed, Handle: anchors.ApplyFailed},
+		// ADR-054: quotes, deposits and on-chain settlement of contract orders.
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicQuoteSigned, Handle: usecase.NewQuoteUsecase(store).ApplySigned},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicDealFunded, Handle: funding.ApplyEscrowFunded},
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicChainCommandDone, Handle: chainSettle.ApplyResult},
 	})
 	// Dispute decisions from dispute-service (ADR-006 Q3/Q6).
 	go rabbit.ConsumeForever(ctx, queue.DisputesQueue, []queue.Binding{
@@ -121,6 +132,7 @@ func main() {
 	(&handler.Handler{
 		Orders: orders, Funding: funding, Settle: settle, Payouts: payouts, Anchors: anchors,
 		Dev:     usecase.NewDevUsecase(store),
+		Topups:  topupsRoute(cfg.SandboxEnabled, topups),
 		Sandbox: sandbox, SePay: sepay, SandboxWebhook: cfg.SandboxWebhook(), Limiter: redisx.NewRateLimiter(rdb),
 		DevRoute: cfg.DevRoutes(), ChainID: cfg.ChainID, Treasury: cfg.Treasury,
 	}).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
@@ -140,4 +152,12 @@ func main() {
 	<-sig
 	log.Println("shutting down...")
 	_ = app.ShutdownWithTimeout(10 * time.Second)
+}
+
+// topupsRoute keeps the wallet routes unregistered while the sandbox is off.
+func topupsRoute(enabled bool, t *usecase.TopupUsecase) *usecase.TopupUsecase {
+	if !enabled {
+		return nil
+	}
+	return t
 }

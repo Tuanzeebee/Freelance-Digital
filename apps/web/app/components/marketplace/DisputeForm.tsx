@@ -8,7 +8,9 @@ import React, { useEffect, useId, useMemo, useState } from 'react';
 import { FileText, Info, Paperclip, X } from 'lucide-react';
 
 import { checkEvidenceFiles, EVIDENCE_ACCEPT, EVIDENCE_MAX_FILES, type UploadStatus } from '@/lib/cases';
-import { formatVND } from '@/lib/format';
+import { formatEther } from 'viem';
+
+import { formatAVAX, formatVND, parseAVAX } from '@/lib/format';
 import { DISPUTE_CATEGORIES, DISPUTE_REASON_MAX, DISPUTE_REASON_MIN, type DisputeCategory } from '@/lib/orders';
 import { Button, input, t, type Lang } from './ui';
 
@@ -52,13 +54,16 @@ export default function DisputeForm({ lang, size = 'md', pending, onSubmit, onCa
   const [understood, setUnderstood] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [amount, setAmount] = useState(claim?.maxAmount ?? '');
+  // Testnet amounts are typed in AVAX and sent in wei.
+  const inAvax = !!claim && claim.currency !== 'VND';
+  const [amount, setAmount] = useState(claim ? (inAvax ? formatEther(BigInt(claim.maxAmount)) : claim.maxAmount) : '');
+  const rawAmount = inAvax ? parseAVAX(amount) ?? '' : amount;
   const ids = { category: useId(), reason: useId(), rules: useId(), files: useId(), amount: useId() };
   const n = reasonLength(reason);
-  const amountOk = !claim || (/^[1-9]\d*$/.test(amount) && BigInt(amount) <= BigInt(claim.maxAmount));
+  const amountOk = !claim || (/^[1-9]\d*$/.test(rawAmount) && BigInt(rawAmount) <= BigInt(claim.maxAmount));
   const ready = category !== '' && n >= DISPUTE_REASON_MIN && n <= DISPUTE_REASON_MAX && understood && amountOk;
   const fieldLabel = 'text-[12px] font-semibold text-slate-600 dark:text-slate-300';
-  const maxText = claim ? (claim.currency === 'VND' ? formatVND(Number(claim.maxAmount)) : claim.maxAmount) : '';
+  const maxText = claim ? (inAvax ? formatAVAX(claim.maxAmount, 18) : formatVND(Number(claim.maxAmount))) : '';
 
   // Object URLs for image thumbnails, released when the list changes or the form closes.
   const thumbs = useMemo(() => files.map((f) => (f.type.startsWith('image/') ? URL.createObjectURL(f) : null)), [files]);
@@ -85,7 +90,7 @@ export default function DisputeForm({ lang, size = 'md', pending, onSubmit, onCa
       aria-describedby={ids.rules}
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready && category) onSubmit({ category, reason: reason.trim(), files, ...(claim && { requestedAmount: amount }) });
+        if (ready && category) onSubmit({ category, reason: reason.trim(), files, ...(claim && { requestedAmount: rawAmount }) });
       }}
     >
       <div id={ids.rules} className="p-3 rounded-xl border border-amber-500/20 bg-amber-500/10 text-[12px] leading-relaxed text-amber-900 dark:text-amber-200 space-y-1.5">
@@ -196,10 +201,10 @@ export default function DisputeForm({ lang, size = 'md', pending, onSubmit, onCa
         <div className="flex flex-col gap-1.5">
           <label htmlFor={ids.amount} className={fieldLabel}>{t(lang, 'Số tiền muốn được hoàn', 'Amount to get back')}</label>
           <div className="relative">
-            <input id={ids.amount} inputMode="numeric" autoComplete="off" className={`${input} pr-10 tabular-nums`} value={amount}
+            <input id={ids.amount} inputMode={inAvax ? 'decimal' : 'numeric'} autoComplete="off" className={`${input} ${inAvax ? 'pr-14' : 'pr-10'} tabular-nums`} value={amount}
               aria-describedby={`${ids.amount}-hint`} aria-invalid={!amountOk}
-              onChange={(e) => setAmount(e.target.value.replace(/[\s.,]/g, ''))} />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-slate-500" aria-hidden>{claim.currency === 'VND' ? 'đ' : claim.currency}</span>
+              onChange={(e) => setAmount(inAvax ? e.target.value.replace(',', '.').replace(/[^\d.]/g, '') : e.target.value.replace(/[\s.,]/g, ''))} />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-slate-500" aria-hidden>{inAvax ? 'AVAX' : 'đ'}</span>
           </div>
           <span id={`${ids.amount}-hint`} className={`text-xs ${amountOk ? 'text-slate-500' : 'text-rose-600 dark:text-rose-400'}`}>
             {t(lang, `Tối đa ${maxText}. Kiểm duyệt viên quyết số tiền cuối cùng.`, `You can ask for at most ${maxText}. A moderator decides the final amount.`)}

@@ -138,7 +138,7 @@ export function draftError(lang: Lang, d: LicenseDrafts): string | null {
     const x = d[tier];
     const name = tierName(lang, tier);
     if (!parseVND(x.price_vnd)) return t(lang, `Giá VND của gói ${name} không hợp lệ.`, `Invalid VND price for ${name}.`);
-    if (!parseAVAX(x.price_avax)) return t(lang, `Giá AVAX của gói ${name} không hợp lệ.`, `Invalid AVAX price for ${name}.`);
+    if (x.price_avax.trim() && !parseAVAX(x.price_avax)) return t(lang, `Giá AVAX của gói ${name} không hợp lệ.`, `Invalid AVAX price for ${name}.`);
     if (tier === 'extended') {
       if (!Number.isInteger(x.slots) || x.slots < 1 || x.slots > MAX_SLOTS) return t(lang, 'Số suất Mở rộng từ 1 đến 10.', 'Extended needs 1 to 10 slots.');
       if (x.slots === 1 && !x.prior) return t(lang, 'Gói độc quyền cần khai báo giấy phép đã cấp ngoài Prova.', 'An exclusive license must declare licenses granted outside Prova.');

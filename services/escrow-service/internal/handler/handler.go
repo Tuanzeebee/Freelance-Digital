@@ -33,7 +33,8 @@ type Handler struct {
 	Settle         *usecase.SettleUsecase
 	Payouts        *usecase.PayoutUsecase
 	Anchors        *usecase.AnchorUsecase
-	Dev            *usecase.DevUsecase // backs /dev/* (served only when DevRoute)
+	Dev            *usecase.DevUsecase   // backs /dev/* (served only when DevRoute)
+	Topups         *usecase.TopupUsecase // testnet wallet routes (ADR-054); nil = off
 	Sandbox        *provider.Sandbox
 	SePay          *provider.SePay // nil = SePay webhook off (no secret configured)
 	Limiter        Limiter
@@ -71,6 +72,9 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	api.Post("/admin/orders/:id/resolve", requireIdentity, write, h.resolveOrder)
 	api.Get("/admin/payments/unmatched", requireIdentity, read, h.unmatched)
 	h.registerPayouts(api, requireIdentity, read, write)
+	if h.Topups != nil {
+		h.registerTopups(api, requireIdentity, read)
+	}
 	if h.DevRoute {
 		api.Post("/dev/simulate-payment", requireIdentity, write, h.simulatePayment)
 		api.Post("/dev/faults", requireIdentity, write, h.setFault)
@@ -108,8 +112,11 @@ func viewer(c *fiber.Ctx) (usecase.Viewer, bool) {
 	}
 	v := usecase.Viewer{AccountID: ident.AccountID, Wallet: ident.Wallet, StepUp: ident.HasAMR("otp")}
 	for _, r := range ident.Roles {
-		if r == "ADMIN" {
+		switch r {
+		case "ADMIN":
 			v.Admin = true
+		case "SANDBOX":
+			v.Sandbox = true
 		}
 	}
 	return v, true
@@ -132,6 +139,16 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusBadRequest, "RAIL_UNAVAILABLE", "this payment method is not available for this asset")
 	case errors.Is(err, usecase.ErrWalletRequired):
 		return Fail(c, fiber.StatusForbidden, "WALLET_REQUIRED", "connect and verify a wallet (SIWE) to pay with a wallet, or pay by QR")
+	case errors.Is(err, usecase.ErrSandboxRequired):
+		return Fail(c, fiber.StatusForbidden, "SANDBOX_REQUIRED", "testnet wallet payment is only open to sandbox accounts")
+	case errors.Is(err, usecase.ErrSellerWalletMissing):
+		return Fail(c, fiber.StatusConflict, "SELLER_WALLET_MISSING", "the seller has not added a wallet for testnet payments")
+	case errors.Is(err, usecase.ErrTopupQuota):
+		return Fail(c, fiber.StatusTooManyRequests, "TOPUP_QUOTA", "the daily testnet top-up limit is reached")
+	case errors.Is(err, usecase.ErrTopupInvalid):
+		return Fail(c, fiber.StatusBadRequest, "TOPUP_INVALID", "this top-up link is invalid or has expired")
+	case errors.Is(err, usecase.ErrChainManaged):
+		return Fail(c, fiber.StatusConflict, "CHAIN_MANAGED", "this payment is executed on chain; it cannot be marked by hand")
 	case errors.Is(err, usecase.ErrLicenseSoldOut):
 		return Fail(c, fiber.StatusConflict, "LICENSE_SOLD_OUT", "every slot of this license is taken")
 	case errors.Is(err, usecase.ErrOfferUnavailable):
@@ -217,10 +234,13 @@ type orderJSON struct {
 	PostRelease *postReleaseJSON `json:"post_release"`
 	// ADR-053: days after completion a problem can still be reported (config).
 	PostReleaseClaimDays int `json:"post_release_claim_days"`
+	// A problem can still be reported after completion on this order's rail.
+	PostReleaseClaims bool `json:"post_release_claims"`
 }
 
 type postReleaseJSON struct {
 	Available bool       `json:"available"`
+	Blocked   string     `json:"blocked,omitempty"`
 	Deadline  time.Time  `json:"deadline"`
 	ClaimDays int        `json:"claim_days"`
 	MaxAmount string     `json:"max_amount"`
@@ -238,7 +258,7 @@ func toPostReleaseJSON(p *usecase.PostRelease) *postReleaseJSON {
 	if p == nil {
 		return nil
 	}
-	j := &postReleaseJSON{Available: p.Available, Deadline: p.Deadline, ClaimDays: p.ClaimDays, MaxAmount: p.MaxAmount.String()}
+	j := &postReleaseJSON{Available: p.Available, Blocked: p.Blocked, Deadline: p.Deadline, ClaimDays: p.ClaimDays, MaxAmount: p.MaxAmount.String()}
 	if c := p.Claim; c != nil {
 		j.Claim = &claimJSON{Status: c.Status, RequestedAmount: c.RequestedAmount.String(), CreatedAt: c.CreatedAt}
 		if c.ApprovedAmount != nil {
@@ -299,17 +319,48 @@ func toJSON(v *usecase.OrderView) orderJSON {
 		}{*v.QR, o.PaymentExpiresAt}
 	case v.Wallet != nil:
 		j.Payment = v.Wallet
+	case v.Escrow != nil:
+		j.Payment = v.Escrow
 	}
 	j.PostRelease, j.PostReleaseClaimDays = toPostReleaseJSON(v.PostRelease), v.ClaimDays
+	j.PostReleaseClaims = v.ClaimsAfterRelease
 	return j
 }
 
 // paymentMethods lists the payment_method values POST /orders accepts here, so
 // the UI only offers the wallet demo where it is enabled (ADR-011).
 func (h *Handler) paymentMethods(c *fiber.Ctx) error {
-	methods := []string{usecase.MethodVietQR}
-	if h.Treasury != "" {
-		methods = append(methods, usecase.MethodFujiNative)
+	v, _ := viewer(c)
+	var assetID *uuid.UUID
+	if raw := c.Query("asset_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "asset_id must be a UUID")
+		}
+		assetID = &id
+	}
+	demo := false // a sandbox seller's listing takes no real-money rail
+	if assetID != nil && h.Orders != nil {
+		var err error
+		if demo, err = h.Orders.DemoListing(c.Context(), *assetID); err != nil {
+			return fail(c, "payment methods", err)
+		}
+	}
+	methods := []string{}
+	if !demo {
+		methods = append(methods, usecase.MethodVietQR)
+		if h.Treasury != "" && !v.Sandbox { // sandbox accounts pay through the contract
+			methods = append(methods, usecase.MethodFujiNative)
+		}
+	}
+	if v.Sandbox && h.Orders != nil {
+		ok, err := h.Orders.EscrowAvailable(c.Context(), v, assetID)
+		if err != nil {
+			return fail(c, "payment methods", err)
+		}
+		if ok {
+			methods = append(methods, usecase.MethodEVMEscrow)
+		}
 	}
 	// sandbox: money here is simulated (development/test: sandbox webhook and
 	// provider); the web shows the N5 banner on it (01_DESIGN §5).

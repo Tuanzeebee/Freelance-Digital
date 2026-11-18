@@ -66,6 +66,8 @@ type MarketUsecase struct {
 	now    func() time.Time
 	// Limits enforces the plan limit on listing (ADR-048 §7); nil = no limit (unit tests).
 	Limits *LimitUsecase
+	// sandbox backs the testnet wallet rules (ADR-054); nil = off.
+	sandbox SandboxStore
 }
 
 // NewMarketUsecase constructs a MarketUsecase; cache may be nil.
@@ -201,6 +203,9 @@ func applyPatch(a *entity.Asset, mp repository.MetadataPatch) {
 	}
 	if mp.PriceAVAXWei != nil {
 		a.PriceAVAXWei = mp.PriceAVAXWei
+		if *a.PriceAVAXWei == "" {
+			a.PriceAVAXWei = nil
+		}
 	}
 	if mp.Licenses != nil {
 		a.Licenses = mp.Licenses
@@ -303,7 +308,7 @@ func (u *MarketUsecase) List(ctx context.Context, ownerID, id uuid.UUID) (*entit
 		return a, nil
 	case a.Status != entity.StatusRegistered:
 		return nil, fmt.Errorf("MarketUsecase.List: %w", ErrNotRegistered)
-	case a.PriceVND == nil || a.PriceAVAXWei == nil:
+	case a.PriceVND == nil:
 		return nil, fmt.Errorf("MarketUsecase.List: %w", ErrPriceRequired)
 	}
 	listed := platformEvent(TopicAssetListed, u.listedPayload(a))
@@ -368,6 +373,7 @@ func (u *MarketUsecase) Detail(ctx context.Context, viewer *uuid.UUID, id uuid.U
 type BrowseInput struct {
 	Sort, Category, AssetType, Cursor string
 	Limit                             int
+	Sandbox                           bool // the viewer has the SANDBOX role (ADR-054)
 }
 
 // Page is one marketplace page; NextCursor is empty on the last page.
@@ -446,8 +452,12 @@ func (u *MarketUsecase) Browse(ctx context.Context, in BrowseInput) (*Page[entit
 		return nil, err
 	}
 	limit := pageSize(in.Limit)
+	includeDemo := in.Sandbox && u.sandbox != nil
 
 	cacheKey := fmt.Sprintf("%s|%s|%s|%s|%d", in.Sort, in.Category, in.AssetType, in.Cursor, limit)
+	if includeDemo { // a public page must never come from this cache entry
+		cacheKey = "demo|" + cacheKey
+	}
 	if u.cache != nil {
 		if b, err := u.cache.Get(ctx, cacheKey); err == nil && b != nil {
 			var p Page[entity.PublicAsset]
@@ -459,7 +469,7 @@ func (u *MarketUsecase) Browse(ctx context.Context, in BrowseInput) (*Page[entit
 		}
 	}
 
-	q := repository.ListQuery{Sort: in.Sort, Category: category, AssetType: assetType, Limit: limit + 1}
+	q := repository.ListQuery{Sort: in.Sort, Category: category, AssetType: assetType, Limit: limit + 1, IncludeDemo: includeDemo}
 	if cur != nil {
 		q.AfterListedAt, q.AfterPrice, q.AfterPopularity, q.AfterID = cur.ListedAt, cur.Price, cur.Pop, cur.ID
 	}
@@ -474,8 +484,15 @@ func (u *MarketUsecase) Browse(ctx context.Context, in BrowseInput) (*Page[entit
 		page.NextCursor = encodeCursor(cursor{Sort: in.Sort, ListedAt: last.ListedAt, Price: last.PriceVND, Pop: &pop, ID: last.ID})
 		rows = rows[:limit]
 	}
+	isDemo := demoSellers(u.sandbox)
 	for _, a := range rows {
-		page.Items = append(page.Items, a.Public())
+		p := a.Public()
+		if includeDemo {
+			if p.Demo, err = isDemo(ctx, a.OwnerID); err != nil {
+				return nil, fmt.Errorf("MarketUsecase.Browse: %w", err)
+			}
+		}
+		page.Items = append(page.Items, p)
 	}
 	if u.cache != nil {
 		if b, err := json.Marshal(page); err == nil {
@@ -489,7 +506,8 @@ func (u *MarketUsecase) Browse(ctx context.Context, in BrowseInput) (*Page[entit
 type SearchInput struct {
 	Q, Category, AssetType, Sort string
 	MinVND, MaxVND               *int64
-	Page                         int
+	Page, Limit                  int
+	Sandbox                      bool // the viewer has the SANDBOX role (ADR-054)
 }
 
 // Search queries the index; search.ErrUnavailable surfaces as 503.
@@ -516,7 +534,7 @@ func (u *MarketUsecase) Search(ctx context.Context, in SearchInput) (*search.Res
 	}
 	res, err := u.search.Search(ctx, search.Query{
 		Q: in.Q, Category: in.Category, AssetType: in.AssetType, MinVND: in.MinVND, MaxVND: in.MaxVND,
-		Sort: in.Sort, Page: in.Page, PerPage: defaultPageSize,
+		Sort: in.Sort, Page: in.Page, PerPage: int(pageSize(in.Limit)), IncludeDemo: in.Sandbox,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("MarketUsecase.Search: %w", err)
@@ -566,8 +584,9 @@ func (u *MarketUsecase) Categories(ctx context.Context) ([]entity.Category, erro
 // SearchSync keeps the index in step with listing events (asset-worker):
 // LISTED assets are upserted from the DB, anything else is removed.
 type SearchSync struct {
-	assets repository.AssetRepository
-	index  Indexer
+	assets  repository.AssetRepository
+	index   Indexer
+	sandbox SandboxStore // nil = off (ADR-054)
 }
 
 // Indexer is the write side of the search index (search.Meili).
@@ -607,7 +626,12 @@ func (s *SearchSync) Refresh(ctx context.Context, id uuid.UUID) error {
 	if a == nil || a.SaleStatus != entity.SaleListed {
 		err = s.index.Delete(ctx, id.String())
 	} else {
-		err = s.index.Upsert(ctx, search.DocOf(a))
+		d := search.DocOf(a)
+		// ADR-054: demo listings are flagged, and only a sandbox search returns them.
+		if d.Demo, err = demoSellers(s.sandbox)(ctx, a.OwnerID); err != nil {
+			return fmt.Errorf("SearchSync.Refresh: %w", err)
+		}
+		err = s.index.Upsert(ctx, d)
 	}
 	if err != nil {
 		return fmt.Errorf("SearchSync.Refresh: %w", err)
@@ -621,6 +645,7 @@ func (s *SearchSync) Reindex(ctx context.Context) (int, error) {
 		return 0, fmt.Errorf("SearchSync.Reindex: %w", err)
 	}
 	total, after := 0, uuid.Nil
+	isDemo := demoSellers(s.sandbox)
 	for {
 		rows, err := s.assets.ListAllListed(ctx, after, 500)
 		if err != nil {
@@ -632,6 +657,9 @@ func (s *SearchSync) Reindex(ctx context.Context) (int, error) {
 		docs := make([]search.Doc, len(rows))
 		for i, a := range rows {
 			docs[i] = search.DocOf(a)
+			if docs[i].Demo, err = isDemo(ctx, a.OwnerID); err != nil {
+				return total, fmt.Errorf("SearchSync.Reindex: %w", err)
+			}
 		}
 		if err := s.index.Upsert(ctx, docs...); err != nil {
 			return total, fmt.Errorf("SearchSync.Reindex: %w", err)

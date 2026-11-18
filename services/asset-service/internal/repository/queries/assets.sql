@@ -96,7 +96,9 @@ UPDATE assets SET
     tags           = COALESCE(sqlc.narg('tags')::text[], tags),
     license        = COALESCE(sqlc.narg('license'), license),
     price_vnd      = COALESCE(sqlc.narg('price_vnd'), price_vnd),
-    price_avax_wei = COALESCE(CAST(sqlc.narg('price_avax_wei')::text AS numeric), price_avax_wei),
+    -- '' clears it: a license set with no testnet price (ADR-054).
+    price_avax_wei = CASE WHEN sqlc.narg('price_avax_wei')::text = '' THEN NULL
+                          ELSE COALESCE(CAST(NULLIF(sqlc.narg('price_avax_wei')::text, '') AS numeric), price_avax_wei) END,
     updated_at     = NOW()
 WHERE id = @id AND owner_id = @owner_id AND updated_at = @expected_updated_at AND deleted_at IS NULL;
 
@@ -116,6 +118,7 @@ WHERE id = @id AND owner_id = @owner_id AND sale_status = @from_status AND delet
 -- name: ListListedNewest :many
 SELECT * FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
+  AND (@include_demo::boolean OR NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox))
   AND (sqlc.narg('category')::text IS NULL OR category = sqlc.narg('category'))
   AND (sqlc.narg('asset_type')::text IS NULL OR asset_type = sqlc.narg('asset_type'))
   AND (sqlc.narg('after_listed_at')::timestamptz IS NULL
@@ -126,6 +129,7 @@ LIMIT @page_size;
 -- name: ListListedPriceAsc :many
 SELECT * FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
+  AND (@include_demo::boolean OR NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox))
   AND (sqlc.narg('category')::text IS NULL OR category = sqlc.narg('category'))
   AND (sqlc.narg('asset_type')::text IS NULL OR asset_type = sqlc.narg('asset_type'))
   AND (sqlc.narg('after_price')::bigint IS NULL
@@ -136,6 +140,7 @@ LIMIT @page_size;
 -- name: ListListedPriceDesc :many
 SELECT * FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
+  AND (@include_demo::boolean OR NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox))
   AND (sqlc.narg('category')::text IS NULL OR category = sqlc.narg('category'))
   AND (sqlc.narg('asset_type')::text IS NULL OR asset_type = sqlc.narg('asset_type'))
   AND (sqlc.narg('after_price')::bigint IS NULL
@@ -153,7 +158,7 @@ ORDER BY created_at DESC, id DESC
 LIMIT @page_size;
 
 -- name: ListAllListed :many
--- Reindex source, keyset by id.
+-- Reindex source, keyset by id. Demo listings are indexed too, flagged (ADR-054).
 SELECT * FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL AND id > @after_id
 ORDER BY id
@@ -165,6 +170,7 @@ SELECT slug, name_vi, name_en, parent_slug FROM asset_categories WHERE is_active
 -- name: ListListedPopular :many
 SELECT * FROM asset_rows
 WHERE sale_status = 'LISTED' AND deleted_at IS NULL
+  AND (@include_demo::boolean OR NOT EXISTS (SELECT 1 FROM sandbox_accounts s WHERE s.account_id = asset_rows.owner_id AND s.sandbox))
   AND (sqlc.narg('category')::text IS NULL OR category = sqlc.narg('category'))
   AND (sqlc.narg('asset_type')::text IS NULL OR asset_type = sqlc.narg('asset_type'))
   AND (sqlc.narg('after_popularity')::bigint IS NULL
@@ -198,7 +204,7 @@ DELETE FROM asset_freezes WHERE asset_id = @asset_id AND case_id = @case_id RETU
 -- name: RelistUnfrozen :execrows
 UPDATE assets SET sale_status = 'LISTED', listed_at = NOW(), updated_at = NOW()
 WHERE id = @id AND sale_status = 'PAUSED' AND status = 'REGISTERED'
-  AND price_vnd IS NOT NULL AND price_avax_wei IS NOT NULL AND deleted_at IS NULL;
+  AND price_vnd IS NOT NULL AND deleted_at IS NULL;
 
 -- name: IsFrozen :one
 SELECT EXISTS (SELECT 1 FROM asset_freezes WHERE asset_id = @asset_id);

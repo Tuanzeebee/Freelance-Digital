@@ -18,6 +18,8 @@ export const wagmiConfig = createConfig({
     [avalancheFuji.id]: http(process.env.NEXT_PUBLIC_FUJI_RPC || undefined),
   },
   ssr: true,
+  // Reads go straight to the node: a local Anvil has no Multicall3 to batch through.
+  batch: { multicall: false },
 });
 
 declare module 'wagmi' {

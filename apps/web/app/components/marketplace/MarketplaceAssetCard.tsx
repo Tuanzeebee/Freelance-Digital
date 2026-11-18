@@ -32,13 +32,13 @@ export default function MarketplaceAssetCard({ lang, asset, onOpen }: {
       </div>
       <div className={styles.assetFooter}>
         <span className={styles.seller}><WalletAvatar address={asset.seller_wallet} size={21} /><span>{shortAddress(asset.seller_wallet)}</span></span>
-        <Price vnd={asset.price_vnd} wei={asset.price_avax_wei} />
+        <Price vnd={asset.price_vnd} wei={asset.price_avax_wei} demo={asset.demo} />
         {/* The whole card is the button; this only makes buying discoverable. */}
         <span className={styles.buyCta}>{t(lang, 'Xem & mua', 'View & buy')}</span>
       </div>
     </button>
       {/* A sibling, not inside the card button: buttons cannot nest. */}
-      <span className={styles.cartSlot}><AddToCartButton lang={lang} assetId={asset.id} variant="icon" /></span>
+      {!asset.demo && <span className={styles.cartSlot}><AddToCartButton lang={lang} assetId={asset.id} variant="icon" /></span>}
     </div>
   );
 }

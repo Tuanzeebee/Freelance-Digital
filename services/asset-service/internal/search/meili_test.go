@@ -9,12 +9,15 @@ import (
 func TestQueryFilter_RendersValidatedValues(t *testing.T) {
 	lo, hi := int64(1000), int64(50000)
 	got := Query{Category: "ui-kit", AssetType: "template_web", MinVND: &lo, MaxVND: &hi}.Filter()
-	want := `category = "ui-kit" AND asset_type = "template_web" AND price_vnd >= 1000 AND price_vnd <= 50000`
+	want := `demo != true AND category = "ui-kit" AND asset_type = "template_web" AND price_vnd >= 1000 AND price_vnd <= 50000`
 	if got != want {
 		t.Fatalf("got %s", got)
 	}
-	if (Query{}).Filter() != "" {
-		t.Fatal("no filters → empty expression")
+	if (Query{}).Filter() != "demo != true" {
+		t.Fatal("demo listings must stay out of a public search")
+	}
+	if (Query{IncludeDemo: true}).Filter() != "" {
+		t.Fatal("a sandbox search has no filter of its own")
 	}
 }
 

@@ -68,6 +68,7 @@ func (h *AssetHandler) Register(app *fiber.App, requireIdentity, optionalIdentit
 	api := app.Group("/api/v1/assets")
 	api.Get("/", optionalIdentity, read, h.browse)
 	api.Get("/search", optionalIdentity, h.rateLimit("search", 60, time.Minute), h.searchAssets)
+	api.Get("/sandbox", requireIdentity, read, h.sandboxCatalog) // ADR-054, before /:id
 	api.Post("/", requireIdentity, h.rateLimit("create", 20, time.Hour), h.create)
 	api.Get("/:id", optionalIdentity, read, h.get)
 	api.Patch("/:id", requireIdentity, write, h.update)
@@ -156,7 +157,7 @@ func fail(c *fiber.Ctx, op string, err error) error {
 	case errors.Is(err, usecase.ErrExclusiveSold):
 		return Fail(c, fiber.StatusConflict, "EXCLUSIVE_SOLD", "the exclusive license of this asset is sold: it stays off sale and its licenses cannot change")
 	case errors.Is(err, usecase.ErrPriceRequired):
-		return Fail(c, fiber.StatusConflict, "PRICE_REQUIRED", "set both price_vnd and price_avax_wei before listing")
+		return Fail(c, fiber.StatusConflict, "PRICE_REQUIRED", "set price_vnd before listing")
 	case errors.Is(err, usecase.ErrImageLimit):
 		return Fail(c, fiber.StatusConflict, "IMAGE_LIMIT", "an asset can have at most 8 preview images")
 	case errors.Is(err, usecase.ErrImageBusy):

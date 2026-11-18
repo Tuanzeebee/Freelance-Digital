@@ -11,7 +11,8 @@ import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 import { formatBytes, formatDate, shortAddress } from '@/lib/format';
 import type { License } from '@/lib/assets';
 import { offeredLicenses, slotLabel, tierName } from '@/lib/licenses';
-import { currentOrder, orderStep, useLicenseAvailability, useMyOrders } from '@/lib/orders';
+import { currentOrder, orderStep, payOptions, useLicenseAvailability, useMyOrders, usePaymentMethods, type PayChoice } from '@/lib/orders';
+import { isSandbox } from '@/lib/sandboxWallet';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
@@ -20,6 +21,7 @@ import AddToCartButton from './AddToCartButton';
 import ReportViolationButton from './ReportViolationButton';
 import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
 import { LicensePicker } from './LicensePicker';
+import PaymentMethodPicker from './PaymentMethodPicker';
 import { OwnershipCard } from './VerifyNFTOwnershipView';
 import styles from './AssetDetailsView.module.css';
 import {
@@ -102,9 +104,15 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
   const q = useAsset(assetId);
   const categories = useCategories();
   const { list, unlist } = useAssetMutations();
-  const myOrders = useMyOrders('buyer', assetId, !!useSession());
+  const session = useSession();
+  const signedIn = !!session;
+  const myOrders = useMyOrders('buyer', assetId, signedIn);
+  // A listing without the bank rail belongs to a sandbox seller (ADR-054).
+  const methods = usePaymentMethods(assetId, signedIn).data;
+  const demo = !!methods && !methods.includes('vietqr');
   const availability = useLicenseAvailability(assetId);
   const [picked, setPicked] = useState<License | null>(null);
+  const [payPick, setPayPick] = useState<PayChoice | null>(null);
 
   useEffect(() => {
     track(assetId, 'view'); // server ignores owners and dedupes per viewer
@@ -118,6 +126,10 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
   // Same query as CheckoutPanel's (shared cache): a paid buyer is not offered the cart.
   const myOrder = currentOrder(myOrders.data);
   const bought = !!myOrder && orderStep(myOrder.status) >= 1;
+  const payOpts = payOptions(methods, isSandbox(session));
+  const pay = payOpts.find((o) => o.id === payPick && o.enabled)?.id ?? payOpts.find((o) => o.enabled)?.id;
+  // Only while a new order can still be started, and when there is something to compare.
+  const showPay = !!methods && payOpts.length > 1 && !bought && myOrder?.status !== 'AWAITING_PAYMENT';
   const category = categories.data?.find((c) => c.slug === a.category);
   const saleErr = list.error ?? unlist.error;
   const explorer = CHAIN.blockExplorers?.default.url;
@@ -214,9 +226,10 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
                 </span>
               )}
             </div>
-            <div className={styles.priceValue}><Price vnd={chosen?.price_vnd ?? a.price_vnd} wei={chosen ? chosen.price_avax_wei || null : a.price_avax_wei} size="lg" /></div>
+            <div className={styles.priceValue}><Price vnd={chosen?.price_vnd ?? a.price_vnd} wei={chosen ? chosen.price_avax_wei || null : a.price_avax_wei} size="lg" demo={demo} /></div>
+            {!owner && showPay && !soldOut && <PaymentMethodPicker lang={lang} options={payOpts} value={pay} onChange={setPayPick} />}
             {!owner && offered.length > 0 && (
-              <LicensePicker lang={lang} licenses={offered} availability={availability.data} value={chosenTier} onChange={setPicked} />
+              <LicensePicker lang={lang} demo={demo} licenses={offered} availability={availability.data} value={chosenTier} onChange={setPicked} />
             )}
 
             {/* Buyers download through their paid order; the owner always can. */}
@@ -224,8 +237,8 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
               owner.status === 'REGISTERED' && <DownloadButton lang={lang} assetId={a.id} />
             ) : (
               <>
-                {(!soldOut || bought) && <CheckoutPanel lang={lang} assetId={a.id} priceVnd={a.price_vnd} priceWei={a.price_avax_wei} license={chosen} />}
-                {!bought && !soldOut && <AddToCartButton lang={lang} assetId={a.id} license={chosenTier ?? undefined} />}
+                {(!soldOut || bought) && <CheckoutPanel lang={lang} assetId={a.id} priceVnd={a.price_vnd} priceWei={a.price_avax_wei} license={chosen} pay={showPay ? pay : undefined} />}
+                {!bought && !soldOut && !demo && <AddToCartButton lang={lang} assetId={a.id} license={chosenTier ?? undefined} />}
               </>
             )}
             {a.preview && (

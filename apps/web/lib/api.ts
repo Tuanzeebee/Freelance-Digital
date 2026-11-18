@@ -242,6 +242,7 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       NOT_FOUND: 'Không tìm thấy dữ liệu.',
       // Also the 10 jobs / 24h posting quota (same code), so no "a few minutes" promise.
       RATE_LIMITED: 'Bạn đã vượt giới hạn thao tác cho phép, vui lòng thử lại sau.',
+      WALLET_NOT_FOUND: 'Không thấy ví của tài khoản trong cửa sổ này. Hãy mở bằng trình duyệt có cài ví đó (cửa sổ ẩn danh thường tắt tiện ích ví), hoặc tải lại trang rồi thử lại.',
       WALLET_REQUIRED: 'Cần đăng nhập bằng ví đã liên kết để thực hiện thao tác này.',
       EMBEDDED_WALLET_USE_PRIVY: 'Ví Prova (ví nhúng) chỉ đăng nhập được bằng Google, GitHub hoặc mã email.',
       WALLET_NOT_PRIMARY: 'Ví đang kết nối không phải ví chính của tài khoản. Hãy chuyển sang ví chính trong ví của bạn rồi thử lại.',
@@ -263,6 +264,12 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       NO_HOLDBACK: 'Đơn này không còn khoản giữ lại nào để hoàn, nên không gửi được yêu cầu hoàn tiền sau mua.',
       ALREADY_CLAIMED: 'Đơn này đã có một yêu cầu sau mua. Theo dõi ở mục Tranh chấp & Bản quyền.',
       USE_POST_RELEASE_CLAIM: 'Đơn đã hoàn tất. Hãy dùng nút Báo lỗi sau mua trong trang đơn hàng.',
+      // testnet wallet (ADR-054)
+      SANDBOX_REQUIRED: 'Chức năng này chỉ dành cho tài khoản sandbox do quản trị viên cấp.',
+      SELLER_WALLET_MISSING: 'Người bán chưa chọn ví nhận token testnet.',
+      CHAIN_MANAGED: 'Khoản này được thực hiện trên chain, không đánh dấu thủ công được.',
+      TOPUP_QUOTA: 'Bạn đã dùng hết lượt nạp testnet hôm nay.',
+      TOPUP_INVALID: 'Mã nạp không hợp lệ hoặc đã hết hạn.',
       // Shared by orders and jobs, so it names neither.
       INVALID_STATE: 'Dữ liệu đã chuyển sang trạng thái khác nên không thể thực hiện thao tác này, hãy tải lại.',
       // job-service
