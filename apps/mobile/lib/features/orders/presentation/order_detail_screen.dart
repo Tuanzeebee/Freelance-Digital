@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'widgets/confirm_completion_sheet.dart';
+import 'widgets/post_release_card.dart';
+import 'widgets/problem_report_sheet.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_spacing.dart';
@@ -168,6 +170,19 @@ class _OrderDetailView extends StatelessWidget {
                   const SizedBox(height: 12),
                   _History(order.events.reversed.toList()),
                   if (canDownload) _DownloadButton(order, orders),
+                  if (buyer && status == OrderStatus.completed)
+                    if (order.postRelease case final postRelease?) ...[
+                      SizedBox(height: 12 * scale),
+                      PostReleaseCard(
+                        postRelease: postRelease,
+                        now: orders.now,
+                        onReport: () => _report(context, claim: postRelease),
+                        onOpenCase: () => _openClaimCase(context),
+                        onOpenAsset: () => context.push(
+                          RouteNames.projectDetailPath(order.asset.id),
+                        ),
+                      ),
+                    ],
                 ],
               ),
             ),
@@ -241,7 +256,7 @@ class _OrderDetailView extends StatelessWidget {
                       ),
                       textStyle: AppTypography.labelLG,
                     ),
-                    onPressed: () => _dispute(context),
+                    onPressed: () => _report(context),
                     child: const Text(
                       'Báo vấn đề',
                       textAlign: TextAlign.center,
@@ -385,29 +400,27 @@ class _OrderDetailView extends StatelessWidget {
     }
   }
 
-  Future<void> _dispute(BuildContext context) async {
-    final reason = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: AppColors.surface,
-      builder: (_) => const _DisputeSheet(),
+  /// A dispute, or with [claim] a report after completion (ADR-053).
+  Future<void> _report(BuildContext context, {PostRelease? claim}) async {
+    final caseNo = await showProblemReportSheet(
+      context,
+      order: order,
+      orders: orders,
+      claim: claim,
     );
-    if (reason == null || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await orders.dispute(order, category: 'other', reason: reason);
-      final no = orders.find(order.id)?.caseNo;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Đã gửi khiếu nại${no == null ? '' : ' $no'}. Tiền được giữ lại.',
-          ),
-        ),
-      );
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    if (caseNo != null && context.mounted) {
+      await context.push(RouteNames.casePath(caseNo));
     }
+  }
+
+  Future<void> _openClaimCase(BuildContext context) async {
+    final caseNo = await orders
+        .openCaseNo(order, 'post_release')
+        .catchError((Object _) => null);
+    if (!context.mounted) return;
+    await context.push(
+      caseNo == null ? RouteNames.cases : RouteNames.casePath(caseNo),
+    );
   }
 }
 
@@ -865,84 +878,4 @@ class _History extends StatelessWidget {
         ),
     ],
   );
-}
-
-class _DisputeSheet extends StatefulWidget {
-  const _DisputeSheet();
-
-  @override
-  State<_DisputeSheet> createState() => _DisputeSheetState();
-}
-
-class _DisputeSheetState extends State<_DisputeSheet> {
-  final _reason = TextEditingController();
-
-  @override
-  void dispose() {
-    _reason.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final valid = _reason.text.trim().length >= 10;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const AppText.headingSM('Khiếu nại đơn hàng'),
-              const SizedBox(height: AppSpacing.xs),
-              const AppText.bodySM(
-                'Tiền được giữ lại trong lúc quản trị viên xem xét. Mô tả rõ '
-                'vấn đề giúp xử lý nhanh hơn.',
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              const AppText.label(
-                'Vấn đề với gói đã nhận',
-                color: AppColors.textPrimary,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                key: const Key('dispute-reason'),
-                controller: _reason,
-                autofocus: true,
-                minLines: 3,
-                maxLines: 6,
-                maxLength: 1000,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: 'Ví dụ: thiếu thư mục backend, README không khớp…',
-                  helperText: 'Tối thiểu 10 ký tự',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: const BorderSide(color: AppColors.primary),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              FilledButton(
-                onPressed: valid
-                    ? () => Navigator.pop(context, _reason.text.trim())
-                    : null,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                  backgroundColor: AppColors.error,
-                  textStyle: AppTypography.labelLG,
-                  shape: const StadiumBorder(),
-                ),
-                child: const Text('Gửi khiếu nại'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

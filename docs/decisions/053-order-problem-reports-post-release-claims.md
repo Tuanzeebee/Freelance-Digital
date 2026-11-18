@@ -38,8 +38,8 @@
 | D2 | Đạt | `settleClaim` kẹp theo holdback còn lại, refund lý do `post_release_claim` (`TestApplyDisputeResolved_PostReleaseAmountAboveHoldback_Clamps`) |
 | D3 | Đạt | `DueHoldbacks` bỏ qua claim đang mở (`TestReleaseDueHoldbacks_OpenClaim_SkipsUntilClosed`) |
 | D4 | Đạt | `TestDispute_CompletedWithinClaimDays_ReturnsUsePostReleaseClaim` |
-| D5 | Đạt | `OpenFromClaim`, `postReleaseEdges` bỏ `ANALYZING` (`TestPostRelease_SellerSilent_GoesToReviewWithoutA…`) |
-| D6 | Đạt | `needsFourEyes`, `rulingAmount` (`TestPostRelease_ModeratorSmallAmount_StillNeedsSe…`, `TestPostRelease_SignedDecision_AmountInTypedData`) |
+| D5 | Đạt | `OpenFromClaim`, `postReleaseEdges` bỏ `ANALYZING` (`TestPostRelease_SellerSilent_GoesToReviewWithoutAnalysis`) |
+| D6 | Đạt | `needsFourEyes`, `rulingAmount` (`TestPostRelease_ModeratorSmallAmount_StillNeedsSecondAdmin`, `TestPostRelease_SignedDecision_AmountInTypedData`) |
 | D7 | Đạt | `apps/web/lib/cases.ts` `checkEvidenceFiles`, `uploadAfterOpen` |
 | D8 | Đạt | `OrderEscrowDetail.tsx` `AfterPurchase`; `post_release_claim_days` có trên mọi đơn |
 | D9 | Đạt | `TestBuyerHistory_CountsPostRelease`; strike khiếu nại ác ý chỉ cho `order_dispute` trong `buyer_abuse_usecase.go` |

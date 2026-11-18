@@ -232,7 +232,7 @@ void main() {
   testWidgets('Buyer disputes with a reason of at least 10 characters', (
     tester,
   ) async {
-    await _pump(tester, RouteNames.orderDetailPath('o1'));
+    final router = await _pump(tester, RouteNames.orderDetailPath('o1'));
     expect(
       find.text('Dashboard Admin Template (React + Tailwind)'),
       findsOneWidget,
@@ -240,18 +240,28 @@ void main() {
     expect(find.textContaining('xác nhận hoàn tất trước'), findsOneWidget);
     await tester.tap(find.text('Báo vấn đề'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('dispute-reason')), 'Thiếu');
+    await tester.tap(find.byKey(const Key('problem-category-missing_files')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('problem-next')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('problem-reason')), 'Thiếu');
     await tester.pump();
-    FilledButton send() =>
-        tester.widget(find.widgetWithText(FilledButton, 'Gửi khiếu nại'));
-    expect(send().onPressed, isNull);
+    FilledButton next() => tester.widget(find.byKey(const Key('problem-next')));
+    expect(next().onPressed, isNull);
     await tester.enterText(
-      find.byKey(const Key('dispute-reason')),
+      find.byKey(const Key('problem-reason')),
       'Thiếu thư mục backend trong gói',
     );
     await tester.pump();
-    expect(send().onPressed, isNotNull);
-    await tester.tap(find.text('Gửi khiếu nại'));
+    expect(next().onPressed, isNotNull);
+    await tester.tap(find.byKey(const Key('problem-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('problem-understood')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('problem-submit')));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RouteNames.casePath('DSP-7K2Q9'));
+    router.pop();
     await tester.pumpAndSettle();
     expect(find.text('Đang khiếu nại'), findsWidgets);
     expect(find.textContaining('DSP-7K2Q9'), findsWidgets);

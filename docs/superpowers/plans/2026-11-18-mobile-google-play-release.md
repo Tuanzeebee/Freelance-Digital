@@ -403,12 +403,12 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Interfaces — Consumes:** `CasesRepository.evidenceFile`, `pickFilesProvider`.
 
-- [ ] Test form: 7 loại `not_as_described, not_working, missing_files, corrupted_file, malware, license_issue, other`; lý do 10–2000 ký tự; phải tick quy định.
-- [ ] Test `claim_rejectsAmountAboveMax`, `claim_acceptsOneToMax`.
-- [ ] Test giới hạn tệp: tối đa 10 tệp, 50 MB, đúng đuôi trong ADR-053 D7.
-- [ ] Test `evidenceFailure_keepsCaseAndShowsRetryHint`: lỗi tải không rollback khiếu nại; chờ vụ tối đa 20 giây.
-- [ ] Test thẻ quyền lợi cho `available`, `blocked`, hết hạn, `OPEN`, `UPHELD`, `REJECTED`, `WITHDRAWN`.
-- [ ] V-M. Commit `feat(mobile): report order problems and post-release claims`.
+- [x] Test form: 7 loại `not_as_described, not_working, missing_files, corrupted_file, malware, license_issue, other`; lý do 10–2000 ký tự; phải tick quy định.
+- [x] Test `claim_rejectsAmountAboveMax`, `claim_acceptsOneToMax`.
+- [x] Test giới hạn tệp: tối đa 10 tệp, 50 MB, đúng đuôi trong ADR-053 D7.
+- [x] Test `evidenceFailure_keepsCaseAndShowsRetryHint`: lỗi tải không rollback khiếu nại; chờ vụ tối đa 20 giây.
+- [x] Test thẻ quyền lợi cho `available`, `blocked`, hết hạn, `OPEN`, `UPHELD`, `REJECTED`, `WITHDRAWN`.
+- [x] V-M. Commit `feat(mobile): report order problems and post-release claims`.
 
 ### Task C4: Vụ việc `post_release`
 
