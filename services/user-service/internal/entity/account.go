@@ -52,7 +52,14 @@ type Account struct {
 	OnboardingCompletedAt *time.Time `json:"onboarding_completed_at,omitempty"`
 	// Product tours finished or skipped (entity.TourIDs, ADR-052); never nil once read.
 	ToursSeen []string `json:"tours_seen"`
+	// Platform terms the account agreed to (ADR-055); empty until the first acceptance.
+	TermsAcceptedVersion string     `json:"terms_accepted_version,omitempty"`
+	TermsAcceptedAt      *time.Time `json:"terms_accepted_at,omitempty"`
 }
+
+// PlatformTermsVersion is the version users must accept. Raising it asks everyone again.
+const PlatformTermsVersion = "2026-11"
+
 
 // AccountWallet is one of many wallets owned by an account.
 type AccountWallet struct {

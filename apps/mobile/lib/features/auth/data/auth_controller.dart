@@ -56,6 +56,17 @@ class AuthController extends ChangeNotifier implements SessionTokens {
   bool busy = false;
   bool ready = false;
   bool biometricAvailable = false;
+  bool _termsRequired = false;
+
+  /// The account has not accepted the current terms; the router holds it on
+  /// the terms screen.
+  bool get termsRequired => _termsRequired;
+  set termsRequired(bool value) {
+    if (_termsRequired == value) return;
+    _termsRequired = value;
+    notifyListeners();
+  }
+
   bool quickLoginEnabled = false;
   bool get needsMfa => _mfaToken != null;
 

@@ -21,6 +21,9 @@ class MeRepository {
     }
   }
 
+  Future<void> acceptTerms(String version) =>
+      _api.put('/me/terms', body: {'version': version}, decode: (_) {});
+
   Future<String> walletLinkNonce(String address, int chainId) => _api.post(
     '/auth/wallets/nonce',
     body: {'address': address, 'chainId': chainId},

@@ -1,13 +1,18 @@
 import 'package:freelance_digital_mobile/features/auth/data/me.dart';
 import 'package:freelance_digital_mobile/features/auth/data/me_repository.dart';
 
-Me fakeMe({DateTime? onboardedAt, List<LinkedWallet> wallets = const []}) => Me(
+Me fakeMe({
+  DateTime? onboardedAt,
+  List<LinkedWallet> wallets = const [],
+  String? terms,
+}) => Me(
   accountId: 'account-one',
   email: 'vy@example.com',
   displayName: 'Trọng Vỹ',
   roles: const ['FREELANCER'],
   wallets: wallets,
   onboardingCompletedAt: onboardedAt,
+  termsAcceptedVersion: terms,
 );
 
 /// In-memory `/me`: records onboarding submits and wallet calls.
@@ -17,6 +22,14 @@ class FakeMeRepository implements MeRepository {
   final submitted = <Map<String, Object>>[];
   final calls = <String>[];
   Object? fetchError;
+  Object? termsError;
+
+  @override
+  Future<void> acceptTerms(String version) async {
+    if (termsError != null) throw termsError!;
+    calls.add('terms:$version');
+    me = me.copyWith(termsAcceptedVersion: version);
+  }
 
   @override
   Future<Me> fetch() async {

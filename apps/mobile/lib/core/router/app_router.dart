@@ -9,6 +9,7 @@ import '../network/api_client.dart';
 import '../providers/core_providers.dart';
 import '../../features/account_settings/data/account_settings_preview.dart';
 import '../../features/account_settings/presentation/blocked_users_screen.dart';
+import '../../features/auth/presentation/accept_terms_screen.dart';
 import '../../features/account_settings/presentation/kyc_settings_screen.dart';
 import '../../features/account_settings/presentation/payout_account_screen.dart';
 import '../../features/account_settings/presentation/linked_wallets_screen.dart';
@@ -86,10 +87,14 @@ GoRouter createAppRouter({
   bool storeBuild = false,
 }) {
   final session = auth ?? mobileAuth;
-  return GoRouter(
+  late final GoRouter router;
+  router = GoRouter(
     initialLocation: initialLocation,
-    refreshListenable: _SessionEnded(session),
-    redirect: (_, state) => authRedirect(session, state.uri.path),
+    refreshListenable: _AuthRefresh(
+      session,
+      () => router.routerDelegate.currentConfiguration.uri.path,
+    ),
+    redirect: (_, state) => authRedirect(session, state.uri),
     routes: _routes(
       session.api.configured
           ? ApiInbox(ApiClient(origin: session.api.baseUrl, tokens: session))
@@ -99,13 +104,15 @@ GoRouter createAppRouter({
       storeBuild: storeBuild,
     ),
   );
+  return router;
 }
 
 /// With a backend, only onboarding and sign-in are open without a session,
-/// and a signed-in user skips the login screens. The demo (no backend) is
-/// never gated.
-String? authRedirect(AuthController auth, String path) {
+/// a signed-in user skips the login screens, and nothing opens until the
+/// current terms are accepted. The demo (no backend) is never gated.
+String? authRedirect(AuthController auth, Uri uri) {
   if (!auth.api.configured) return null;
+  final path = uri.path;
   final open =
       path == RouteNames.onboarding ||
       path.startsWith('/onboarding/') ||
@@ -114,23 +121,49 @@ String? authRedirect(AuthController auth, String path) {
   final signedIn = auth.session != null;
   if (!signedIn && !open) return RouteNames.login;
   if (signedIn && path.startsWith(RouteNames.login)) return RouteNames.home;
+  if (!signedIn) return null;
+  final atTerms = path == RouteNames.termsAccept;
+  if (auth.termsRequired && !atTerms) {
+    return Uri(
+      path: RouteNames.termsAccept,
+      queryParameters: {'from': uri.toString()},
+    ).toString();
+  }
+  if (!auth.termsRequired && atTerms) {
+    final from = uri.queryParameters['from'] ?? '';
+    final inside =
+        from.startsWith('/') &&
+        !from.startsWith('//') &&
+        !from.startsWith(RouteNames.termsAccept);
+    return inside ? from : RouteNames.home;
+  }
   return null;
 }
 
-/// Re-runs [authRedirect] when the session ends. Not on sign-in: the login
-/// screens finish their own flow (biometric offer, onboarding) first.
-class _SessionEnded extends ChangeNotifier {
-  _SessionEnded(this._auth) : _signedIn = _auth.session != null {
+/// Re-runs [authRedirect] when the session ends or the terms gate changes.
+/// Not on sign-in: the login screens finish their own flow (biometric offer,
+/// onboarding) first, and their last navigation meets the gate.
+class _AuthRefresh extends ChangeNotifier {
+  _AuthRefresh(this._auth, this._path)
+    : _signedIn = _auth.session != null,
+      _terms = _auth.termsRequired {
     _auth.addListener(_check);
   }
 
   final AuthController _auth;
+  final String Function() _path;
   bool _signedIn;
+  bool _terms;
 
   void _check() {
     final signedIn = _auth.session != null;
-    if (_signedIn && !signedIn) notifyListeners();
+    final terms = _auth.termsRequired;
+    final ended = _signedIn && !signedIn;
+    final gateMoved =
+        signedIn && terms != _terms && !_path().startsWith(RouteNames.login);
     _signedIn = signedIn;
+    _terms = terms;
+    if (ended || gateMoved) notifyListeners();
   }
 }
 
@@ -412,6 +445,10 @@ List<RouteBase> _routes(
         preview: settings,
         auth: auth.api.configured ? auth : null,
       ),
+    ),
+    GoRoute(
+      path: RouteNames.termsAccept,
+      builder: (_, __) => const AcceptTermsScreen(),
     ),
     GoRoute(
       path: RouteNames.settingsBlocked,

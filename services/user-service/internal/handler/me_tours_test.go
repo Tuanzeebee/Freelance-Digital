@@ -30,7 +30,7 @@ func toursApp(pool *pgxpool.Pool) *fiber.App {
 	next := func(c *fiber.Ctx) error { return c.Next() }
 	accounts := repository.NewAccountRepository(pool)
 	NewMeHandler(accounts, usecase.NewRBACUsecase(accounts, repository.NewRBACRepository(pool)), repository.NewWalletRepository(pool),
-		usecase.NewOnboardingUsecase(repository.NewTx(pool), time.Now), usecase.NewTourUsecase(accounts)).
+		usecase.NewOnboardingUsecase(repository.NewTx(pool), time.Now), usecase.NewTourUsecase(accounts), usecase.NewTermsUsecase(accounts, time.Now)).
 		Register(app.Group("/api/v1"), requireAuth, func(RouteLimit) fiber.Handler { return next })
 	return app
 }

@@ -481,9 +481,9 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Interfaces — Produces:** `entity.PlatformTermsVersion = "2026-11"`; `PUT /me/terms {version}`; `/me` trả `terms_accepted_version`; mobile `Me.termsAcceptedVersion`, route `/terms/accept`.
 
-- [ ] Go tests: `TestTerms_CurrentVersion_Stored`, `TestTerms_OldVersion_ReturnsInvalid` (`400 TERMS_VERSION_INVALID`), `TestTerms_Repeat_Idempotent`.
-- [ ] Mobile tests: chưa đồng ý thì mọi route đăng nhập chuyển sang `/terms/accept`; không có nút tắt; đồng ý xong về đích cũ; lỗi mạng không mở khoá; có link Điều khoản và Chính sách.
-- [ ] V-G `user-service`, V-M. Commit `feat: require accepting the platform terms on mobile`.
+- [x] Go tests: `TestTerms_CurrentVersion_Stored`, `TestTerms_OldVersion_ReturnsInvalid` (`400 TERMS_VERSION_INVALID`), `TestTerms_Repeat_Idempotent`.
+- [x] Mobile tests: chưa đồng ý thì mọi route đăng nhập chuyển sang `/terms/accept`; không có nút tắt; đồng ý xong về đích cũ; lỗi mạng không mở khoá; có link Điều khoản và Chính sách.
+- [x] V-G `user-service`, V-M. Commit `feat: require accepting the platform terms on mobile`.
 
 **Definition of Done Phase D:** Chặn có hiệu lực ở server với tin nhắn và cuộc gọi; báo cáo đọc được trong Prova Admin; người dùng phải đồng ý Điều khoản trước khi dùng.
 

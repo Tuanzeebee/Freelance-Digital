@@ -291,7 +291,7 @@ func main() {
 
 	// rlBackend (not limiter) so the per-key handler limits honor the knob too.
 	handler.NewAuthHandler(authUC, rlBackend, cfg.AppURL).Register(api, requireAuth, rl)
-	handler.NewMeHandler(accountRepo, rbacUC, walletRepo, usecase.NewOnboardingUsecase(txRunner, time.Now), usecase.NewTourUsecase(accountRepo)).Register(api, requireAuth, rl)
+	handler.NewMeHandler(accountRepo, rbacUC, walletRepo, usecase.NewOnboardingUsecase(txRunner, time.Now), usecase.NewTourUsecase(accountRepo), usecase.NewTermsUsecase(accountRepo, time.Now)).Register(api, requireAuth, rl)
 	handler.NewRBACHandler(rbacUC).Register(api, requireAuth, requireAdmin)
 	// Prova Admin (ADR-036): queries over the admin_read views and shared dashboards.
 	handler.NewAdminHandler(usecase.NewAdminQueryUsecase(repository.NewAdminRepository(pool), time.Now), auditWriter).

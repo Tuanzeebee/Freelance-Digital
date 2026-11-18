@@ -38,7 +38,7 @@ func onboardingApp(pool *pgxpool.Pool) *fiber.App {
 	if pool != nil {
 		accounts, rbac, tx = repository.NewAccountRepository(pool), repository.NewRBACRepository(pool), repository.NewTx(pool)
 	}
-	NewMeHandler(accounts, usecase.NewRBACUsecase(accounts, rbac), nil, usecase.NewOnboardingUsecase(tx, time.Now), usecase.NewTourUsecase(accounts)).
+	NewMeHandler(accounts, usecase.NewRBACUsecase(accounts, rbac), nil, usecase.NewOnboardingUsecase(tx, time.Now), usecase.NewTourUsecase(accounts), usecase.NewTermsUsecase(accounts, time.Now)).
 		Register(app.Group("/api/v1"), requireAuth, func(RouteLimit) fiber.Handler { return next })
 	return app
 }

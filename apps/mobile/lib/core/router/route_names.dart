@@ -29,6 +29,7 @@ class RouteNames {
   static const String chatThread = '$_chat/:conversationId';
   static const String notifications = '/notifications';
   static const String profile = '/profile';
+  static const String termsAccept = '/terms/accept';
   static const String settings = '/settings';
   static const String settingsWallets = '/settings/wallets';
   static const String settingsBlocked = '/settings/blocked';
