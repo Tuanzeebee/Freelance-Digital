@@ -51,6 +51,24 @@ const casePartySteps = [
   ),
 ];
 
+/// A post-release case has no automatic analysis (ADR-053 D5).
+List<(String, List<String>)> casePartyStepsFor(String kind) => [
+  for (final (label, statuses) in casePartySteps)
+    (
+      label,
+      kind == caseKindPostRelease
+          ? [
+              for (final s in statuses)
+                if (s != 'ANALYZING') s,
+            ]
+          : statuses,
+    ),
+];
+
+const caseKindPostRelease = 'post_release';
+
+int? _money(Object? v) => v is String ? int.tryParse(v) : null;
+
 int casePartyStep(String status) {
   final i = casePartySteps.indexWhere((s) => s.$2.contains(status));
   return i < 0 ? 0 : i;
@@ -70,6 +88,8 @@ class DisputeCase {
     this.createdAt,
     this.buyerAccepted = false,
     this.sellerAccepted = false,
+    this.amountVnd,
+    this.maxAmountVnd,
   });
 
   factory DisputeCase.fromApi(Map<String, Object?> j) => DisputeCase(
@@ -82,7 +102,14 @@ class DisputeCase {
     createdAt: _t(j['created_at']),
     buyerAccepted: _s(j['buyer_accepted_at']).isNotEmpty,
     sellerAccepted: _s(j['seller_accepted_at']).isNotEmpty,
+    amountVnd: _money(j['amount']),
+    maxAmountVnd: _money(j['max_amount']),
   );
+
+  /// post_release: what the buyer asked for, and the ceiling of a ruling.
+  final int? amountVnd, maxAmountVnd;
+
+  bool get postRelease => kind == caseKindPostRelease;
 
   final String caseNo, status, kind;
   final String? orderId;

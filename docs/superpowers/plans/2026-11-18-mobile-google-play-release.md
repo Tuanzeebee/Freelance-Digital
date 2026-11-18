@@ -414,8 +414,8 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Files:** Modify `cases_repository.dart`, `cases_screens.dart`. Test `test/cases_test.dart`.
 
-- [ ] Test parse `amount`, `max_amount`, `kind`; màn hiện `Khiếu nại sau hoàn tất`, số yêu cầu, mức tối đa, số được duyệt; bước ANALYZING không hiện với loại này.
-- [ ] V-M. Commit `feat(mobile): show post-release cases`.
+- [x] Test parse `amount`, `max_amount`, `kind`; màn hiện `Khiếu nại sau hoàn tất`, số yêu cầu, mức tối đa, số được duyệt; bước ANALYZING không hiện với loại này.
+- [x] V-M. Commit `feat(mobile): show post-release cases`.
 
 ### Task C5: Báo cáo vi phạm tài sản
 

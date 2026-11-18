@@ -11,6 +11,10 @@ import 'package:freelance_digital_mobile/features/cases/data/cases_repository.da
 
 import 'support/api_fakes.dart';
 
+import 'package:freelance_digital_mobile/features/cases/providers/cases_providers.dart';
+
+import 'package:freelance_digital_mobile/core/utils/formatters.dart';
+
 Map<String, Object?> _case(String status, {String role = 'seller'}) => {
   'case': {
     'case_no': 'DSP-1',
@@ -43,6 +47,60 @@ Future<GoRouter> _open(WidgetTester tester, String path) async {
 }
 
 void main() {
+  test('post_release_case_parses_amounts_and_has_no_analysis_step', () {
+    final d = DisputeCase.fromApi({
+      'case_no': 'DSP-2',
+      'kind': 'post_release',
+      'status': 'IN_REVIEW',
+      'amount': '50000',
+      'max_amount': '90000',
+    });
+    expect(d.postRelease, isTrue);
+    expect(d.amountVnd, 50000);
+    expect(d.maxAmountVnd, 90000);
+    final statuses = casePartyStepsFor(d.kind).expand((s) => s.$2);
+    expect(statuses, isNot(contains('ANALYZING')));
+    expect(
+      casePartyStepsFor('order_dispute').expand((s) => s.$2),
+      contains('ANALYZING'),
+    );
+  });
+
+  testWidgets('post_release_case_shows_its_amounts', (tester) async {
+    final router = createAppRouter(
+      initialLocation: RouteNames.casePath('DSP-2'),
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          caseDetailProvider('DSP-2').overrideWith(
+            (_) async => CaseDetail(
+              role: 'buyer',
+              dispute: DisputeCase.fromApi({
+                'case_no': 'DSP-2',
+                'kind': 'post_release',
+                'status': 'CLOSED',
+                'order_id': 'o1',
+                'amount': '50000',
+                'max_amount': '90000',
+              }),
+            ),
+          ),
+          claimApprovedProvider('o1').overrideWith((_) async => 40000),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Khiếu nại sau hoàn tất'), findsOneWidget);
+    expect(find.text('Yêu cầu hoàn'), findsOneWidget);
+    expect(find.text(formatVnd(50000)), findsOneWidget);
+    expect(find.text(formatVnd(90000)), findsOneWidget);
+    expect(find.text('Được duyệt'), findsOneWidget);
+    expect(find.text(formatVnd(40000)), findsOneWidget);
+  });
+
   test('ApiCasesRepository reads /me/cases and a case', () async {
     final (api, adapter) = client(
       (r) => switch (r.path) {
