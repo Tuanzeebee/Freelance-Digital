@@ -51,6 +51,14 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
     }
   }
 
+  Future<void> _licenses(SellerAsset a) async {
+    final saved = await context.push<bool>(RouteNames.editLicensesPath(a.id));
+    if (saved == true && mounted) {
+      ref.invalidate(assetLimitProvider);
+      _say('Đã cập nhật các gói.');
+    }
+  }
+
   Future<void> _price(SellerAsset a) async {
     final input = TextEditingController(text: a.priceVnd?.toString() ?? '');
     final vnd = await showDialog<int>(
@@ -146,11 +154,8 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
                           children: [
                             TextButton(
                               onPressed: _busy == null
-                                  ? () => a.hasLicenses
-                                        ? _say(
-                                            'Sửa giá theo gói sẽ có trong bản cập nhật tới.',
-                                          )
-                                        : _price(a)
+                                  ? () =>
+                                        a.hasLicenses ? _licenses(a) : _price(a)
                                   : null,
                               child: Text(
                                 a.hasLicenses ? 'Sửa giá theo gói' : 'Sửa giá',

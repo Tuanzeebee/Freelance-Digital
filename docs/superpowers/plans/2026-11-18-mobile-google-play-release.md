@@ -639,10 +639,10 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Interfaces — Produces:** `SellerRepository.setLicenses(SellerAsset, List<SellerLicense>)`, gửi `PATCH /assets/:id {licenses, rights_warranty:true}` với `If-Match`.
 
-- [ ] Test giữ nguyên `price_avax_wei`, `slots`, `attribution_required`, `prior_licenses`, `prior_licenses_note` của mọi gói.
-- [ ] Test gói Độc quyền (`extended`, `slots==1`) chỉ đọc, kèm `Quản lý trên web` không có link mua; không được tắt hết gói; bắt buộc tick cam kết quyền; `412` báo tải lại.
-- [ ] Test không tăng hoặc giảm suất trên mobile.
-- [ ] V-M. Commit `feat(mobile): edit license prices and availability`.
+- [x] Test giữ nguyên `price_avax_wei`, `slots`, `attribution_required`, `prior_licenses`, `prior_licenses_note` của mọi gói.
+- [x] Test gói Độc quyền (`extended`, `slots==1`) chỉ đọc, kèm `Quản lý trên web` không có link mua; không được tắt hết gói; bắt buộc tick cam kết quyền; `412` báo tải lại.
+- [x] Test không tăng hoặc giảm suất trên mobile.
+- [x] V-M. Commit `feat(mobile): edit license prices and availability`.
 
 ### Task H2: Sửa thông tin cơ bản
 

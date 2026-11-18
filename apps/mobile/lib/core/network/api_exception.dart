@@ -78,6 +78,8 @@ class ApiException implements Exception {
       'Tài sản cần đăng ký on-chain xong mới đăng bán được.',
     'ASSET_FROZEN' => 'Tài sản đang tạm ngừng bán vì có báo cáo vi phạm.',
     'PRICE_REQUIRED' => 'Đặt giá bán trên web trước khi đăng bán.',
+    'EXCLUSIVE_SOLD' =>
+      'Giấy phép độc quyền của tài sản này đã bán nên không sửa được các gói.',
     'PRECONDITION_FAILED' => 'Tài sản vừa thay đổi. Tải lại rồi thử lại.',
     'STEP_UP_REQUIRED' =>
       'Đăng nhập lại bằng mã email hoặc mã 2FA rồi đổi tài khoản nhận tiền trong 15 phút.',

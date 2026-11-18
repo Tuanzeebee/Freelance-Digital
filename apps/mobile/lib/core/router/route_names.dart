@@ -64,6 +64,9 @@ class RouteNames {
 
   /// Seller's assets (T9).
   static const String myAssets = '/my-assets';
+  static const String editLicenses = '/my-assets/:assetId/licenses';
+  static String editLicensesPath(String assetId) =>
+      '$myAssets/${Uri.encodeComponent(assetId)}/licenses';
   static const String jobs = '/jobs';
   static const String exploreWorkSegment = 'workspace';
   static const String exploreAssetsSegment = 'assets';

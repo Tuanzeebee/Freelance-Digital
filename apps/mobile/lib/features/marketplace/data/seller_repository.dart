@@ -31,6 +31,26 @@ class SellerLicense {
   final int? slots;
   final bool attributionRequired;
   final String? priorLicenses, priorLicensesNote;
+
+  SellerLicense withPrice(int vnd) => SellerLicense(
+    tier: tier,
+    priceVnd: vnd,
+    priceAvaxWei: priceAvaxWei,
+    slots: slots,
+    attributionRequired: attributionRequired,
+    priorLicenses: priorLicenses,
+    priorLicensesNote: priorLicensesNote,
+  );
+
+  Map<String, Object?> toApi() => {
+    'tier': tier,
+    'price_vnd': priceVnd,
+    'price_avax_wei': priceAvaxWei,
+    'slots': ?slots,
+    'attribution_required': attributionRequired,
+    'prior_licenses': ?priorLicenses,
+    'prior_licenses_note': ?priorLicensesNote,
+  };
 }
 
 /// One of my assets (T9), as `/me/assets` returns it.
@@ -108,6 +128,12 @@ abstract interface class SellerRepository {
   /// Listed assets and the plan's limit.
   Future<ProjectLimit> assetLimit();
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd);
+
+  /// Replaces the whole license set; the seller has confirmed the rights.
+  Future<SellerAsset> setLicenses(
+    SellerAsset asset,
+    List<SellerLicense> licenses,
+  );
   Future<SellerAsset> setListed(String id, bool listed);
   Future<Ownership> ownership(String assetId);
 }
@@ -150,6 +176,20 @@ class ApiSellerRepository implements SellerRepository {
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd) => _api.patch(
     '/assets/${Uri.encodeComponent(asset.id)}',
     body: {'price_vnd': vnd},
+    headers: {'If-Match': asset.etag},
+    decode: _one,
+  );
+
+  @override
+  Future<SellerAsset> setLicenses(
+    SellerAsset asset,
+    List<SellerLicense> licenses,
+  ) => _api.patch(
+    '/assets/${Uri.encodeComponent(asset.id)}',
+    body: {
+      'licenses': [for (final l in licenses) l.toApi()],
+      'rights_warranty': true,
+    },
     headers: {'If-Match': asset.etag},
     decode: _one,
   );
@@ -205,15 +245,20 @@ class PreviewSellerRepository implements SellerRepository {
   SellerAsset _get(String id) =>
       _assets[id] ?? (throw ApiException.of(404, 'NOT_FOUND'));
 
-  SellerAsset _with(SellerAsset a, {int? price, String? sale}) =>
-      _assets[a.id] = SellerAsset(
-        id: a.id,
-        title: a.title,
-        status: a.status,
-        saleStatus: sale ?? a.saleStatus,
-        priceVnd: price ?? a.priceVnd,
-        updatedAt: DateTime.now(),
-      );
+  SellerAsset _with(
+    SellerAsset a, {
+    int? price,
+    String? sale,
+    List<SellerLicense>? licenses,
+  }) => _assets[a.id] = SellerAsset(
+    id: a.id,
+    title: a.title,
+    status: a.status,
+    saleStatus: sale ?? a.saleStatus,
+    priceVnd: price ?? a.priceVnd,
+    updatedAt: DateTime.now(),
+    licenses: licenses ?? a.licenses,
+  );
 
   @override
   Future<MarketPage<SellerAsset>> mine({String? cursor}) async =>
@@ -228,6 +273,12 @@ class PreviewSellerRepository implements SellerRepository {
   @override
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd) async =>
       _with(_get(asset.id), price: vnd);
+
+  @override
+  Future<SellerAsset> setLicenses(
+    SellerAsset asset,
+    List<SellerLicense> licenses,
+  ) async => _with(_get(asset.id), licenses: licenses);
 
   @override
   Future<SellerAsset> setListed(String id, bool listed) async {

@@ -53,6 +53,7 @@ import '../../features/marketplace/data/marketplace_preview.dart';
 import '../../features/marketplace/presentation/asset_loader.dart';
 import '../../features/marketplace/presentation/marketplace_screen.dart';
 import '../../features/more/presentation/more_screen.dart';
+import '../../features/marketplace/presentation/edit_licenses_screen.dart';
 import '../../features/marketplace/presentation/my_assets_screen.dart';
 import '../../features/nft/presentation/nft_ownership_screen.dart';
 import '../../features/orders/presentation/checkout_screen.dart';
@@ -620,6 +621,11 @@ List<RouteBase> _routes(
     GoRoute(
       path: RouteNames.myAssets,
       builder: (_, __) => const MyAssetsScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.editLicenses,
+      builder: (_, state) =>
+          EditLicensesScreen(assetId: state.pathParameters['assetId']!),
     ),
     GoRoute(
       path: RouteNames.jobCreate,
