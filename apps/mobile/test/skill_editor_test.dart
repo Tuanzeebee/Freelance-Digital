@@ -101,7 +101,7 @@ void main() {
     await _tap(tester, find.text('Đề xuất "Rust nhúng"'));
     await _tap(tester, find.text('Backend'));
     expect(repo.calls, contains('propose:Rust nhúng:backend'));
-    expect(find.text('Rust nhúng'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Rust nhúng'), findsOneWidget);
     expect(find.text('Chờ duyệt'), findsNWidgets(2));
   });
 

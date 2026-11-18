@@ -145,11 +145,25 @@ class FakeProfileRepository implements ProfileRepository {
   @override
   Future<List<CatalogSkill>> catalog() => _call('catalog', () => skills);
 
+  List<ProfileSkill> savedSkills = const [];
+
   @override
-  Future<void> setSkills(List<ProfileSkill> skills) => _call(
-    'skills:${skills.map((s) => s.skillId).join(',')}',
-    () => me_ = me_.copyWith(skills: skills),
+  Future<ProfileSkill> proposeSkill(String name, String category) => _call(
+    'propose:$name:$category',
+    () => ProfileSkill(
+      skillId: 'p-$name',
+      name: name,
+      category: category,
+      status: 'pending',
+    ),
   );
+
+  @override
+  Future<void> setSkills(List<ProfileSkill> skills) =>
+      _call('skills:${skills.map((s) => s.skillId).join(',')}', () {
+        savedSkills = skills;
+        me_ = me_.copyWith(skills: skills);
+      });
 
   @override
   Future<ProfileOverview> overview({String? cursor}) => _call(

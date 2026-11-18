@@ -77,6 +77,15 @@ class PreviewProfileRepository implements ProfileRepository {
   ];
 
   @override
+  Future<ProfileSkill> proposeSkill(String name, String category) async =>
+      ProfileSkill(
+        skillId: name.toLowerCase(),
+        name: name,
+        category: category,
+        status: 'pending',
+      );
+
+  @override
   Future<void> setSkills(List<ProfileSkill> skills) async {
     _me = _me.copyWith(skills: skills);
   }

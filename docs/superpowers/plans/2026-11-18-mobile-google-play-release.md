@@ -575,8 +575,8 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Files:** Modify `skill_tags_screen.dart`, `profile_repository.dart`. Test `test/skill_editor_test.dart`.
 
-- [ ] Test chọn `beginner/intermediate/expert`, số năm 0–50; đề xuất gửi `/profiles/me/skills/proposals`; kỹ năng `pending` có nhãn `Chờ duyệt` và được giữ khi lưu.
-- [ ] V-M. Commit `feat(mobile): edit skill level and propose skills`.
+- [x] Test chọn `beginner/intermediate/expert`, số năm 0–50; đề xuất gửi `/profiles/me/skills/proposals`; kỹ năng `pending` có nhãn `Chờ duyệt` và được giữ khi lưu.
+- [x] V-M. Commit `feat(mobile): edit skill level and propose skills`.
 
 ### Task F3: Hạn mức
 
