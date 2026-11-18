@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +17,22 @@ import (
 // ---- Fakes ----
 
 type fakeAccountRepo struct {
-	accounts map[uuid.UUID]*entity.Account
+	accounts    map[uuid.UUID]*entity.Account
+	tours       map[uuid.UUID][]string
+	markTourErr error
+}
+
+func (f *fakeAccountRepo) MarkTourSeen(_ context.Context, id uuid.UUID, tour string) ([]string, error) {
+	if f.markTourErr != nil {
+		return nil, f.markTourErr
+	}
+	if f.tours == nil {
+		f.tours = map[uuid.UUID][]string{}
+	}
+	if !slices.Contains(f.tours[id], tour) {
+		f.tours[id] = append(f.tours[id], tour)
+	}
+	return f.tours[id], nil
 }
 
 func newFakeAccountRepo() *fakeAccountRepo {

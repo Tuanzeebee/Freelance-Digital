@@ -89,6 +89,12 @@ describe('UploadAssetView', () => {
     expect(m.create).not.toHaveBeenCalled();
   });
 
+  it('marks every step of the asset-upload product tour (ADR-052)', async () => {
+    const { tourById } = await import('@/lib/tours');
+    const { container } = render(<UploadAssetView lang="VN" onNavigateToMarketplace={vi.fn()} />);
+    for (const s of tourById('asset-upload').steps) expect(container.querySelector(`[data-tour="${s.target}"]`), s.target).not.toBeNull();
+  });
+
   it('keeps the seller role gate for a client account', () => {
     m.session = { roles: ['CLIENT'], accountId: 'acc-1' };
     renderView();

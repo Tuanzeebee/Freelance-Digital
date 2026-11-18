@@ -153,7 +153,7 @@ export default function FreelancerRecommendations({
           </button>
         </p>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div data-tour="recs-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {jobs.map((view) => {
           const { job } = view;
           const isSaved = savedJobs.includes(job.id);

@@ -215,7 +215,7 @@ export default function ChatThread({ account, conversation: c, lang, initialCont
           <span className={`block text-[10px] font-bold ${c.peer.online === true ? 'text-emerald-500' : 'text-slate-400'}`}>{chatPresenceLabel(c.peer, lang, presenceNow)}</span>
         </div>
       </div>
-      <div className="flex items-center gap-3 text-slate-400 dark:text-slate-500">
+      <div data-tour="chat-call" className="flex items-center gap-3 text-slate-400 dark:text-slate-500">
         <button type="button" disabled={!canCall} onClick={() => { void startCall(c.id, { id: c.peer.id, name: c.peer.name, avatar_url: c.peer.avatar_url }, 'audio'); }} title={callHint} aria-label={vn ? 'Gọi thoại' : 'Voice call'} className="p-2 rounded-full hover:bg-slate-50 dark:hover:bg-[#1D2534] hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
           <Phone className="w-4 h-4" />
         </button>
@@ -302,7 +302,7 @@ export default function ChatThread({ account, conversation: c, lang, initialCont
         <button type="button" disabled={sending} onClick={() => { setFile(null); uploaded.current = null; }} aria-label={vn ? 'Bỏ tệp đính kèm' : 'Remove attachment'} className="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-50"><X className="w-3 h-3" /></button>
       </div>
     )}
-    <form onSubmit={send} className="relative p-4 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
+    <form data-tour="chat-compose" onSubmit={send} className="relative p-4 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
       <input ref={fileInput} type="file" accept={CHAT_ATTACHMENT_ACCEPT} className="hidden" aria-label={vn ? 'Chọn tệp đính kèm' : 'Choose a file'}
         onChange={e => { pickFile(e.target.files?.[0]); e.target.value = ''; }} />
       <button type="button" disabled={sending} onClick={() => fileInput.current?.click()} aria-label={vn ? 'Đính kèm tệp' : 'Attach file'} title={vn ? 'Ảnh, PDF, DOCX, ZIP (tối đa 25 MB)' : 'Images, PDF, DOCX, ZIP (max 25 MB)'} className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">

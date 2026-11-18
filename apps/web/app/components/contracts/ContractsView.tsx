@@ -50,7 +50,7 @@ export default function ContractsView({ lang, role, contractId, onOpen, initialT
           </p>
         ))}
       </div>
-      <div className={styles.filters}>
+      <div data-tour="contracts-filters" className={styles.filters}>
         <FilterTabs
           ariaLabel={t('Vai trong hợp đồng', 'Side of the contract')}
           active={side}
@@ -75,12 +75,12 @@ export default function ContractsView({ lang, role, contractId, onOpen, initialT
         />
       </div>
       {shown.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-[#121824]">
+        <div data-tour="contracts-list" className="rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-[#121824]">
           <FileText aria-hidden="true" className="mx-auto mb-3 size-9 text-blue-400" />
           <p className="text-sm text-text-muted">{t('Chưa có hợp đồng nào ở đây.', 'No contracts here yet.')}</p>
         </div>
       ) : (
-        <div className="space-y-3">{shown.map((x) => <ContractListCard key={x.contract.id} item={x} lang={lang} onOpen={onOpen} />)}</div>
+        <div data-tour="contracts-list" className="space-y-3">{shown.map((x) => <ContractListCard key={x.contract.id} item={x} lang={lang} onOpen={onOpen} />)}</div>
       )}
     </div>
   );

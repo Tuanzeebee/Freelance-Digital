@@ -2,20 +2,27 @@
 
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Sun, Moon, Palette, CheckCircle2, ShieldCheck, Bell, ExternalLink } from 'lucide-react';
+import { Sun, Moon, Palette, CheckCircle2, ShieldCheck, Bell, ExternalLink, Compass, Play } from 'lucide-react';
 import { PRIVY_ENABLED } from '@/lib/privy';
 import LoginMethodsSection from './LoginMethodsSection';
+import { useSession } from '@/lib/session';
+import { toursForRole, type TourRole } from '@/lib/tours';
+import { useTour } from '../tour/TourProvider';
 
 interface SettingsViewProps {
   lang: 'VN' | 'EN';
   theme?: 'light' | 'dark';
   setTheme?: (theme: 'light' | 'dark') => void;
   onNavigateToProfile?: () => void;
+  /** Workspace role: which product tours to list (ADR-052). */
+  role?: TourRole;
+  /** Opens a workspace screen before replaying its tour. */
+  onOpenScreen?: (screen: string) => void;
 }
 
-type SettingsTab = 'appearance' | 'notifications' | 'preferences';
+type SettingsTab = 'appearance' | 'notifications' | 'preferences' | 'guide';
 
-export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, onNavigateToProfile }: SettingsViewProps) {
+export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, onNavigateToProfile, role, onOpenScreen }: SettingsViewProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [smartContractAlerts, setSmartContractAlerts] = useState(true);
@@ -159,6 +166,21 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
           <Bell className="w-4 h-4" />
           <span>{t.tabNotifications}</span>
         </button>
+
+        {role && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('guide')}
+            className={`flex-1 min-w-[130px] py-2.5 px-3.5 rounded-xl text-xs font-extrabold tracking-tight whitespace-nowrap flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer ${
+              activeTab === 'guide'
+                ? 'bg-brand-cobalt text-white shadow-sm shadow-[#0052FF]/10'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/40'
+            }`}
+          >
+            <Compass className="w-4 h-4" />
+            <span>{lang === 'VN' ? 'Hướng dẫn sử dụng' : 'Product tours'}</span>
+          </button>
+        )}
       </div>
 
       {/* ---------------- RENDER TAB CONTAINER WITH ANIMATION ---------------- */}
@@ -274,6 +296,8 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
           </motion.div>
         )}
 
+        {activeTab === 'guide' && role && <ToursPanel lang={lang} role={role} onOpenScreen={onOpenScreen} />}
+
         {/* TAB 2: NOTIFICATIONS */}
         {activeTab === 'notifications' && (
           <motion.div
@@ -341,5 +365,43 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
         )}
       </div>
     </div>
+  );
+}
+
+/** Every product tour for the role, each replayable (ADR-052). */
+function ToursPanel({ lang, role, onOpenScreen }: { lang: 'VN' | 'EN'; role: TourRole; onOpenScreen?: (screen: string) => void }) {
+  const vn = lang === 'VN';
+  const L = vn ? 0 : 1;
+  const { start } = useTour();
+  const seen = useSession()?.toursSeen ?? [];
+  return (
+    <section className="bg-white dark:bg-[#121824] border border-border-primary/60 rounded-3xl p-6 sm:p-8 max-w-3xl shadow-sm text-left">
+      <h3 className="text-xl font-extrabold text-text-primary font-heading">{vn ? 'Hướng dẫn sử dụng' : 'Product tours'}</h3>
+      <p className="mt-1 text-sm text-text-muted">
+        {vn ? 'Xem lại cách dùng từng phần của workspace. Dấu ? trên thanh trên cùng mở hướng dẫn của trang đang xem.'
+          : 'Replay how each part of the workspace works. The ? in the top bar opens the guide for the page you are on.'}
+      </p>
+      <ul className="mt-6 divide-y divide-border-primary/60">
+        {toursForRole(role).map((tour) => (
+          <li key={tour.id} className="flex items-center gap-4 py-3.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-text-primary">{tour.title[L]}</p>
+              <p className="text-xs text-text-muted">
+                {tour.steps.length} {vn ? 'bước' : 'steps'}
+                {seen.includes(tour.id) && <span className="ml-2 text-emerald-600 dark:text-emerald-400">{vn ? 'Đã xem' : 'Seen'}</span>}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => { if (tour.screens[0]) onOpenScreen?.(tour.screens[0]); start(tour.id); }}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl text-xs font-semibold bg-white dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] text-[#0A2540] dark:text-slate-100 hover:border-slate-300 dark:hover:border-white/20 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-cobalt"
+            >
+              <Play className="w-3.5 h-3.5" />
+              {vn ? 'Xem lại' : 'Replay'}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

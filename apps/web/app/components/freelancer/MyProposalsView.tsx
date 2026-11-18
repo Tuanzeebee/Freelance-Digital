@@ -77,19 +77,21 @@ export default function MyProposalsView({ lang, onOpenJob }: MyProposalsViewProp
   return (
     <div className="space-y-6 text-left">
       <ChatOpenError lang={lang} failed={chat.failed} hidden={chat.hidden} />
-      <div className="border-b border-slate-200/60 dark:border-slate-800/60 pb-5">
+      <div data-tour="proposals-header" className="border-b border-slate-200/60 dark:border-slate-800/60 pb-5">
         <h1 className="text-2xl md:text-3xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">{t('Đề xuất của tôi', 'My proposals')}</h1>
         <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-semibold mt-1">
           {t('Các đề xuất bạn đã gửi và trạng thái của chúng.', 'The proposals you sent and where they stand.')}
         </p>
       </div>
 
-      <FilterTabs
-        ariaLabel={t('Lọc đề xuất', 'Filter proposals')}
-        tabs={(Object.keys(label) as Tab[]).map((id) => ({ id, label: isVN ? label[id][0] : label[id][1], count: data ? items.filter((x) => tabOf(x) === id).length : undefined }))}
-        active={tab}
-        onChange={setTab}
-      />
+      <div data-tour="proposals-status">
+        <FilterTabs
+          ariaLabel={t('Lọc đề xuất', 'Filter proposals')}
+          tabs={(Object.keys(label) as Tab[]).map((id) => ({ id, label: isVN ? label[id][0] : label[id][1], count: data ? items.filter((x) => tabOf(x) === id).length : undefined }))}
+          active={tab}
+          onChange={setTab}
+        />
+      </div>
 
       {withdrawProposal.error && (
         <p role="alert" className="text-[11px] font-bold text-red-600 dark:text-red-400">

@@ -21,7 +21,7 @@ export default function InProgressView({ lang, role, onOpen }: InProgressViewPro
   const signed = (useMyContracts(role).data ?? []).filter((x) => x.contract.status === 'signed');
   if (signed.length === 0) {
     return (
-      <div className="p-12 text-center rounded-3xl bg-white dark:bg-[#121824] border border-dashed border-border-primary/60">
+      <div data-tour="inprogress-list" className="p-12 text-center rounded-3xl bg-white dark:bg-[#121824] border border-dashed border-border-primary/60">
         <p className="text-sm font-bold text-slate-700 dark:text-slate-300">{t('Chưa có hợp đồng nào đang thực hiện', 'No contracts in progress')}</p>
         <p className="text-xs text-text-muted mt-1">
           {t('Hợp đồng xuất hiện ở đây sau khi cả hai bên đã ký.', 'A contract appears here once both parties have signed.')}
@@ -30,7 +30,7 @@ export default function InProgressView({ lang, role, onOpen }: InProgressViewPro
     );
   }
   return (
-    <div className="space-y-4">
+    <div data-tour="inprogress-list" className="space-y-4">
       {signed.map((x) => (
         <ContractListCard
           key={x.contract.id}

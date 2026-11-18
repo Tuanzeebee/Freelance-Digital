@@ -9,7 +9,7 @@ afterEach(cleanup);
 
 const groups = [
   { items: [{ id: 'a', label: 'Alpha', icon: List, badge: '3' }, { id: 'b', label: 'Beta', icon: Users }] },
-  { title: 'MORE', items: [{ id: 'c', label: 'Gamma', icon: List }] },
+  { title: 'MORE', items: [{ id: 'c', label: 'Gamma', icon: List }], tourId: 'sidebar-assets' },
 ];
 
 function shell(active: string, onSelect = vi.fn()) {
@@ -42,5 +42,11 @@ describe('WorkspaceShell', () => {
     fireEvent.click(screen.getByText('Gamma'));
     fireEvent.click(screen.getByText('A'));
     expect(onSelect.mock.calls).toEqual([['c'], ['a']]);
+  });
+  it('TestWorkspaceShell_TourTargets_SidebarAndGroup', () => {
+    shell('a');
+    const nav = screen.getByRole('complementary');
+    expect(nav.getAttribute('data-tour')).toBe('sidebar');
+    expect(nav.querySelector('[data-tour="sidebar-assets"]')?.textContent).toContain('Gamma');
   });
 });

@@ -152,7 +152,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
   return (
     <div id="client-ai-matching-view" className="space-y-8">
       {/* HEADER SECTION */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-slate-800/60 pb-6">
+      <div data-tour="match-header" className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-slate-800/60 pb-6">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">
             {t.title}
@@ -180,7 +180,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
         {/* Left Column (Project Info & AI Progress) */}
-        <div className="space-y-6 lg:col-span-1">
+        <div data-tour="match-brief" className="space-y-6 lg:col-span-1">
           {/* Project Details Card */}
           <div className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-[2rem] p-6 space-y-5 shadow-sm">
             <div className="flex justify-between items-start">
@@ -264,7 +264,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
         </div>
 
         {/* Right Column: Top matched freelancers list */}
-        <div className="lg:col-span-2 space-y-6">
+        <div data-tour="match-results" className="lg:col-span-2 space-y-6">
           <div className="flex justify-between items-center">
             <h3 className="text-base font-extrabold font-heading text-slate-900 dark:text-white">
               {t.topMatches}

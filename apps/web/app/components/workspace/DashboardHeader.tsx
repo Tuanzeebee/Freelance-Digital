@@ -14,7 +14,8 @@ import {
   Sparkles,
   ArrowRight,
   Briefcase,
-  Coins,
+  CircleHelp,
+  Coins,
 } from 'lucide-react';
 import { LogoSVG } from '../shared/LogoSVG';
 import NotificationBell from '../notifications/NotificationBell';
@@ -22,6 +23,7 @@ import CartDropdown from '../marketplace/CartDropdown';
 import { useSession } from '@/lib/session';
 import { requestOpen } from '@/lib/nav';
 import UserProfileDropdown from '../shared/UserProfileDropdown';
+import { requestTourHelp } from '../tour/TourProvider';
 
 interface DashboardHeaderProps {
   lang: 'VN' | 'EN';
@@ -237,7 +239,7 @@ export default function DashboardHeader({
           </div>
 
           {/* Center Section: Interactive Illuminated In-Place Search Bar & Anchored Dropdown */}
-          <div ref={searchContainerRef} className="hidden md:flex items-center flex-1 max-w-lg mx-3 relative z-50">
+          <div ref={searchContainerRef} data-tour="search" className="hidden md:flex items-center flex-1 max-w-lg mx-3 relative z-50">
             <div
               onClick={() => {
                 setIsSearchFocused(true);
@@ -399,9 +401,26 @@ export default function DashboardHeader({
             <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase bg-emerald-500/20">L2 Sync</span>
           </div>
 
-          <NotificationBell lang={lang} enabled={!!session} />
+          {userRole !== 'admin' && (
+            <button
+              type="button"
+              data-tour="help"
+              onClick={requestTourHelp}
+              className="p-2 rounded-xl bg-bg-card hover:bg-bg-secondary border border-border-primary/60 text-text-primary transition-colors cursor-pointer active:scale-90 focus-visible:outline-2 focus-visible:outline-brand-cobalt"
+              title={lang === 'VN' ? 'Xem hướng dẫn trang này' : "Show this page's guide"}
+              aria-label={lang === 'VN' ? 'Xem hướng dẫn trang này' : "Show this page's guide"}
+            >
+              <CircleHelp className="w-4 h-4" />
+            </button>
+          )}
 
-          <CartDropdown lang={lang} />
+          <div data-tour="notifications" className="flex">
+            <NotificationBell lang={lang} enabled={!!session} />
+          </div>
+
+          <div data-tour="cart" className="flex">
+            <CartDropdown lang={lang} />
+          </div>
 
           {/* Theme Toggle */}
           <button
@@ -457,9 +476,11 @@ export default function DashboardHeader({
             </AnimatePresence>
           </div>
 
+          <div data-tour="account-menu" className="flex">
           <UserProfileDropdown lang={lang} userRole={userRole} currentUser={currentUser}
             onNavigate={userRole === 'admin' ? undefined : tab => { if (setActiveSidebar) setActiveSidebar(tab); else requestOpen({tab}); }}
             roleSwitch={userRole !== 'admin'} onLogout={onLogout} />
+          </div>
 
         </div>
 

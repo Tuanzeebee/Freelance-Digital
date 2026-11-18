@@ -41,4 +41,16 @@ describe('account menu links',()=>{
   fireEvent.click(screen.getByText('Real User'));
   expect(screen.queryByRole('radiogroup')).toBeNull();
  });
+ it('TestDashboardHeader_HelpButton_AsksTheTourProviderForThisPagesGuide',()=>{
+  const onHelp=vi.fn();window.addEventListener('prova:tour-help',onHelp);
+  render(<DashboardHeader lang="VN" theme="light" userRole="client" onHomeClick={vi.fn()} onLogout={vi.fn()}/>);
+  const help=screen.getByRole('button',{name:'Xem hướng dẫn trang này'});
+  expect(help.getAttribute('data-tour')).toBe('help');
+  fireEvent.click(help);expect(onHelp).toHaveBeenCalledTimes(1);
+  window.removeEventListener('prova:tour-help',onHelp);
+ });
+ it('TestDashboardHeader_Admin_HasNoHelpButton',()=>{
+  render(<DashboardHeader lang="EN" theme="light" userRole="admin" onHomeClick={vi.fn()} onLogout={vi.fn()}/>);
+  expect(screen.queryByRole('button',{name:"Show this page's guide"})).toBeNull();
+ });
 });
