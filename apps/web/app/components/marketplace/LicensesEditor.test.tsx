@@ -7,7 +7,6 @@ import { blankDrafts, type LicenseDrafts } from '@/lib/licenses';
 
 const h = vi.hoisted(() => ({ recommend: vi.fn() }));
 vi.mock('@/lib/assist', async (original) => ({ ...(await original<typeof import('@/lib/assist')>()), recommendPrice: h.recommend }));
-vi.mock('@/lib/rate', () => ({ useAvaxVndRate: () => ({ data: { vndPerAvax: 500000 } }) }));
 vi.mock('../billing/AiConfirmDialog', () => ({ default: () => null }));
 
 import { LicensesEditor } from './LicensesEditor';
@@ -35,10 +34,10 @@ describe('LicensesEditor AI price (ADR-050)', () => {
     fireEvent.click(await screen.findByRole('radio', { name: /6\.000\.000/ }));
     fireEvent.click(screen.getByRole('button', { name: /Áp dụng mức giá này/ }));
     expect((screen.getByLabelText(/^Giá \(VND\)/) as HTMLInputElement).value).toBe('6.000.000');
-    expect((screen.getByLabelText(/^Giá \(AVAX\)/) as HTMLInputElement).value).toBe('12');
+    expect(screen.queryByLabelText(/AVAX/)).toBeNull(); // no exchange rate, no AVAX field for a regular seller
     fireEvent.click(screen.getByRole('button', { name: 'Bán gói này' }));
     expect(onDrafts).toHaveBeenLastCalledWith(expect.objectContaining({
-      extended: expect.objectContaining({ on: true, price_vnd: '6.000.000', price_avax: '12' }),
+      extended: expect.objectContaining({ on: true, price_vnd: '6.000.000', price_avax: '' }),
     }));
   });
 

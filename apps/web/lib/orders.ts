@@ -20,7 +20,7 @@ export type DisputeCategory = (typeof DISPUTE_CATEGORIES)[number];
 /** escrow's bounds on the reason (runes, trimmed). */
 export const DISPUTE_REASON_MIN = 10;
 export const DISPUTE_REASON_MAX = 2000;
-export type PaymentMethod = 'vietqr' | 'avalanche_fuji_native';
+export type PaymentMethod = 'vietqr' | 'avalanche_fuji_native' | 'evm_escrow';
 
 export interface QRPayment {
   provider: string;
@@ -41,6 +41,20 @@ export interface WalletPayment {
   to: `0x${string}`;
   amount_wei: string;
   data: `0x${string}`;
+  expires_at: string;
+}
+
+/** Arguments of ProvaEscrow.deposit (ADR-054). `signature` is "" until the quote is signed. */
+export interface EscrowPayment {
+  method: 'evm_escrow';
+  chain_id: number;
+  contract: `0x${string}`;
+  order_ref: `0x${string}`;
+  buyer: `0x${string}`;
+  seller: `0x${string}`;
+  amount_wei: string;
+  deadline: number;
+  signature: `0x${string}` | '';
   expires_at: string;
 }
 
@@ -71,7 +85,7 @@ export interface Order {
   claim_window_ends_at: string | null;
   completed_at: string | null;
   created_at: string;
-  payment?: QRPayment | WalletPayment;
+  payment?: QRPayment | WalletPayment | EscrowPayment;
   chain_submission?: ChainSubmission;
   /** Business clock when the server answered (demo clock in development/test); GET /orders/:id only. */
   now?: string;
@@ -150,6 +164,7 @@ export interface OrderListItem {
 
 export const isQRPayment = (p: Order['payment']): p is QRPayment => !!p && 'qr_url' in p;
 export const isWalletPayment = (p: Order['payment']): p is WalletPayment => !!p && 'amount_wei' in p && 'data' in p;
+export const isEscrowPayment = (p: Order['payment']): p is EscrowPayment => !!p && 'order_ref' in p;
 
 /** Orders that end the buyer's journey for this asset. */
 export const TERMINAL: OrderStatus[] = ['COMPLETED', 'REFUNDED', 'EXPIRED', 'CANCELLED'];
@@ -226,8 +241,14 @@ const methodsQuery = {
   staleTime: 5 * 60_000,
 };
 
-export function usePaymentMethods() {
-  return useQuery({ ...methodsQuery, select: (r) => r.methods });
+/** With an asset, what can pay for that asset: a sandbox seller's listing takes the contract rail only. */
+export function usePaymentMethods(assetId?: string) {
+  return useQuery({
+    ...methodsQuery,
+    queryKey: [...orderKeys.methods, assetId ?? ''],
+    queryFn: () => api<{ methods: PaymentMethod[]; sandbox?: boolean }>(`/orders/payment-methods${assetId ? `?asset_id=${assetId}` : ''}`),
+    select: (r) => r.methods,
+  });
 }
 
 /** true when money here is simulated (sandbox provider, development/test): the UI must say so (N5). */

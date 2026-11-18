@@ -111,7 +111,7 @@ export default function AssetAnalyticsView({ lang, assetId, onBack }: AssetAnaly
               <div className="space-y-1">
                 <p className="text-xs text-slate-500">{t(lang, 'Doanh thu', 'Revenue')} · {t(lang, `${range} ngày`, `${range} days`)}</p>
                 <p className={`text-4xl font-extrabold tracking-tight tabular-nums ${heading}`}>{formatVND(total.vnd)}</p>
-                <p className="text-sm font-mono tabular-nums text-slate-500">+ {formatAVAX(total.wei.toString())}</p>
+                {total.wei > BigInt(0) && <p className="text-sm font-mono tabular-nums text-slate-500">+ {formatAVAX(total.wei.toString())} testnet</p>}
               </div>
               <dl className="grid grid-cols-3 gap-4 pt-5 border-t border-slate-100 dark:border-white/[0.06]">
                 <div><dt className="text-xs text-slate-500">{t(lang, 'Đơn bán', 'Sales')}</dt><dd className={`text-xl font-bold tabular-nums ${heading}`}>{total.sales}</dd></div>

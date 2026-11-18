@@ -31,7 +31,6 @@ vi.mock('wagmi', () => ({
   useWriteContract: () => ({}),
 }));
 vi.mock('../../../lib/wagmi', () => ({ CHAIN: { id: 43113, name: 'Avalanche Fuji' } }));
-vi.mock('../../../lib/rate', () => ({ useAvaxVndRate: () => ({}) }));
 vi.mock('../../../lib/privyWallet', () => ({ PRIVY_CONNECTOR_ID: 'privy', privyWalletAddress: () => s.embedded }));
 vi.mock('../../../lib/session', () => ({ useSession: () => s.session, ensureWalletSession: vi.fn() }));
 

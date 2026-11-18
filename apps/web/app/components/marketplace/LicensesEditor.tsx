@@ -183,8 +183,7 @@ function LicenseDialog({
             />
           )}
           <p className="text-[11px] text-slate-500">
-            {t(lang, 'Người mua trả bằng VietQR theo giá VND. Giá AVAX chỉ dùng cho bản demo ví trên Fuji.',
-              'Buyers pay by VietQR at the VND price. AVAX prices only serve the Fuji wallet demo.')}
+            {t(lang, 'Người mua trả bằng VietQR theo giá VND.', 'Buyers pay by VietQR at the VND price.')}
           </p>
         </div>
 

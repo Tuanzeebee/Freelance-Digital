@@ -8,6 +8,8 @@ import type { AssetLicense, License } from '../../../lib/assets';
 import { formatAVAX, formatDate, formatVND } from '../../../lib/format';
 import { slotLabel, termsClauses, TERMS_VERSION, tierName } from '../../../lib/licenses';
 import type { LicenseAvailability } from '../../../lib/orders';
+import { isSandbox } from '../../../lib/sandboxWallet';
+import { useSession } from '../../../lib/session';
 import { DIALOG_BTN, Dialog } from '../project-ui';
 import { RightsList, TIER_ICON } from './LicensesEditor';
 import { heading, Lang, t } from './ui';
@@ -88,6 +90,7 @@ function TermsDialog({ lang, license: l, onClose, returnFocusTo }: {
   lang: Lang; license: AssetLicense; onClose: () => void; returnFocusTo: HTMLElement | null;
 }) {
   const exclusive = l.tier === 'extended' && l.slots === 1;
+  const sandbox = isSandbox(useSession());
   return (
     <Dialog
       size="wide"
@@ -99,7 +102,7 @@ function TermsDialog({ lang, license: l, onClose, returnFocusTo }: {
       <div className="max-h-[62vh] overflow-y-auto -mx-1 px-1 space-y-5">
         <p className={`text-sm font-semibold tabular-nums ${heading}`}>
           {formatVND(l.price_vnd)}
-          {l.price_avax_wei && <span className="ml-2 text-xs font-medium text-slate-500">{formatAVAX(l.price_avax_wei)} {t(lang, '(demo Fuji)', '(Fuji demo)')}</span>}
+          {sandbox && l.price_avax_wei && <span className="ml-2 text-xs font-medium text-slate-500">{formatAVAX(l.price_avax_wei)} {t(lang, '(demo Fuji)', '(Fuji demo)')}</span>}
         </p>
         <RightsList lang={lang} tier={l.tier} who="you" />
         {l.attribution_required && (

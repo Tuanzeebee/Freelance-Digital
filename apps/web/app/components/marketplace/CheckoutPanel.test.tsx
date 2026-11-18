@@ -16,7 +16,6 @@ vi.mock('wagmi', () => ({
   useWriteContract: () => ({}),
 }));
 vi.mock('../../../lib/wagmi', () => ({ CHAIN: { id: 43113, name: 'Avalanche Fuji' } }));
-vi.mock('../../../lib/rate', () => ({ useAvaxVndRate: () => ({}) }));
 const h = vi.hoisted(() => ({ session: null as null | { accountId: string }, api: vi.fn() }));
 vi.mock('../../../lib/session', () => ({ useSession: () => h.session, ensureWalletSession: vi.fn() }));
 vi.mock('../../../lib/api', async (original) => ({ ...(await original<typeof import('../../../lib/api')>()), api: h.api }));
@@ -29,7 +28,7 @@ describe('CheckoutPanel', () => {
   it('asks for the project name and the terms before a Commercial order (ADR-050)', async () => {
     h.session = { accountId: 'buyer' };
     h.api.mockReset().mockImplementation((path: string) => Promise.resolve(
-      path.startsWith('/me/orders') ? { items: [] } : path === '/orders/payment-methods' ? { methods: ['vietqr'] } : { order_id: 'o1', status: 'AWAITING_PAYMENT' }));
+      path.startsWith('/me/orders') ? { items: [] } : path.startsWith('/orders/payment-methods') ? { methods: ['vietqr'] } : { order_id: 'o1', status: 'AWAITING_PAYMENT' }));
     render(
       <QueryClientProvider client={new QueryClient()}>
         <CheckoutPanel lang="EN" assetId="a1" priceVnd={100000} priceWei={null} license={{ tier: 'commercial', price_vnd: 250000, price_avax_wei: '' }} />

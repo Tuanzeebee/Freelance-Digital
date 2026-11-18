@@ -7,7 +7,7 @@ import { motion } from 'motion/react';
 import {
   AlertCircle, AlertTriangle, ArrowLeft, Check, CheckCircle2, Code2, Copy, ExternalLink, FileText,
   Fingerprint, Folder, ImageIcon, Link2, Loader2, Lock, RefreshCw, ScanLine, ShieldCheck, Smartphone, UploadCloud, Wallet,
-  Workflow, XCircle, LayoutTemplate, Unlink, Info,
+  Workflow, XCircle, LayoutTemplate,
 } from 'lucide-react';
 import { useAccount, useConnect, useSignMessage, useSwitchAccount, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from 'wagmi';
 
@@ -16,10 +16,10 @@ import {
   Asset, AssetStatus, AssetType, assetImageUrl, fetchRegisterParams, Preview, PublicAsset, RegisterParams, shownImages, track, useAssetMutations,
   useMyAssets,
 } from '@/lib/assets';
-import { avaxToVndInput, formatAVAX, formatBytes, formatVND, shortAddress, vndToAvaxInput } from '@/lib/format';
-import { useAvaxVndRate } from '@/lib/rate';
+import { formatAVAX, formatBytes, formatVND, shortAddress } from '@/lib/format';
 import { assetRegistryAbi } from '@/lib/registry';
 import { PRIVY_CONNECTOR_ID, privyWalletAddress } from '@/lib/privyWallet';
+import { isSandbox } from '@/lib/sandboxWallet';
 import { ensureWalletSession, useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 import { walletBrandForConnector } from '@/lib/walletBrand';
@@ -327,100 +327,58 @@ export const licenseDetail = (lang: Lang, l: string) =>
   })[l] ?? '';
 
 export function Price({ vnd, wei, size = 'sm' }: { vnd: number | null; wei: string | null; size?: 'sm' | 'lg' }) {
+  const sandbox = isSandbox(useSession()); // testnet prices are for sandbox accounts only (ADR-054)
   return (
     <div className="leading-tight">
       <div className={`${size === 'lg' ? 'text-[2rem] tracking-tight' : 'text-[15px]'} font-extrabold tabular-nums ${heading}`}>{formatVND(vnd)}</div>
-      <div className={`${size === 'lg' ? 'text-sm mt-1' : 'text-xs'} font-medium font-mono tabular-nums text-slate-500`}>{formatAVAX(wei)}</div>
+      {sandbox && wei && <div className={`${size === 'lg' ? 'text-sm mt-1' : 'text-xs'} font-medium tabular-nums text-slate-500`}>{formatAVAX(wei)} testnet</div>}
     </div>
   );
 }
 
 /**
- * VND + AVAX inputs that fill each other from the live rate while "linked";
- * unlinking lets the seller set each price independently. The rate only
- * suggests — whatever is in the two fields is what gets saved.
+ * The seller's price in VND. There is no exchange rate anywhere (ADR-011 D3):
+ * only a sandbox seller also types a testnet price, by hand (ADR-054).
  */
 export function PriceFields({
-  lang, vnd, avax, onChange, defaultLinked = true, required,
+  lang, vnd, avax, onChange, required,
 }: {
-  lang: Lang; vnd: string; avax: string; onChange: (p: { vnd: string; avax: string }) => void; defaultLinked?: boolean; required?: boolean;
+  lang: Lang; vnd: string; avax: string; onChange: (p: { vnd: string; avax: string }) => void; required?: boolean;
 }) {
-  const rate = useAvaxVndRate();
-  const [linked, setLinked] = useState(defaultLinked);
-  const r = rate.data?.vndPerAvax;
-  const auto = linked && !!r;
+  const sandbox = isSandbox(useSession());
   const star = required ? <span className="text-rose-500"> *</span> : null;
 
   return (
-    <div className="space-y-2">
-      <div className="grid sm:grid-cols-[1fr_auto_1fr] gap-2 sm:gap-3 items-end">
-        <Field label={<>{t(lang, 'Giá (VND)', 'Price (VND)')}{star}</>}>
-          <div className="relative">
-            <input
-              className={`${input} pr-10 tabular-nums`}
-              inputMode="numeric"
-              value={vnd}
-              placeholder="349.000"
-              onChange={(e) => {
-                const v = e.target.value;
-                onChange({ vnd: v, avax: auto ? vndToAvaxInput(v, r!) || (v.trim() ? avax : '') : avax });
-              }}
-            />
-            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">₫</span>
-          </div>
-        </Field>
-        <button
-          type="button"
-          onClick={() => setLinked(!linked)}
-          disabled={!r}
-          aria-pressed={auto}
-          title={auto ? t(lang, 'Đang tự quy đổi — bấm để nhập riêng từng giá', 'Auto-converting — click to set each price yourself') : t(lang, 'Bấm để tự quy đổi theo tỷ giá', 'Click to auto-convert at the live rate')}
-          className={`justify-self-center mb-0.5 w-10 h-10 rounded-xl grid place-items-center border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
-            auto ? 'border-brand-cobalt/40 bg-blue-50 dark:bg-brand-cobalt/10 text-brand-cobalt' : 'border-slate-200 dark:border-white/[0.08] text-slate-400 hover:text-slate-600'
-          }`}
+    <div className="space-y-3">
+      <Field label={<>{t(lang, 'Giá (VND)', 'Price (VND)')}{star}</>}>
+        <div className="relative">
+          <input
+            className={`${input} pr-10 tabular-nums`}
+            inputMode="numeric"
+            value={vnd}
+            placeholder="349.000"
+            onChange={(e) => onChange({ vnd: e.target.value, avax })}
+          />
+          <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">₫</span>
+        </div>
+      </Field>
+      {sandbox && (
+        <Field
+          label={t(lang, 'Giá testnet (AVAX)', 'Testnet price (AVAX)')}
+          hint={t(lang, 'Bản demo: token thử nghiệm không có giá trị và không liên quan tới giá VND.', 'Demo: test tokens have no value and are unrelated to the VND price.')}
         >
-          {auto ? <Link2 className="w-4 h-4" strokeWidth={2} /> : <Unlink className="w-4 h-4" strokeWidth={2} />}
-        </button>
-        <Field label={<>{t(lang, 'Giá (AVAX)', 'Price (AVAX)')}{star}</>}>
           <div className="relative">
             <input
               className={`${input} pr-16 tabular-nums`}
               inputMode="decimal"
               value={avax}
-              placeholder="0.58"
-              onChange={(e) => {
-                const v = e.target.value;
-                onChange({ avax: v, vnd: auto ? avaxToVndInput(v, r!) || (v.trim() ? vnd : '') : vnd });
-              }}
+              placeholder="0.05"
+              onChange={(e) => onChange({ vnd, avax: e.target.value })}
             />
             <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">AVAX</span>
           </div>
         </Field>
-      </div>
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-        {rate.isLoading ? (
-          <span>{t(lang, 'Đang lấy tỷ giá…', 'Fetching rate…')}</span>
-        ) : r ? (
-          <>
-            <span className="tabular-nums">
-              1 AVAX ≈ <b className={heading}>{formatVND(r)}</b> · {rate.data!.source} ·{' '}
-              {new Date(rate.data!.at).toLocaleTimeString(lang === 'VN' ? 'vi-VN' : 'en-US', { hour: '2-digit', minute: '2-digit' })}
-            </span>
-            <span className="text-slate-300 dark:text-slate-600">|</span>
-            <span>
-              {auto
-                ? t(lang, 'Nhập một ô, ô kia tự quy đổi. Bấm biểu tượng liên kết để chỉnh riêng.', 'Type in one field, the other converts. Click the link icon to set them separately.')
-                : t(lang, 'Đang nhập riêng từng giá.', 'Prices are set independently.')}
-            </span>
-          </>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
-            <Info className="w-3.5 h-3.5" strokeWidth={2} />
-            {t(lang, 'Không lấy được tỷ giá — hãy nhập cả hai giá.', 'Could not load the rate — enter both prices.')}
-            <button type="button" onClick={() => rate.refetch()} className="font-semibold underline cursor-pointer">{t(lang, 'Thử lại', 'Retry')}</button>
-          </span>
-        )}
-      </p>
+      )}
     </div>
   );
 }

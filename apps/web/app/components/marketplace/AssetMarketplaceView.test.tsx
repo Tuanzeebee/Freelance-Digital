@@ -68,12 +68,12 @@ describe('AssetMarketplaceView', () => {
     expect(screen.queryByText(/4\.9|Trần Minh/)).toBeNull();
   });
 
-  it('renders listed assets with VND + AVAX prices and opens details', async () => {
+  it('renders listed assets with VND prices and opens details', async () => {
     vi.stubGlobal('fetch', vi.fn((url: string) =>
       Promise.resolve(url.startsWith('/api/v1/categories') ? ok([]) : ok({ items: [asset] }))));
     const onSelect = renderView();
     const title = await screen.findByText('Next.js SaaS starter');
-    expect(screen.getByText('0.5 AVAX')).toBeTruthy();
+    expect(screen.queryByText(/AVAX/)).toBeNull(); // testnet prices are for sandbox accounts
     expect(screen.getByText(/250\.000/)).toBeTruthy();
     fireEvent.click(title);
     expect(onSelect).toHaveBeenCalledWith('a1');

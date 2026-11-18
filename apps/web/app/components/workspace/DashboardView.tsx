@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import MyWalletView from '../wallet/MyWalletView';
+import SandboxWalletView from '../wallet/SandboxWalletView';
 import ChatMessagesView from './ChatMessagesView';
 import CallLayer from './chat/CallLayer';
 import { useConversations } from '@/lib/chat';
@@ -38,6 +39,7 @@ import InProgressView from '../contracts/InProgressView';
 // Asset Hub NFT Marketplace views
 import UploadAssetView from '../marketplace/UploadAssetView';
 import AssetMarketplaceView from '../marketplace/AssetMarketplaceView';
+import { isSandbox } from '@/lib/sandboxWallet';
 import { canSell, canUseRole, getSession, isModerator, useSession } from '@/lib/session';
 import AssetDetailsView from '../marketplace/AssetDetailsView';
 import CartView from '../marketplace/CartView';
@@ -790,7 +792,8 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35, ease: "easeInOut" }}
               >
-                <MyWalletView lang={lang} theme={theme} />
+                {/* Sandbox accounts see their real testnet wallet, not the sample screen (ADR-054). */}
+                {isSandbox(session) ? <SandboxWalletView lang={lang} /> : <MyWalletView lang={lang} theme={theme} />}
               </motion.div>
             )}
 

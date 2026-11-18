@@ -31,31 +31,6 @@ export function parseVND(input: string): number | null {
   return n > 0 ? n : null;
 }
 
-const WEI = BigInt('1000000000000000000');
-
-/**
- * Price suggestions from an integer rate (VND per 1 AVAX), all in bigint.
- * VND → AVAX keeps 4 decimals; AVAX → VND rounds to the nearest 1.000 ₫.
- * Both return input-field strings, or '' when the amount can't be converted.
- */
-export function vndToAvaxInput(vndInput: string, vndPerAvax: number): string {
-  const vnd = parseVND(vndInput);
-  if (!vnd || !(vndPerAvax > 0)) return '';
-  const wei = (BigInt(vnd) * WEI) / BigInt(Math.round(vndPerAvax));
-  const tenThousandths = (wei * BigInt(10000) + WEI / BigInt(2)) / WEI; // round half up
-  if (tenThousandths === BigInt(0)) return '0.0001';
-  const s = tenThousandths.toString().padStart(5, '0');
-  const frac = s.slice(-4).replace(/0+$/, '');
-  return `${s.slice(0, -4)}${frac ? '.' + frac : ''}`;
-}
-
-export function avaxToVndInput(avaxInput: string, vndPerAvax: number): string {
-  const wei = parseAVAX(avaxInput);
-  if (!wei || !(vndPerAvax > 0)) return '';
-  const vnd = (BigInt(wei) * BigInt(Math.round(vndPerAvax))) / WEI;
-  const rounded = ((vnd + BigInt(500)) / BigInt(1000)) * BigInt(1000);
-  return (rounded > BigInt(0) ? rounded : BigInt(1000)).toLocaleString('vi-VN');
-}
 
 export function shortAddress(addr: string | null | undefined): string {
   if (!addr) return '—';

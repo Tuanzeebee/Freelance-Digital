@@ -10,8 +10,7 @@ import {
   ASSIST_IS_MOCK, AssistInput, PriceRecommendation, PriceTier, TAG_GROUPS, recommendPrice, suggestTags,
 } from '@/lib/assist';
 import type { Category } from '@/lib/assets';
-import { formatVND, vndToAvaxInput } from '@/lib/format';
-import { useAvaxVndRate } from '@/lib/rate';
+import { formatVND } from '@/lib/format';
 
 import AiOptimizeButton from '../billing/AiConfirmDialog';
 
@@ -341,12 +340,11 @@ const tierText = (lang: Lang, id: PriceTier['id']) =>
 
 /**
  * "Suggest a price" panel: three compact tiers and one click
- * to fill both price fields (AVAX from the live rate when available).
+ * to fill the VND price.
  */
 export function PriceRecommendationPanel({
   lang, assist, onApply,
 }: { lang: Lang; assist: AssistInput; onApply: (p: { vnd: string; avax: string }) => void }) {
-  const rate = useAvaxVndRate();
   const [rec, setRec] = useState<PriceRecommendation | null>(null);
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<PriceTier['id']>('recommended');
@@ -366,7 +364,7 @@ export function PriceRecommendationPanel({
 
   function apply(tier: PriceTier) {
     const vnd = tier.vnd.toLocaleString('vi-VN');
-    onApply({ vnd, avax: rate.data ? vndToAvaxInput(String(tier.vnd), rate.data.vndPerAvax) : '' });
+    onApply({ vnd, avax: '' });
     setApplied(tier.id);
   }
 
@@ -412,7 +410,6 @@ export function PriceRecommendationPanel({
                     <span className={`flex-1 text-xs font-semibold ${tier.id === 'recommended' ? 'text-brand-cobalt' : 'text-slate-500'}`}>{txt.name}</span>
                     <span className="text-right">
                       <span className={`block text-sm font-bold tabular-nums ${heading}`}>{formatVND(tier.vnd)}</span>
-                      {rate.data && <span className="block text-[11px] text-slate-500 tabular-nums">≈ {vndToAvaxInput(String(tier.vnd), rate.data.vndPerAvax)} AVAX</span>}
                     </span>
                     {applied === tier.id && <Check className="w-4 h-4 text-emerald-600 shrink-0" strokeWidth={2.5} />}
                   </button>

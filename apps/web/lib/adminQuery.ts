@@ -143,12 +143,13 @@ export function unbanUser(id: string) {
 }
 
 /** Roles an admin can set on an account (user-service /admin/rbac); GUEST is never assigned by hand. */
-export const EDITABLE_ROLES = ['CLIENT', 'FREELANCER', 'BOTH', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'] as const;
+export const EDITABLE_ROLES = ['CLIENT', 'FREELANCER', 'BOTH', 'SANDBOX', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'] as const;
 export const STAFF_ROLES = new Set(['MODERATOR', 'ADMIN', 'SUPER_ADMIN']);
 export const ROLE_LABEL: Record<string, [string, string]> = {
   CLIENT: ['Client (người thuê/mua)', 'Client'],
   FREELANCER: ['Freelancer (người bán)', 'Freelancer'],
   BOTH: ['Cả client và freelancer', 'Client and freelancer'],
+  SANDBOX: ['Sandbox (ví testnet)', 'Sandbox (testnet wallet)'],
   MODERATOR: ['Kiểm duyệt viên', 'Moderator'],
   ADMIN: ['Quản trị viên', 'Admin'],
   SUPER_ADMIN: ['Quản trị cấp cao', 'Super admin'],

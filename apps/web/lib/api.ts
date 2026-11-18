@@ -263,6 +263,12 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       NO_HOLDBACK: 'Đơn này không còn khoản giữ lại nào để hoàn, nên không gửi được yêu cầu hoàn tiền sau mua.',
       ALREADY_CLAIMED: 'Đơn này đã có một yêu cầu sau mua. Theo dõi ở mục Tranh chấp & Bản quyền.',
       USE_POST_RELEASE_CLAIM: 'Đơn đã hoàn tất. Hãy dùng nút Báo lỗi sau mua trong trang đơn hàng.',
+      // testnet wallet (ADR-054)
+      SANDBOX_REQUIRED: 'Chức năng này chỉ dành cho tài khoản sandbox do quản trị viên cấp.',
+      SELLER_WALLET_MISSING: 'Người bán chưa chọn ví nhận token testnet.',
+      CHAIN_MANAGED: 'Khoản này được thực hiện trên chain, không đánh dấu thủ công được.',
+      TOPUP_QUOTA: 'Bạn đã dùng hết lượt nạp testnet hôm nay.',
+      TOPUP_INVALID: 'Mã nạp không hợp lệ hoặc đã hết hạn.',
       // Shared by orders and jobs, so it names neither.
       INVALID_STATE: 'Dữ liệu đã chuyển sang trạng thái khác nên không thể thực hiện thao tác này, hãy tải lại.',
       // job-service
