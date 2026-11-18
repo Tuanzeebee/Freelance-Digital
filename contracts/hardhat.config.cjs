@@ -17,13 +17,20 @@ module.exports = {
     cache: "./cache"
   },
   networks: {
-    hardhat: {},
+    // HARDHAT_CHAIN_ID lets the tests prove ProvaEscrow refuses other chains.
+    hardhat: { chainId: Number(process.env.HARDHAT_CHAIN_ID || 31337) },
+    localhost: { url: process.env.LOCAL_RPC || "http://127.0.0.1:8545" },
     fuji: {
       url: process.env.AVALANCHE_FUJI_RPC || "https://api.avax-test.network/ext/bc/C/rpc",
       accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
       chainId: 43113,
       gas: 8000000,
       gasPrice: "auto"
+    },
+    sepolia: {
+      url: process.env.SEPOLIA_RPC || "https://ethereum-sepolia-rpc.publicnode.com",
+      accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
+      chainId: 11155111
     },
     avalanche: {
       url: process.env.AVALANCHE_MAINNET_RPC || "https://api.avax.network/ext/bc/C/rpc",

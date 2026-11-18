@@ -43,3 +43,7 @@ Rail ví hiện có gửi AVAX Fuji vào một EOA treasury. Glossary định ng
 - Role mới có hiệu lực ở header sau khi access token được làm mới (tối đa 15 phút).
 
 **Điều kiện để đổi:** muốn dùng mainnet hay tiền thật phải có ADR mới theo ADR-011 D5. Chỉ đổi config là không đủ, và contract này không deploy được trên chain khác.
+
+## 4. Kết quả Slither (18/11/2026)
+
+Không có High hay Medium trong `ProvaEscrow.sol`. Còn hai Low `timestamp` có chủ đích: hạn báo giá và `RECLAIM_DELAY` tính bằng giờ block, sai lệch vài giây không ảnh hưởng thời hạn 10 phút và 30 ngày. Một Informational về tên `RECLAIM_DELAY` giữ nguyên vì đây là hằng immutable.

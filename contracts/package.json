@@ -6,7 +6,9 @@
     "compile": "hardhat compile",
     "test": "hardhat test",
     "deploy:fuji": "hardhat run scripts/deploy.js --network fuji",
-    "deploy:avalanche": "hardhat run scripts/deploy.js --network avalanche"
+    "deploy:avalanche": "hardhat run scripts/deploy.js --network avalanche",
+    "deploy:escrow:fuji": "hardhat run scripts/deploy-escrow.js --network fuji",
+    "deploy:escrow:sepolia": "hardhat run scripts/deploy-escrow.js --network sepolia"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
