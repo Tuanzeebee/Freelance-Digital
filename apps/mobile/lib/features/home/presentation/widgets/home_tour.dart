@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../../shared/widgets/store_purchase_notice.dart';
 import '../../../../shared/widgets/guided_tour.dart';
 
 /// Guided tour of the home tab. The keys are attached to the widgets it
@@ -21,7 +22,10 @@ abstract final class HomeTour {
   static final featured = GlobalKey(debugLabel: 'tour-featured');
   static final nav = GlobalKey(debugLabel: 'tour-nav');
 
-  static List<TourStep> get steps => [
+  static List<TourStep> get steps => stepsFor(storeBuild: false);
+
+  /// The Play build drops the purchase step and crypto wording (ADR-055).
+  static List<TourStep> stepsFor({required bool storeBuild}) => [
     TourStep(
       target: search,
       title: 'Tìm kiếm',
@@ -30,7 +34,9 @@ abstract final class HomeTour {
     TourStep(
       target: orders,
       title: 'Đơn hàng của tôi',
-      body: 'Theo dõi đơn đã mua và trạng thái thanh toán.',
+      body: storeBuild
+          ? 'Theo dõi đơn hàng và trạng thái của đơn.'
+          : 'Theo dõi đơn đã mua và trạng thái thanh toán.',
     ),
     TourStep(
       target: bell,
@@ -48,9 +54,11 @@ abstract final class HomeTour {
     TourStep(
       target: hero,
       title: 'Khám phá nhanh',
-      body:
-          'Vuốt qua các thẻ để vào Marketplace, AI Matching, '
-          'đơn hàng và Portfolio on-chain.',
+      body: storeBuild
+          ? 'Vuốt qua các thẻ để vào Marketplace, AI Matching, '
+                'đơn hàng và Portfolio.'
+          : 'Vuốt qua các thẻ để vào Marketplace, AI Matching, '
+                'đơn hàng và Portfolio on-chain.',
     ),
     TourStep(
       target: hire,
@@ -59,20 +67,23 @@ abstract final class HomeTour {
           'Đăng dự án kèm ngân sách, nhận đề xuất từ freelancer '
           'và chọn người phù hợp nhất.',
     ),
-    TourStep(
-      target: buy,
-      title: 'Mua tài sản số',
-      body:
-          'Mua source code, template, plugin có sẵn; '
-          'tiền được giữ ký quỹ đến khi bạn nhận hàng.',
-    ),
+    if (!storeBuild)
+      TourStep(
+        target: buy,
+        title: 'Mua tài sản số',
+        body:
+            'Mua source code, template, plugin có sẵn; '
+            'tiền được giữ ký quỹ đến khi bạn nhận hàng.',
+      ),
     TourStep(
       target: shortcuts,
       title: 'Tính năng chính',
-      body:
-          'AI Matching ghép bạn với freelancer phù hợp, Smart Contract '
-          'giữ tiền ký quỹ, NFT chứng nhận quyền sở hữu, '
-          'Dispute Resolution xử lý tranh chấp.',
+      body: storeBuild
+          ? 'AI Matching ghép bạn với freelancer phù hợp, '
+                'Dispute Resolution xử lý tranh chấp.'
+          : 'AI Matching ghép bạn với freelancer phù hợp, Smart Contract '
+                'giữ tiền ký quỹ, NFT chứng nhận quyền sở hữu, '
+                'Dispute Resolution xử lý tranh chấp.',
     ),
     TourStep(
       target: featured,
@@ -82,14 +93,16 @@ abstract final class HomeTour {
     TourStep(
       target: nav,
       title: 'Thanh điều hướng',
-      body:
-          'Chuyển giữa Trang chủ, Khám phá, Tin nhắn, Tài khoản và Thêm. '
-          'Mở Thêm để truy cập Ví và các tiện ích.',
+      body: storeBuild
+          ? 'Chuyển giữa Trang chủ, Khám phá, Tin nhắn, Tài khoản và Thêm. '
+                'Mở Thêm để truy cập các tiện ích.'
+          : 'Chuyển giữa Trang chủ, Khám phá, Tin nhắn, Tài khoản và Thêm. '
+                'Mở Thêm để truy cập Ví và các tiện ích.',
     ),
   ];
 
   static Future<void> start(BuildContext context) =>
-      showGuidedTour(context, steps);
+      showGuidedTour(context, stepsFor(storeBuild: storeBuildOf(context)));
 
   /// Opens the tour after the first frame if [autoStart] is still on.
   static void maybeAutoStart(BuildContext context) {

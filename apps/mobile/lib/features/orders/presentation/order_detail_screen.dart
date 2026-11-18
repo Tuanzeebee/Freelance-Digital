@@ -12,6 +12,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../shared/media/open_file.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../data/orders_preview.dart';
 import '../data/orders_store.dart';
@@ -234,6 +235,7 @@ class _OrderDetailView extends StatelessWidget {
           ],
         );
       case OrderStatus.awaitingPayment:
+        if (storeBuildOf(context)) return null;
         action = _action(
           'Tiếp tục thanh toán',
           () => context.push(RouteNames.checkoutPath(order.asset.id)),
@@ -295,9 +297,19 @@ class _OrderDetailView extends StatelessWidget {
       icon: Icons.verified_user_outlined,
       tone: OrderTone.info,
     ),
-    OrderStatus.awaitingPayment => const _OrderNotice(
-      'Đơn chưa nhận được tiền chuyển khoản.',
-      icon: Icons.hourglass_empty_rounded,
+    OrderStatus.awaitingPayment => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _OrderNotice(
+          'Đơn chưa nhận được tiền chuyển khoản.',
+          icon: Icons.hourglass_empty_rounded,
+        ),
+        if (storeBuildOf(context))
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: StorePurchaseNotice(),
+          ),
+      ],
     ),
     OrderStatus.disputed => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

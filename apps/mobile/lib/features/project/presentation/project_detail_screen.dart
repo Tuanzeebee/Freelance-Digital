@@ -10,6 +10,7 @@ import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../home/presentation/widgets/home_icons.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../../marketplace/data/marketplace_preview.dart';
@@ -66,6 +67,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   Widget build(BuildContext context) {
     final asset = _asset;
     final reference = _isReference;
+    final store = storeBuildOf(context);
     final title = reference
         ? 'Bộ mã nguồn website bán hàng\nhiện đại (Laravel + Vue.js)'
         : asset.title;
@@ -140,7 +142,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           base: AppTypography.price,
                         ),
                       ),
-                      if (reference) ...[
+                      if (reference && !store) ...[
                         Text(
                           formatVnd(2000000),
                           style: AppTypography.bodySM.copyWith(
@@ -201,36 +203,44 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
             child: Padding(
               padding: const EdgeInsets.only(top: 11),
               child: _ProductColumn(
-                child: Row(
-                  children: [
-                    _ProductIconButton(
-                      icon: HomeIcons.messageCircle,
-                      label: 'Nhắn tin',
-                      action: true,
-                      onPressed: reference || widget.inbox != null
-                          ? _openChat
-                          : null,
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () =>
-                            context.push(RouteNames.checkoutPath(asset.id)),
-                        icon: const Icon(HomeIcons.shoppingBag, size: 20),
-                        label: const Text('Mua ngay'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: AppColors.textOnDark,
-                          minimumSize: const Size.fromHeight(50),
-                          textStyle: AppTypography.labelLG,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: AppRadius.cardSM,
+                child: store
+                    ? _StoreProductBar(
+                        priceVnd: asset.priceVnd,
+                        onChat: reference || widget.inbox != null
+                            ? _openChat
+                            : null,
+                      )
+                    : Row(
+                        children: [
+                          _ProductIconButton(
+                            icon: HomeIcons.messageCircle,
+                            label: 'Nhắn tin',
+                            action: true,
+                            onPressed: reference || widget.inbox != null
+                                ? _openChat
+                                : null,
                           ),
-                        ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () => context.push(
+                                RouteNames.checkoutPath(asset.id),
+                              ),
+                              icon: const Icon(HomeIcons.shoppingBag, size: 20),
+                              label: const Text('Mua ngay'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: AppColors.textOnDark,
+                                minimumSize: const Size.fromHeight(50),
+                                textStyle: AppTypography.labelLG,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: AppRadius.cardSM,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
               ),
             ),
           ),
@@ -238,6 +248,47 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       ),
     );
   }
+}
+
+/// Bottom bar of the Play build: price and chat, no purchase (ADR-055).
+class _StoreProductBar extends StatelessWidget {
+  const _StoreProductBar({required this.priceVnd, required this.onChat});
+
+  final int priceVnd;
+  final VoidCallback? onChat;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppText.price(formatVnd(priceVnd)),
+            const SizedBox(height: 2),
+            const StorePurchaseNotice(),
+          ],
+        ),
+      ),
+      const SizedBox(width: AppSpacing.sm),
+      Flexible(
+        child: FilledButton.icon(
+          onPressed: onChat,
+          icon: const Icon(HomeIcons.messageCircle, size: 18),
+          label: const Text('Nhắn người bán', textAlign: TextAlign.center),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.textOnDark,
+            minimumSize: const Size(44, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            textStyle: AppTypography.labelLG,
+            shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _ProductColumn extends StatelessWidget {

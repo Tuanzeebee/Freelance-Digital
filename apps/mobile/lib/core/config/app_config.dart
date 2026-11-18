@@ -17,9 +17,12 @@ class AppConfig {
       privyAppId: const String.fromEnvironment('PRIVY_APP_ID'),
       privyClientId: const String.fromEnvironment('PRIVY_CLIENT_ID'),
       reownProjectId: const String.fromEnvironment('REOWN_PROJECT_ID'),
-      storeBuild: const bool.fromEnvironment('PROVA_STORE_BUILD'),
+      storeBuild: storeBuildDefine,
     );
   }
+
+  /// `PROVA_STORE_BUILD`, for code that runs before providers exist.
+  static const storeBuildDefine = bool.fromEnvironment('PROVA_STORE_BUILD');
 
   /// Gateway origin without a trailing slash, e.g. `https://provaspace.app`.
   final String apiOrigin;

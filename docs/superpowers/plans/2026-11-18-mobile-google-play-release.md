@@ -295,12 +295,12 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Interfaces — Consumes:** `AppConfig.storeBuild`. **Produces:** `createAppRouter({bool storeBuild = false, ...})`; `StorePurchaseNotice`.
 
-- [ ] Test `storeBuild_assetDetail_hasNoBuyAction`: không có `Mua ngay`, không gọi `checkoutPath`; có đúng câu trung tính; không có widget link.
-- [ ] Test `storeBuild_checkoutRoute_redirectsToAssetDetail`: mở `/checkout/a1` về `/project/a1`, `OrdersStore.create` không được gọi.
-- [ ] Test `storeBuild_awaitingOrder_hidesPayment`: không có QR, không nút tiếp tục trả, không `simulatePaid`.
-- [ ] Test `normalBuild_keepsCheckout`: hành vi cũ giữ nguyên.
-- [ ] Code, rà `Mua`, `Thanh toán`, `giỏ` trong `lib/` và xử lý mọi chỗ mời mua ở bản Play. Tour trang chủ bỏ bước mua.
-- [ ] Chạy V-M. Commit `feat(mobile): remove in-app purchases from the Play build`.
+- [x] Test `storeBuild_assetDetail_hasNoBuyAction`: không có `Mua ngay`, không gọi `checkoutPath`; có đúng câu trung tính; không có widget link.
+- [x] Test `storeBuild_checkoutRoute_redirectsToAssetDetail`: mở `/checkout/a1` về `/project/a1`, `OrdersStore.create` không được gọi.
+- [x] Test `storeBuild_awaitingOrder_hidesPayment`: không có QR, không nút tiếp tục trả, không `simulatePaid`.
+- [x] Test `normalBuild_keepsCheckout`: hành vi cũ giữ nguyên.
+- [x] Code, rà `Mua`, `Thanh toán`, `giỏ` trong `lib/` và xử lý mọi chỗ mời mua ở bản Play. Tour trang chủ bỏ bước mua.
+- [x] Chạy V-M. Commit `feat(mobile): remove in-app purchases from the Play build`.
 
 ### Task A4: Ẩn bề mặt crypto trong bản Play
 

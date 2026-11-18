@@ -12,7 +12,23 @@ class MoreMenuEntry {
     this.icon,
     this.color, {
     this.route,
+    this.storeTitle,
+    this.storeSubtitle,
   });
+
+  /// Wording for the Play build (ADR-055), when it differs.
+  final String? storeTitle, storeSubtitle;
+
+  MoreMenuEntry display({required bool storeBuild}) => storeBuild
+      ? MoreMenuEntry(
+          id,
+          storeTitle ?? title,
+          storeSubtitle ?? subtitle,
+          icon,
+          color,
+          route: route,
+        )
+      : this;
 
   final String id, title, subtitle;
   final IconData icon;
@@ -28,6 +44,7 @@ const quickMenu = [
     HomeIcons.shoppingBag,
     AppColors.primary,
     route: RouteNames.marketplace,
+    storeSubtitle: 'Xem & quản lý tài sản số',
   ),
   MoreMenuEntry(
     'post-job',
@@ -60,6 +77,7 @@ const quickMenu = [
     HomeIcons.box,
     AppColors.utilityAmber,
     route: RouteNames.orders,
+    storeSubtitle: 'Theo dõi đơn hàng',
   ),
   MoreMenuEntry(
     'matching',

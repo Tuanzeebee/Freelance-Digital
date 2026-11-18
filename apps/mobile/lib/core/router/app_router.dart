@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../config/app_config.dart';
 import '../network/api_client.dart';
 import '../providers/core_providers.dart';
 import '../../features/account_settings/data/account_settings_preview.dart';
@@ -72,11 +73,14 @@ import 'route_names.dart';
 /// Top-level `GoRouter` for the Prova mobile app.
 ///
 /// The tab roots and wallet detail routes share a `StatefulShellRoute`.
-final GoRouter appRouter = createAppRouter();
+final GoRouter appRouter = createAppRouter(
+  storeBuild: AppConfig.storeBuildDefine,
+);
 
 GoRouter createAppRouter({
   String initialLocation = RouteNames.onboarding,
   AuthController? auth,
+  bool storeBuild = false,
 }) {
   final session = auth ?? mobileAuth;
   return GoRouter(
@@ -89,6 +93,7 @@ GoRouter createAppRouter({
           : InboxPreview(),
       AccountSettingsPreview(),
       session,
+      storeBuild: storeBuild,
     ),
   );
 }
@@ -129,8 +134,9 @@ class _SessionEnded extends ChangeNotifier {
 List<RouteBase> _routes(
   InboxPreview inbox,
   AccountSettingsPreview settings,
-  AuthController auth,
-) {
+  AuthController auth, {
+  bool storeBuild = false,
+}) {
   return <RouteBase>[
     GoRoute(
       path: RouteNames.onboarding,
@@ -500,6 +506,11 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.checkout,
+      // The Play build has no in-app purchase (ADR-055), even by deep link.
+      redirect: storeBuild
+          ? (_, state) =>
+                RouteNames.projectDetailPath(state.pathParameters['assetId']!)
+          : null,
       builder: (_, state) => AssetLoader(
         assetId: state.pathParameters['assetId']!,
         builder: (asset) => CheckoutScreen(asset: asset),
