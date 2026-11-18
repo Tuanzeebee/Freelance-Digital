@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/orders/presentation/my_licenses_screen.dart';
 import '../../features/marketplace/presentation/report_asset_screen.dart';
 import '../config/app_config.dart';
 import '../network/api_client.dart';
@@ -527,6 +528,19 @@ List<RouteBase> _routes(
     GoRoute(
       path: RouteNames.orders,
       builder: (_, __) => const MyOrdersScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.licenses,
+      builder: (_, __) => const MyLicensesScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.licenseVerify,
+      builder: (_, __) => const LicenseVerifyScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.licenseDetail,
+      builder: (_, state) =>
+          LicenseDetailScreen(code: state.pathParameters['code']!),
     ),
     GoRoute(path: RouteNames.cases, builder: (_, __) => const CasesScreen()),
     GoRoute(

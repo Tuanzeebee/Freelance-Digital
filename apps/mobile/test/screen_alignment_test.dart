@@ -80,8 +80,8 @@ void main() {
         expect(title.center.dx, closeTo(size.width / 2, 0.01));
         expect(media.left, closeTo(title.left, 0.01));
         final back = tester.getRect(find.byTooltip('Quay lại'));
-        final share = tester.getRect(find.byTooltip('Chia sẻ'));
-        expect(back.left, closeTo(size.width - share.right, 0.01));
+        final menu = tester.getRect(find.byTooltip('Tuỳ chọn khác'));
+        expect(back.left, closeTo(size.width - menu.right, 0.01));
         final message = tester.getRect(find.byTooltip('Nhắn tin'));
         final buy = tester.getRect(
           find.widgetWithText(FilledButton, 'Mua ngay'),

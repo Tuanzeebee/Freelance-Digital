@@ -430,9 +430,9 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Files:** Create `features/orders/data/licenses_repository.dart`, `features/orders/presentation/my_licenses_screen.dart`. Modify router, `order_detail_screen.dart`. Test `test/my_licenses_test.dart`.
 
-- [ ] Test đọc `/me/licenses?role=buyer`, chi tiết có mã, gói, tên dự án, ngày cấp, trạng thái `ACTIVE/REVOKED`; sao chép mã.
-- [ ] Test tra mã `/licenses/:code`: 404 báo không tìm thấy; không hiện thông tin người mua.
-- [ ] V-M. Commit `feat(mobile): show issued licenses`.
+- [x] Test đọc `/me/licenses?role=buyer`, chi tiết có mã, gói, tên dự án, ngày cấp, trạng thái `ACTIVE/REVOKED`; sao chép mã.
+- [x] Test tra mã `/licenses/:code`: 404 báo không tìm thấy; không hiện thông tin người mua.
+- [x] V-M. Commit `feat(mobile): show issued licenses`.
 
 **Definition of Done Phase C:** ADR-053 Accepted; đơn hoàn tất trong hạn gửi được khiếu nại; G04, G05, G09, G10 đóng.
 

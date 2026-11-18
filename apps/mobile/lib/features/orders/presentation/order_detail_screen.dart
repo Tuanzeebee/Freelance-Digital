@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'widgets/confirm_completion_sheet.dart';
 import 'widgets/post_release_card.dart';
 import 'widgets/problem_report_sheet.dart';
+import '../data/licenses_repository.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_spacing.dart';
@@ -154,6 +155,7 @@ class _OrderDetailView extends StatelessWidget {
                     SizedBox(height: 8 * scale),
                   ],
                   _OrderFacts(order, counterpartLabel: counterpartLabel),
+                  if (canDownload) _LicenseLink(order),
                   SizedBox(height: 14 * scale),
                   const AppText.headingLG(
                     'Lịch sử đơn',
@@ -422,6 +424,37 @@ class _OrderDetailView extends StatelessWidget {
       caseNo == null ? RouteNames.cases : RouteNames.casePath(caseNo),
     );
   }
+}
+
+/// Opens the certificate issued for this order.
+class _LicenseLink extends ConsumerWidget {
+  const _LicenseLink(this.order);
+  final Order order;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: TextButton(
+      style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+      onPressed: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        try {
+          final mine = await ref.read(myLicensesProvider.future);
+          final license = mine.where((l) => l.orderId == order.id).firstOrNull;
+          if (license == null) {
+            messenger.showSnackBar(
+              const SnackBar(content: Text('Đơn này chưa có chứng nhận.')),
+            );
+          } else if (context.mounted) {
+            await context.push(RouteNames.licenseDetailPath(license.code));
+          }
+        } on Object catch (e) {
+          messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+        }
+      },
+      child: const Text('Xem chứng nhận'),
+    ),
+  );
 }
 
 class _OrderSummary extends StatelessWidget {

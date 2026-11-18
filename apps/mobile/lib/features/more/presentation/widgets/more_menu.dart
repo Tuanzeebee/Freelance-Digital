@@ -80,6 +80,14 @@ const quickMenu = [
     storeSubtitle: 'Theo dõi đơn hàng',
   ),
   MoreMenuEntry(
+    'licenses',
+    'Giấy phép của tôi',
+    'Chứng nhận & tra mã',
+    HomeIcons.shieldCheck,
+    AppColors.utilityGreen,
+    route: RouteNames.licenses,
+  ),
+  MoreMenuEntry(
     'matching',
     'AI Matching',
     'Gợi ý phù hợp',
