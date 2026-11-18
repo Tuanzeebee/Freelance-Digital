@@ -102,9 +102,45 @@ class CreditTx {
   final DateTime? createdAt;
 }
 
+class AiQuote {
+  const AiQuote({required this.cost, required this.balance});
+  final int cost, balance;
+}
+
+/// One AI run (`pending`, `succeeded` or `failed`).
+class AiGeneration {
+  const AiGeneration({
+    required this.id,
+    required this.status,
+    required this.cost,
+    this.output = '',
+  });
+
+  factory AiGeneration.fromApi(Map<String, Object?> j) => AiGeneration(
+    id: _s(j['id']).isEmpty ? _s(j['generation_id']) : _s(j['id']),
+    status: _s(j['status']),
+    cost: _i(j['cost']),
+    output: _s(j['output']),
+  );
+
+  final String id, status, output;
+  final int cost;
+}
+
 abstract interface class BillingRepository {
   Future<BillingMe> me();
   Future<List<AiPrice>> aiPrices();
+  Future<AiQuote> quote(String action, int chars);
+
+  /// Holds the Credits and queues the run. The same [idempotencyKey] with the
+  /// same input returns the first run and holds nothing more.
+  Future<AiGeneration> generate(
+    String action,
+    String input,
+    int expectedCost,
+    String idempotencyKey,
+  );
+  Future<AiGeneration> generation(String id);
 
   /// Newest first; the page's cursor is the next page number.
   Future<MarketPage<CreditTx>> creditTransactions(int page);
@@ -130,6 +166,38 @@ class ApiBillingRepository implements BillingRepository {
   );
 
   @override
+  Future<AiQuote> quote(String action, int chars) => _api.get(
+    '/billing/ai/quote',
+    query: {'action': action, 'chars': chars},
+    decode: (d) =>
+        AiQuote(cost: _i(_map(d)['cost']), balance: _i(_map(d)['balance'])),
+  );
+
+  @override
+  Future<AiGeneration> generate(
+    String action,
+    String input,
+    int expectedCost,
+    String idempotencyKey,
+  ) => _api.post(
+    '/billing/ai/generations',
+    body: {
+      'action': action,
+      'input': input,
+      'lang': 'vi',
+      'expected_cost': expectedCost,
+    },
+    headers: {'Idempotency-Key': idempotencyKey},
+    decode: (d) => AiGeneration.fromApi(_map(d)),
+  );
+
+  @override
+  Future<AiGeneration> generation(String id) => _api.get(
+    '/billing/ai/generations/${Uri.encodeComponent(id)}',
+    decode: (d) => AiGeneration.fromApi(_map(d)),
+  );
+
+  @override
   Future<MarketPage<CreditTx>> creditTransactions(int page) => _api.get(
     '/billing/credits/transactions',
     query: {'page': page, 'size': _pageSize, 'order': 'desc'},
@@ -147,6 +215,31 @@ class ApiBillingRepository implements BillingRepository {
 
 /// Sample data (no backend configured).
 class PreviewBillingRepository implements BillingRepository {
+  String _input = '';
+
+  @override
+  Future<AiQuote> quote(String action, int chars) async =>
+      const AiQuote(cost: 5, balance: 120);
+
+  @override
+  Future<AiGeneration> generate(
+    String action,
+    String input,
+    int expectedCost,
+    String idempotencyKey,
+  ) async {
+    _input = input;
+    return AiGeneration(id: 'preview', status: 'pending', cost: expectedCost);
+  }
+
+  @override
+  Future<AiGeneration> generation(String id) async => AiGeneration(
+    id: id,
+    status: 'succeeded',
+    cost: 5,
+    output: 'Mục tiêu dự án: ${_input.trim()}',
+  );
+
   @override
   Future<BillingMe> me() async => BillingMe(
     plan: 'free',

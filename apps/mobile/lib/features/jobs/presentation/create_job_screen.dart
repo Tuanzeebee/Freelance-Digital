@@ -8,6 +8,7 @@ import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/media/open_file.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../../billing/presentation/ai_confirm_sheet.dart';
 import '../data/job_catalog.dart';
 import '../data/job_draft.dart';
 import '../data/job_models.dart';
@@ -86,6 +87,7 @@ class _JobForm extends ConsumerStatefulWidget {
 }
 
 class _JobFormState extends ConsumerState<_JobForm> {
+  bool _aiRunning = false;
   late final JobDraft _start = widget.view == null
       ? const JobDraft()
       : JobDraft.fromJob(widget.view!.job);
@@ -496,6 +498,16 @@ class _JobFormState extends ConsumerState<_JobForm> {
                   key: const Key('job-description'),
                   lines: 4,
                   max: 5000,
+                  enabled: !_aiRunning,
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: AiOptimizeButton(
+                    action: 'job_brief_optimize',
+                    controller: _description,
+                    onBusy: (busy) => setState(() => _aiRunning = busy),
+                    onApplied: () => setState(() {}),
+                  ),
                 ),
                 gap,
                 JobFieldLabel(

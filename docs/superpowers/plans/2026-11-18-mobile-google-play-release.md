@@ -624,8 +624,8 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Interfaces — Produces:** `quote(action, chars)`, `generate(action, input, expectedCost, idempotencyKey)`, `generation(id)`; khoá sinh bằng `Random.secure()`.
 
-- [ ] Test huỷ không gọi `generate`; thử lại dùng cùng khoá; `COST_CHANGED` hỏi lại; `INSUFFICIENT_CREDITS` báo hết Credit, không mời mua; poll 1,5 giây; kết quả xem trước, chỉ thay form khi bấm `Dùng kết quả`.
-- [ ] Sheet ghi nội dung được gửi tới OpenAI. V-M. Commit `feat(mobile): optimize job briefs with AI credits`.
+- [x] Test huỷ không gọi `generate`; thử lại dùng cùng khoá; `COST_CHANGED` hỏi lại; `INSUFFICIENT_CREDITS` báo hết Credit, không mời mua; poll 1,5 giây; kết quả xem trước, chỉ thay form khi bấm `Dùng kết quả`.
+- [x] Sheet ghi nội dung được gửi tới OpenAI. V-M. Commit `feat(mobile): optimize job briefs with AI credits`.
 
 **Definition of Done Phase G:** Dùng được Credit; bản Play không có đường mua.
 

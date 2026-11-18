@@ -48,6 +48,7 @@ class ApiClient {
     required Decode<T> decode,
     bool noRefresh = false,
     bool raw = false,
+    Map<String, String>? headers,
   }) => _send(
     'POST',
     path,
@@ -55,6 +56,7 @@ class ApiClient {
     decode: decode,
     noRefresh: noRefresh,
     raw: raw,
+    headers: headers,
   );
 
   Future<T> put<T>(String path, {Object? body, required Decode<T> decode}) =>
