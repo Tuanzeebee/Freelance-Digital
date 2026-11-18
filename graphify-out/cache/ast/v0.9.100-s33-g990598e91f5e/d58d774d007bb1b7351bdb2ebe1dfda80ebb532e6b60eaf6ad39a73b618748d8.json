@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_services_asset_service_migrations_0001_init_assets_down_sql", "label": "0001_init_assets.down.sql", "file_type": "code", "source_file": "services/asset-service/migrations/0001_init_assets.down.sql", "source_location": null}], "edges": []}

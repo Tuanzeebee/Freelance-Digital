@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_services_job_service_migrations_0010_chain_down_sql", "label": "0010_chain.down.sql", "file_type": "code", "source_file": "services/job-service/migrations/0010_chain.down.sql", "source_location": null}], "edges": []}
