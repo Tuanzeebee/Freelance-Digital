@@ -495,11 +495,11 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Files:** Create `apps/web/lib/legal.ts`, `apps/web/lib/legal.test.ts`, `apps/web/app/privacy/page.tsx`, `apps/web/app/terms/page.tsx`, `apps/web/app/delete-account/page.tsx`, `apps/web/app/child-safety/page.tsx`. Modify `apps/web/app/sitemap.ts`, `robots.ts` nếu cần.
 
-- [ ] Test: bốn trang có `h1`; không có link tới `/pricing`, `?v=`, Marketplace, thanh toán; `legalReady()` trả `false` khi thiếu `NEXT_PUBLIC_LEGAL_ENTITY`, `NEXT_PUBLIC_LEGAL_ADDRESS`, `NEXT_PUBLIC_PRIVACY_EMAIL`.
-- [ ] Nội dung Chính sách: bên vận hành và liên hệ; dữ liệu thu thập gồm tài khoản, hồ sơ, KYC và ảnh giấy tờ, tin nhắn, tệp, giao dịch, thiết bị, thông báo; mục đích; bên nhận gồm Privy, Firebase, OpenAI, ngân hàng hoặc SePay, hạ tầng lưu trữ; bảo mật; lưu giữ và xoá; dữ liệu on-chain không xoá được; quyền người dùng.
-- [ ] Điều khoản: dựa trên `docs/policies/content-policy-v1-draft.md`, định nghĩa nội dung bị cấm, không dung thứ lạm dụng, cách báo cáo và xử lý. Không đưa con số luật chưa được xác nhận. Ghi trong commit rằng cần O4.
-- [ ] `/delete-account` nêu tên Prova, các bước trong app và web, email hỗ trợ, dữ liệu bị xoá, dữ liệu được giữ, thời gian 30 ngày.
-- [ ] V-W. Commit `feat(web): publish privacy, terms and account deletion pages`.
+- [x] Test: bốn trang có `h1`; không có link tới `/pricing`, `?v=`, Marketplace, thanh toán; `legalReady()` trả `false` khi thiếu `NEXT_PUBLIC_LEGAL_ENTITY`, `NEXT_PUBLIC_LEGAL_ADDRESS`, `NEXT_PUBLIC_PRIVACY_EMAIL`.
+- [x] Nội dung Chính sách: bên vận hành và liên hệ; dữ liệu thu thập gồm tài khoản, hồ sơ, KYC và ảnh giấy tờ, tin nhắn, tệp, giao dịch, thiết bị, thông báo; mục đích; bên nhận gồm Privy, Firebase, OpenAI, ngân hàng hoặc SePay, hạ tầng lưu trữ; bảo mật; lưu giữ và xoá; dữ liệu on-chain không xoá được; quyền người dùng.
+- [x] Điều khoản: dựa trên `docs/policies/content-policy-v1-draft.md`, định nghĩa nội dung bị cấm, không dung thứ lạm dụng, cách báo cáo và xử lý. Không đưa con số luật chưa được xác nhận. Ghi trong commit rằng cần O4.
+- [x] `/delete-account` nêu tên Prova, các bước trong app và web, email hỗ trợ, dữ liệu bị xoá, dữ liệu được giữ, thời gian 30 ngày.
+- [x] V-W. Commit `feat(web): publish privacy, terms and account deletion pages`.
 
 ### Task E2: Yêu cầu xoá tài khoản
 
