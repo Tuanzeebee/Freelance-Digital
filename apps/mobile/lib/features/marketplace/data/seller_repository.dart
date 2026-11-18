@@ -1,6 +1,36 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 
+/// One license tier of an asset (ADR-050). Every field the server sent is
+/// kept so a later PATCH cannot drop what this app does not show.
+class SellerLicense {
+  const SellerLicense({
+    required this.tier,
+    required this.priceVnd,
+    this.priceAvaxWei = '',
+    this.slots,
+    this.attributionRequired = false,
+    this.priorLicenses,
+    this.priorLicensesNote,
+  });
+
+  factory SellerLicense.fromApi(Map<String, Object?> j) => SellerLicense(
+    tier: '${j['tier'] ?? ''}',
+    priceVnd: (j['price_vnd'] as num?)?.toInt() ?? 0,
+    priceAvaxWei: '${j['price_avax_wei'] ?? ''}',
+    slots: (j['slots'] as num?)?.toInt(),
+    attributionRequired: j['attribution_required'] == true,
+    priorLicenses: j['prior_licenses'] as String?,
+    priorLicensesNote: j['prior_licenses_note'] as String?,
+  );
+
+  final String tier, priceAvaxWei;
+  final int priceVnd;
+  final int? slots;
+  final bool attributionRequired;
+  final String? priorLicenses, priorLicensesNote;
+}
+
 /// One of my assets (T9), as `/me/assets` returns it.
 class SellerAsset {
   const SellerAsset({
@@ -11,6 +41,7 @@ class SellerAsset {
     required this.updatedAt,
     this.priceVnd,
     this.statusReason = '',
+    this.licenses = const [],
   });
 
   factory SellerAsset.fromApi(Map<String, Object?> j) => SellerAsset(
@@ -21,10 +52,18 @@ class SellerAsset {
     priceVnd: (j['price_vnd'] as num?)?.toInt(),
     statusReason: '${j['status_reason'] ?? ''}',
     updatedAt: DateTime.parse('${j['updated_at']}'),
+    licenses: [
+      for (final l in j['licenses'] as List? ?? const [])
+        SellerLicense.fromApi((l as Map).cast()),
+    ],
   );
 
   final String id, title, status, saleStatus, statusReason;
   final int? priceVnd;
+  final List<SellerLicense> licenses;
+
+  /// Priced per tier: `price_vnd` alone must not be patched (ADR-050).
+  bool get hasLicenses => licenses.isNotEmpty;
   final DateTime updatedAt;
 
   bool get registered => status == 'REGISTERED';

@@ -131,8 +131,16 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
                         spacing: 4,
                         children: [
                           TextButton(
-                            onPressed: _busy == null ? () => _price(a) : null,
-                            child: const Text('Sửa giá'),
+                            onPressed: _busy == null
+                                ? () => a.hasLicenses
+                                      ? _say(
+                                          'Sửa giá theo gói sẽ có trong bản cập nhật tới.',
+                                        )
+                                      : _price(a)
+                                : null,
+                            child: Text(
+                              a.hasLicenses ? 'Sửa giá theo gói' : 'Sửa giá',
+                            ),
                           ),
                           if (a.registered)
                             TextButton(

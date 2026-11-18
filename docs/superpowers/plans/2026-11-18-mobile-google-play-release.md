@@ -334,9 +334,9 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Interfaces — Produces:** `SellerAsset.licenses: List<SellerLicense>`; `SellerLicense{tier, priceVnd, priceAvaxWei, slots, attributionRequired, priorLicenses, priorLicensesNote}`.
 
-- [ ] Test `assetWithLicenses_hidesQuickPrice`: không có hành động sửa giá nhanh, có `Sửa giá theo gói`.
-- [ ] Test `legacyAsset_keepsPricePatch`: body `{'price_vnd': 500000}`.
-- [ ] Tạm thời nút dẫn tới thông báo chờ Phase H. V-M. Commit `fix(mobile): stop legacy price edits on licensed assets`.
+- [x] Test `assetWithLicenses_hidesQuickPrice`: không có hành động sửa giá nhanh, có `Sửa giá theo gói`.
+- [x] Test `legacyAsset_keepsPricePatch`: body `{'price_vnd': 500000}`.
+- [x] Tạm thời nút dẫn tới thông báo chờ Phase H. V-M. Commit `fix(mobile): stop legacy price edits on licensed assets`.
 
 ### Task B3: Đủ 19 loại thông báo
 
