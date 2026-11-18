@@ -55,19 +55,11 @@ final class SellerRepositoryProvider
 
 String _$sellerRepositoryHash() => r'552fc416851e2359ab7f340c21afca2dad7121fb';
 
-@ProviderFor(myAssets)
+@ProviderFor(MyAssets)
 const myAssetsProvider = MyAssetsProvider._();
 
 final class MyAssetsProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<SellerAsset>>,
-          List<SellerAsset>,
-          FutureOr<List<SellerAsset>>
-        >
-    with
-        $FutureModifier<List<SellerAsset>>,
-        $FutureProvider<List<SellerAsset>> {
+    extends $AsyncNotifierProvider<MyAssets, PagedList<SellerAsset>> {
   const MyAssetsProvider._()
     : super(
         from: null,
@@ -84,17 +76,34 @@ final class MyAssetsProvider
 
   @$internal
   @override
-  $FutureProviderElement<List<SellerAsset>> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<List<SellerAsset>> create(Ref ref) {
-    return myAssets(ref);
-  }
+  MyAssets create() => MyAssets();
 }
 
-String _$myAssetsHash() => r'494031a13a26e1e69bcb720021520ce40436bfdd';
+String _$myAssetsHash() => r'f9f82a582ffcdef0369fe37f64ba6456da5c6fe5';
+
+abstract class _$MyAssets extends $AsyncNotifier<PagedList<SellerAsset>> {
+  FutureOr<PagedList<SellerAsset>> build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final created = build();
+    final ref =
+        this.ref
+            as $Ref<AsyncValue<PagedList<SellerAsset>>, PagedList<SellerAsset>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                AsyncValue<PagedList<SellerAsset>>,
+                PagedList<SellerAsset>
+              >,
+              AsyncValue<PagedList<SellerAsset>>,
+              Object?,
+              Object?
+            >;
+    element.handleValue(ref, created);
+  }
+}
 
 @ProviderFor(assetOwnership)
 const assetOwnershipProvider = AssetOwnershipFamily._();

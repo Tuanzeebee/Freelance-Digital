@@ -12,6 +12,7 @@ import '../../jobs/presentation/widgets/job_workspace_ui.dart';
 import '../../jobs/presentation/widgets/jobs_ui.dart';
 import '../data/seller_repository.dart';
 import '../providers/seller_providers.dart';
+import 'widgets/load_more.dart';
 
 /// T9: my assets with their price and sale switch. Uploading a new asset
 /// stays on web (wallet signature + on-chain registration).
@@ -85,103 +86,115 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => JobWorkspaceFrame(
-    title: 'Tài sản của tôi',
-    subtitle: 'Giá bán, trạng thái và chứng nhận NFT',
-    backFallback: RouteNames.more,
-    children: [
-      if (ref.watch(assetLimitProvider).value case final limit?)
-        ProjectLimitLine(
-          limit: limit,
-          noun: 'tài sản đang bán',
-          whenFull: 'Tạm ngừng bán một tài sản để đăng thêm.',
-        ),
-      AsyncView(
-        value: ref.watch(myAssetsProvider),
-        onRetry: () => ref.invalidate(myAssetsProvider),
-        data: (assets) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (assets.isEmpty)
-              JobPanel(
-                child: Text(
-                  'Bạn chưa có tài sản nào. Đăng tài sản mới trên web Prova. '
-                  'Chứng nhận NFT của sản phẩm đã mua nằm trong Chi tiết đơn.',
-                  style: workspaceText(12),
-                ),
-              ),
-            for (final a in assets)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: JobPanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              a.title.isEmpty ? 'Chưa đặt tên' : a.title,
-                              style: workspaceText(13, strong: true),
-                            ),
-                          ),
-                          WorkspaceBadge(a.statusLabel, neutral: !a.listed),
-                        ],
-                      ),
-                      Text(
-                        a.priceVnd == null
-                            ? 'Chưa đặt giá'
-                            : formatVnd(a.priceVnd!),
-                        style: workspaceText(12),
-                      ),
-                      if (a.statusReason.isNotEmpty)
-                        Text(a.statusReason, style: workspaceText(11)),
-                      Wrap(
-                        spacing: 4,
-                        children: [
-                          TextButton(
-                            onPressed: _busy == null
-                                ? () => a.hasLicenses
-                                      ? _say(
-                                          'Sửa giá theo gói sẽ có trong bản cập nhật tới.',
-                                        )
-                                      : _price(a)
-                                : null,
-                            child: Text(
-                              a.hasLicenses ? 'Sửa giá theo gói' : 'Sửa giá',
-                            ),
-                          ),
-                          if (a.registered)
-                            TextButton(
-                              onPressed: _busy == null
-                                  ? () => _run(
-                                      a.id,
-                                      () => _repo.setListed(a.id, !a.listed),
-                                      a.listed
-                                          ? 'Đã tạm ngừng bán.'
-                                          : 'Đã đăng bán.',
-                                    )
-                                  : null,
-                              child: Text(
-                                a.listed ? 'Tạm ngừng bán' : 'Đăng bán',
-                              ),
-                            ),
-                          if (a.registered)
-                            TextButton(
-                              onPressed: () =>
-                                  context.push(RouteNames.nftProofPath(a.id)),
-                              child: const Text('Chứng nhận NFT'),
-                            ),
-                        ],
-                      ),
-                    ],
+  Widget build(BuildContext context) => LoadMoreScope(
+    onNearEnd: () {
+      if (mounted) ref.read(myAssetsProvider.notifier).loadMore();
+    },
+    child: JobWorkspaceFrame(
+      title: 'Tài sản của tôi',
+      subtitle: 'Giá bán, trạng thái và chứng nhận NFT',
+      backFallback: RouteNames.more,
+      children: [
+        if (ref.watch(assetLimitProvider).value case final limit?)
+          ProjectLimitLine(
+            limit: limit,
+            noun: 'tài sản đang bán',
+            whenFull: 'Tạm ngừng bán một tài sản để đăng thêm.',
+          ),
+        AsyncView(
+          value: ref.watch(myAssetsProvider),
+          onRetry: () => ref.invalidate(myAssetsProvider),
+          data: (list) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (list.items.isEmpty)
+                JobPanel(
+                  child: Text(
+                    'Bạn chưa có tài sản nào. Đăng tài sản mới trên web Prova. '
+                    'Chứng nhận NFT của sản phẩm đã mua nằm trong Chi tiết đơn.',
+                    style: workspaceText(12),
                   ),
                 ),
+              for (final a in list.items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: JobPanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                a.title.isEmpty ? 'Chưa đặt tên' : a.title,
+                                style: workspaceText(13, strong: true),
+                              ),
+                            ),
+                            WorkspaceBadge(a.statusLabel, neutral: !a.listed),
+                          ],
+                        ),
+                        Text(
+                          a.priceVnd == null
+                              ? 'Chưa đặt giá'
+                              : formatVnd(a.priceVnd!),
+                          style: workspaceText(12),
+                        ),
+                        if (a.statusReason.isNotEmpty)
+                          Text(a.statusReason, style: workspaceText(11)),
+                        Wrap(
+                          spacing: 4,
+                          children: [
+                            TextButton(
+                              onPressed: _busy == null
+                                  ? () => a.hasLicenses
+                                        ? _say(
+                                            'Sửa giá theo gói sẽ có trong bản cập nhật tới.',
+                                          )
+                                        : _price(a)
+                                  : null,
+                              child: Text(
+                                a.hasLicenses ? 'Sửa giá theo gói' : 'Sửa giá',
+                              ),
+                            ),
+                            if (a.registered)
+                              TextButton(
+                                onPressed: _busy == null
+                                    ? () => _run(
+                                        a.id,
+                                        () => _repo.setListed(a.id, !a.listed),
+                                        a.listed
+                                            ? 'Đã tạm ngừng bán.'
+                                            : 'Đã đăng bán.',
+                                      )
+                                    : null,
+                                child: Text(
+                                  a.listed ? 'Tạm ngừng bán' : 'Đăng bán',
+                                ),
+                              ),
+                            if (a.registered)
+                              TextButton(
+                                onPressed: () =>
+                                    context.push(RouteNames.nftProofPath(a.id)),
+                                child: const Text('Chứng nhận NFT'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              LoadMoreFooter(
+                loading: list.loadingMore,
+                failed: list.moreFailed,
+                onRetry: () =>
+                    ref.read(myAssetsProvider.notifier).loadMore(retry: true),
+                skeleton: const LoadMoreBlock(height: 96),
               ),
-          ],
+            ],
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 

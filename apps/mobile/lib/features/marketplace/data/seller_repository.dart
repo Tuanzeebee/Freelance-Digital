@@ -1,6 +1,7 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../shared/widgets/project_limit.dart';
+import 'market_repository.dart';
 
 /// One license tier of an asset (ADR-050). Every field the server sent is
 /// kept so a later PATCH cannot drop what this app does not show.
@@ -102,7 +103,7 @@ typedef Ownership = ({
 /// Seller tools: my assets, VND price, on/off sale, and the NFT proof.
 /// Upload stays on web: it needs a SIWE wallet and the on-chain register tx.
 abstract interface class SellerRepository {
-  Future<List<SellerAsset>> mine();
+  Future<MarketPage<SellerAsset>> mine({String? cursor});
 
   /// Listed assets and the plan's limit.
   Future<ProjectLimit> assetLimit();
@@ -121,17 +122,23 @@ class ApiSellerRepository implements SellerRepository {
 
   /// A buyer-only account may not sell (403): it simply has no assets.
   @override
-  Future<List<SellerAsset>> mine() => _api
+  Future<MarketPage<SellerAsset>> mine({String? cursor}) => _api
       .get(
         '/me/assets',
-        query: {'limit': 50},
-        decode: (d) => [
-          for (final a in ((d! as Map)['items'] as List? ?? const []))
-            SellerAsset.fromApi((a as Map).cast()),
-        ],
+        query: {'limit': 50, 'cursor': ?cursor},
+        decode: (d) => MarketPage(
+          [
+            for (final a in ((d! as Map)['items'] as List? ?? const []))
+              SellerAsset.fromApi((a as Map).cast()),
+          ],
+          nextCursor: switch ((d as Map)['next_cursor']) {
+            final String next when next.isNotEmpty => next,
+            _ => null,
+          },
+        ),
       )
       .catchError(
-        (Object _) => <SellerAsset>[],
+        (Object _) => const MarketPage<SellerAsset>([]),
         test: (e) => e is ApiException && e.status == 403,
       );
 
@@ -209,7 +216,8 @@ class PreviewSellerRepository implements SellerRepository {
       );
 
   @override
-  Future<List<SellerAsset>> mine() async => _assets.values.toList();
+  Future<MarketPage<SellerAsset>> mine({String? cursor}) async =>
+      MarketPage(_assets.values.toList());
 
   @override
   Future<ProjectLimit> assetLimit() async => ProjectLimit(

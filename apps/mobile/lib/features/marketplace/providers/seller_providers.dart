@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../shared/widgets/project_limit.dart';
 import '../data/seller_repository.dart';
+import 'market_providers.dart';
 
 part 'seller_providers.g.dart';
 
@@ -14,9 +15,21 @@ SellerRepository sellerRepository(Ref ref) =>
     : PreviewSellerRepository();
 
 @riverpod
-Future<List<SellerAsset>> myAssets(Ref ref) {
-  watchAccount(ref);
-  return ref.watch(sellerRepositoryProvider).mine();
+class MyAssets extends _$MyAssets {
+  @override
+  Future<PagedList<SellerAsset>> build() async {
+    watchAccount(ref);
+    return PagedList.first(await ref.watch(sellerRepositoryProvider).mine());
+  }
+
+  Future<void> loadMore({bool retry = false}) => loadNextPage(
+    ref,
+    read: () => state.value,
+    emit: (list) => state = AsyncData(list),
+    fetch: (cursor) => ref.read(sellerRepositoryProvider).mine(cursor: cursor),
+    id: (asset) => asset.id,
+    retry: retry,
+  );
 }
 
 @riverpod

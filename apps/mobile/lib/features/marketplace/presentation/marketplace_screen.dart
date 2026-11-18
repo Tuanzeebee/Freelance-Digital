@@ -16,6 +16,7 @@ import '../../home/presentation/widgets/home_app_bar.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../data/marketplace_preview.dart';
 import '../providers/market_providers.dart';
+import 'widgets/load_more.dart';
 import 'widgets/market_asset_card.dart';
 
 /// Browse and search listed assets (asset-service search, the newest
@@ -99,10 +100,11 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
     final inset = EdgeInsets.symmetric(horizontal: 17 * s);
     final gridInset = EdgeInsets.symmetric(horizontal: 12 * s);
     final key = _filter.copyWith(query: _query);
-    final result = ref.watch(marketSearchProvider(key));
+    final result = ref.watch(marketListingProvider(key));
+    final listing = result.value;
     // Keep the last results on screen while the next search loads.
-    final hits = result.value ?? _last;
-    if (result.hasValue) _last = result.value!;
+    final hits = listing?.items ?? _last;
+    if (listing != null) _last = listing.items;
     final failed = result.hasError && !result.isLoading;
     final rows = (hits.length / 2).ceil();
     return Scaffold(
@@ -121,117 +123,150 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
           constraints: const BoxConstraints(maxWidth: RefTokens.maxWidth),
           child: SafeArea(
             bottom: false,
-            child: CustomScrollView(
-              controller: _scroll,
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.only(top: 5 * s),
-                  sliver: SliverToBoxAdapter(
-                    child: Padding(
-                      padding: inset,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ListenableBuilder(
-                            listenable: widget.inbox,
-                            builder: (context, _) => HomeAppBar(
-                              scale: s,
-                              hasUnreadNotifications:
-                                  widget.inbox.unreadNotifications > 0,
-                              onOpenNotifications: () =>
-                                  context.push(RouteNames.notifications),
-                              onOpenProfile: () =>
-                                  context.go(RouteNames.profile),
-                              onBack: () => context.canPop()
-                                  ? context.pop()
-                                  : context.go(RouteNames.home),
+            child: LoadMoreScope(
+              onNearEnd: () {
+                if (!mounted) return;
+                final now = _filter.copyWith(query: _query);
+                ref.read(marketListingProvider(now).notifier).loadMore();
+              },
+              child: CustomScrollView(
+                controller: _scroll,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.only(top: 5 * s),
+                    sliver: SliverToBoxAdapter(
+                      child: Padding(
+                        padding: inset,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ListenableBuilder(
+                              listenable: widget.inbox,
+                              builder: (context, _) => HomeAppBar(
+                                scale: s,
+                                hasUnreadNotifications:
+                                    widget.inbox.unreadNotifications > 0,
+                                onOpenNotifications: () =>
+                                    context.push(RouteNames.notifications),
+                                onOpenProfile: () =>
+                                    context.go(RouteNames.profile),
+                                onBack: () => context.canPop()
+                                    ? context.pop()
+                                    : context.go(RouteNames.home),
+                              ),
                             ),
-                          ),
-                          SizedBox(height: 6 * s),
-                          Semantics(
-                            header: true,
-                            child: const AppText.headingXL(
-                              'Prova Marketplace',
-                              color: RefTokens.ink,
-                              weight: FontWeight.w800,
+                            SizedBox(height: 6 * s),
+                            Semantics(
+                              header: true,
+                              child: const AppText.headingXL(
+                                'Prova Marketplace',
+                                color: RefTokens.ink,
+                                weight: FontWeight.w800,
+                              ),
                             ),
-                          ),
-                          const AppText.body(
-                            'Chợ tài sản số cho mã nguồn, template, ứng dụng và '
-                            'workflow — xác thực on-chain, giao dịch an toàn.',
-                            color: RefTokens.cardMeta,
-                          ),
-                          SizedBox(height: 10 * s),
-                          _searchField(s),
-                        ],
+                            const AppText.body(
+                              'Chợ tài sản số cho mã nguồn, template, ứng dụng và '
+                              'workflow — xác thực on-chain, giao dịch an toàn.',
+                              color: RefTokens.cardMeta,
+                            ),
+                            SizedBox(height: 10 * s),
+                            _searchField(s),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                SliverToBoxAdapter(child: _kindChips(s, inset)),
-                SliverToBoxAdapter(
-                  child: _resultBar(s, gridInset, hits.length),
-                ),
-                if (failed)
+                  SliverToBoxAdapter(child: _kindChips(s, inset)),
                   SliverToBoxAdapter(
-                    child: Padding(
-                      padding: inset,
-                      child: AsyncView(
-                        value: result,
-                        onRetry: () =>
-                            ref.invalidate(marketSearchProvider(key)),
-                        data: (_) => const SizedBox.shrink(),
+                    child: _resultBar(
+                      s,
+                      gridInset,
+                      hits.length,
+                      more: listing?.hasMore ?? false,
+                    ),
+                  ),
+                  if (failed)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: inset,
+                        child: AsyncView(
+                          value: result,
+                          onRetry: () =>
+                              ref.invalidate(marketListingProvider(key)),
+                          data: (_) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    )
+                  else if (hits.isEmpty && result.isLoading)
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                    )
+                  else if (hits.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _Empty(
+                        scale: s,
+                        canClear:
+                            _filter.query.isNotEmpty ||
+                            _filter.kind != null ||
+                            _filter.sheetCount > 0,
+                        onClear: _clearAll,
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: gridInset.copyWith(bottom: 14 * s),
+                      sliver: SliverList.builder(
+                        itemCount: rows,
+                        itemBuilder: (context, row) => Padding(
+                          padding: EdgeInsets.only(
+                            bottom: row == rows - 1 ? 0 : 11 * s,
+                          ),
+                          child: IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (var c = 0; c < 2; c++) ...[
+                                  if (c > 0) SizedBox(width: 12 * s),
+                                  Expanded(
+                                    child: row * 2 + c < hits.length
+                                        ? _card(hits[row * 2 + c], s)
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  )
-                else if (hits.isEmpty && result.isLoading)
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  )
-                else if (hits.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: _Empty(
-                      scale: s,
-                      canClear:
-                          _filter.query.isNotEmpty ||
-                          _filter.kind != null ||
-                          _filter.sheetCount > 0,
-                      onClear: _clearAll,
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: gridInset.copyWith(bottom: 14 * s),
-                    sliver: SliverList.builder(
-                      itemCount: rows,
-                      itemBuilder: (context, row) => Padding(
-                        padding: EdgeInsets.only(
-                          bottom: row == rows - 1 ? 0 : 11 * s,
-                        ),
-                        child: IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                  if (!failed && listing != null)
+                    SliverPadding(
+                      padding: gridInset.copyWith(bottom: 14 * s),
+                      sliver: SliverToBoxAdapter(
+                        child: LoadMoreFooter(
+                          loading: listing.loadingMore,
+                          failed: listing.moreFailed,
+                          onRetry: () => ref
+                              .read(marketListingProvider(key).notifier)
+                              .loadMore(retry: true),
+                          skeleton: Row(
                             children: [
-                              for (var c = 0; c < 2; c++) ...[
-                                if (c > 0) SizedBox(width: 12 * s),
-                                Expanded(
-                                  child: row * 2 + c < hits.length
-                                      ? _card(hits[row * 2 + c], s)
-                                      : const SizedBox.shrink(),
-                                ),
-                              ],
+                              Expanded(child: LoadMoreBlock(height: 200 * s)),
+                              SizedBox(width: 12 * s),
+                              Expanded(child: LoadMoreBlock(height: 200 * s)),
                             ],
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -333,7 +368,12 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
     );
   }
 
-  Widget _resultBar(double s, EdgeInsets inset, int total) {
+  Widget _resultBar(
+    double s,
+    EdgeInsets inset,
+    int total, {
+    bool more = false,
+  }) {
     final active = <(String, MarketFilter)>[
       if (_filter.band case final band?)
         (band.label, _filter.copyWith(band: () => null)),
@@ -349,7 +389,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                 child: Semantics(
                   liveRegion: true,
                   child: Text(
-                    '$total sản phẩm',
+                    more ? '$total+ sản phẩm' : '$total sản phẩm',
                     style: AppTypography.price.copyWith(color: RefTokens.ink),
                   ),
                 ),

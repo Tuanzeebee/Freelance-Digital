@@ -599,8 +599,8 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Interfaces — Produces:** `MarketPage{items, nextCursor}`; `MarketRepository.browse(filter, {cursor})`.
 
-- [ ] Test cuộn tải trang 2 bằng `cursor`, không trùng id; hết `next_cursor` thì dừng; lỗi trang sau giữ danh sách đang có.
-- [ ] V-M. Commit `feat(mobile): page marketplace and seller assets`.
+- [x] Test cuộn tải trang 2 bằng `cursor`, không trùng id; hết `next_cursor` thì dừng; lỗi trang sau giữ danh sách đang có.
+- [x] V-M. Commit `feat(mobile): page marketplace and seller assets`.
 
 **Definition of Done Phase F:** G11, G12, G17 đóng; dữ liệu kỹ năng đồng nhất với web.
 

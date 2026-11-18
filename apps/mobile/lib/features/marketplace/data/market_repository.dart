@@ -3,10 +3,21 @@ import '../../../core/network/api_exception.dart';
 import '../../jobs/data/jobs_repository.dart';
 import 'marketplace_preview.dart';
 
+/// One page of a cursor-paged list; no [nextCursor] means it was the last.
+class MarketPage<T> {
+  const MarketPage(this.items, {this.nextCursor});
+  final List<T> items;
+  final String? nextCursor;
+}
+
 /// Listed assets (asset-service), as web `lib/assets.ts`.
 abstract interface class MarketRepository {
   /// Server search, or the newest listings when search is down or empty.
   Future<List<MarketAsset>> search(MarketFilter filter);
+
+  /// [search] as a page. Only the plain listing has further pages: search
+  /// answers with one page, as on web.
+  Future<MarketPage<MarketAsset>> browse(MarketFilter filter, {String? cursor});
   Future<MarketAsset> asset(String id);
 }
 
@@ -105,10 +116,18 @@ class ApiMarketRepository implements MarketRepository {
   }
 
   @override
-  Future<List<MarketAsset>> search(MarketFilter f) async {
+  Future<List<MarketAsset>> search(MarketFilter f) async =>
+      (await browse(f)).items;
+
+  @override
+  Future<MarketPage<MarketAsset>> browse(
+    MarketFilter f, {
+    String? cursor,
+  }) async {
     final type = f.kind?.api;
     final q = f.query.trim();
-    if (q.isNotEmpty || f.band != null) {
+    final narrowed = q.isNotEmpty || f.band != null;
+    if (narrowed && cursor == null) {
       try {
         final hits = await _api.get(
           '/assets/search',
@@ -123,26 +142,30 @@ class ApiMarketRepository implements MarketRepository {
             for (final h in _map(d)['hits'] as List? ?? const []) _map(h),
           ],
         );
-        return _named(hits);
+        return MarketPage(await _named(hits));
       } on ApiException catch (e) {
         // Search is optional infrastructure: browse when it is down.
         if (e.code != 'SEARCH_UNAVAILABLE' && e.status != 503) rethrow;
       }
     }
-    final items = await _api.get(
+    final (items, next) = await _api.get(
       '/assets',
       query: {
         'limit': 24,
         'asset_type': ?type,
         if (f.sort != MarketSort.relevance) 'sort': _sort(f.sort),
+        'cursor': ?cursor,
       },
-      decode: (d) => [
-        for (final h in _map(d)['items'] as List? ?? const []) _map(h),
-      ],
+      decode: (d) => (
+        [for (final h in _map(d)['items'] as List? ?? const []) _map(h)],
+        _s(_map(d)['next_cursor']),
+      ),
     );
     final assets = await _named(items);
     // Browse has no text or price filter: apply what search would have.
-    return q.isEmpty && f.band == null ? assets : f.apply(assets);
+    return narrowed
+        ? MarketPage(f.apply(assets))
+        : MarketPage(assets, nextCursor: next.isEmpty ? null : next);
   }
 
   @override
@@ -161,6 +184,12 @@ class PreviewMarketRepository implements MarketRepository {
   @override
   Future<List<MarketAsset>> search(MarketFilter filter) async =>
       filter.apply(MarketplacePreview.assets);
+
+  @override
+  Future<MarketPage<MarketAsset>> browse(
+    MarketFilter filter, {
+    String? cursor,
+  }) async => MarketPage(await search(filter));
 
   @override
   Future<MarketAsset> asset(String id) async =>
