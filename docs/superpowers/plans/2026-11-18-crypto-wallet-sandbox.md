@@ -11,6 +11,12 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-17-crypto-wallet-sandbox-design.md` (§14 records the amendments below).
 
+## Trạng thái thực hiện (18/11/2026)
+
+P0–P6 đã code trên `feature/wallet-sandbox`. P7: tài liệu, cấu hình, `make seed-sandbox` và quét bảo mật đã xong. **Chưa làm, cần owner:** tạo và nạp ba key testnet, deploy contract lên Fuji, deploy staging, đi hết kịch bản demo. P8 (Sepolia) chưa làm: contract và script deploy đã hỗ trợ, service và web mới chạy một chain.
+
+Kiểm chứng trên stack `p3e2e` với Anvil: `e2e_wallet_topup.py` 31/31, `e2e_wallet_escrow.py` 47/47, `uat_web_wallet.cjs` 32/32 (Chromium, ví giả lập), `e2e_escrow.py` 86/86, `e2e_cart.py` 23/23, `e2e_licenses.py` 29/29. Những điểm lệch so với plan ghi ở ADR-054 §2a (A6–A15).
+
 ## Spec amendments found while planning (owner approves with this plan)
 
 | # | Spec said | Plan does | Why |
