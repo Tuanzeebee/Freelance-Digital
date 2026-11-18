@@ -614,9 +614,9 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Interfaces — Produces:** `BillingRepository.me()`, `creditTransactions(page)`; route `/billing`.
 
-- [ ] Test hiện gói, kỳ, trạng thái, hạn mức, số dư, đã dùng, lịch sử Credit.
-- [ ] Test bản Play không có `/billing/checkout`, nút nâng cấp, gia hạn, giá khuyến mãi, QR hay link. Chỉ có câu trung tính ở phần gói.
-- [ ] `billing.*` mở `/billing`. V-M. Commit `feat(mobile): view plan and AI credits`.
+- [x] Test hiện gói, kỳ, trạng thái, hạn mức, số dư, đã dùng, lịch sử Credit.
+- [x] Test bản Play không có `/billing/checkout`, nút nâng cấp, gia hạn, giá khuyến mãi, QR hay link. Chỉ có câu trung tính ở phần gói.
+- [x] `billing.*` mở `/billing`. V-M. Commit `feat(mobile): view plan and AI credits`.
 
 ### Task G2: Dùng Credit tối ưu brief
 

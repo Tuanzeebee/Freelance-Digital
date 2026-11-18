@@ -250,6 +250,7 @@ String? notificationRoute(String kind, Map<String, String> d) {
     'asset.detection_completed' ||
     'asset.registry_confirmed' => RouteNames.myAssets,
     'wallet.topup.sent' || 'wallet.topup.failed' => RouteNames.wallet,
+    _ when kind.startsWith('billing.') => RouteNames.billing,
     _ => null,
   };
 }

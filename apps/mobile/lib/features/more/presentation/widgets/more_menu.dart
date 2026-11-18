@@ -147,6 +147,14 @@ const utilityMenu = [
     route: RouteNames.jobManage,
   ),
   MoreMenuEntry(
+    'billing',
+    'Gói & AI Credit',
+    'Hạn mức và số dư Credit',
+    HomeIcons.layers,
+    AppColors.primary,
+    route: RouteNames.billing,
+  ),
+  MoreMenuEntry(
     'history',
     'Lịch sử giao dịch',
     'Lịch sử giao dịch ví',

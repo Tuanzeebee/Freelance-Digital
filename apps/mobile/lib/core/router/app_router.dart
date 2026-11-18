@@ -9,6 +9,7 @@ import '../network/api_client.dart';
 import '../providers/core_providers.dart';
 import '../../features/account_settings/data/account_settings_preview.dart';
 import '../../features/account_settings/presentation/blocked_users_screen.dart';
+import '../../features/billing/presentation/billing_screen.dart';
 import '../../features/auth/presentation/accept_terms_screen.dart';
 import '../../features/account_settings/presentation/delete_account_screen.dart';
 import '../../features/account_settings/presentation/kyc_settings_screen.dart';
@@ -635,6 +636,10 @@ List<RouteBase> _routes(
         key: ValueKey(state.pathParameters['jobId']),
         jobId: state.pathParameters['jobId'],
       ),
+    ),
+    GoRoute(
+      path: RouteNames.billing,
+      builder: (_, __) => const BillingScreen(),
     ),
     GoRoute(
       path: RouteNames.jobManage,

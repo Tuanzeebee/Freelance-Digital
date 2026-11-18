@@ -88,6 +88,7 @@ class RouteNames {
   static const String jobDetail = '$_jobDetail/:jobId';
   static const String jobApplications = '/jobs/applications';
   static const String jobManage = '/jobs/manage';
+  static const String billing = '/billing';
   static const String jobPricing = '/jobs/price-suggestion';
   static const String jobRecommendations = '/jobs/recommendations';
   static const String _jobStatus = '/jobs/status';
