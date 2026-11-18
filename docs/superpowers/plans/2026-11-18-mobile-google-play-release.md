@@ -350,9 +350,9 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Files:** Modify `core/network/api_exception.dart`. Test `test/core/api_exception_test.dart`.
 
-- [ ] Bảng test: `PROJECT_LIMIT_REACHED`, `LICENSE_SOLD_OUT`, `ALREADY_PURCHASED`, `OFFER_UNAVAILABLE`, `ORDER_OPEN`, `RAIL_UNAVAILABLE`, `SELF_PURCHASE`, `CLAIM_WINDOW_CLOSED`, `CLAIM_WINDOW_OVER`, `NO_HOLDBACK`, `ALREADY_CLAIMED`, `USE_POST_RELEASE_CLAIM`, `INSUFFICIENT_CREDITS`, `COST_CHANGED`, `CHAT_BLOCKED`, `ACCOUNT_DELETION_PENDING`, `TERMS_VERSION_INVALID` đều có câu tiếng Việt.
-- [ ] Đọc `details.limit`, `details.active` để hiện `active/limit` với hạn mức.
-- [ ] V-M. Commit `fix(mobile): translate purchase, claim and limit errors`.
+- [x] Bảng test: `PROJECT_LIMIT_REACHED`, `LICENSE_SOLD_OUT`, `ALREADY_PURCHASED`, `OFFER_UNAVAILABLE`, `ORDER_OPEN`, `RAIL_UNAVAILABLE`, `SELF_PURCHASE`, `CLAIM_WINDOW_CLOSED`, `CLAIM_WINDOW_OVER`, `NO_HOLDBACK`, `ALREADY_CLAIMED`, `USE_POST_RELEASE_CLAIM`, `INSUFFICIENT_CREDITS`, `COST_CHANGED`, `CHAT_BLOCKED`, `ACCOUNT_DELETION_PENDING`, `TERMS_VERSION_INVALID` đều có câu tiếng Việt.
+- [x] Đọc `details.limit`, `details.active` để hiện `active/limit` với hạn mức.
+- [x] V-M. Commit `fix(mobile): translate purchase, claim and limit errors`.
 
 ### Task B5: Câu chữ và tài sản demo
 
