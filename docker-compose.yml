@@ -142,6 +142,7 @@ services:
       GITHUB_REDIRECT_URL: ${GITHUB_REDIRECT_URL:-http://localhost:8081/api/v1/auth/oauth/github/callback}
       PRIVY_APP_ID: ${PRIVY_APP_ID:-}
       PRIVY_VERIFICATION_KEY: ${PRIVY_VERIFICATION_KEY:-}
+      PRIVY_APP_SECRET: ${PRIVY_APP_SECRET:-}
       AUDIT_QUEUE_SIZE: "1024"
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}

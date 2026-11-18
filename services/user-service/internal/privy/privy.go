@@ -1,5 +1,6 @@
 // Package privy verifies Privy access and identity tokens offline (ADR-010).
-// It is the trust boundary of the login: nothing here touches the network.
+// The Verifier is the trust boundary of the login and touches no network;
+// Client is the separate server API used to delete users (ADR-055).
 package privy
 
 import (

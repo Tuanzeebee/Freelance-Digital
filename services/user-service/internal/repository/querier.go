@@ -35,6 +35,7 @@ type Repos struct {
 	KYC       KYCRepository
 	Privy     PrivyRepository
 	Onboarding OnboardingRepository
+	Purge      AccountPurgeRepository
 }
 
 // NewRepos binds every repository to the given Querier.
@@ -54,6 +55,7 @@ func NewRepos(q Querier) Repos {
 		KYC:       NewKYCRepository(q),
 		Privy:     NewPrivyRepository(q),
 		Onboarding: NewOnboardingRepository(q),
+		Purge:      NewAccountPurgeRepository(q),
 	}
 }
 

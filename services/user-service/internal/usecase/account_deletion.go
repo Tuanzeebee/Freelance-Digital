@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/privy"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/repository"
 )
 
@@ -26,18 +27,48 @@ var (
 
 var staffRoles = []string{"MODERATOR", "ADMIN", "SUPER_ADMIN"}
 
-// AccountDeletionUsecase handles a user's request to delete their account.
+const (
+	purgeEvery = time.Hour
+	purgeBatch = 50
+)
+
+// PrivyUserDeleter removes a user from Privy.
+type PrivyUserDeleter interface {
+	DeleteUser(ctx context.Context, did string) error
+}
+
+// ObjectDeleter removes a stored file; a missing file is not an error.
+type ObjectDeleter interface {
+	Delete(ctx context.Context, key string) error
+}
+
+// AccountPurgeDeps is what erasing data needs. Client is nil without PRIVY_APP_SECRET.
+type AccountPurgeDeps struct {
+	Purge  repository.AccountPurgeRepository
+	Privy  repository.PrivyRepository
+	Client PrivyUserDeleter
+	Store  ObjectDeleter
+}
+
+// AccountDeletionUsecase handles a user's request to delete their account and the later purge.
 type AccountDeletionUsecase struct {
 	tx       repository.Tx
 	accounts repository.AccountRepository
 	rbac     repository.RBACRepository
 	codes    CodeStore
 	now      func() time.Time
+	purge    AccountPurgeDeps
 }
 
 // NewAccountDeletionUsecase constructs an AccountDeletionUsecase.
 func NewAccountDeletionUsecase(tx repository.Tx, accounts repository.AccountRepository, rbac repository.RBACRepository, codes CodeStore, now func() time.Time) *AccountDeletionUsecase {
 	return &AccountDeletionUsecase{tx: tx, accounts: accounts, rbac: rbac, codes: codes, now: now}
+}
+
+// WithPurge enables RunSweep and PurgeDue.
+func (u *AccountDeletionUsecase) WithPurge(d AccountPurgeDeps) *AccountDeletionUsecase {
+	u.purge = d
+	return u
 }
 
 // Request locks the account, ends its sessions and schedules the purge. Repeating it keeps the
@@ -95,4 +126,80 @@ func (u *AccountDeletionUsecase) Request(ctx context.Context, accountID uuid.UUI
 		log.Printf("usecase.RequestDeletion: %v", err)
 	}
 	return purgeAt, nil
+}
+
+// RunSweep erases due accounts until ctx ends.
+func (u *AccountDeletionUsecase) RunSweep(ctx context.Context) {
+	ticker := time.NewTicker(purgeEvery)
+	defer ticker.Stop()
+	for {
+		if err := u.PurgeDue(ctx); err != nil {
+			log.Printf("account purge: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// PurgeDue erases every account past its date. One failure does not stop the others; each is
+// retried by the next sweep, and every step is safe to repeat.
+func (u *AccountDeletionUsecase) PurgeDue(ctx context.Context) error {
+	ids, err := u.purge.Purge.DuePurges(ctx, u.now().UTC(), purgeBatch)
+	if err != nil {
+		return fmt.Errorf("usecase.PurgeDue: %w", err)
+	}
+	var failed []error
+	waiting := 0
+	for _, id := range ids {
+		switch err := u.purgeAccount(ctx, id); {
+		case errors.Is(err, errPrivySecretMissing):
+			waiting++
+		case err != nil:
+			failed = append(failed, err)
+		}
+	}
+	if waiting > 0 {
+		log.Printf("account purge: %d account(s) wait for PRIVY_APP_SECRET", waiting)
+	}
+	if err := errors.Join(failed...); err != nil {
+		return fmt.Errorf("usecase.PurgeDue: %w", err)
+	}
+	return nil
+}
+
+var errPrivySecretMissing = errors.New("privy secret missing")
+
+// purgeAccount clears outside systems first, so a failure leaves the account pending and whole.
+func (u *AccountDeletionUsecase) purgeAccount(ctx context.Context, id uuid.UUID) error {
+	identity, err := u.purge.Privy.GetByAccount(ctx, id)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+	case err != nil:
+		return fmt.Errorf("privy identity: %w", err)
+	case u.purge.Client == nil:
+		return errPrivySecretMissing
+	default:
+		if err := u.purge.Client.DeleteUser(ctx, identity.DID); err != nil && !errors.Is(err, privy.ErrUserNotFound) {
+			return err
+		}
+	}
+	keys, err := u.purge.Purge.KYCImageKeys(ctx, id)
+	if err != nil {
+		return err
+	}
+	for _, key := range keys {
+		if err := u.purge.Store.Delete(ctx, key); err != nil {
+			return fmt.Errorf("kyc image: %w", err)
+		}
+	}
+	return u.tx.WithinTx(ctx, func(r repository.Repos) error {
+		done, err := r.Purge.Purge(ctx, id, u.now().UTC())
+		if err != nil || !done {
+			return err
+		}
+		return r.Outbox.Insert(ctx, "auth.account.deleted", map[string]any{"account_id": id})
+	})
 }

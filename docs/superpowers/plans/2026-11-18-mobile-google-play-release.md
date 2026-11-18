@@ -517,10 +517,10 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Interfaces — Produces:** `RunSweep(ctx)`; `PurgeDue(ctx)`; `privy.Client.DeleteUser(ctx, did)` gọi `DELETE https://api.privy.io/v1/users/{did}`, Basic auth bằng app ID và `PRIVY_APP_SECRET`, header `privy-app-id`; event `auth.account.deleted {account_id}`.
 
-- [ ] Tests: `TestPurge_Due_AnonymizesAccountAndProfile`, `TestPurge_NotDue_NoChange`, `TestPurge_RemovesWalletsOAuthPrivyTotpSkillsPortfolio`, `TestPurge_DeletesKYCImages`, `TestPurge_KeepsAccountIDForOrdersAndCases`, `TestPurge_PrivyFails_RetriesNextSweep`, `TestPurge_PrivyNotFound_Continues`, `TestPurge_Twice_Idempotent`, `TestPurge_EmailCanRegisterAgain`.
-- [ ] Email thành `deleted+<id>@deleted.invalid`; đặt `deleted_at`. Giữ audit, đánh giá ẩn danh, số giấy tờ đã băm phục vụ chống gian lận, đơn và vụ việc ở service khác; các mục này phải khớp Chính sách.
-- [ ] Không có `PRIVY_APP_SECRET`: log cảnh báo không kèm định danh, giữ tài khoản ở trạng thái chờ, không xoá một nửa.
-- [ ] V-G. Commit `feat(user-service): purge deleted accounts after the grace period`.
+- [x] Tests: `TestPurge_Due_AnonymizesAccountAndProfile`, `TestPurge_NotDue_NoChange`, `TestPurge_RemovesWalletsOAuthPrivyTotpSkillsPortfolio`, `TestPurge_DeletesKYCImages`, `TestPurge_KeepsAccountIDForOrdersAndCases`, `TestPurge_PrivyFails_RetriesNextSweep`, `TestPurge_PrivyNotFound_Continues`, `TestPurge_Twice_Idempotent`, `TestPurge_EmailCanRegisterAgain`.
+- [x] Email thành `deleted+<id>@deleted.invalid`; đặt `deleted_at`. Giữ audit, đánh giá ẩn danh, số giấy tờ đã băm phục vụ chống gian lận, đơn và vụ việc ở service khác; các mục này phải khớp Chính sách.
+- [x] Không có `PRIVY_APP_SECRET`: log cảnh báo không kèm định danh, giữ tài khoản ở trạng thái chờ, không xoá một nửa.
+- [x] V-G. Commit `feat(user-service): purge deleted accounts after the grace period`.
 
 ### Task E4: Service khác xử lý sự kiện xoá
 
