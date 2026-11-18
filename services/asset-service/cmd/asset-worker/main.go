@@ -5,12 +5,15 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/google/uuid"
 
 	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/config"
@@ -67,6 +70,21 @@ func main() {
 			log.Fatalf("reindex: %v", err)
 		}
 		log.Printf("reindexed %d listed assets", n)
+		return
+	}
+	// Local demo data (scripts/seed_sandbox.py): prints "<content hash> <bytes> <files>".
+	if len(os.Args) > 2 && os.Args[1] == "seal-demo" {
+		id, err := uuid.Parse(os.Args[2])
+		if err != nil {
+			log.Fatalf("seal-demo: %v", err)
+		}
+		info, err := worker.SealDemoOriginal(ctx, repository.NewSandboxRepository(pool), id)
+		if err != nil {
+			log.Fatalf("seal-demo: %v", err)
+		}
+		if info != nil {
+			fmt.Println(info.ContentHash, info.SizeBytes, info.FileCount)
+		}
 		return
 	}
 	if err := index.Setup(ctx); err != nil {

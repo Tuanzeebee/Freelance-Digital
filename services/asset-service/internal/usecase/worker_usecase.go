@@ -265,19 +265,28 @@ func (w *WorkerUsecase) finalize(ctx context.Context, a *entity.Asset) error {
 }
 
 func (w *WorkerUsecase) seal(ctx context.Context, a *entity.Asset) error {
-	dek, err := crypto.NewDEK()
-	if err != nil {
-		return err
-	}
-	wrapped, err := crypto.WrapDEK(w.kek, dek, a.ID)
-	if err != nil {
-		return fmt.Errorf("%w: wrap dek: %w", queue.ErrPermanent, err)
-	}
 	src, err := w.store.Open(ctx, w.buckets.Staging, a.StagingKey)
 	if err != nil {
 		return err
 	}
 	defer src.Close()
+	sealed, err := w.sealFrom(ctx, a, src)
+	if err != nil || !sealed {
+		return err
+	}
+	return w.store.Delete(ctx, w.buckets.Staging, a.StagingKey)
+}
+
+// sealFrom encrypts src as the asset's original. false: another attempt won.
+func (w *WorkerUsecase) sealFrom(ctx context.Context, a *entity.Asset, src io.Reader) (bool, error) {
+	dek, err := crypto.NewDEK()
+	if err != nil {
+		return false, err
+	}
+	wrapped, err := crypto.WrapDEK(w.kek, dek, a.ID)
+	if err != nil {
+		return false, fmt.Errorf("%w: wrap dek: %w", queue.ErrPermanent, err)
+	}
 
 	// Unique key per attempt: a concurrent redelivery can never overwrite the
 	// ciphertext whose DEK won the Seal race.
@@ -286,17 +295,17 @@ func (w *WorkerUsecase) seal(ctx context.Context, a *entity.Asset) error {
 	go func() { pw.CloseWithError(crypto.Encrypt(pw, src, dek, a.ID)) }()
 	if err := w.store.Put(ctx, w.buckets.Originals, key, pr); err != nil {
 		pr.CloseWithError(err)
-		return err
+		return false, err
 	}
 	sealed, err := w.assets.Seal(ctx, a.ID, key, wrapped)
 	if err != nil {
 		logErr("delete unsealed original", w.store.Delete(ctx, w.buckets.Originals, key))
-		return err
+		return false, err
 	}
 	if !sealed {
-		return w.store.Delete(ctx, w.buckets.Originals, key) // another attempt won
+		return false, w.store.Delete(ctx, w.buckets.Originals, key) // another attempt won
 	}
-	return w.store.Delete(ctx, w.buckets.Staging, a.StagingKey)
+	return true, nil
 }
 
 // Self-healing delays. A message can be lost outside our control (broker

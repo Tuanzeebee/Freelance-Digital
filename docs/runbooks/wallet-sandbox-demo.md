@@ -29,7 +29,7 @@ Dành cho người chạy buổi demo và người vận hành môi trường c�
 ## 2. Cấp quyền
 
 - Staging: admin mở Prova Admin, chọn tài khoản, **Sửa vai trò**, tick **Sandbox (ví testnet)**.
-- Local: đăng nhập web một lần rồi chạy `make seed-sandbox BUYER=<email> SELLER=<email>`.
+- Local: đăng nhập web một lần rồi chạy `make seed-sandbox BUYER=<email> SELLER=<email>`. Lệnh tạo sẵn một tài sản demo có file mẫu tải được (cần `asset-worker` đang chạy).
 - Người được cấp đăng xuất và đăng nhập lại để phiên nhận role.
 
 Tài sản của tài khoản sandbox biến mất khỏi Marketplace công khai và chỉ thanh toán được bằng token testnet.

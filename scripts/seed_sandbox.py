@@ -7,13 +7,14 @@ Sign in on the web once with each email, then:
 Both accounts get the SANDBOX role, directly in the database and in the escrow and
 asset projections (on a shared environment an admin grants it in Prova Admin, which
 also publishes account.sandbox_changed). The seller gets one demo listing priced at
-0.01 test AVAX. Sign out and in again so the session carries the role. Re-runnable,
+0.01 test AVAX, with a small real file to download. Sign out and in again so the session carries the role. Re-runnable,
 local only, stdlib only."""
 import subprocess
 import sys
 import uuid
 
 POSTGRES = "freelance-digital-postgres-1"
+WORKER = "freelance-digital-asset-worker-1"
 PRICE_WEI = 10 ** 16
 
 
@@ -60,6 +61,17 @@ def demo_listing(seller):
     return aid
 
 
+def seal_file(aid):
+    out = subprocess.run(["docker", "exec", WORKER, "/asset-worker", "seal-demo", aid], capture_output=True, text=True)
+    if out.returncode != 0:
+        print(f"Chưa tạo được file mẫu, người mua sẽ không tải được: {out.stderr.strip()[-200:]}")
+        return
+    parts = out.stdout.split()
+    if len(parts) == 3:  # nothing printed: the listing already has its file
+        psql("UPDATE assets SET content_hash = :'hash', size_bytes = :size, file_count = :files WHERE id = :'aid'::uuid;",
+             hash=parts[0], size=parts[1], files=parts[2], aid=aid)
+
+
 if len(sys.argv) != 3 or not all(a.strip() for a in sys.argv[1:]):
     sys.exit("Cách dùng: make seed-sandbox BUYER=<email> SELLER=<email>")
 buyer, seller = account_of(sys.argv[1]), account_of(sys.argv[2])
@@ -68,5 +80,7 @@ if buyer == seller:
 grant(buyer)
 grant(seller)
 print(f"SANDBOX: {sys.argv[1]}, {sys.argv[2]}")
-print(f"Tài sản demo: {demo_listing(seller)}")
+listing = demo_listing(seller)
+seal_file(listing)
+print(f"Tài sản demo: {listing}")
 print("Đăng xuất rồi đăng nhập lại. Người bán mở Ví của tôi và bấm Dùng ví chính trước khi có người mua.")
