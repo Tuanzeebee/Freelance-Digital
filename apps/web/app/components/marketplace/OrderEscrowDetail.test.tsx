@@ -24,10 +24,10 @@ const base: Order = {
 const completed = (pr: Order['post_release']): Order => ({ ...base, status: 'COMPLETED', completed_at: '2026-11-16T10:00:00Z', post_release: pr });
 const rights = { available: true, deadline: '2026-11-30T10:00:00Z', claim_days: 14, max_amount: '13800', claim: null };
 
-function mount(order: Order, cases: unknown[] = []) {
+function mount(order: Order, cases: unknown[] = [], timeline: unknown = { events: [], money: [] }) {
   h.api.mockReset().mockImplementation((path: string, init?: { body?: unknown }) => {
     if (path === '/orders/o1') return Promise.resolve(order);
-    if (path === '/orders/o1/timeline') return Promise.resolve({ events: [], money: [] });
+    if (path === '/orders/o1/timeline') return Promise.resolve(timeline);
     if (path.startsWith('/me/cases')) return Promise.resolve({ cases });
     if (init?.body || path.endsWith('/confirm')) return Promise.resolve(order);
     return Promise.reject(new Error(`unexpected ${path}`));
@@ -54,7 +54,20 @@ describe('OrderEscrowDetail problems (ADR-053)', () => {
     mount(base);
     expect(await screen.findByRole('button', { name: 'Confirm completion' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Report a problem' })).toBeTruthy();
-    expect(screen.getByText(/Confirming pays the seller\. If you find a problem later, you can still report it within 14 days\./)).toBeTruthy();
+    expect(screen.getByText(/Confirming pays the seller\. If you find a problem later, you can report it right away, any time within 14 days\./)).toBeTruthy();
+  });
+
+  it('ClaimWindow_ConfirmCompletion_AsksFirstAndSendsNothing', async () => {
+    mount(base);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm completion' }));
+    expect(screen.getByRole('dialog', { name: 'Have you checked the product?' })).toBeTruthy();
+    expect(h.api).not.toHaveBeenCalledWith('/orders/o1/confirm', expect.anything());
+  });
+
+  it('WalletOrder_DoesNotPromiseAReportAfterConfirming', async () => {
+    mount({ ...base, payment_rail: 'ONCHAIN_WALLET' });
+    await screen.findByRole('button', { name: 'Confirm completion' });
+    expect(screen.queryByText(/within 14 days/)).toBeNull();
   });
 
   it('ClaimWindow_Report_DisputesThenUploadsThenOpensTheCase', async () => {
@@ -114,6 +127,19 @@ describe('OrderEscrowDetail problems (ADR-053)', () => {
     expect(screen.queryByRole('button', { name: 'Report a problem after purchase' })).toBeNull();
     expect(screen.queryByText(/The period to report a problem has ended/)).toBeNull();
     expect(await screen.findByText('DSP-2026-000003')).toBeTruthy();
+  });
+
+  it('History_AndMoney_AreInPlainWords_NoTechnicalCodes', async () => {
+    mount(completed(rights), [], {
+      events: [{ seq: 1, from_status: 'CLAIM_WINDOW', to_status: 'COMPLETED', actor: 'buyer', at: NOW }],
+      money: [{ kind: 'payment', detail: 'matched', status: 'RECEIVED', currency: 'VND', amount: '150000', at: NOW }],
+    });
+    expect(await screen.findByText('You confirmed completion')).toBeTruthy();
+    expect(screen.getByText('You paid')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Order history' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /View order proof/ })).toBeTruthy();
+    const text = document.body.textContent ?? '';
+    expect(text).not.toMatch(/hash chain|CLAIM_WINDOW|RECEIVED|matched|not anchored|on chain/);
   });
 
   it('ClaimRefused_ShowsTheServerSentence', async () => {

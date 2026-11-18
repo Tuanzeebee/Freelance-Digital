@@ -73,6 +73,10 @@ describe('CheckoutPanel after payment (ADR-053)', () => {
     );
     expect(await screen.findByRole('button', { name: /Confirm completion/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Dispute|Report a problem/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Confirm completion/ }));
+    expect(screen.getByRole('dialog', { name: 'Have you checked the product?' })).toBeTruthy();
+    expect(h.api).not.toHaveBeenCalledWith('/orders/o1/confirm', expect.anything());
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
     fireEvent.click(screen.getByRole('button', { name: 'View order' }));
     expect(nav.open).toHaveBeenCalledWith({ tab: 'asset-orders' });
   });

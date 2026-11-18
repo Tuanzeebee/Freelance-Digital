@@ -5,7 +5,7 @@
 // reports (webhook / chain verifier).
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Clock, Download, Eye, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
+import { AlertTriangle, Clock, Download, Eye, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
 import { useSendTransaction } from 'wagmi';
 
 import { ApiError } from '@/lib/api';
@@ -22,6 +22,7 @@ import { CHAIN } from '@/lib/wagmi';
 import PaymentQR, { Countdown } from '../billing/PaymentQR';
 import SandboxBanner from '../shared/SandboxBanner';
 
+import ConfirmCompletion from './ConfirmCompletion';
 import { Button, Chip, CopyValue, ErrorBox, input, Lang, Shimmer, t, TxStatus, useWalletGate } from './ui';
 
 /** Starts a download via a short-lived token (owner or buyer with an entitlement). */
@@ -335,7 +336,6 @@ function StatusLine({ lang, order }: { lang: Lang; order: Order }) {
 }
 
 function AfterPayment({ lang, order, onBuyAnother }: { lang: Lang; order: Order; onBuyAnother?: () => void }) {
-  const { confirm } = useOrderMutations();
   const paid = orderStep(order.status) >= 1 && order.status !== 'REFUNDED';
   const open = order.status === 'CLAIM_WINDOW';
 
@@ -356,12 +356,9 @@ function AfterPayment({ lang, order, onBuyAnother }: { lang: Lang; order: Order;
             {t(lang, `Kiểm tra gói trước ${formatDate(order.claim_window_ends_at, lang)}; sau đó đơn tự hoàn tất. Có vấn đề thì báo ở trang đơn hàng.`, `Check the bundle before ${formatDate(order.claim_window_ends_at, lang)}; after that the order completes automatically. Report a problem from the order page.`)}
           </p>
           <div className="flex gap-2">
-            <Button className="flex-1" loading={confirm.isPending} onClick={() => confirm.mutate(order.order_id)}>
-              <CheckCircle2 className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Xác nhận hoàn tất', 'Confirm completion')}
-            </Button>
+            <ConfirmCompletion lang={lang} order={order} className="flex-1" />
             <Button variant="ghost" onClick={() => requestOpen({ tab: 'asset-orders' })}>{t(lang, 'Xem đơn hàng', 'View order')}</Button>
           </div>
-          {confirm.error && <ErrorBox lang={lang} error={confirm.error} />}
         </>
       )}
       {order.status === 'DISPUTED' && (

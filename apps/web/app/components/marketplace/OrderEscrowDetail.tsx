@@ -5,14 +5,16 @@
 // the current status allows (P9, 01_DESIGN §3). ADR-053: the one place where a
 // buyer reports a problem, before completion (dispute) and after it (claim).
 import React, { useEffect, useState } from 'react';
-import { Check, CircleDot, ExternalLink, Gavel, LifeBuoy, ShieldCheck } from 'lucide-react';
+import { CircleDot, ExternalLink, Gavel, LifeBuoy, ShieldCheck } from 'lucide-react';
 
 import { useMyCases, secondsLeft, uploadAfterOpen, type UploadStatus } from '@/lib/cases';
-import { formatAVAX, formatDate, formatDayTime, formatVND, shortAddress } from '@/lib/format';
+import { formatAVAX, formatDate, formatDayTime, formatVND } from '@/lib/format';
 import { formatOffset } from '@/lib/escrowAdmin';
 import { requestOpen } from '@/lib/nav';
+import { historyStep, moneyLine } from '@/lib/orderHistory';
 import { orderStep, useOrder, useOrderMutations, useOrderTimeline, type Order } from '@/lib/orders';
 import { Button, ErrorBox, Lang, Shimmer, t } from './ui';
+import ConfirmCompletion from './ConfirmCompletion';
 import DisputeForm, { type DisputeDraft } from './DisputeForm';
 
 const STEPS = (lang: Lang) => [t(lang, 'Thanh toán', 'Payment'), t(lang, 'Đang bảo chứng', 'In escrow'), t(lang, 'Kết thúc', 'Settled')];
@@ -102,7 +104,7 @@ export default function OrderEscrowDetail({ lang, orderId, role, onOpenCase }: {
   const q = useOrder(orderId);
   const tl = useOrderTimeline(orderId);
   const cases = useMyCases(orderId, q.data?.status === 'DISPUTED');
-  const { confirm, dispute, claim } = useOrderMutations();
+  const { dispute, claim } = useOrderMutations();
   const [disputing, setDisputing] = useState(false);
   const [progress, setProgress] = useState<Record<number, UploadStatus>>({});
   const [uploading, setUploading] = useState(false);
@@ -165,13 +167,13 @@ export default function OrderEscrowDetail({ lang, orderId, role, onOpenCase }: {
           {!disputing ? (
             <>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" loading={confirm.isPending} onClick={() => confirm.mutate(o.order_id)}><Check className="w-3.5 h-3.5" />{t(lang, 'Xác nhận hoàn tất', 'Confirm completion')}</Button>
+                <ConfirmCompletion lang={lang} order={o} size="sm" />
                 <Button size="sm" variant="secondary" onClick={() => setDisputing(true)}><Gavel className="w-3.5 h-3.5" />{t(lang, 'Báo vấn đề', 'Report a problem')}</Button>
               </div>
-              {!!o.post_release_claim_days && (
+              {!!o.post_release_claim_days && o.payment_rail === 'FIAT_QR' && (
                 <p className="text-[12px] text-slate-500">
-                  {t(lang, `Xác nhận hoàn tất sẽ chuyển tiền cho người bán. Nếu sau đó mới phát hiện lỗi, bạn vẫn báo được trong ${o.post_release_claim_days} ngày.`,
-                    `Confirming pays the seller. If you find a problem later, you can still report it within ${o.post_release_claim_days} days.`)}
+                  {t(lang, `Xác nhận hoàn tất sẽ chuyển tiền cho người bán. Nếu sau đó mới phát hiện lỗi, bạn báo được ngay, bất cứ lúc nào trong ${o.post_release_claim_days} ngày.`,
+                    `Confirming pays the seller. If you find a problem later, you can report it right away, any time within ${o.post_release_claim_days} days.`)}
                 </p>
               )}
             </>
@@ -179,7 +181,7 @@ export default function OrderEscrowDetail({ lang, orderId, role, onOpenCase }: {
             <DisputeForm lang={lang} size="sm" pending={dispute.isPending || uploading} progress={progress}
               onCancel={() => setDisputing(false)} onSubmit={send} />
           )}
-          {(confirm.error || dispute.error) && <ErrorBox lang={lang} error={confirm.error ?? dispute.error} />}
+          {dispute.error && <ErrorBox lang={lang} error={dispute.error} />}
         </div>
       )}
       {role === 'buyer' && o.status === 'COMPLETED' && o.post_release && (
@@ -204,33 +206,42 @@ export default function OrderEscrowDetail({ lang, orderId, role, onOpenCase }: {
 
       <div className="grid gap-4 md:grid-cols-2">
         <section aria-label={t(lang, 'Lịch sử đơn', 'Order history')} className="space-y-2">
-          <h4 className="text-[12px] font-bold text-slate-500">{t(lang, 'Lịch sử (hash chain)', 'History (hash chain)')}</h4>
+          <h4 className="text-[12px] font-bold text-slate-500">{t(lang, 'Lịch sử đơn hàng', 'Order history')}</h4>
           {tl.isPending ? <Shimmer className="h-20" /> : tl.error ? <ErrorBox lang={lang} error={tl.error} onRetry={() => tl.refetch()} /> : (
             <ol className="relative border-l border-slate-200 dark:border-white/10 ml-1.5 space-y-2.5">
-              {(tl.data?.events ?? []).map((e) => (
-                <li key={e.seq} className="pl-4 relative text-[12px]">
-                  <CircleDot aria-hidden className={`absolute -left-[7px] top-0.5 w-3.5 h-3.5 bg-white dark:bg-[#0F1522] ${e.anchor_tx ? 'text-emerald-500' : 'text-slate-300'}`} />
-                  <p className="font-semibold text-[#0A2540] dark:text-white">{e.from_status ? `${e.from_status} → ${e.to_status}` : e.to_status}</p>
-                  <p className="text-slate-500">{e.actor} · {formatDayTime(e.at)} · {e.anchor_tx ? <span className="font-mono">{t(lang, 'neo', 'anchored')} {shortAddress(e.anchor_tx)}</span> : t(lang, 'chờ neo', 'not anchored yet')}</p>
-                </li>
-              ))}
+              {(tl.data?.events ?? []).map((e) => {
+                const step = historyStep(lang, e, role);
+                return step && (
+                  <li key={e.seq} className="pl-4 relative text-[12px]">
+                    <CircleDot aria-hidden className="absolute -left-[7px] top-0.5 w-3.5 h-3.5 bg-white dark:bg-[#0F1522] text-slate-300" />
+                    <p className="font-semibold text-[#0A2540] dark:text-white">{step}</p>
+                    <p className="text-slate-500">{formatDayTime(e.at)}</p>
+                  </li>
+                );
+              })}
             </ol>
           )}
         </section>
-        <section aria-label={t(lang, 'Dòng tiền', 'Money')} className="space-y-2">
-          <h4 className="text-[12px] font-bold text-slate-500">{t(lang, 'Dòng tiền', 'Money')}</h4>
+        <section aria-label={t(lang, 'Chi tiết tiền', 'Payment details')} className="space-y-2">
+          <h4 className="text-[12px] font-bold text-slate-500">{t(lang, 'Chi tiết tiền', 'Payment details')}</h4>
           {(tl.data?.money ?? []).length === 0 ? <p className="text-[12px] text-slate-500">{t(lang, 'Chưa có khoản nào.', 'Nothing yet.')}</p> : (
             <ul className="divide-y divide-slate-100 dark:divide-white/[0.06]">
-              {tl.data!.money!.map((m, i) => (
-                <li key={i} className="py-1.5 flex items-baseline justify-between gap-2 text-[12px]">
-                  <span className="text-slate-600 dark:text-slate-300">{m.kind}{m.detail && ` · ${m.detail}`} · <span className="text-slate-400">{m.status}</span></span>
-                  <span className="font-semibold tabular-nums text-[#0A2540] dark:text-white">{money(m.currency, m.amount)}</span>
-                </li>
-              ))}
+              {tl.data!.money!.map((m, i) => {
+                const line = moneyLine(lang, m, role);
+                return (
+                  <li key={i} className="py-1.5 flex items-baseline justify-between gap-3 text-[12px]">
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-[#0A2540] dark:text-white">{line.title}</span>
+                      <span className="block text-slate-500">{line.state}</span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-[#0A2540] dark:text-white">{money(m.currency, m.amount)}</span>
+                  </li>
+                );
+              })}
             </ul>
           )}
           <a href={`/verify?order=${o.order_id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 pt-1 text-[12px] font-semibold text-brand-cobalt hover:underline">
-            <ShieldCheck className="w-3.5 h-3.5" aria-hidden />{t(lang, 'Kiểm chứng trên chain', 'Verify on chain')}<ExternalLink className="w-3 h-3" aria-hidden />
+            <ShieldCheck className="w-3.5 h-3.5" aria-hidden />{t(lang, 'Xem bằng chứng đơn hàng', 'View order proof')}<ExternalLink className="w-3 h-3" aria-hidden />
           </a>
         </section>
       </div>

@@ -133,6 +133,10 @@ export default function DisputeForm({ lang, size = 'md', pending, onSubmit, onCa
 
       <div className="flex flex-col gap-1.5">
         <span className={fieldLabel}>{t(lang, 'Bằng chứng (không bắt buộc)', 'Evidence (optional)')}</span>
+        <span className="text-[11px] text-slate-500">
+          {t(lang, 'Ảnh lỗi, video, log, hoặc ảnh chụp đoạn tin nhắn nếu người bán không trả lời hay không xử lý.',
+            'Screenshots, video, logs, or a screenshot of your messages if the seller did not reply or fix it.')}
+        </span>
         <div
           className="rounded-xl border border-dashed border-slate-300 dark:border-white/15 p-3 space-y-2"
           onDragOver={(e) => e.preventDefault()}
