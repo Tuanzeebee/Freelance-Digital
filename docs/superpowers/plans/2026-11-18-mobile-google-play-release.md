@@ -280,14 +280,14 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Interfaces — Produces:** `AppConfig.storeBuild: bool`, đọc từ `bool.fromEnvironment('PROVA_STORE_BUILD')`, mặc định `false`.
 
-- [ ] Test: `AppConfig(..., storeBuild: true).storeBuild == true`; constructor mặc định là `false`.
-- [ ] Manifest: thêm `xmlns:tools`, loại bằng `tools:node="remove"` các quyền `READ_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO` do `open_filex` kéo vào.
-- [ ] Gradle: khi task chứa `bundleRelease` mà thiếu `key.properties` thì `throw GradleException`, không rơi về debug key. Pubspec đổi `version: 1.0.0+1`.
-- [ ] `build-play.sh`: `flutter build appbundle --release --dart-define-from-file=dart_defines.local.json --dart-define=PROVA_STORE_BUILD=true`, rồi gọi script kiểm tra.
-- [ ] `verify-play-bundle.py` (chỉ stdlib) báo lỗi nếu: `targetSdkVersion < 36`; manifest merged có `READ_EXTERNAL_STORAGE`, `READ_MEDIA_*`, `MANAGE_EXTERNAL_STORAGE`, `REQUEST_INSTALL_PACKAGES`, `QUERY_ALL_PACKAGES`, `USE_FULL_SCREEN_INTENT`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, hoặc `FOREGROUND_SERVICE*`; thư viện `.so` 64-bit có `p_align < 16384`.
-- [ ] Chạy `bash scripts/build-play.sh`. PASS khi AAB tồn tại và script in `PLAY BUNDLE OK`. Chạy V-M.
-- [ ] Trên máy thật nếu có: chọn ảnh, tệp, mở tệp tải về vẫn chạy. Không có máy thì ghi vào danh sách UAT.
-- [ ] Commit `feat(mobile): add the Play store build and bundle checks`.
+- [x] Test: `AppConfig(..., storeBuild: true).storeBuild == true`; constructor mặc định là `false`.
+- [x] Manifest: thêm `xmlns:tools`, loại bằng `tools:node="remove"` các quyền `READ_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO` do `open_filex` kéo vào.
+- [x] Gradle: khi task chứa `bundleRelease` mà thiếu `key.properties` thì `throw GradleException`, không rơi về debug key. Pubspec đổi `version: 1.0.0+1`.
+- [x] `build-play.sh`: `flutter build appbundle --release --dart-define-from-file=dart_defines.local.json --dart-define=PROVA_STORE_BUILD=true`, rồi gọi script kiểm tra.
+- [x] `verify-play-bundle.py` (chỉ stdlib) báo lỗi nếu: `targetSdkVersion < 36`; manifest merged có `READ_EXTERNAL_STORAGE`, `READ_MEDIA_*`, `MANAGE_EXTERNAL_STORAGE`, `REQUEST_INSTALL_PACKAGES`, `QUERY_ALL_PACKAGES`, `USE_FULL_SCREEN_INTENT`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, hoặc `FOREGROUND_SERVICE*`; thư viện `.so` 64-bit có `p_align < 16384`.
+- [x] Chạy `bash scripts/build-play.sh`. PASS khi AAB tồn tại và script in `PLAY BUNDLE OK`. Chạy V-M.
+- [x] Trên máy thật nếu có: chọn ảnh, tệp, mở tệp tải về vẫn chạy. Không có máy thì ghi vào danh sách UAT.
+- [x] Commit `feat(mobile): add the Play store build and bundle checks`.
 
 ### Task A3: Tắt mua hàng trong bản Play
 

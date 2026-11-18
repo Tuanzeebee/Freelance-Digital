@@ -2,7 +2,7 @@
 
 - **Trạng thái:** Accepted (owner duyệt Q1–Q4 ngày 18/11/2026). Q5 là mặc định, chờ owner bác nếu không đồng ý.
 - **Người quyết định:** Tuan (owner)
-- **Tham chiếu:** [báo cáo gap](../planning/2026-11-18-web-mobile-gap-analysis.md), [plan](../superpowers/plans/2026-11-18-mobile-google-play-release.md), [ADR-011](011-payment-vietqr-primary-crypto-demo.md), [ADR-045](045-mobile-backend-integration.md), [ADR-048](048-billing-ai-credit.md), [ADR-050](050-asset-license-tiers.md), [ADR-053](053-order-problem-reports-post-release-claims.md)
+- **Tham chiếu:** [báo cáo gap](../planning/2026-11-18-web-mobile-gap-analysis.md), [plan](../superpowers/plans/2026-11-18-mobile-google-play-release.md), [ADR-011](011-payment-vietqr-primary-crypto-demo.md), [ADR-045](045-mobile-data-layer-and-auth.md), [ADR-048](048-subscription-ai-credits.md), [ADR-050](050-asset-license-tiers.md), [ADR-053](053-order-problem-reports-post-release-claims.md)
 
 ADR này không khẳng định app chắc chắn được duyệt. Đây là ghi chú kỹ thuật, không phải tư vấn pháp lý.
 
