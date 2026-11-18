@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../shared/widgets/project_limit.dart';
 
 /// One license tier of an asset (ADR-050). Every field the server sent is
 /// kept so a later PATCH cannot drop what this app does not show.
@@ -102,6 +103,9 @@ typedef Ownership = ({
 /// Upload stays on web: it needs a SIWE wallet and the on-chain register tx.
 abstract interface class SellerRepository {
   Future<List<SellerAsset>> mine();
+
+  /// Listed assets and the plan's limit.
+  Future<ProjectLimit> assetLimit();
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd);
   Future<SellerAsset> setListed(String id, bool listed);
   Future<Ownership> ownership(String assetId);
@@ -130,6 +134,10 @@ class ApiSellerRepository implements SellerRepository {
         (Object _) => <SellerAsset>[],
         test: (e) => e is ApiException && e.status == 403,
       );
+
+  @override
+  Future<ProjectLimit> assetLimit() =>
+      _api.get('/me/assets/limit', decode: ProjectLimit.fromApi);
 
   @override
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd) => _api.patch(
@@ -202,6 +210,12 @@ class PreviewSellerRepository implements SellerRepository {
 
   @override
   Future<List<SellerAsset>> mine() async => _assets.values.toList();
+
+  @override
+  Future<ProjectLimit> assetLimit() async => ProjectLimit(
+    active: _assets.values.where((a) => a.listed).length,
+    limit: 7,
+  );
 
   @override
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd) async =>

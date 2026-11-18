@@ -582,8 +582,8 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Files:** Modify `jobs_repository.dart`, `seller_repository.dart`, `manage_jobs_screen.dart`, `my_assets_screen.dart`. Test thêm vào test tương ứng.
 
-- [ ] Test đọc `/me/jobs/limit`, `/me/assets/limit`; hiện `3/7`; `limit:null` là không giới hạn; bản Play không mời nâng gói.
-- [ ] V-M. Commit `feat(mobile): show project limits`.
+- [x] Test đọc `/me/jobs/limit`, `/me/assets/limit`; hiện `3/7`; `limit:null` là không giới hạn; bản Play không mời nâng gói.
+- [x] V-M. Commit `feat(mobile): show project limits`.
 
 ### Task F4: Tour theo tài khoản
 

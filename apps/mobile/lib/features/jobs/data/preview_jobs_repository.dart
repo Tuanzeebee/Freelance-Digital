@@ -1,3 +1,4 @@
+import '../../../shared/widgets/project_limit.dart';
 import 'dart:typed_data';
 
 import '../../../core/network/api_exception.dart';
@@ -292,6 +293,12 @@ class PreviewJobsRepository implements JobsRepository {
 
   @override
   Future<JobView> job(String id) async => _view(_get(id));
+
+  @override
+  Future<ProjectLimit> jobLimit() async => ProjectLimit(
+    active: _mine.where((id) => _jobs[id]?.status == JobStatus.open).length,
+    limit: 7,
+  );
 
   @override
   Future<JobPage> myJobs({JobStatus? status, String? cursor}) async => (

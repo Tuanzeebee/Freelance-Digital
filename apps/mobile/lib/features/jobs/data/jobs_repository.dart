@@ -1,3 +1,4 @@
+import '../../../shared/widgets/project_limit.dart';
 import 'dart:typed_data';
 
 import '../../../core/network/api_client.dart';
@@ -15,6 +16,9 @@ abstract interface class JobsRepository {
   });
   Future<JobView> job(String id);
   Future<JobPage> myJobs({JobStatus? status, String? cursor});
+
+  /// Open jobs and the plan's limit.
+  Future<ProjectLimit> jobLimit();
   Future<JobStats> stats();
 
   /// [input] is the POST/PUT /jobs body (`JobDraft.toInput`).
@@ -130,6 +134,10 @@ class ApiJobsRepository implements JobsRepository {
     '/jobs/${_id(id)}',
     decode: (d) => JobView.fromApi((d! as Map).cast()),
   );
+
+  @override
+  Future<ProjectLimit> jobLimit() =>
+      _api.get('/me/jobs/limit', decode: ProjectLimit.fromApi);
 
   @override
   Future<JobPage> myJobs({JobStatus? status, String? cursor}) => _api.get(

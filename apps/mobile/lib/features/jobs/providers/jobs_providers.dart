@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/providers/core_providers.dart';
+import '../../../shared/widgets/project_limit.dart';
 import '../data/job_models.dart';
 import '../data/jobs_repository.dart';
 import '../data/preview_jobs_repository.dart';
@@ -127,3 +129,8 @@ Future<List<MatchedFreelancer>> jobMatches(Ref ref, String jobId) async {
   final view = await ref.watch(jobViewProvider(jobId).future);
   return ref.read(jobsRepositoryProvider).match(view.job);
 }
+
+final jobLimitProvider = FutureProvider.autoDispose<ProjectLimit>((ref) {
+  watchAccount(ref);
+  return ref.watch(jobsRepositoryProvider).jobLimit();
+});

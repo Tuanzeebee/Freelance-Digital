@@ -1,3 +1,4 @@
+import '../../../shared/widgets/project_limit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -132,6 +133,12 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
             )
           : null,
       children: [
+        if (ref.watch(jobLimitProvider).value case final limit?)
+          ProjectLimitLine(
+            limit: limit,
+            noun: 'job đang mở',
+            whenFull: 'Đóng một job để đăng thêm.',
+          ),
         WorkspaceTabs(
           labels: [
             for (final s in JobStatus.values) '${s.label} (${count(s)})',

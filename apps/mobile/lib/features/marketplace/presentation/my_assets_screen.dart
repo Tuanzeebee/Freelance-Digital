@@ -7,6 +7,7 @@ import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../../../shared/widgets/project_limit.dart';
 import '../../jobs/presentation/widgets/job_workspace_ui.dart';
 import '../../jobs/presentation/widgets/jobs_ui.dart';
 import '../data/seller_repository.dart';
@@ -38,10 +39,12 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
     setState(() => _busy = id);
     try {
       await write();
-      ref.invalidate(myAssetsProvider);
+      ref
+        ..invalidate(myAssetsProvider)
+        ..invalidate(assetLimitProvider);
       if (mounted) _say(done);
     } on Object catch (e) {
-      if (mounted) _say(errorText(e));
+      if (mounted && !showProjectLimitSheet(context, e)) _say(errorText(e));
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -87,6 +90,12 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
     subtitle: 'Giá bán, trạng thái và chứng nhận NFT',
     backFallback: RouteNames.more,
     children: [
+      if (ref.watch(assetLimitProvider).value case final limit?)
+        ProjectLimitLine(
+          limit: limit,
+          noun: 'tài sản đang bán',
+          whenFull: 'Tạm ngừng bán một tài sản để đăng thêm.',
+        ),
       AsyncView(
         value: ref.watch(myAssetsProvider),
         onRetry: () => ref.invalidate(myAssetsProvider),
