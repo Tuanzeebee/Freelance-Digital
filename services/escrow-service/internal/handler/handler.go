@@ -234,10 +234,13 @@ type orderJSON struct {
 	PostRelease *postReleaseJSON `json:"post_release"`
 	// ADR-053: days after completion a problem can still be reported (config).
 	PostReleaseClaimDays int `json:"post_release_claim_days"`
+	// A problem can still be reported after completion on this order's rail.
+	PostReleaseClaims bool `json:"post_release_claims"`
 }
 
 type postReleaseJSON struct {
 	Available bool       `json:"available"`
+	Blocked   string     `json:"blocked,omitempty"`
 	Deadline  time.Time  `json:"deadline"`
 	ClaimDays int        `json:"claim_days"`
 	MaxAmount string     `json:"max_amount"`
@@ -255,7 +258,7 @@ func toPostReleaseJSON(p *usecase.PostRelease) *postReleaseJSON {
 	if p == nil {
 		return nil
 	}
-	j := &postReleaseJSON{Available: p.Available, Deadline: p.Deadline, ClaimDays: p.ClaimDays, MaxAmount: p.MaxAmount.String()}
+	j := &postReleaseJSON{Available: p.Available, Blocked: p.Blocked, Deadline: p.Deadline, ClaimDays: p.ClaimDays, MaxAmount: p.MaxAmount.String()}
 	if c := p.Claim; c != nil {
 		j.Claim = &claimJSON{Status: c.Status, RequestedAmount: c.RequestedAmount.String(), CreatedAt: c.CreatedAt}
 		if c.ApprovedAmount != nil {
@@ -320,6 +323,7 @@ func toJSON(v *usecase.OrderView) orderJSON {
 		j.Payment = v.Escrow
 	}
 	j.PostRelease, j.PostReleaseClaimDays = toPostReleaseJSON(v.PostRelease), v.ClaimDays
+	j.PostReleaseClaims = v.ClaimsAfterRelease
 	return j
 }
 

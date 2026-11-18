@@ -625,3 +625,47 @@ func TestChainSettle_FiatOrder_NotDispatched(t *testing.T) {
 		t.Fatalf("VND payout reached the relayer: %+v", c)
 	}
 }
+
+// --- post-release claims on contract orders
+
+func TestOrderView_EscrowCompleted_ClaimAvailable(t *testing.T) {
+	e := newSandboxEnv(t)
+	o, b := e.completedDeal()
+	v, err := e.orders.Get(context.Background(), b, o.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !v.ClaimsAfterRelease || v.PostRelease == nil || !v.PostRelease.Available || v.PostRelease.Blocked != "" ||
+		v.PostRelease.MaxAmount.Cmp(o.HoldbackAmount) != 0 {
+		t.Fatalf("view = %+v", v.PostRelease)
+	}
+}
+
+func TestOpenClaim_EscrowOrder_UpheldRefundsThroughContract(t *testing.T) {
+	e := newSandboxEnv(t)
+	ctx := context.Background()
+	o, b := e.completedDeal()
+	e.run() // the main release
+	s := NewSettleUsecase(e.store, 100)
+	in := ClaimInput{Category: "not_working", Reason: claimReason, RequestedAmount: o.HoldbackAmount}
+	if _, err := s.OpenClaim(ctx, Viewer{AccountID: b.AccountID}, o.ID, in); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ApplyDisputeResolved(ctx, postReleaseMsg(o, OutcomeFavorBuyer, o.HoldbackAmount.String())); err != nil {
+		t.Fatal(err)
+	}
+	e.run()
+	id := e.id(`SELECT id FROM escrow.refunds WHERE order_id = $1`, o.ID)
+	if c := e.commands(id); len(c) != 1 || c[0]["kind"] != "refund" || c[0]["amount_wei"] != o.HoldbackAmount.String() {
+		t.Fatalf("commands = %+v", c)
+	}
+	if err := e.result(id, "refund", "SUCCEEDED", tx64("e"), ""); err != nil {
+		t.Fatal(err)
+	}
+	if e.count(`SELECT count(*) FROM escrow.refunds WHERE order_id = $1 AND status = 'REFUNDED'`, o.ID) != 1 {
+		t.Fatal("the refund was not recorded")
+	}
+	if got := e.order(o.ID); got.Status != entity.StatusCompleted || e.claimStatus(o.ID) != entity.ClaimUpheld {
+		t.Fatalf("order %s, claim %s", got.Status, e.claimStatus(o.ID))
+	}
+}

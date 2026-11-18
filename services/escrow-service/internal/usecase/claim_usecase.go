@@ -20,6 +20,13 @@ const DefaultClaimDays = 14
 // TopicEscrowClaimOpened opens a post_release case in dispute-service (ADR-053).
 const TopicEscrowClaimOpened = "escrow.claim_opened"
 
+// Why a post-release claim cannot be opened (order view, ADR-053/054).
+const (
+	ClaimBlockedRail       = "RAIL"        // nothing on this rail can pay a refund
+	ClaimBlockedExpired    = "EXPIRED"     // past POST_RELEASE_CLAIM_DAYS
+	ClaimBlockedNoHoldback = "NO_HOLDBACK" // the holdback is gone or held for a violation
+)
+
 // KindPostRelease is the dispute case kind of a post-release claim.
 const KindPostRelease = "post_release"
 
@@ -63,8 +70,15 @@ func (u *SettleUsecase) OpenClaim(ctx context.Context, buyer Viewer, id uuid.UUI
 		if o.BuyerID != buyer.AccountID {
 			return ErrNotFound
 		}
-		if o.Status != entity.StatusCompleted || o.Rail != entity.RailFiatQR {
+		if o.Status != entity.StatusCompleted {
 			return ErrInvalidState
+		}
+		if o.Rail != entity.RailFiatQR { // a contract order refunds from ProvaEscrow (ADR-054)
+			if _, err := tx.ContractOrderTx(ctx, o.ID); errors.Is(err, repository.ErrNotFound) {
+				return ErrInvalidState
+			} else if err != nil {
+				return err
+			}
 		}
 		now := u.now().UTC().Truncate(time.Microsecond)
 		if !u.inClaimDays(o, now) {

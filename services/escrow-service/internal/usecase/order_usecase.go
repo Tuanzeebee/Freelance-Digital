@@ -274,15 +274,21 @@ type OrderView struct {
 	// ClaimDays is POST_RELEASE_CLAIM_DAYS, on every order: the web tells the
 	// buyer before they confirm how long a problem can still be reported.
 	ClaimDays int
+	// ClaimsAfterRelease: a problem can still be reported after completion on
+	// this order's rail.
+	ClaimsAfterRelease bool
 }
 
 // PostRelease is what the buyer may still claim after completion.
 type PostRelease struct {
-	Available bool // inside ClaimDays, FIAT_QR, holdback held and free, no claim yet
+	Available bool // inside ClaimDays, refundable rail, holdback held and free, no claim yet
 	Deadline  time.Time
 	ClaimDays int
 	MaxAmount *big.Int // holdback still held
 	Claim     *entity.PostReleaseClaim
+	// Blocked says why a claim cannot be opened (ClaimBlocked*); empty when one
+	// can, or when one already exists.
+	Blocked string
 }
 
 // WalletPayment is exactly what the browser passes to sendTransaction.
@@ -316,6 +322,11 @@ func (u *OrderUsecase) Get(ctx context.Context, viewer Viewer, id uuid.UUID) (*O
 // its buyer while it is payable.
 func (u *OrderUsecase) View(ctx context.Context, viewer Viewer, o *entity.Order) (*OrderView, error) {
 	v := &OrderView{Order: o, Now: u.now().UTC(), ClaimDays: u.cfg.ClaimDays}
+	claims, err := u.refundableAfterRelease(ctx, o)
+	if err != nil {
+		return nil, fmt.Errorf("OrderUsecase.view: %w", err)
+	}
+	v.ClaimsAfterRelease = claims
 	if viewer.AccountID == o.BuyerID && o.Status == entity.StatusAwaitingPayment {
 		if o.Rail == entity.RailFiatQR {
 			qr := u.qr.QRFor(o.OrderCode, o.Amount.Int64())
@@ -360,9 +371,38 @@ func (u *OrderUsecase) postRelease(ctx context.Context, o *entity.Order, now tim
 	if err != nil {
 		return nil, err
 	}
+	refundable, err := u.refundableAfterRelease(ctx, o)
+	if err != nil {
+		return nil, err
+	}
 	deadline := o.CompletedAt.AddDate(0, 0, u.cfg.ClaimDays)
-	return &PostRelease{Deadline: deadline, ClaimDays: u.cfg.ClaimDays, MaxAmount: held, Claim: c,
-		Available: c == nil && !pinned && held.Sign() > 0 && o.Rail == entity.RailFiatQR && now.Before(deadline)}, nil
+	pr := &PostRelease{Deadline: deadline, ClaimDays: u.cfg.ClaimDays, MaxAmount: held, Claim: c}
+	switch {
+	case c != nil: // the claim's own status says it all
+	case !refundable:
+		pr.Blocked = ClaimBlockedRail
+	case !now.Before(deadline):
+		pr.Blocked = ClaimBlockedExpired
+	case pinned || held.Sign() == 0:
+		pr.Blocked = ClaimBlockedNoHoldback
+	default:
+		pr.Available = true
+	}
+	return pr, nil
+}
+
+// refundableAfterRelease: the holdback of a bank order is paid back by Prova, the
+// one of a contract order still sits in ProvaEscrow (ADR-054). A treasury wallet
+// order has neither.
+func (u *OrderUsecase) refundableAfterRelease(ctx context.Context, o *entity.Order) (bool, error) {
+	if o.Rail == entity.RailFiatQR {
+		return true, nil
+	}
+	_, err := u.store.ContractOrder(ctx, o.ID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // Cancel lets the buyer abandon an unpaid order (spec §9).
