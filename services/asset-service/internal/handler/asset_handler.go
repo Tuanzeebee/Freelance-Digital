@@ -157,7 +157,7 @@ func fail(c *fiber.Ctx, op string, err error) error {
 	case errors.Is(err, usecase.ErrExclusiveSold):
 		return Fail(c, fiber.StatusConflict, "EXCLUSIVE_SOLD", "the exclusive license of this asset is sold: it stays off sale and its licenses cannot change")
 	case errors.Is(err, usecase.ErrPriceRequired):
-		return Fail(c, fiber.StatusConflict, "PRICE_REQUIRED", "set both price_vnd and price_avax_wei before listing")
+		return Fail(c, fiber.StatusConflict, "PRICE_REQUIRED", "set price_vnd before listing")
 	case errors.Is(err, usecase.ErrImageLimit):
 		return Fail(c, fiber.StatusConflict, "IMAGE_LIMIT", "an asset can have at most 8 preview images")
 	case errors.Is(err, usecase.ErrImageBusy):

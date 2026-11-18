@@ -203,6 +203,9 @@ func applyPatch(a *entity.Asset, mp repository.MetadataPatch) {
 	}
 	if mp.PriceAVAXWei != nil {
 		a.PriceAVAXWei = mp.PriceAVAXWei
+		if *a.PriceAVAXWei == "" {
+			a.PriceAVAXWei = nil
+		}
 	}
 	if mp.Licenses != nil {
 		a.Licenses = mp.Licenses
@@ -305,7 +308,7 @@ func (u *MarketUsecase) List(ctx context.Context, ownerID, id uuid.UUID) (*entit
 		return a, nil
 	case a.Status != entity.StatusRegistered:
 		return nil, fmt.Errorf("MarketUsecase.List: %w", ErrNotRegistered)
-	case a.PriceVND == nil || a.PriceAVAXWei == nil:
+	case a.PriceVND == nil:
 		return nil, fmt.Errorf("MarketUsecase.List: %w", ErrPriceRequired)
 	}
 	listed := platformEvent(TopicAssetListed, u.listedPayload(a))

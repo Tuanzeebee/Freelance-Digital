@@ -326,20 +326,30 @@ func toJSON(v *usecase.OrderView) orderJSON {
 // paymentMethods lists the payment_method values POST /orders accepts here, so
 // the UI only offers the wallet demo where it is enabled (ADR-011).
 func (h *Handler) paymentMethods(c *fiber.Ctx) error {
-	methods := []string{usecase.MethodVietQR}
 	v, _ := viewer(c)
-	if h.Treasury != "" && !v.Sandbox { // sandbox accounts pay through the contract
-		methods = append(methods, usecase.MethodFujiNative)
+	var assetID *uuid.UUID
+	if raw := c.Query("asset_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "asset_id must be a UUID")
+		}
+		assetID = &id
+	}
+	demo := false // a sandbox seller's listing takes no real-money rail
+	if assetID != nil && h.Orders != nil {
+		var err error
+		if demo, err = h.Orders.DemoListing(c.Context(), *assetID); err != nil {
+			return fail(c, "payment methods", err)
+		}
+	}
+	methods := []string{}
+	if !demo {
+		methods = append(methods, usecase.MethodVietQR)
+		if h.Treasury != "" && !v.Sandbox { // sandbox accounts pay through the contract
+			methods = append(methods, usecase.MethodFujiNative)
+		}
 	}
 	if v.Sandbox && h.Orders != nil {
-		var assetID *uuid.UUID
-		if raw := c.Query("asset_id"); raw != "" {
-			id, err := uuid.Parse(raw)
-			if err != nil {
-				return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "asset_id must be a UUID")
-			}
-			assetID = &id
-		}
 		ok, err := h.Orders.EscrowAvailable(c.Context(), v, assetID)
 		if err != nil {
 			return fail(c, "payment methods", err)

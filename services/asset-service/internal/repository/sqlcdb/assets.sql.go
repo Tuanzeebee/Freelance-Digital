@@ -1158,7 +1158,7 @@ func (q *Queries) PauseFrozen(ctx context.Context, id uuid.UUID) (int64, error) 
 const relistUnfrozen = `-- name: RelistUnfrozen :execrows
 UPDATE assets SET sale_status = 'LISTED', listed_at = NOW(), updated_at = NOW()
 WHERE id = $1 AND sale_status = 'PAUSED' AND status = 'REGISTERED'
-  AND price_vnd IS NOT NULL AND price_avax_wei IS NOT NULL AND deleted_at IS NULL
+  AND price_vnd IS NOT NULL AND deleted_at IS NULL
 `
 
 func (q *Queries) RelistUnfrozen(ctx context.Context, id uuid.UUID) (int64, error) {
@@ -1394,7 +1394,9 @@ UPDATE assets SET
     tags           = COALESCE($4::text[], tags),
     license        = COALESCE($5, license),
     price_vnd      = COALESCE($6, price_vnd),
-    price_avax_wei = COALESCE(CAST($7::text AS numeric), price_avax_wei),
+    -- '' clears it: a license set with no testnet price (ADR-054).
+    price_avax_wei = CASE WHEN $7::text = '' THEN NULL
+                          ELSE COALESCE(CAST(NULLIF($7::text, '') AS numeric), price_avax_wei) END,
     updated_at     = NOW()
 WHERE id = $8 AND owner_id = $9 AND updated_at = $10 AND deleted_at IS NULL
 `

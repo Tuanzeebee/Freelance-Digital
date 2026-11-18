@@ -211,7 +211,7 @@ func TestOutbox_PublishPending_StopsAtFirstFailureAndKeepsPrefix(t *testing.T) {
 	}
 }
 
-func TestSchema_ListedRequiresRegisteredAndBothPrices(t *testing.T) {
+func TestSchema_ListedRequiresRegisteredAndVNDPrice(t *testing.T) {
 	pool := testPool(t)
 	repo := NewAssetRepository(pool)
 	ctx := context.Background()
@@ -222,8 +222,8 @@ func TestSchema_ListedRequiresRegisteredAndBothPrices(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE assets SET sale_status='LISTED', price_vnd=1000, price_avax_wei=1 WHERE id=$1`, a.ID); err == nil {
 		t.Fatal("PASSED asset must not be LISTED")
 	}
-	if _, err := pool.Exec(ctx, `UPDATE assets SET status='REGISTERED', sale_status='LISTED', price_vnd=1000 WHERE id=$1`, a.ID); err == nil {
-		t.Fatal("LISTED needs both prices")
+	if _, err := pool.Exec(ctx, `UPDATE assets SET status='REGISTERED', sale_status='LISTED', price_avax_wei=1 WHERE id=$1`, a.ID); err == nil {
+		t.Fatal("LISTED needs a VND price")
 	}
 	if _, err := pool.Exec(ctx, `UPDATE assets SET status='REGISTERED', sale_status='LISTED', price_vnd=1000,
 		price_avax_wei=12345678901234567890123 WHERE id=$1`, a.ID); err != nil {

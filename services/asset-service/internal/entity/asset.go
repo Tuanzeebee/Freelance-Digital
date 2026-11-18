@@ -169,10 +169,14 @@ func (a *Asset) EffectiveLicenses() []AssetLicense {
 	if len(a.Licenses) > 0 {
 		return a.Licenses
 	}
-	if a.PriceVND == nil || a.PriceAVAXWei == nil {
+	if a.PriceVND == nil {
 		return []AssetLicense{}
 	}
-	return []AssetLicense{{Tier: a.License, PriceVND: *a.PriceVND, PriceAVAXWei: *a.PriceAVAXWei}}
+	l := AssetLicense{Tier: a.License, PriceVND: *a.PriceVND}
+	if a.PriceAVAXWei != nil {
+		l.PriceAVAXWei = *a.PriceAVAXWei
+	}
+	return []AssetLicense{l}
 }
 
 // LicenseFor returns the offered license of a tier, or nil.

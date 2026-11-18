@@ -80,9 +80,13 @@ var (
 )
 
 // SetAccount replaces the seller's payout account of a kind. Changing where
-// money goes needs a fresh 2FA login (spec test 23).
+// money goes needs a fresh 2FA login (spec test 23). A sandbox account may
+// skip it to receive testnet tokens on the wallet its session already proved
+// (ADR-054): nothing of value moves there.
 func (u *PayoutUsecase) SetAccount(ctx context.Context, seller Viewer, in AccountInput) (*entity.PayoutAccount, error) {
-	if !seller.StepUp {
+	ownTestnetWallet := seller.Sandbox && in.Kind == entity.AccountEVM && seller.Wallet != "" &&
+		strings.EqualFold(in.WalletAddress, seller.Wallet)
+	if !seller.StepUp && !ownTestnetWallet {
 		return nil, ErrStepUpRequired
 	}
 	a := &entity.PayoutAccount{ID: uuid.New(), SellerID: seller.AccountID, Kind: in.Kind, CreatedAt: u.now().UTC()}

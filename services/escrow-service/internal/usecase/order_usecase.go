@@ -93,6 +93,16 @@ func (u *OrderUsecase) CreateOrder(ctx context.Context, buyer Viewer, in OrderIn
 	if offer.SellerID == buyer.AccountID {
 		return nil, false, ErrSelfPurchase
 	}
+	// A sandbox seller's listing is a demo: no real-money rail may sell it (ADR-054).
+	if in.Method != MethodEVMEscrow {
+		demo, err := u.store.IsSandbox(ctx, offer.SellerID)
+		if err != nil {
+			return nil, false, fmt.Errorf("OrderUsecase.Create: %w", err)
+		}
+		if demo {
+			return nil, false, ErrRailUnavailable
+		}
+	}
 	lic, err := pickLicense(offer, in, u.now().UTC().Truncate(time.Microsecond))
 	if err != nil {
 		return nil, false, err

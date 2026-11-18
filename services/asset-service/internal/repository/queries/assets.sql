@@ -96,7 +96,9 @@ UPDATE assets SET
     tags           = COALESCE(sqlc.narg('tags')::text[], tags),
     license        = COALESCE(sqlc.narg('license'), license),
     price_vnd      = COALESCE(sqlc.narg('price_vnd'), price_vnd),
-    price_avax_wei = COALESCE(CAST(sqlc.narg('price_avax_wei')::text AS numeric), price_avax_wei),
+    -- '' clears it: a license set with no testnet price (ADR-054).
+    price_avax_wei = CASE WHEN sqlc.narg('price_avax_wei')::text = '' THEN NULL
+                          ELSE COALESCE(CAST(NULLIF(sqlc.narg('price_avax_wei')::text, '') AS numeric), price_avax_wei) END,
     updated_at     = NOW()
 WHERE id = @id AND owner_id = @owner_id AND updated_at = @expected_updated_at AND deleted_at IS NULL;
 
@@ -203,7 +205,7 @@ DELETE FROM asset_freezes WHERE asset_id = @asset_id AND case_id = @case_id RETU
 -- name: RelistUnfrozen :execrows
 UPDATE assets SET sale_status = 'LISTED', listed_at = NOW(), updated_at = NOW()
 WHERE id = @id AND sale_status = 'PAUSED' AND status = 'REGISTERED'
-  AND price_vnd IS NOT NULL AND price_avax_wei IS NOT NULL AND deleted_at IS NULL;
+  AND price_vnd IS NOT NULL AND deleted_at IS NULL;
 
 -- name: IsFrozen :one
 SELECT EXISTS (SELECT 1 FROM asset_freezes WHERE asset_id = @asset_id);

@@ -74,16 +74,26 @@ func (u *OrderUsecase) EscrowAvailable(ctx context.Context, v Viewer, assetID *u
 	if assetID == nil {
 		return true, nil
 	}
-	offer, err := u.store.GetOffer(ctx, *assetID)
+	ok, err := u.DemoListing(ctx, *assetID)
+	if err != nil {
+		return false, fmt.Errorf("OrderUsecase.EscrowAvailable: %w", err)
+	}
+	return ok, nil
+}
+
+// DemoListing says whether an asset is sold by a sandbox account. Such a
+// listing is paid only through the contract, even with the sandbox switched off.
+func (u *OrderUsecase) DemoListing(ctx context.Context, assetID uuid.UUID) (bool, error) {
+	offer, err := u.store.GetOffer(ctx, assetID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("OrderUsecase.EscrowAvailable: %w", err)
+		return false, fmt.Errorf("OrderUsecase.DemoListing: %w", err)
 	}
 	ok, err := u.store.IsSandbox(ctx, offer.SellerID)
 	if err != nil {
-		return false, fmt.Errorf("OrderUsecase.EscrowAvailable: %w", err)
+		return false, fmt.Errorf("OrderUsecase.DemoListing: %w", err)
 	}
 	return ok, nil
 }

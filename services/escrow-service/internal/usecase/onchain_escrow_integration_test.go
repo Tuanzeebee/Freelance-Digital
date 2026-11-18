@@ -210,8 +210,10 @@ func TestOrder_EVMEscrow_Created_PublishesQuoteRequested(t *testing.T) {
 
 func TestOrder_OpenTreasuryOrder_BlocksEscrowOrder(t *testing.T) {
 	e := newSandboxEnv(t)
-	b, offer := e.sandboxBuyer(), e.sandboxOffer()
+	b, offer := e.sandboxBuyer(), e.listed()
 	treasuryOrder := e.create(b, offer.AssetID, MethodFujiNative)
+	e.setSandbox(offer.SellerID, true, time.Now().UTC()) // the seller joins the sandbox afterwards
+	e.sellerAccount(offer.SellerID, sellerW)
 	_, _, err := e.orders.Create(context.Background(), b, offer.AssetID, MethodEVMEscrow)
 	var open *OrderOpenError
 	if !errors.As(err, &open) || open.OrderID != treasuryOrder.ID {
@@ -338,7 +340,7 @@ func TestFund_EscrowFunded_WrongContract_Permanent(t *testing.T) {
 
 func TestFund_EscrowFunded_TreasuryOrder_Permanent(t *testing.T) {
 	e := newSandboxEnv(t)
-	o := e.create(e.sandboxBuyer(), e.sandboxOffer().AssetID, MethodFujiNative)
+	o := e.create(e.sandboxBuyer(), e.listed().AssetID, MethodFujiNative)
 	if err := e.funding.ApplyEscrowFunded(context.Background(), e.fundedPayload(o)); !errors.Is(err, queue.ErrPermanent) {
 		t.Fatalf("err = %v", err)
 	}
