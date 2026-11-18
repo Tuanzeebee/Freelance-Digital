@@ -338,7 +338,9 @@ func (u *MarketUsecase) Unlist(ctx context.Context, ownerID, id uuid.UUID) (*ent
 }
 
 // Detail returns the full asset to its owner, the public projection of a
-// LISTED asset to anyone else, and ErrNotFound otherwise.
+// LISTED asset to anyone else, the same projection of an off-sale asset to a
+// buyer who still holds a right to it (an exclusive sale pauses the asset,
+// ADR-050 D3, and the page is where buyers download), and ErrNotFound otherwise.
 func (u *MarketUsecase) Detail(ctx context.Context, viewer *uuid.UUID, id uuid.UUID) (full *entity.Asset, public *entity.PublicAsset, err error) {
 	a, err := u.assets.GetByID(ctx, id)
 	if err != nil {
@@ -348,7 +350,15 @@ func (u *MarketUsecase) Detail(ctx context.Context, viewer *uuid.UUID, id uuid.U
 		return a, nil, nil
 	}
 	if a.SaleStatus != entity.SaleListed {
-		return nil, nil, fmt.Errorf("MarketUsecase.Detail: %w", repository.ErrNotFound)
+		entitled := false
+		if viewer != nil {
+			if entitled, err = u.assets.HasEntitlement(ctx, id, *viewer); err != nil {
+				return nil, nil, fmt.Errorf("MarketUsecase.Detail: %w", err)
+			}
+		}
+		if !entitled {
+			return nil, nil, fmt.Errorf("MarketUsecase.Detail: %w", repository.ErrNotFound)
+		}
 	}
 	p := a.Public()
 	return nil, &p, nil

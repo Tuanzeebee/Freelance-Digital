@@ -162,6 +162,7 @@ Sau khi sửa code: `graphify update .`; cập nhật `openapi.yaml` nếu đổ
 - Extended có 1–10 suất; 1 = độc quyền và bắt buộc khai báo giấy phép đã cấp ngoài Prova (`prior_licenses` none/some + ghi chú). Sau khi bán, số suất chỉ trong khoảng [số đã bán, số suất ít nhất từng hứa]; khai báo bị khoá sau khi bán độc quyền.
 - `payment.completed` mang `license_tier`, `license_slots`, `project_name`, `terms_version`, `terms_accepted_at`. `GrantFromPayment` cấp entitlement **và** dòng `issued_licenses` (snapshot: hash, phiên bản, điều khoản, số giấy phép đã cấp trước trên Prova, khai báo của người bán) trong cùng transaction. Bán độc quyền ⇒ PAUSED + `asset.delisted`; `SetSaleStatus` chặn niêm yết lại (409 `EXCLUSIVE_SOLD`). Giấy phép cấp trước đó vẫn hiệu lực (không hồi tố).
 - `escrow.refunded` thu hồi entitlement và giấy phép trong cùng transaction (`revoked_at`).
+- Bán gói độc quyền chuyển tài sản sang `PAUSED`. `GET /assets/:id` của tài sản không `LISTED` vẫn trả bản công khai cho người **còn entitlement** (trang này là nơi họ tải file và xem đơn); người khác nhận 404.
 - Mã `PRV-XXXX-XXXX-C` (Crockford base32, ký tự kiểm có trọng số); verify chuẩn hoá chữ thường/ký tự dễ nhầm. `GET /licenses/:code` **không trả buyer/seller id** (chỉ tên dự án) — đừng thêm. Giỏ: cờ OWNED tính theo gói, Commercial luôn mua lại được (mỗi giấy phép một sản phẩm).
 - Test: `licenses_test.go`, `licenses_integration_test.go`, `issued_licenses_test.go`, `issued_integration_test.go`; E2E `test/e2e/e2e_licenses.py`.
 

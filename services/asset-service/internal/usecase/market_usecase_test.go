@@ -196,6 +196,32 @@ func TestDetail_PublicOnlyWhenListed_OwnerSeesAll(t *testing.T) {
 	}
 }
 
+// An exclusive sale takes the asset off sale (ADR-050 D3); its buyers keep their page and download.
+func TestDetail_OffSale_BuyerWithActiveRightGetsPublicView(t *testing.T) {
+	m, repo, _ := marketFixture(t)
+	a := registered(repo, uuid.New())
+	a.SaleStatus = entity.SalePaused
+	buyer, stranger, order := uuid.New(), uuid.New(), uuid.New()
+	repo.grants[order] = repository.Grant{OrderID: order, AssetID: a.ID, AccountID: buyer}
+
+	full, public, err := m.Detail(context.Background(), &buyer, a.ID)
+	if err != nil || full != nil || public == nil {
+		t.Fatalf("buyer must get the public view only: full=%v public=%v err=%v", full, public, err)
+	}
+	if _, _, err := m.Detail(context.Background(), &stranger, a.ID); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("stranger: want 404, got %v", err)
+	}
+	if _, _, err := m.Detail(context.Background(), nil, a.ID); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("guest: want 404, got %v", err)
+	}
+	if _, err := repo.RevokeEntitlement(context.Background(), order); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := m.Detail(context.Background(), &buyer, a.ID); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("refunded buyer: want 404, got %v", err)
+	}
+}
+
 // seedListed creates n LISTED assets with deliberate ties on price and time.
 func seedListed(repo *fakeAssetRepo, n int) {
 	base := time.Now().Add(-time.Hour)

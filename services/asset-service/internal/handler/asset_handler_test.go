@@ -29,6 +29,10 @@ type fakeRepo struct {
 	assets map[uuid.UUID]*entity.Asset
 }
 
+func (f *fakeRepo) HasEntitlement(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
+}
+
 func (f *fakeRepo) GetByID(_ context.Context, id uuid.UUID) (*entity.Asset, error) {
 	if a, ok := f.assets[id]; ok {
 		return a, nil
