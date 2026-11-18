@@ -19,6 +19,7 @@ abstract class Me with _$Me {
     DateTime? createdAt,
     DateTime? onboardingCompletedAt,
     String? termsAcceptedVersion,
+    @Default(<String>[]) List<String> toursSeen,
   }) = _Me;
 
   factory Me.fromApi(Map<String, Object?> data) {
@@ -46,6 +47,9 @@ abstract class Me with _$Me {
       createdAt: _date(account['created_at']),
       onboardingCompletedAt: _date(account['onboarding_completed_at']),
       termsAcceptedVersion: account['terms_accepted_version'] as String?,
+      toursSeen: [
+        for (final id in account['tours_seen'] as List? ?? const []) '$id',
+      ],
     );
   }
 }

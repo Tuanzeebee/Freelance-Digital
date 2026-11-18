@@ -80,7 +80,7 @@ final class CurrentMeProvider extends $AsyncNotifierProvider<CurrentMe, Me?> {
   CurrentMe create() => CurrentMe();
 }
 
-String _$currentMeHash() => r'ea8e02a94f2a8a8df41ed44b14e156d04ec99af6';
+String _$currentMeHash() => r'205cfb0e8463a8e2c6d3bacbccbbd2e5a9e77a8d';
 
 /// The signed-in account; null when signed out. Reloads when the account
 /// behind the session changes.

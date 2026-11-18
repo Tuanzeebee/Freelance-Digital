@@ -589,9 +589,9 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Files:** Modify `services/user-service/internal/entity/tour.go`, test; `apps/web/lib/tours.ts` nếu test đồng bộ yêu cầu; mobile `me.dart`, `home_tour.dart`, `main_shell` hoặc nơi tự mở tour.
 
-- [ ] Test Go chấp nhận `mobile-home`, `mobile-post-job`. Test web không tự hiện hai id này.
-- [ ] Test mobile: đã có id thì không tự mở; hoàn tất hoặc bỏ qua gọi `PUT /me/tours/mobile-home`; lỗi lưu không chặn app.
-- [ ] V-G, V-M, V-W. Commit `feat: remember mobile tours per account`.
+- [x] Test Go chấp nhận `mobile-home`, `mobile-post-job`. Test web không tự hiện hai id này.
+- [x] Test mobile: đã có id thì không tự mở; hoàn tất hoặc bỏ qua gọi `PUT /me/tours/mobile-home`; lỗi lưu không chặn app.
+- [x] V-G, V-M, V-W. Commit `feat: remember mobile tours per account`.
 
 ### Task F5: Phân trang
 

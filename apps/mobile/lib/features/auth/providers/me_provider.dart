@@ -31,6 +31,12 @@ class CurrentMe extends _$CurrentMe {
     return state.value;
   }
 
+  void tourSeen(String id) {
+    if (state.value case final me? when !me.toursSeen.contains(id)) {
+      state = AsyncData(me.copyWith(toursSeen: [...me.toursSeen, id]));
+    }
+  }
+
   void termsAccepted(String version) {
     if (state.value case final me?) {
       state = AsyncData(me.copyWith(termsAcceptedVersion: version));

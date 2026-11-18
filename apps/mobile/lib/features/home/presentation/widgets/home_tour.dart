@@ -1,14 +1,19 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/core_providers.dart';
 import '../../../../shared/widgets/store_purchase_notice.dart';
+import '../../../auth/providers/me_provider.dart';
 import '../../../../shared/widgets/guided_tour.dart';
+
+/// Saved in `accounts.tours_seen`, next to the web tours (ADR-052).
+const mobileHomeTour = 'mobile-home';
 
 /// Guided tour of the home tab. The keys are attached to the widgets it
 /// points at; steps whose widget is not on screen are skipped.
 abstract final class HomeTour {
-  /// `main()` turns this on so the tour opens once per app launch; tests
-  /// leave it off. ponytail: per launch, not per user — persist a "seen"
-  /// flag (shared_preferences) when that matters.
+  /// `main()` turns this on so the tour can open at launch; tests leave it
+  /// off. With an account it opens once per account.
   static bool autoStart = false;
 
   static final search = GlobalKey(debugLabel: 'tour-search');
@@ -109,7 +114,25 @@ abstract final class HomeTour {
     if (!autoStart) return;
     autoStart = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted) start(context);
+      if (context.mounted) _startOnce(context);
     });
+  }
+
+  static Future<void> _startOnce(BuildContext context) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    if (!container.read(authControllerProvider).api.configured) {
+      return start(context); // the demo has no account to remember it
+    }
+    final account = container.read(currentMeProvider.notifier);
+    final me = await account.reload();
+    if (me == null || me.toursSeen.contains(mobileHomeTour)) return;
+    if (!context.mounted) return;
+    await start(context);
+    account.tourSeen(mobileHomeTour);
+    try {
+      await container.read(meRepositoryProvider).markTourSeen(mobileHomeTour);
+    } on Object {
+      // Not saved: the tour simply opens once more next time.
+    }
   }
 }

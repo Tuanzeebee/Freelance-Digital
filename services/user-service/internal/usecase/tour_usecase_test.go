@@ -18,6 +18,15 @@ func TestTourUsecase_MarkSeen_KnownID_ReturnsSeenList(t *testing.T) {
 	}
 }
 
+func TestTourUsecase_MarkSeen_MobileIDs_Accepted(t *testing.T) {
+	uc := NewTourUsecase(newFakeAccountRepo())
+	for _, id := range []string{"mobile-home", "mobile-post-job"} {
+		if _, err := uc.MarkSeen(context.Background(), uuid.New(), id); err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+	}
+}
+
 func TestTourUsecase_MarkSeen_Twice_StoresOnce(t *testing.T) {
 	uc := NewTourUsecase(newFakeAccountRepo())
 	id := uuid.New()

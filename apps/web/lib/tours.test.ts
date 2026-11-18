@@ -7,9 +7,17 @@ import { nextVisibleStep, pickAutoTour, TOUR_IDS, TOURS, tourForScreen, toursFor
 const steps = (...targets: string[]): TourStep[] =>
   targets.map((target) => ({ target, title: ['t', 't'], body: ['b', 'b'] }));
 
+describe('mobile tours', () => {
+  it('TestPickAutoTour_MobileIds_NeverShownOnWeb', () => {
+    expect(TOUR_IDS).not.toContain('mobile-home');
+    expect(TOUR_IDS).not.toContain('mobile-post-job');
+    expect(pickAutoTour({ screen: 'x', role: 'client', seen: ['mobile-home', 'mobile-post-job'] })).toBe('main');
+  });
+});
+
 describe('tour data', () => {
   it('TestTourIds_MatchUserServiceEntityTourIDs', () => {
-    // Same order as services/user-service/internal/entity/tour.go.
+    // Same order as services/user-service/internal/entity/tour.go, which adds the mobile tours.
     expect(TOUR_IDS).toEqual(['main', 'manage-jobs', 'post-job', 'post-job-scope', 'post-job-budget',
       'post-job-pricing', 'post-job-review', 'ai-matching', 'job-list', 'my-proposals',
       'contracts', 'messages', 'wallet', 'asset-marketplace', 'asset-upload']);

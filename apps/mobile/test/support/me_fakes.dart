@@ -24,6 +24,14 @@ class FakeMeRepository implements MeRepository {
   Object? fetchError;
   Object? termsError;
   Object? deletionError;
+  Object? tourError;
+
+  @override
+  Future<void> markTourSeen(String id) async {
+    if (tourError != null) throw tourError!;
+    calls.add('tour:$id');
+    me = me.copyWith(toursSeen: [...me.toursSeen, id]);
+  }
 
   @override
   Future<DateTime> requestDeletion(String email) async {
