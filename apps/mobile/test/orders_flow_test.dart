@@ -167,14 +167,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.state.uri.path, startsWith(RouteNames.orders));
     expect(find.text('Đang bảo chứng'), findsWidgets);
-    expect(find.text('Xác nhận đã nhận'), findsOneWidget);
+    expect(find.text('Xác nhận hoàn tất'), findsOneWidget);
 
-    await tester.tap(find.text('Xác nhận đã nhận'));
+    await tester.tap(find.text('Xác nhận hoàn tất'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Xác nhận'));
+    await tester.tap(find.byKey(const Key('confirm-completion-check')));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.tap(find.byKey(const Key('confirm-completion-submit')));
     await tester.pumpAndSettle();
     expect(find.text('Hoàn tất'), findsWidgets);
-    expect(find.text('Xác nhận đã nhận'), findsNothing);
+    expect(find.text('Xác nhận hoàn tất'), findsNothing);
 
     // The checkout page was replaced, so Back returns to the product.
     await tester.tap(find.byTooltip('Quay lại'));
@@ -235,8 +237,8 @@ void main() {
       find.text('Dashboard Admin Template (React + Tailwind)'),
       findsOneWidget,
     );
-    expect(find.textContaining('xác nhận đã nhận trước'), findsOneWidget);
-    await tester.tap(find.text('Khiếu nại'));
+    expect(find.textContaining('xác nhận hoàn tất trước'), findsOneWidget);
+    await tester.tap(find.text('Báo vấn đề'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('dispute-reason')), 'Thiếu');
     await tester.pump();
@@ -340,7 +342,7 @@ void main() {
     await tester.tap(find.text('Người mua: Lê Hoàng Yến'));
     await tester.pumpAndSettle();
     expect(find.text('Chi tiết đơn'), findsOneWidget);
-    expect(find.text('Xác nhận đã nhận'), findsNothing);
+    expect(find.text('Xác nhận hoàn tất'), findsNothing);
     expect(find.byTooltip('Nhắn người mua'), findsOneWidget);
     expect(find.textContaining('Bạn nhận tiền khi người mua'), findsOneWidget);
 

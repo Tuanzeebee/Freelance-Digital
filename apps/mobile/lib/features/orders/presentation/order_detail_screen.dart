@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'widgets/confirm_completion_sheet.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_spacing.dart';
@@ -209,30 +210,50 @@ class _OrderDetailView extends StatelessWidget {
     final Widget action;
     switch (order.status) {
       case OrderStatus.claimWindow:
-        action = Row(
+        final ends = order.claimWindowEndsAt;
+        action = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              flex: 4,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: RefTokens.ink,
-                  side: const BorderSide(color: RefTokens.searchBorder),
-                  minimumSize: const Size.fromHeight(46),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 8,
-                  ),
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.cardMD),
-                  textStyle: AppTypography.labelLG,
-                ),
-                onPressed: () => _dispute(context),
-                child: const Text('Khiếu nại', textAlign: TextAlign.center),
+            if (ends != null) ...[
+              AppText.bodySM(
+                'Còn ${ends.difference(orders.now).inDays + 1} ngày để kiểm tra.',
+                color: AppColors.textSecondary,
+                align: TextAlign.center,
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 5,
-              child: _action('Xác nhận đã nhận', () => _confirm(context)),
+              const SizedBox(height: 6),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: RefTokens.ink,
+                      side: const BorderSide(color: RefTokens.searchBorder),
+                      minimumSize: const Size.fromHeight(46),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.cardMD,
+                      ),
+                      textStyle: AppTypography.labelLG,
+                    ),
+                    onPressed: () => _dispute(context),
+                    child: const Text(
+                      'Báo vấn đề',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 5,
+                  child: _action('Xác nhận hoàn tất', () => _confirm(context)),
+                ),
+              ],
             ),
           ],
         );
@@ -293,7 +314,7 @@ class _OrderDetailView extends StatelessWidget {
   ) => switch (order.status) {
     OrderStatus.claimWindow when ends != null => _OrderNotice(
       buyer
-          ? 'Tiền đang được giữ trung gian. Hãy kiểm tra sản phẩm và xác nhận đã nhận trước '
+          ? 'Tiền đang được giữ trung gian. Hãy kiểm tra sản phẩm và xác nhận hoàn tất trước '
           : 'Tiền đang được giữ trung gian. Bạn nhận tiền khi người mua xác nhận hoặc hết hạn khiếu nại ngày ',
       emphasis: '${formatDate(ends)}.',
       icon: Icons.verified_user_outlined,
@@ -350,35 +371,17 @@ class _OrderDetailView extends StatelessWidget {
     _ => null,
   };
   Future<void> _confirm(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Xác nhận đã nhận gói?'),
-        content: const Text(
-          'Tiền sẽ chuyển cho người bán và bạn không khiếu nại đơn này được nữa.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Để sau'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-            child: const Text('Xác nhận'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      await orders.confirm(order);
+    final done = await showConfirmCompletionSheet(
+      context,
+      order: order,
+      orders: orders,
+      onChat: () => _openChat(context),
+    );
+    if (done) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Đã xác nhận. Đơn hoàn tất.')),
       );
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
     }
   }
 

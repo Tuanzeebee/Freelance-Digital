@@ -393,9 +393,9 @@ Nút cạnh ô brief: `Tối ưu bằng AI, N Credit`. Sheet nêu chi phí, số
 
 **Files:** Create `features/orders/presentation/widgets/confirm_completion_sheet.dart`. Modify `order_detail_screen.dart`. Test `test/confirm_completion_test.dart`.
 
-- [ ] Test `confirmButton_disabledUntilCheckedAndThreeSeconds`: dùng `tester.pump(Duration(seconds: 3))`; chưa tick hoặc chưa đủ 3 giây thì không gọi `confirm`.
-- [ ] Test `sheet_statesFundsReleaseAndClaimLimit`: nêu tiền chuyển cho người bán, còn `N` ngày báo lỗi từ server, số hoàn giới hạn ở phần đang giữ. Không còn câu `không khiếu nại`.
-- [ ] Nút đổi thành `Xác nhận hoàn tất`, `Báo vấn đề`. V-M. Commit `feat(mobile): confirm completion with the ADR-053 check`.
+- [x] Test `confirmButton_disabledUntilCheckedAndThreeSeconds`: dùng `tester.pump(Duration(seconds: 3))`; chưa tick hoặc chưa đủ 3 giây thì không gọi `confirm`.
+- [x] Test `sheet_statesFundsReleaseAndClaimLimit`: nêu tiền chuyển cho người bán, còn `N` ngày báo lỗi từ server, số hoàn giới hạn ở phần đang giữ. Không còn câu `không khiếu nại`.
+- [x] Nút đổi thành `Xác nhận hoàn tất`, `Báo vấn đề`. V-M. Commit `feat(mobile): confirm completion with the ADR-053 check`.
 
 ### Task C3: Báo vấn đề và khiếu nại sau hoàn tất
 
