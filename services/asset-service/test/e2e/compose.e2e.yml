@@ -51,6 +51,7 @@ services:
     environment:
       # test-only value (public, no value anywhere): turns the SePay webhook route on
       SEPAY_WEBHOOK_SECRET: "dev-sepay-webhook-secret"
+      TOPUP_QUOTA_PER_DAY: "3" # e2e_wallet_topup.py counts up to this limit
       PAYMENT_TREASURY_ADDRESS: "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720"
       # ADR-054 wallet sandbox; public test values, see e2e_wallet_lib.py.
       CRYPTO_SANDBOX_ENABLED: "true"

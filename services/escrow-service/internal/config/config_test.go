@@ -254,7 +254,7 @@ func TestConfig_SandboxTestnets_Accepted(t *testing.T) {
 	for _, chain := range []string{"43113", "11155111"} {
 		sandboxEnv(t, "staging", chain, testContract)
 		cfg, err := Load()
-		if err != nil || !cfg.SandboxEnabled || cfg.TopupQuotaDaily != 3 {
+		if err != nil || !cfg.SandboxEnabled || cfg.TopupQuotaDaily != 5 {
 			t.Fatalf("chain %s: %+v %v", chain, cfg, err)
 		}
 	}

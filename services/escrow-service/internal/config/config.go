@@ -239,7 +239,7 @@ func (c *Config) loadSandbox() error {
 	if !addressRe.MatchString(c.EscrowContract) {
 		return fmt.Errorf("config.Load: ESCROW_CONTRACT_ADDRESS must be set when CRYPTO_SANDBOX_ENABLED=true")
 	}
-	if c.TopupQuotaDaily, err = count("TOPUP_QUOTA_PER_DAY", 3); err != nil {
+	if c.TopupQuotaDaily, err = count("TOPUP_QUOTA_PER_DAY", 5); err != nil {
 		return err
 	}
 	c.TopupPublicURL = strings.TrimRight(getEnv("TOPUP_PUBLIC_URL", "http://localhost:3000"), "/")
