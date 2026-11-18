@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -132,6 +133,22 @@ func (h *AssetHandler) browse(c *fiber.Ctx) error {
 		return fail(c, "browse", err)
 	}
 	return OK(c, page)
+}
+
+// sandboxCatalog lists the demo listings, for sandbox accounts only (ADR-054).
+func (h *AssetHandler) sandboxCatalog(c *fiber.Ctx) error {
+	ident, ok := goauth.IdentityFromContext(c)
+	if !ok {
+		return Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "authentication required")
+	}
+	if !slices.Contains(ident.Roles, "SANDBOX") {
+		return Fail(c, fiber.StatusForbidden, "SANDBOX_REQUIRED", "only sandbox accounts can see demo listings")
+	}
+	items, err := h.Market.SandboxCatalog(c.Context())
+	if err != nil {
+		return fail(c, "sandbox catalog", err)
+	}
+	return OK(c, fiber.Map{"items": items})
 }
 
 func queryInt64(c *fiber.Ctx, key string) (*int64, error) {

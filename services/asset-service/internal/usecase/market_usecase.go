@@ -66,6 +66,8 @@ type MarketUsecase struct {
 	now    func() time.Time
 	// Limits enforces the plan limit on listing (ADR-048 §7); nil = no limit (unit tests).
 	Limits *LimitUsecase
+	// sandbox backs the testnet wallet rules (ADR-054); nil = off.
+	sandbox SandboxStore
 }
 
 // NewMarketUsecase constructs a MarketUsecase; cache may be nil.
@@ -568,6 +570,7 @@ func (u *MarketUsecase) Categories(ctx context.Context) ([]entity.Category, erro
 type SearchSync struct {
 	assets repository.AssetRepository
 	index  Indexer
+	sandbox SandboxStore // nil = off (ADR-054)
 }
 
 // Indexer is the write side of the search index (search.Meili).
@@ -604,7 +607,13 @@ func (s *SearchSync) Refresh(ctx context.Context, id uuid.UUID) error {
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
 		return fmt.Errorf("SearchSync.Refresh: %w", err)
 	}
-	if a == nil || a.SaleStatus != entity.SaleListed {
+	hidden := false
+	if a != nil && s.sandbox != nil { // ADR-054: demo listings stay out of search
+		if hidden, err = s.sandbox.IsSandboxAccount(ctx, a.OwnerID); err != nil {
+			return fmt.Errorf("SearchSync.Refresh: %w", err)
+		}
+	}
+	if a == nil || a.SaleStatus != entity.SaleListed || hidden {
 		err = s.index.Delete(ctx, id.String())
 	} else {
 		err = s.index.Upsert(ctx, search.DocOf(a))

@@ -232,6 +232,12 @@ type ProcessedEvent struct {
 	ProcessedAt time.Time
 }
 
+type SandboxAccount struct {
+	AccountID uuid.UUID
+	Sandbox   bool
+	UpdatedAt time.Time
+}
+
 type UploadSession struct {
 	AssetID        uuid.UUID
 	S3UploadID     string

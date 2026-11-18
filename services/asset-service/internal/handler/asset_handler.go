@@ -68,6 +68,7 @@ func (h *AssetHandler) Register(app *fiber.App, requireIdentity, optionalIdentit
 	api := app.Group("/api/v1/assets")
 	api.Get("/", optionalIdentity, read, h.browse)
 	api.Get("/search", optionalIdentity, h.rateLimit("search", 60, time.Minute), h.searchAssets)
+	api.Get("/sandbox", requireIdentity, read, h.sandboxCatalog) // ADR-054, before /:id
 	api.Post("/", requireIdentity, h.rateLimit("create", 20, time.Hour), h.create)
 	api.Get("/:id", optionalIdentity, read, h.get)
 	api.Patch("/:id", requireIdentity, write, h.update)
