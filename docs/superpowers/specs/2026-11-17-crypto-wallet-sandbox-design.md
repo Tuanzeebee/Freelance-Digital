@@ -2,7 +2,7 @@
 
 - **Ngày:** 17/11/2026
 - **Trạng thái:** Spec chờ owner duyệt
-- **ADR sẽ tạo ở P0:** ADR-053 (sửa một phần [ADR-011](../../decisions/011-payment-vietqr-primary-crypto-demo.md) D4)
+- **ADR sẽ tạo ở P0:** ADR-054 (sửa một phần [ADR-011](../../decisions/011-payment-vietqr-primary-crypto-demo.md) D4)
 - **Module đã đóng bị chạm:** escrow-service (M05), asset-service (M03). Đọc `services/escrow-service/HANDOVER.md` trước khi sửa
 - **Nhánh:** `feature/wallet-sandbox` (worktree `D:/Cap2BlockChain/fd-wallet-sandbox`, tách từ `origin/main` 7f905cce)
 
@@ -89,7 +89,7 @@ ProvaEscrow.sol trên Fuji (Sepolia ở P8)
 | `RELAYER_KEY` (role `ARBITER`) | blockchain-service | release/refund | Không gửi được tiền tới địa chỉ khác buyer/seller/`feeRecipient` |
 | `FAUCET_KEY` | blockchain-service | Gửi token testnet khi nạp | Bị giới hạn bởi quota và trần |
 
-`QUOTE_SIGNER_KEY` không phải key treasury, nên nguyên tắc 1 của HANDOVER escrow vẫn đúng. ADR-053 ghi rõ điểm này.
+`QUOTE_SIGNER_KEY` không phải key treasury, nên nguyên tắc 1 của HANDOVER escrow vẫn đúng. ADR-054 ghi rõ điểm này.
 
 ## 5. Contract `ProvaEscrow.sol`
 
@@ -194,7 +194,7 @@ Mỗi phase dừng ở checkpoint để owner duyệt.
 
 | Phase | Nội dung | Xong khi |
 |---|---|---|
-| P0 | ADR-053, plan chi tiết | Owner duyệt ADR |
+| P0 | ADR-054, plan chi tiết | Owner duyệt ADR |
 | P1 | `ProvaEscrow.sol`, test Hardhat, Slither, script deploy | Test xanh, Slither sạch |
 | P2 | Role `SANDBOX`, event, nút trong Admin, projection ở escrow và asset, chặn R4 | Integration test: người thường bị chặn |
 | P3 | Backend rail contract: `evm_escrow`, báo giá, listener, `OnchainEscrowProvider`, relayer release/refund | E2E trên Anvil: mua → release × 2; dispute → refund; clawback; đóng tab sau khi ký |
@@ -224,5 +224,19 @@ Go: usecase coverage ≥ 80%, tên test `TestUsecaseName_Scenario_ExpectedResult
 
 - **Faucet công khai hạn chế:** faucet Fuji/Sepolia cấp ít và có thể đòi số dư mainnet hoặc coupon. Gói nạp vì vậy giữ nhỏ. Cần owner chuẩn bị quỹ faucet trước P7.
 - **RAM trên Oracle A1:** listener và relayer chạy trong blockchain-service đang có, không thêm container.
-- **ADR-011 D4** đổi từ "tắt theo môi trường" sang "chỉ bật cho role `SANDBOX`, cộng công tắc tổng". ADR-053 ghi rõ, ADR-011 không bị sửa trực tiếp.
+- **ADR-011 D4** đổi từ "tắt theo môi trường" sang "chỉ bật cho role `SANDBOX`, cộng công tắc tổng". ADR-054 ghi rõ, ADR-011 không bị sửa trực tiếp.
 - **Mobile** chưa có. Nếu cần sau này, mobile dùng chung API.
+
+## 14. Điều chỉnh khi lập plan (18/11/2026)
+
+Các điều chỉnh này thắng phần tương ứng ở trên.
+
+| # | Spec ban đầu | Điều chỉnh | Lý do |
+|---|---|---|---|
+| A1 | Chọn ví từ projection `account_wallets`, kèm backfill | Dùng ví chính trong token đã ký (`X-User-Wallet`), như rail ví hiện tại. Mã lỗi là `WALLET_REQUIRED` | Bỏ một bảng, một consumer và một lệnh backfill |
+| A2 | `QUOTE_SIGNER_KEY` ở escrow-service | blockchain-service ký báo giá qua `escrow.quote_requested` → `escrow.quote_signed`; web poll đơn hàng | escrow-service không có go-ethereum và không giữ key nào |
+| A3 | Listener quét log `Deposited` | Đọc `deals(orderRef)` tại block `head − confirmations + 1`, theo yêu cầu `payment.escrow_lookup` | blockchain-service không có DB để lưu con trỏ log |
+| A4 | `OnchainEscrowProvider` trong executor ADR-038 | `ChainSettleUsecase` trong escrow-worker, dùng lại đường trả tiền/hoàn tiền hiện có | Executor ADR-038 chỉ xử lý payout VND |
+| A5 | — | Tách phần gửi tx của anchor thành `internal/txsend` | Ba key dùng chung một bộ gửi |
+
+Số ADR đổi thành 054 vì 053 đã dùng cho báo cáo sự cố đơn hàng.
