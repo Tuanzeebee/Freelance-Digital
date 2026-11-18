@@ -290,6 +290,19 @@ func escapeLike(s string) string {
 // OpenJobs lists open jobs, newest published first.
 // ponytail: ILIKE scan, Meilisearch when job volume grows
 // ponytail: seq scan over open jobs; add a lower() expression GIN index if listing gets slow
+// OpenJobIDsOfClient lists a client's open jobs.
+func (s *Store) OpenJobIDsOfClient(ctx context.Context, client uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id FROM job.jobs WHERE client_id = $1 AND status = 'open' AND deleted_at IS NULL`, client)
+	if err != nil {
+		return nil, fmt.Errorf("repository.OpenJobIDsOfClient: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("repository.OpenJobIDsOfClient: %w", err)
+	}
+	return ids, nil
+}
+
 func (s *Store) OpenJobs(ctx context.Context, q OpenQuery, after *Cursor, limit int) ([]*entity.Job, error) {
 	at, id := after.args()
 	return s.jobs(ctx, "OpenJobs", `SELECT `+jobColumns+` FROM job.jobs

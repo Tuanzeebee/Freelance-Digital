@@ -88,6 +88,35 @@ func (r *pgAssetRepository) SetSaleStatus(ctx context.Context, id, ownerID uuid.
 	return nil
 }
 
+func (r *pgAssetRepository) ListedAssetIDs(ctx context.Context, ownerID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT id FROM assets WHERE owner_id = $1 AND sale_status = 'LISTED' AND deleted_at IS NULL`, ownerID)
+	if err != nil {
+		return nil, fmt.Errorf("pgAssetRepository.ListedAssetIDs: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("pgAssetRepository.ListedAssetIDs: %w", err)
+	}
+	return ids, nil
+}
+
+func (r *pgAssetRepository) PauseListed(ctx context.Context, assetID uuid.UUID, delisted OutboxEvent) (bool, error) {
+	paused := false
+	err := r.inTx(ctx, func(q *sqlcdb.Queries) error {
+		n, err := q.PauseFrozen(ctx, assetID)
+		if err != nil || n == 0 {
+			return err
+		}
+		paused = true
+		return insertEvents(ctx, q, []OutboxEvent{delisted})
+	})
+	if err != nil {
+		return false, fmt.Errorf("pgAssetRepository.PauseListed: %w", err)
+	}
+	return paused, nil
+}
+
 func (r *pgAssetRepository) Freeze(ctx context.Context, assetID, caseID uuid.UUID, delisted OutboxEvent) (bool, error) {
 	frozen := false
 	err := r.inTx(ctx, func(q *sqlcdb.Queries) error {

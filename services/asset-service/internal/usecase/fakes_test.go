@@ -334,6 +334,26 @@ func (f *fakeAssetRepo) SetSaleStatus(_ context.Context, id, owner uuid.UUID, fr
 	return nil
 }
 
+func (f *fakeAssetRepo) ListedAssetIDs(_ context.Context, owner uuid.UUID) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	for id, a := range f.byID {
+		if a.OwnerID == owner && a.SaleStatus == entity.SaleListed {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
+func (f *fakeAssetRepo) PauseListed(_ context.Context, id uuid.UUID, delisted repository.OutboxEvent) (bool, error) {
+	a, ok := f.byID[id]
+	if !ok || a.SaleStatus != entity.SaleListed {
+		return false, nil
+	}
+	a.SaleStatus = entity.SalePaused
+	f.outbox = append(f.outbox, delisted)
+	return true, nil
+}
+
 func (f *fakeAssetRepo) Freeze(_ context.Context, assetID, caseID uuid.UUID, delisted repository.OutboxEvent) (bool, error) {
 	a, ok := f.byID[assetID]
 	if _, frozen := f.freezes[assetID]; !ok || frozen {

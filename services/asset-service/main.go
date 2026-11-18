@@ -89,6 +89,8 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicEntitlementChanged, Handle: limitUC.OnEntitlement},
 		// Module 06 (ADR-006 Q8): violation review freezes.
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationFrozen, Handle: marketUC.ApplyViolationFrozen},
+		// ADR-055: a user deleting their account takes their listings off sale.
+		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAccountDeletionRequested, Handle: marketUC.ApplyAccountDeletion},
 		// ADR-054: listings of sandbox accounts leave the public marketplace.
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicSandboxChanged, Handle: marketUC.ApplySandboxChanged},
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationUnfrozen, Handle: marketUC.ApplyViolationUnfrozen},

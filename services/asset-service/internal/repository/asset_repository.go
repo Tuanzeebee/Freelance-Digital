@@ -107,6 +107,10 @@ type AssetRepository interface {
 	SetSaleStatus(ctx context.Context, id, ownerID uuid.UUID, from, to string, events ...OutboxEvent) error
 	// Freeze takes an asset off sale for a violation case (Module 06); the
 	// event is written only if it was listed. False: already frozen or gone.
+	// ListedAssetIDs lists an owner's assets currently on sale.
+	ListedAssetIDs(ctx context.Context, ownerID uuid.UUID) ([]uuid.UUID, error)
+	// PauseListed takes one asset off sale and writes delisted; false if it was not listed.
+	PauseListed(ctx context.Context, assetID uuid.UUID, delisted OutboxEvent) (bool, error)
 	Freeze(ctx context.Context, assetID, caseID uuid.UUID, delisted OutboxEvent) (bool, error)
 	// Unfreeze lifts caseID's freeze and relists the asset if the freeze had
 	// taken it off sale; true when it went back on sale.

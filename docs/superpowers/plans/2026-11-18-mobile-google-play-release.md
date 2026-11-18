@@ -526,10 +526,10 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 **Files:** `services/notification-service/internal/queue/*`, usecase, repository; `services/asset-service/internal/queue/*`, usecase; `services/job-service/internal/queue/*`, usecase; tests. Đọc HANDOVER trước.
 
-- [ ] Khi `deletion_requested`: notification xoá device token; asset tạm dừng tài sản `LISTED` với lý do `ACCOUNT_DELETION`; job đóng job `open` với lý do tương ứng. Nếu CHECK chặn lý do, thêm migration kế tiếp của service.
-- [ ] Khi `deleted`: notification xoá blocks, thay nội dung tin nhắn của tài khoản bằng `Tin nhắn đã bị xoá`, xoá tệp chat của họ.
-- [ ] Test mỗi consumer: idempotent, event lặp không đổi kết quả, không đụng đơn đang giữ tiền, hợp đồng, tranh chấp.
-- [ ] `WITH_RABBIT=1 bash scripts/go-test.sh` từng service. Commit `feat: apply account deletion across services`.
+- [x] Khi `deletion_requested`: notification xoá device token; asset tạm dừng tài sản `LISTED` với lý do `ACCOUNT_DELETION`; job đóng job `open` với lý do tương ứng. Nếu CHECK chặn lý do, thêm migration kế tiếp của service.
+- [x] Khi `deleted`: notification xoá blocks, thay nội dung tin nhắn của tài khoản bằng `Tin nhắn đã bị xoá`, xoá tệp chat của họ.
+- [x] Test mỗi consumer: idempotent, event lặp không đổi kết quả, không đụng đơn đang giữ tiền, hợp đồng, tranh chấp.
+- [x] `WITH_RABBIT=1 bash scripts/go-test.sh` từng service. Commit `feat: apply account deletion across services`.
 
 ### Task E5: Xoá tài khoản trên web
 
