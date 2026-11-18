@@ -86,6 +86,13 @@ func NewCaseUsecase(store *repository.Store, cfg CaseSettings) *CaseUsecase {
 // toAnalysis moves a case into ANALYZING with the analysis deadline and asks
 // for the machine checks (asset-worker re-check, M04 AI) in the same commit.
 func (u *CaseUsecase) toAnalysis(ctx context.Context, tx *repository.Tx, c *entity.Case, ch Change, now time.Time) error {
+	if c.Kind == entity.KindPostRelease {
+		// The buyer has used the files for days: a re-check of the original
+		// proves nothing, so a person decides (ADR-053). Straight to review.
+		due := now.Add(u.cfg.ReviewSLA)
+		c.SLADueAt = &due
+		return transition(ctx, tx, c, entity.StatusInReview, ch, now)
+	}
 	due := now.Add(u.cfg.AnalysisTimeout)
 	c.SLADueAt = &due
 	if err := transition(ctx, tx, c, entity.StatusAnalyzing, ch, now); err != nil {
@@ -108,6 +115,10 @@ type escrowDisputed struct {
 	// ParentCaseID is set when escrow disputed the order itself because the
 	// asset was removed for a violation (violation.enforced): a system dispute.
 	ParentCaseID string `json:"parent_case_id"`
+	// escrow.claim_opened only (ADR-053): what the buyer asks back and the
+	// holdback still held, the ceiling of any ruling.
+	RequestedAmount string `json:"requested_amount"`
+	MaxAmount       string `json:"max_amount"`
 }
 
 func permanent(op, msg string) error { return fmt.Errorf("%s: %w: %s", op, queue.ErrPermanent, msg) }
@@ -145,32 +156,8 @@ func (u *CaseUsecase) OpenFromEscrow(ctx context.Context, payload []byte) error 
 		if e.ParentCaseID != "" {
 			return u.openSystemDispute(ctx, tx, &e, orderID, buyerID, sellerID, assetID, amount, now)
 		}
-		policy, err := tx.CurrentPolicy(ctx, now)
-		if err != nil {
-			return err
-		}
-		caseNo, err := tx.NextCaseNo(ctx, entity.KindOrderDispute, now)
-		if err != nil {
-			return err
-		}
-		due := now.Add(u.cfg.ResponseWindow)
-		c := &entity.Case{ID: uuid.New(), CaseNo: caseNo, Kind: entity.KindOrderDispute,
-			Status: entity.StatusAwaitingSeller, OrderID: &orderID, AssetID: assetID, OpenerID: &buyerID,
-			BuyerID: &buyerID, SellerID: sellerID, Category: e.Category, Currency: e.Currency, Amount: amount,
-			SLADueAt: &due, PolicyVersion: policy, CreatedAt: now, UpdatedAt: now}
-		if err := tx.InsertCase(ctx, c); err != nil {
-			return err
-		}
-		m := &entity.Message{ID: uuid.New(), CaseID: c.ID, AuthorID: buyerID, Party: roleBuyer,
-			Body: e.Reason, CreatedAt: now}
-		if err := tx.InsertMessage(ctx, m); err != nil {
-			return err
-		}
-		if err := appendEvent(ctx, tx, c.ID, "", c.Status, Change{Action: "opened", Actor: entity.ActorBuyer,
-			ActorID: &buyerID, Payload: messageDigest(m), Summary: "Buyer opened a dispute (" + e.Category + ")"}, now); err != nil {
-			return err
-		}
-		return enqueue(ctx, tx, TopicDisputeOpened, newCaseMessage(c, now))
+		return u.openBuyerCase(ctx, tx, &e, &entity.Case{Kind: entity.KindOrderDispute, OrderID: &orderID,
+			AssetID: assetID, BuyerID: &buyerID, SellerID: sellerID, Amount: amount}, "Buyer opened a dispute", now)
 	})
 	if errors.Is(err, repository.ErrDuplicate) {
 		return permanent(op, "an open case already exists for order "+e.OrderID)
@@ -179,6 +166,81 @@ func (u *CaseUsecase) OpenFromEscrow(ctx context.Context, payload []byte) error 
 		return fmt.Errorf("%s: %w", op, err)
 	}
 	return nil
+}
+
+// OpenFromClaim opens a post_release case from escrow.claim_opened (ADR-053):
+// a buyer reporting a problem after the order COMPLETED. Escrow checked the
+// buyer, the claim period and the holdback; amount is what the buyer asks
+// back, max_amount the holdback still held. Redeliveries create nothing.
+func (u *CaseUsecase) OpenFromClaim(ctx context.Context, payload []byte) error {
+	const op = "CaseUsecase.OpenFromClaim"
+	var e escrowDisputed
+	if err := json.Unmarshal(payload, &e); err != nil {
+		return permanent(op, "bad payload")
+	}
+	orderID, err1 := uuid.Parse(e.OrderID)
+	buyerID, err2 := uuid.Parse(e.BuyerID)
+	sellerID, err3 := uuid.Parse(e.SellerID)
+	assetID, err4 := uuid.Parse(e.AssetID)
+	requested, ok1 := new(big.Int).SetString(e.RequestedAmount, 10)
+	max, ok2 := new(big.Int).SetString(e.MaxAmount, 10)
+	switch {
+	case errors.Join(err1, err2, err3, err4) != nil, e.EventID == "":
+		return permanent(op, "bad ids")
+	case !ok1 || !ok2 || requested.Sign() <= 0 || requested.Cmp(max) > 0, e.Currency != "VND" && e.Currency != "AVAX_WEI":
+		return permanent(op, "bad amount")
+	case !disputeCategories[e.Category]:
+		return permanent(op, "bad category")
+	case strings.TrimSpace(e.Reason) == "":
+		return permanent(op, "empty reason")
+	}
+	now := u.now().UTC().Truncate(time.Microsecond)
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		fresh, err := tx.MarkProcessed(ctx, e.EventID)
+		if err != nil || !fresh {
+			return err
+		}
+		return u.openBuyerCase(ctx, tx, &e, &entity.Case{Kind: entity.KindPostRelease, OrderID: &orderID,
+			AssetID: assetID, BuyerID: &buyerID, SellerID: sellerID, Amount: requested, MaxAmount: max},
+			"Buyer reported a problem after completion", now)
+	})
+	if errors.Is(err, repository.ErrDuplicate) {
+		return permanent(op, "an open case already exists for order "+e.OrderID)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return nil
+}
+
+// openBuyerCase stores a case the buyer opened through escrow, with the
+// buyer's reason as its first message, and announces it (dispute.opened).
+func (u *CaseUsecase) openBuyerCase(ctx context.Context, tx *repository.Tx, e *escrowDisputed, c *entity.Case,
+	summary string, now time.Time) error {
+	policy, err := tx.CurrentPolicy(ctx, now)
+	if err != nil {
+		return err
+	}
+	caseNo, err := tx.NextCaseNo(ctx, c.Kind, now)
+	if err != nil {
+		return err
+	}
+	due := now.Add(u.cfg.ResponseWindow)
+	c.ID, c.CaseNo, c.Status, c.OpenerID, c.Category, c.Currency = uuid.New(), caseNo, entity.StatusAwaitingSeller,
+		c.BuyerID, e.Category, e.Currency
+	c.SLADueAt, c.PolicyVersion, c.CreatedAt, c.UpdatedAt = &due, policy, now, now
+	if err := tx.InsertCase(ctx, c); err != nil {
+		return err
+	}
+	m := &entity.Message{ID: uuid.New(), CaseID: c.ID, AuthorID: *c.BuyerID, Party: roleBuyer, Body: e.Reason, CreatedAt: now}
+	if err := tx.InsertMessage(ctx, m); err != nil {
+		return err
+	}
+	if err := appendEvent(ctx, tx, c.ID, "", c.Status, Change{Action: "opened", Actor: entity.ActorBuyer,
+		ActorID: c.BuyerID, Payload: messageDigest(m), Summary: summary + " (" + e.Category + ")"}, now); err != nil {
+		return err
+	}
+	return enqueue(ctx, tx, TopicDisputeOpened, newCaseMessage(c, now))
 }
 
 // openSystemDispute opens the order's case under the enforced violation and
@@ -404,7 +466,7 @@ func (u *CaseUsecase) closeByAgreement(ctx context.Context, tx *repository.Tx, c
 		return err
 	}
 	msg := newCaseMessage(c, now)
-	msg.Outcome, msg.DecidedVia = outcome, decidedViaAgreement
+	msg.Outcome, msg.DecidedVia, msg.Amount = outcome, decidedViaAgreement, resolvedAmount(c, d)
 	return enqueue(ctx, tx, TopicDisputeResolved, msg)
 }
 
@@ -528,7 +590,7 @@ func (u *CaseUsecase) Detail(ctx context.Context, v Viewer, caseNo string) (*Cas
 		if d.Analyses, err = u.store.Analyses(ctx, c.ID); err != nil {
 			return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
 		}
-		if c.Kind == entity.KindOrderDispute && c.BuyerID != nil {
+		if (c.Kind == entity.KindOrderDispute || c.Kind == entity.KindPostRelease) && c.BuyerID != nil {
 			if d.BuyerHistory, err = u.store.BuyerHistory(ctx, *c.BuyerID, c.ID, d.Now.Add(-u.cfg.StrikeTTL), d.Now); err != nil {
 				return nil, fmt.Errorf("CaseUsecase.Detail: %w", err)
 			}
@@ -674,6 +736,19 @@ func (u *CaseUsecase) close(ctx context.Context, tx *repository.Tx, c *entity.Ca
 		return u.closeEnforced(ctx, tx, c, now) // a report has no order: no dispute.resolved
 	}
 	msg := newCaseMessage(c, now)
-	msg.Outcome, msg.DecidedVia = d.Outcome, d.DecidedVia
+	msg.Outcome, msg.DecidedVia, msg.Amount = d.Outcome, d.DecidedVia, resolvedAmount(c, d)
 	return enqueue(ctx, tx, TopicDisputeResolved, msg)
+}
+
+// resolvedAmount is what dispute.resolved tells escrow to give back: the
+// staff-set amount of a post_release ruling, else all (favor_buyer: the
+// order amount, or the post_release request) or nothing.
+func resolvedAmount(c *entity.Case, d *entity.Decision) string {
+	switch {
+	case d.Amount != nil:
+		return d.Amount.String()
+	case d.Outcome == outcomeFavorBuyer && c.Amount != nil:
+		return c.Amount.String()
+	}
+	return "0"
 }

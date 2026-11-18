@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"math/big"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -228,7 +229,17 @@ type caseView struct {
 	PolicyVersion    string     `json:"policy_version"`
 	CreatedAt        time.Time  `json:"created_at"`
 	UpdatedAt        time.Time  `json:"updated_at"`
+	MaxAmount        string     `json:"max_amount,omitempty"` // post_release: ceiling of a ruling (ADR-053)
 	*staffView
+}
+
+// optionalAmount parses an optional integer string (nil: absent).
+func optionalAmount(s *string) (*big.Int, bool) {
+	if s == nil || *s == "" {
+		return nil, true
+	}
+	v, ok := new(big.Int).SetString(*s, 10)
+	return v, ok && v.Sign() >= 0
 }
 
 // staffView adds the review state only staff see.
@@ -241,7 +252,8 @@ type staffView struct {
 	ProposedAt        *time.Time `json:"proposed_at,omitempty"`
 	FrozenAt          *time.Time `json:"frozen_at,omitempty"`
 	FreezeReason      string     `json:"freeze_reason,omitempty"`
-	EscalatedAt       *time.Time `json:"escalated_at,omitempty"` // freeze expired unhandled: admins look
+	EscalatedAt       *time.Time `json:"escalated_at,omitempty"`    // freeze expired unhandled: admins look
+	ProposedAmount    string     `json:"proposed_amount,omitempty"` // post_release four-eyes proposal
 }
 
 func toView(k *entity.Case) caseView {
@@ -253,6 +265,9 @@ func toView(k *entity.Case) caseView {
 	if k.Amount != nil {
 		v.Amount = k.Amount.String()
 	}
+	if k.MaxAmount != nil {
+		v.MaxAmount = k.MaxAmount.String()
+	}
 	return v
 }
 
@@ -261,6 +276,9 @@ func toStaffView(k *entity.Case) caseView {
 	v.staffView = &staffView{AssignedTo: k.AssignedTo, AssignedAt: k.AssignedAt, ProposedOutcome: k.ProposedOutcome,
 		ProposedRationale: k.ProposedRationale, ProposedBy: k.ProposedBy, ProposedAt: k.ProposedAt,
 		FrozenAt: k.FrozenAt, FreezeReason: k.FreezeReason, EscalatedAt: k.EscalatedAt}
+	if k.ProposedAmount != nil {
+		v.staffView.ProposedAmount = k.ProposedAmount.String()
+	}
 	return v
 }
 
@@ -568,13 +586,18 @@ func (h *Handler) decide(c *fiber.Ctx) error {
 		Rationale       string      `json:"rationale"`
 		BadFaithReports []uuid.UUID `json:"bad_faith_reports"` // violations: reject only
 		Signature       *signedBody `json:"signature"`         // disputes: EIP-712 (§6)
+		Amount          *string     `json:"amount"`            // post_release: what the buyer gets back (ADR-053)
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
 	}
+	amount, ok := optionalAmount(req.Amount)
+	if !ok {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "amount must be a non-negative integer string")
+	}
 	return withCase(c, func(v usecase.Viewer, caseNo string) error {
 		decide := func(ctx context.Context, v usecase.Viewer, caseNo, outcome, rationale string) (*entity.Case, error) {
-			return h.Cases.DecideSigned(ctx, v, caseNo, outcome, rationale, req.Signature.toUsecase())
+			return h.Cases.DecideAmount(ctx, v, caseNo, outcome, rationale, amount, req.Signature.toUsecase())
 		}
 		if strings.HasSuffix(req.Outcome, "_violation") {
 			decide = func(ctx context.Context, v usecase.Viewer, caseNo, outcome, rationale string) (*entity.Case, error) {

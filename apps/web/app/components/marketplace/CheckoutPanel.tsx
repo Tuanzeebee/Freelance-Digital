@@ -5,7 +5,7 @@
 // reports (webhook / chain verifier).
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Clock, Download, Eye, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
+import { AlertTriangle, Clock, Download, Eye, Loader2, QrCode, ShieldCheck, ShoppingCart, Wallet } from 'lucide-react';
 import { useSendTransaction } from 'wagmi';
 
 import { ApiError } from '@/lib/api';
@@ -16,12 +16,13 @@ import {
   currentOrder, DEV_PAYMENTS, isQRPayment, isWalletPayment, Order, orderStatusLabel, orderStep,
   PaymentMethod, TERMINAL, useMyOrders, useOrder, useOrderMutations, usePaymentMethods,
 } from '@/lib/orders';
+import { requestOpen } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 import PaymentQR, { Countdown } from '../billing/PaymentQR';
 import SandboxBanner from '../shared/SandboxBanner';
-import DisputeForm from './DisputeForm';
 
+import ConfirmCompletion from './ConfirmCompletion';
 import { Button, Chip, CopyValue, ErrorBox, input, Lang, Shimmer, t, TxStatus, useWalletGate } from './ui';
 
 /** Starts a download via a short-lived token (owner or buyer with an entitlement). */
@@ -335,8 +336,6 @@ function StatusLine({ lang, order }: { lang: Lang; order: Order }) {
 }
 
 function AfterPayment({ lang, order, onBuyAnother }: { lang: Lang; order: Order; onBuyAnother?: () => void }) {
-  const { confirm, dispute } = useOrderMutations();
-  const [disputing, setDisputing] = useState(false);
   const paid = orderStep(order.status) >= 1 && order.status !== 'REFUNDED';
   const open = order.status === 'CLAIM_WINDOW';
 
@@ -354,20 +353,12 @@ function AfterPayment({ lang, order, onBuyAnother }: { lang: Lang; order: Order;
         <>
           <p className="flex items-center gap-1.5 text-xs text-slate-500">
             <Clock className="w-3.5 h-3.5" strokeWidth={2} />
-            {t(lang, `Kiểm tra gói và khiếu nại trước ${formatDate(order.claim_window_ends_at, lang)}; sau đó đơn tự hoàn tất.`, `Check the bundle and dispute before ${formatDate(order.claim_window_ends_at, lang)}; after that the order completes automatically.`)}
+            {t(lang, `Kiểm tra gói trước ${formatDate(order.claim_window_ends_at, lang)}; sau đó đơn tự hoàn tất. Có vấn đề thì báo ở trang đơn hàng.`, `Check the bundle before ${formatDate(order.claim_window_ends_at, lang)}; after that the order completes automatically. Report a problem from the order page.`)}
           </p>
-          {!disputing ? (
-            <div className="flex gap-2">
-              <Button className="flex-1" loading={confirm.isPending} onClick={() => confirm.mutate(order.order_id)}>
-                <CheckCircle2 className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Xác nhận đã nhận', 'Confirm receipt')}
-              </Button>
-              <Button variant="ghost" onClick={() => setDisputing(true)}>{t(lang, 'Khiếu nại', 'Dispute')}</Button>
-            </div>
-          ) : (
-            <DisputeForm lang={lang} pending={dispute.isPending} onCancel={() => setDisputing(false)}
-              onSubmit={(d) => dispute.mutate({ id: order.order_id, ...d })} />
-          )}
-          {(confirm.error || dispute.error) && <ErrorBox lang={lang} error={confirm.error ?? dispute.error} />}
+          <div className="flex gap-2">
+            <ConfirmCompletion lang={lang} order={order} className="flex-1" />
+            <Button variant="ghost" onClick={() => requestOpen({ tab: 'asset-orders' })}>{t(lang, 'Xem đơn hàng', 'View order')}</Button>
+          </div>
         </>
       )}
       {order.status === 'DISPUTED' && (

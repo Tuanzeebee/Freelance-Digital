@@ -75,3 +75,16 @@ describe('dispute notifications', () => {
     expect(notificationTarget(note('violation.frozen', { case_no: '' }))).toEqual({ tab: 'disputes' });
   });
 });
+
+describe('post-release claim notifications (ADR-053)', () => {
+  const pr = (kind: string, data: Record<string, string> = {}) => note(kind, { case_kind: 'post_release', ...data });
+  it('tell the seller the buyer found a problem after completion, and how it ended', () => {
+    expect(notificationText(pr('dispute.opened'), 'VN')).toMatch(/báo lỗi sau khi đơn đã hoàn tất \(DSP-2026-000042\)/);
+    expect(notificationText(pr('dispute.opened'), 'EN')).toMatch(/after the order completed/);
+    expect(notificationText(pr('dispute.resolved', { role: 'buyer', outcome: 'favor_buyer' }), 'VN')).toMatch(/được chấp nhận.*khoản hoàn/);
+    expect(notificationText(pr('dispute.resolved', { outcome: 'favor_seller' }), 'EN')).toMatch(/not upheld/);
+    expect(notificationText(pr('dispute.withdrawn'), 'VN')).toMatch(/rút yêu cầu báo lỗi sau mua/);
+    // the order dispute wording stays as it was
+    expect(notificationText(note('dispute.withdrawn'), 'VN')).toMatch(/trở lại thời gian khiếu nại/);
+  });
+});

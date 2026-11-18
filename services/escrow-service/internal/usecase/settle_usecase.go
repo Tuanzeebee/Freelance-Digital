@@ -49,13 +49,17 @@ var ErrClaimWindowClosed = errors.New("the claim window has closed")
 type SettleUsecase struct {
 	store      *repository.Store
 	reserveBps int64
+	claimDays  int // POST_RELEASE_CLAIM_DAYS (ADR-053)
 	now        func() time.Time
 }
 
 // NewSettleUsecase returns a SettleUsecase.
 func NewSettleUsecase(store *repository.Store, reserveBps int64) *SettleUsecase {
-	return &SettleUsecase{store: store, reserveBps: reserveBps, now: Clock}
+	return &SettleUsecase{store: store, reserveBps: reserveBps, claimDays: DefaultClaimDays, now: Clock}
 }
+
+// SetClaimDays sets POST_RELEASE_CLAIM_DAYS (config); the default is 14.
+func (u *SettleUsecase) SetClaimDays(days int) { u.claimDays = days }
 
 // Confirm is the buyer releasing the escrow early ("Đã nhận, đúng mô tả").
 func (u *SettleUsecase) Confirm(ctx context.Context, buyer Viewer, id uuid.UUID) (*entity.Order, error) {
@@ -88,10 +92,13 @@ func (u *SettleUsecase) Dispute(ctx context.Context, buyer Viewer, id uuid.UUID,
 		if o.BuyerID != buyer.AccountID {
 			return ErrNotFound
 		}
+		now := u.now()
+		if u.inClaimDays(o, now) {
+			return ErrUsePostReleaseClaim // the web sends the buyer to the right form (01_DESIGN §4)
+		}
 		if o.Status != entity.StatusClaimWindow {
 			return ErrInvalidState
 		}
-		now := u.now()
 		if !now.Before(*o.ClaimWindowEndsAt) {
 			return ErrClaimWindowClosed
 		}
@@ -161,6 +168,8 @@ type disputeEvent struct {
 	OrderID string `json:"order_id"`
 	CaseID  string `json:"case_id"`
 	Outcome string `json:"outcome"` // dispute.resolved only
+	Kind    string `json:"kind"`    // post_release: a claim on a COMPLETED order (ADR-053)
+	Amount  string `json:"amount"`  // post_release, dispute.resolved: what the buyer gets back
 }
 
 func parseDisputeEvent(payload []byte) (disputeEvent, uuid.UUID, error) {
@@ -187,6 +196,9 @@ func (u *SettleUsecase) ApplyDisputeResolved(ctx context.Context, payload []byte
 	if e.Outcome != OutcomeFavorBuyer && e.Outcome != OutcomeFavorSeller {
 		return fmt.Errorf("SettleUsecase.ApplyDisputeResolved: %w: outcome %q", queue.ErrPermanent, e.Outcome)
 	}
+	if e.Kind == KindPostRelease {
+		return disputeApplyErr("SettleUsecase.ApplyDisputeResolved", e, u.settleClaim(ctx, id, e))
+	}
 	_, err = u.onOrder(ctx, id, func(tx *repository.Tx, o *entity.Order) error {
 		return u.resolve(ctx, tx, o, e.Outcome, entity.ActorDisputeService)
 	})
@@ -199,6 +211,10 @@ func (u *SettleUsecase) ApplyDisputeWithdrawn(ctx context.Context, payload []byt
 	e, id, err := parseDisputeEvent(payload)
 	if err != nil {
 		return fmt.Errorf("SettleUsecase.ApplyDisputeWithdrawn: %w", err)
+	}
+	if e.Kind == KindPostRelease {
+		e.Outcome = ""
+		return disputeApplyErr("SettleUsecase.ApplyDisputeWithdrawn", e, u.settleClaim(ctx, id, e))
 	}
 	_, err = u.onOrder(ctx, id, func(tx *repository.Tx, o *entity.Order) error {
 		if o.Status != entity.StatusDisputed {

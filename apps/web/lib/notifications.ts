@@ -331,8 +331,16 @@ function caseNotice(n: AppNotification, t: (vn: string, en: string) => string): 
   const no = n.data.case_no ?? '';
   const buyer = n.data.role === 'buyer';
   const system = n.data.case_kind === 'system_dispute';
+  // ADR-053: a problem reported after the order completed; refunds come only from the holdback.
+  const postRelease = n.data.case_kind === 'post_release';
   switch (n.kind) {
     case 'dispute.opened':
+      if (postRelease) {
+        return t(
+          `Người mua báo lỗi sau khi đơn đã hoàn tất (${no}). Hãy trả lời trước hạn: hoàn tiền, đề nghị sửa hoặc phản bác.`,
+          `A buyer reported a problem after the order completed (${no}). Answer before the deadline: refund, offer a fix or contest it.`,
+        );
+      }
       return t(
         `Một đơn hàng của bạn bị khiếu nại (${no}). Hãy trả lời trước hạn: hoàn tiền, đề nghị sửa hoặc phản bác.`,
         `One of your orders was disputed (${no}). Answer before the deadline: refund, offer a fix or contest it.`,
@@ -369,10 +377,18 @@ function caseNotice(n: AppNotification, t: (vn: string, en: string) => string): 
     case 'dispute.appealed':
       return t(`Bên kia đã kháng cáo quyết định của vụ ${no}; một quản trị viên khác sẽ xét lại.`, `The other party appealed the decision on case ${no}; another administrator will review it.`);
     case 'dispute.resolved':
+      if (postRelease) {
+        return n.data.outcome === 'favor_buyer'
+          ? t(`Yêu cầu báo lỗi sau mua ${no} được chấp nhận; khoản hoàn đang được xử lý.`, `Post-release claim ${no} was upheld; the refund is being processed.`)
+          : t(`Yêu cầu báo lỗi sau mua ${no} không được chấp nhận; vụ đã kết thúc.`, `Post-release claim ${no} was not upheld; the case is closed.`);
+      }
       return n.data.outcome === 'favor_buyer'
         ? t(`Vụ ${no} đã kết thúc: người mua được hoàn tiền.`, `Case ${no} is closed: the buyer is refunded.`)
         : t(`Vụ ${no} đã kết thúc: tiền được giải ngân cho người bán.`, `Case ${no} is closed: the payment is released to the seller.`);
     case 'dispute.withdrawn':
+      if (postRelease) {
+        return t(`Người mua đã rút yêu cầu báo lỗi sau mua ${no}.`, `The buyer withdrew post-release claim ${no}.`);
+      }
       return system
         ? t(`Vụ vi phạm liên quan đã được xét lại; yêu cầu hoàn tiền ${no} bị huỷ, đơn trở lại bình thường.`, `The related violation was overturned; refund ${no} is cancelled and the order is back to normal.`)
         : t(`Người mua đã rút khiếu nại ${no}; đơn trở lại thời gian khiếu nại.`, `The buyer withdrew dispute ${no}; the order is back in its claim window.`);

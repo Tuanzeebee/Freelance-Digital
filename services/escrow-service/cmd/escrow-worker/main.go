@@ -49,6 +49,7 @@ func main() {
 			RiskHoldbackBps: cfg.RiskHoldbackBps})
 
 	settle := usecase.NewSettleUsecase(store, cfg.ReserveBps)
+	settle.SetClaimDays(cfg.PostReleaseClaimDays)
 	payouts := usecase.NewPayoutUsecase(store, cfg.DataKey)
 
 	go every(ctx, 15*time.Second, "expire", func(ctx context.Context) (int, error) { return orders.ExpireDue(ctx) })

@@ -26,6 +26,11 @@ var (
 	// ADR-038 — provider executor
 	ErrProviderManaged = errors.New("payouts are executed by the escrow provider, not marked by hand")
 	ErrSameActor       = errors.New("this admin may not take this step (caused the command, or proposed the resolution)")
+	// ADR-053 — post-release claims
+	ErrClaimWindowOver     = errors.New("the post-release claim period has ended")
+	ErrNoHoldback          = errors.New("nothing is held back on this order any more")
+	ErrAlreadyClaimed      = errors.New("this order already has a post-release claim")
+	ErrUsePostReleaseClaim = errors.New("the order is completed: report the problem as a post-release claim")
 )
 
 func trimmed(s string) string { return strings.TrimSpace(s) }

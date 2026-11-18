@@ -175,7 +175,7 @@ func violationClawback(ctx context.Context, tx *repository.Tx, o *entity.Order) 
 	if amount.Sign() <= 0 {
 		return "clawback_skipped", nil
 	}
-	if _, err := clawback(ctx, tx, o, paymentID, amount); err != nil {
+	if _, err := clawback(ctx, tx, o, paymentID, amount, "clawback"); err != nil {
 		return "", err
 	}
 	return "clawed_back", nil

@@ -1,10 +1,10 @@
 'use client';
 // "Đơn hàng của tôi": the buyer's purchases and the seller's sales, straight
-// from escrow-service (GET /me/orders). Paying, confirming and disputing live
-// on the asset page's checkout panel — a row opens it.
+// from escrow-service (GET /me/orders). A row opens the asset; "details" opens
+// the order itself, where a buyer confirms it or reports a problem (ADR-053).
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { BadgeCheck, ChevronDown, ChevronRight, FileText, MessageSquare, QrCode, Receipt, ShieldCheck, Wallet } from 'lucide-react';
+import { BadgeCheck, ChevronDown, ChevronRight, FileText, MessageSquare, QrCode, Receipt, Wallet } from 'lucide-react';
 
 import { useMyLicenses, type IssuedLicense } from '@/lib/assets';
 import { formatAVAX, formatDate, formatVND } from '@/lib/format';
@@ -62,6 +62,8 @@ export default function MyOrdersView({ lang, onOpenAsset, onOpenCase }: {
           {q.data.map(({ order: o, asset_title }) => {
             const s = orderStatusLabel(lang, o.status);
             const Rail = o.payment_rail === 'FIAT_QR' ? QrCode : Wallet;
+            const expanded = open === o.order_id;
+            const canReport = role === 'buyer' && (o.status === 'CLAIM_WINDOW' || o.status === 'COMPLETED');
             return (
               <li key={o.order_id}>
                 <div className="flex items-stretch">
@@ -70,7 +72,7 @@ export default function MyOrdersView({ lang, onOpenAsset, onOpenCase }: {
                   onClick={() => onOpenAsset(o.asset_id)}
                   className="flex-1 min-w-0 grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 px-5 py-4 text-left hover:bg-slate-50 dark:hover:bg-white/[0.02] cursor-pointer"
                 >
-                  <Rail className="w-5 h-5 text-slate-400" strokeWidth={1.75} aria-label={o.payment_rail} />
+                  <Rail className="w-5 h-5 text-slate-400" strokeWidth={1.75} aria-label={o.payment_rail === 'FIAT_QR' ? t(lang, 'Chuyển khoản', 'Bank transfer') : t(lang, 'Ví (demo)', 'Wallet (demo)')} />
                   <span className="min-w-0">
                     <span className={`block truncate text-[14px] font-semibold ${heading}`}>{asset_title || o.asset_id}</span>
                     <span className="block text-xs text-slate-500">
@@ -85,31 +87,35 @@ export default function MyOrdersView({ lang, onOpenAsset, onOpenCase }: {
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-300" strokeWidth={2} />
                 </button>
-                {/* the order is the chat topic: the other side knows which sale this is about (ADR-034) */}
-                <button
-                  type="button"
-                  disabled={chat.opening}
-                  onClick={() => chat.open({ kind: 'order', id: o.order_id })}
-                  aria-label={role === 'buyer' ? t(lang, 'Nhắn người bán về đơn này', 'Message the seller about this order') : t(lang, 'Nhắn người mua về đơn này', 'Message the buyer about this order')}
-                  title={role === 'buyer' ? t(lang, 'Nhắn người bán', 'Message seller') : t(lang, 'Nhắn người mua', 'Message buyer')}
-                  className="px-4 border-l border-slate-100 dark:border-white/[0.06] text-slate-400 hover:text-[#0052FF] hover:bg-slate-50 dark:hover:bg-white/[0.02] cursor-pointer disabled:opacity-50"
-                >
-                  <MessageSquare className="w-4 h-4" strokeWidth={2} />
-                </button>
-                <button
-                  type="button"
-                  aria-expanded={open === o.order_id}
-                  onClick={() => setOpen(open === o.order_id ? undefined : o.order_id)}
-                  aria-label={t(lang, 'Chi tiết bảo chứng', 'Escrow details')}
-                  title={t(lang, 'Chi tiết bảo chứng', 'Escrow details')}
-                  className="px-4 border-l border-slate-100 dark:border-white/[0.06] text-slate-400 hover:text-[#0052FF] hover:bg-slate-50 dark:hover:bg-white/[0.02] cursor-pointer inline-flex items-center gap-1"
-                >
-                  <ShieldCheck className="w-4 h-4" strokeWidth={2} />
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open === o.order_id ? 'rotate-180' : ''}`} strokeWidth={2} />
-                </button>
                 </div>
                 <LicenseStrip lang={lang} license={licenses.data?.find((l) => l.order_id === o.order_id)} onCertificate={setCert} />
-                {open === o.order_id && <OrderEscrowDetail lang={lang} orderId={o.order_id} role={role} onOpenCase={onOpenCase} />}
+                <div className="flex flex-wrap items-center gap-2 px-5 pb-4 -mt-1">
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={`order-detail-${o.order_id}`}
+                    onClick={() => setOpen(expanded ? undefined : o.order_id)}
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-brand-badge text-brand-cobalt text-[13px] font-bold cursor-pointer hover:brightness-95 dark:hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cobalt"
+                  >
+                    {expanded ? t(lang, 'Ẩn chi tiết', 'Hide details')
+                      : canReport ? t(lang, 'Chi tiết và báo vấn đề', 'Details and report a problem')
+                        : t(lang, 'Xem chi tiết', 'View details')}
+                    <ChevronDown className={`w-4 h-4 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`} strokeWidth={2} aria-hidden />
+                  </button>
+                  {/* the order is the chat topic: the other side knows which sale this is about (ADR-034) */}
+                  <button
+                    type="button"
+                    disabled={chat.opening}
+                    onClick={() => chat.open({ kind: 'order', id: o.order_id })}
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-[13px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-white/[0.06] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cobalt"
+                  >
+                    <MessageSquare className="w-4 h-4" strokeWidth={2} aria-hidden />
+                    {role === 'buyer' ? t(lang, 'Nhắn người bán', 'Message the seller') : t(lang, 'Nhắn người mua', 'Message the buyer')}
+                  </button>
+                </div>
+                <div id={`order-detail-${o.order_id}`}>
+                  {expanded && <OrderEscrowDetail lang={lang} orderId={o.order_id} role={role} onOpenCase={onOpenCase} />}
+                </div>
               </li>
             );
           })}

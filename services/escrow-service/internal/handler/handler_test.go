@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http/httptest"
 	"strconv"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
 
+	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/provider"
 	"github.com/Tuanzeebee/Freelance-Digital/services/escrow-service/internal/usecase"
 )
@@ -225,5 +227,28 @@ func TestWebhook_SePayWorksWhenSandboxOff(t *testing.T) {
 	code, env := do(t, newAppSandbox(false, false, sp), "POST", "/api/v1/payments/webhook/sepay", sepayOutgoing, sepayHeaders(sp, sepayOutgoing))
 	if data, _ := env["data"].(map[string]any); code != 200 || data["ignored"] != true {
 		t.Fatalf("sepay with sandbox off: %d %v", code, env)
+	}
+}
+
+// ADR-053: requested_amount is an integer string, checked before any usecase runs.
+func TestClaimOrder_BadAmount_Returns400(t *testing.T) {
+	app := fiber.New()
+	(&Handler{Settle: usecase.NewSettleUsecase(nil, 100)}).Register(app, goauth.InternalAuth("hmac"))
+	path := "/api/v1/orders/" + uuid.NewString() + "/claims"
+	for _, amount := range []string{`"12.5"`, `"abc"`, `""`, `1000`} {
+		body := `{"category":"not_working","reason":"The API returns 500 in my project","requested_amount":` + amount + `}`
+		if code, env := do(t, app, "POST", path, body, signed(uuid.NewString(), "CLIENT", "")); code != 400 || errCode(env) != "VALIDATION_ERROR" {
+			t.Fatalf("amount %s: %d %v", amount, code, env)
+		}
+	}
+}
+
+// ADR-053: every order says how long a problem can still be reported after completion,
+// so the web never hard-codes the 14 days.
+func TestToJSON_CarriesPostReleaseClaimDays(t *testing.T) {
+	o := &entity.Order{ID: uuid.New(), BuyerID: uuid.New(), SellerID: uuid.New(), AssetID: uuid.New(),
+		Status: entity.StatusClaimWindow, Rail: entity.RailFiatQR, Currency: entity.CurrencyVND, Amount: big.NewInt(1)}
+	if j := toJSON(&usecase.OrderView{Order: o, ClaimDays: 14}); j.PostReleaseClaimDays != 14 {
+		t.Fatalf("post_release_claim_days = %d", j.PostReleaseClaimDays)
 	}
 }

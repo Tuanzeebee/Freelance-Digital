@@ -150,7 +150,7 @@ const has = (page, re, t = 20000) => page.getByText(re).first().waitFor({ timeou
   const pb = await browserFor(browser, buyer);
   await open(pb, 'dashboard');
   check('buyer: sandbox banner (N5) on the dashboard orders view', await nav(pb, 'Đơn hàng của tôi').then(() => has(pb, /giao dịch mô phỏng, không có tiền thật/)));
-  await pb.getByRole('button', { name: 'Chi tiết bảo chứng' }).first().click();
+  await pb.getByRole('button', { name: /^(Chi tiết và báo vấn đề|Xem chi tiết)$/ }).first().click();
   check('buyer: escrow details count the claim window down from the business clock', await has(pb, /Hết hạn khiếu nại/));
   check('buyer: order history comes from GET /orders/:id/timeline', await has(pb, /AWAITING_PAYMENT → CLAIM_WINDOW|→ CLAIM_WINDOW/));
   await shot(pb, '01-buyer-order-escrow');

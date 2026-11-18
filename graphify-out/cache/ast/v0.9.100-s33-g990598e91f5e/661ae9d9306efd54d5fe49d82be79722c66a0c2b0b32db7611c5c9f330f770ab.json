@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_services_user_service_internal_entity_tour_go", "label": "tour.go", "file_type": "code", "source_file": "services/user-service/internal/entity/tour.go", "source_location": "L1"}], "edges": [], "raw_calls": [], "go_imports": {}, "go_type_table": {"path": "$graphify-root$/services/user-service/internal/entity/tour.go", "table": {}}}

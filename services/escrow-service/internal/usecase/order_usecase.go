@@ -27,6 +27,8 @@ type OrderSettings struct {
 	// RiskHoldbackBps is the holdback kept on a seller with an enforced
 	// violation (seller_risk tier > 0, M05 D5b) when the policy keeps less.
 	RiskHoldbackBps int64
+	// ClaimDays is POST_RELEASE_CLAIM_DAYS (ADR-053); 0 means the default 14.
+	ClaimDays int
 }
 
 // OrderUsecase creates orders on either rail and serves the buyer's side of
@@ -40,6 +42,9 @@ type OrderUsecase struct {
 
 // NewOrderUsecase returns an OrderUsecase.
 func NewOrderUsecase(store *repository.Store, qr *provider.Sandbox, cfg OrderSettings) *OrderUsecase {
+	if cfg.ClaimDays <= 0 {
+		cfg.ClaimDays = DefaultClaimDays
+	}
 	return &OrderUsecase{store: store, qr: qr, cfg: cfg, now: Clock}
 }
 
@@ -221,6 +226,20 @@ type OrderView struct {
 	// Now is the business clock (demo clock in development/test): the
 	// deadlines above are on it, so the web counts down from here.
 	Now time.Time
+	// PostRelease: the buyer of a COMPLETED order (ADR-053); nil otherwise.
+	PostRelease *PostRelease
+	// ClaimDays is POST_RELEASE_CLAIM_DAYS, on every order: the web tells the
+	// buyer before they confirm how long a problem can still be reported.
+	ClaimDays int
+}
+
+// PostRelease is what the buyer may still claim after completion.
+type PostRelease struct {
+	Available bool // inside ClaimDays, FIAT_QR, holdback held and free, no claim yet
+	Deadline  time.Time
+	ClaimDays int
+	MaxAmount *big.Int // holdback still held
+	Claim     *entity.PostReleaseClaim
 }
 
 // WalletPayment is exactly what the browser passes to sendTransaction.
@@ -253,7 +272,7 @@ func (u *OrderUsecase) Get(ctx context.Context, viewer Viewer, id uuid.UUID) (*O
 // View builds what a viewer sees of an order: payment instructions only for
 // its buyer while it is payable.
 func (u *OrderUsecase) View(ctx context.Context, viewer Viewer, o *entity.Order) (*OrderView, error) {
-	v := &OrderView{Order: o, Now: u.now().UTC()}
+	v := &OrderView{Order: o, Now: u.now().UTC(), ClaimDays: u.cfg.ClaimDays}
 	if viewer.AccountID == o.BuyerID && o.Status == entity.StatusAwaitingPayment {
 		if o.Rail == entity.RailFiatQR {
 			qr := u.qr.QRFor(o.OrderCode, o.Amount.Int64())
@@ -270,7 +289,31 @@ func (u *OrderUsecase) View(ctx context.Context, viewer Viewer, o *entity.Order)
 		}
 		v.ChainSubmission = cs
 	}
+	if viewer.AccountID == o.BuyerID && o.Status == entity.StatusCompleted && o.CompletedAt != nil {
+		pr, err := u.postRelease(ctx, o, v.Now)
+		if err != nil {
+			return nil, fmt.Errorf("OrderUsecase.view: %w", err)
+		}
+		v.PostRelease = pr
+	}
 	return v, nil
+}
+
+func (u *OrderUsecase) postRelease(ctx context.Context, o *entity.Order, now time.Time) (*PostRelease, error) {
+	held, pinned, err := u.store.HoldbackFree(ctx, o.ID)
+	if err != nil {
+		return nil, err
+	}
+	c, err := u.store.Claim(ctx, o.ID)
+	if errors.Is(err, repository.ErrNotFound) {
+		c, err = nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	deadline := o.CompletedAt.AddDate(0, 0, u.cfg.ClaimDays)
+	return &PostRelease{Deadline: deadline, ClaimDays: u.cfg.ClaimDays, MaxAmount: held, Claim: c,
+		Available: c == nil && !pinned && held.Sign() > 0 && o.Rail == entity.RailFiatQR && now.Before(deadline)}, nil
 }
 
 // Cancel lets the buyer abandon an unpaid order (spec §9).

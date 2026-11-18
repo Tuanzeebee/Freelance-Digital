@@ -46,6 +46,16 @@ function money(c: Pick<StaffCase, 'amount' | 'currency'>) {
   return c.currency === 'AVAX_WEI' ? `${formatAVAX(c.amount)} AVAX (demo)` : formatVND(Number(c.amount));
 }
 
+const kindLabel = (lang: Lang, k: StaffCase['kind'], short = false) =>
+  k === 'violation' ? (short ? (lang === 'VN' ? 'Vi phạm' : 'Violation') : (lang === 'VN' ? 'Báo cáo vi phạm' : 'Violation report'))
+    : k === 'post_release' ? (lang === 'VN' ? 'Khiếu nại sau mua' : 'Post-release claim')
+      : short ? (lang === 'VN' ? 'Tranh chấp đơn' : 'Order dispute') : (lang === 'VN' ? 'Tranh chấp đơn hàng' : 'Order dispute');
+
+/** ADR-053: a post_release ruling for the buyer names its own amount, 1…max_amount. */
+function claimAmountOk(c: StaffCase, v: string) {
+  return /^\d+$/.test(v) && BigInt(v) >= BigInt(1) && BigInt(v) <= BigInt(c.max_amount ?? '0');
+}
+
 function due(lang: Lang, iso: string | undefined, now: number) {
   if (!iso) return null;
   const s = Math.round((new Date(iso).getTime() - now) / 1000);
@@ -103,7 +113,7 @@ export default function DisputeConsoleView({ lang, onOpenWallets }: { lang: Lang
                       </span>
                       <span className="mt-1 flex items-center justify-between gap-2 text-[11px]">
                         <span className="text-text-muted truncate">
-                          {c.kind === 'violation' ? tr('Vi phạm', 'Violation') : tr('Tranh chấp đơn', 'Order dispute')}
+                          {kindLabel(lang, c.kind, true)}
                           {c.assigned_to && ` · ${c.assigned_to === me ? tr('bạn đang xử lý', 'yours') : tr('người khác đang xử lý', 'claimed')}`}
                         </span>
                         {d && <span className={`shrink-0 font-semibold ${d.late ? 'text-rose-600 dark:text-rose-400' : 'text-text-muted'}`}>{d.text}</span>}
@@ -191,7 +201,7 @@ function CaseDetailPane({ lang, caseNo, now, onBack, onOpenWallets }: {
             <Chip tone={st.tone}>{st.text}</Chip>
           </div>
           <p className="text-[13px] text-text-muted">
-            {c.kind === 'violation' ? tr('Báo cáo vi phạm', 'Violation report') : tr('Tranh chấp đơn hàng', 'Order dispute')}
+            {kindLabel(lang, c.kind)}
             {' · '}{c.category}{' · '}{tr('chính sách', 'policy')} {c.policy_version}
             {c.seller_silent && ` · ${tr('người bán không trả lời', 'seller stayed silent')}`}
           </p>
@@ -637,13 +647,18 @@ function SignedRuling({ lang, c, action, onOpenWallets, onDone }: {
   const [step, setStep] = useState<Step>(0);
   const [err, setErr] = useState<unknown>(null);
   const [unsignedAsk, setUnsignedAsk] = useState(false);
-  const td = useRulingTypedData(c.case_no, action, outcome);
+  const claim = c.kind === 'post_release';
+  const [amount, setAmount] = useState(c.amount ?? '');
+  const needsAmount = claim && outcome === 'favor_buyer';
+  const amountOk = !needsAmount || claimAmountOk(c, amount);
+  const sentAmount = needsAmount && amountOk ? amount : undefined;
+  const td = useRulingTypedData(c.case_no, amountOk ? action : null, outcome, sentAmount);
   const sign = useSignRuling();
   const act = useStaffActions(c.case_no);
   const ready = useArbiterReadiness();
   const len = [...rationale.trim()].length;
-  const valid = !!outcome && len >= 50 && len <= 5000;
-  const fourEyes = c.currency !== 'VND' || Number(c.amount ?? 0) > 2_000_000;
+  const valid = !!outcome && len >= 50 && len <= 5000 && amountOk;
+  const fourEyes = claim || c.currency !== 'VND' || Number(c.amount ?? 0) > 2_000_000;
 
   async function submit(signed: boolean) {
     if (!outcome || !valid) return;
@@ -657,7 +672,7 @@ function SignedRuling({ lang, c, action, onOpenWallets, onDone }: {
         signature = { nonce: s.nonce, deadline: s.deadline, signature: s.signature, evidence_hash: s.evidence_hash };
       }
       setStep(2);
-      const k = await act.decide.mutateAsync({ outcome, rationale: rationale.trim(), signature });
+      const k = await act.decide.mutateAsync({ outcome, rationale: rationale.trim(), signature, amount: sentAmount });
       setStep(3);
       onDone(k.status === 'AWAITING_APPROVAL'
         ? tr('Đã gửi đề xuất có chữ ký. Một admin khác phải duyệt và ký.', 'Signed proposal sent. Another admin must approve and sign.')
@@ -678,18 +693,35 @@ function SignedRuling({ lang, c, action, onOpenWallets, onDone }: {
             <input type="radio" name={`outcome-${c.case_no}`} checked={outcome === o} onChange={() => { setOutcome(o); setStep(0); setErr(null); }} className="mt-0.5 accent-[var(--color-brand-cobalt)]" />
             <span className="text-[13px]">
               <span className="block font-semibold text-text-primary">{outcomeLabel(lang, o)}</span>
-              <span className="block text-[11px] text-text-muted">{o === 'favor_buyer' ? tr(`Hoàn ${money(c)} cho người mua`, `Refund ${money(c)} to the buyer`) : tr('Giữ giao dịch, không hoàn tiền', 'Keep the sale, no refund')}</span>
+              <span className="block text-[11px] text-text-muted">{o === 'favor_buyer'
+                ? (claim ? tr(`Hoàn từ khoản giữ lại, tối đa ${money({ amount: c.max_amount, currency: c.currency })}`, `Refund from the holdback, up to ${money({ amount: c.max_amount, currency: c.currency })}`)
+                  : tr(`Hoàn ${money(c)} cho người mua`, `Refund ${money(c)} to the buyer`))
+                : tr('Giữ giao dịch, không hoàn tiền', 'Keep the sale, no refund')}</span>
             </span>
           </label>
         ))}
       </fieldset>
+      {needsAmount && (
+        <label className="flex flex-col gap-1.5">
+          <span className={sub}>{tr('Số tiền hoàn', 'Amount to refund')}</span>
+          <input type="text" inputMode="numeric" value={amount} aria-label={tr('Số tiền hoàn', 'Amount to refund')} aria-invalid={!amountOk || undefined}
+            onChange={(e) => { setAmount(e.target.value.trim()); setStep(0); setErr(null); }}
+            className="w-full px-3 py-2 rounded-xl bg-bg-secondary border border-border-primary text-[13px] text-text-primary font-mono focus:outline-none focus:border-brand-cobalt focus:ring-4 focus:ring-brand-cobalt/10" />
+          <span className={`text-[11px] ${amountOk ? 'text-text-muted' : 'text-amber-700 dark:text-amber-400'}`}>
+            {tr(`Người mua xin ${money(c)}. Cho phép từ 1 đến ${money({ amount: c.max_amount, currency: c.currency })}.`,
+              `The buyer asked for ${money(c)}. Allowed: 1 to ${money({ amount: c.max_amount, currency: c.currency })}.`)}
+          </span>
+        </label>
+      )}
       <label className="flex flex-col gap-1.5">
         <span className={sub}>{tr('Lý do (cả hai bên sẽ đọc)', 'Rationale (both parties read it)')}</span>
         <textarea value={rationale} onChange={(e) => setRationale(e.target.value)} rows={5} maxLength={5000}
           className="w-full px-3 py-2 rounded-xl bg-bg-secondary border border-border-primary text-[13px] text-text-primary focus:outline-none focus:border-brand-cobalt focus:ring-4 focus:ring-brand-cobalt/10" />
         <span className={`text-[11px] ${len > 0 && len < 50 ? 'text-amber-700 dark:text-amber-400' : 'text-text-muted'}`}>{tr(`${len}/5000 ký tự, tối thiểu 50`, `${len}/5000 characters, at least 50`)}</span>
       </label>
-      {fourEyes && <p className="text-[12px] text-text-muted">{tr('Trên 2.000.000 ₫ (hoặc không phải VND): đây là đề xuất, cần admin thứ hai duyệt và ký.', 'Above 2,000,000 ₫ (or not VND): this is a proposal; a second admin must approve and sign.')}</p>}
+      {fourEyes && <p className="text-[12px] text-text-muted">{claim
+        ? tr('Khiếu nại sau mua luôn cần admin thứ hai duyệt và ký.', 'A post-release claim always needs a second admin to approve and sign.')
+        : tr('Trên 2.000.000 ₫ (hoặc không phải VND): đây là đề xuất, cần admin thứ hai duyệt và ký.', 'Above 2,000,000 ₫ (or not VND): this is a proposal; a second admin must approve and sign.')}</p>}
       {outcome && <SigningSheet lang={lang} td={td.data} c={c} loading={td.isPending} error={td.error} />}
       {outcome && <Steps lang={lang} step={step} failed={!!err} />}
       {!!err && <p role="alert" className="text-[12px] text-rose-600">{errorMessage(err, lang)}</p>}
@@ -913,7 +945,8 @@ function Approval({ lang, c, me, onOpenWallets, onDone }: {
   const tr = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const own = !!me && c.proposed_by === me;
   const outcome = (c.proposed_outcome ?? null) as Outcome | null;
-  const td = useRulingTypedData(c.case_no, own ? null : 'approve', outcome);
+  const proposedAmount = c.kind === 'post_release' && outcome === 'favor_buyer' ? c.proposed_amount : undefined;
+  const td = useRulingTypedData(c.case_no, own ? null : 'approve', outcome, proposedAmount);
   const sign = useSignRuling();
   const act = useStaffActions(c.case_no);
   const ready = useArbiterReadiness();
@@ -942,6 +975,7 @@ function Approval({ lang, c, me, onOpenWallets, onDone }: {
       <div className="p-3 rounded-xl bg-bg-secondary space-y-1 text-[13px]">
         <p className={sub}>{tr('Đề xuất của admin thứ nhất', 'First admin’s proposal')}</p>
         <p className="font-semibold text-text-primary">{outcome ? outcomeLabel(lang, outcome) : '—'}</p>
+        {proposedAmount && <p className="text-text-primary">{tr(`Hoàn ${money({ amount: proposedAmount, currency: c.currency })}`, `Refund ${money({ amount: proposedAmount, currency: c.currency })}`)}</p>}
         {c.proposed_rationale && <p className="text-text-primary whitespace-pre-wrap break-words">{c.proposed_rationale}</p>}
         <p className="text-[11px] text-text-muted">{c.proposed_at && formatDayTime(c.proposed_at)} · <span className="font-mono">{c.proposed_by?.slice(0, 8)}</span></p>
       </div>

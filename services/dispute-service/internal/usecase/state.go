@@ -42,8 +42,24 @@ var violationEdges = map[entity.Status][]entity.Status{
 	entity.StatusInAppealReview: {entity.StatusFinal},
 }
 
+// postReleaseEdges is disputeEdges without machine analysis: a seller who
+// contests or stays silent sends the case straight to a person (ADR-053).
+var postReleaseEdges = func() map[entity.Status][]entity.Status {
+	m := map[entity.Status][]entity.Status{}
+	for k, v := range disputeEdges {
+		m[k] = v
+	}
+	m[entity.StatusAwaitingSeller] = []entity.Status{entity.StatusNegotiating, entity.StatusInReview,
+		entity.StatusClosed, entity.StatusWithdrawn}
+	m[entity.StatusNegotiating] = []entity.Status{entity.StatusInReview, entity.StatusClosed}
+	delete(m, entity.StatusAnalyzing)
+	return m
+}()
+
 func edgesOf(k entity.Kind) map[entity.Status][]entity.Status {
 	switch k {
+	case entity.KindPostRelease:
+		return postReleaseEdges
 	case entity.KindOrderDispute, entity.KindSystemDispute:
 		return disputeEdges
 	case entity.KindViolation:
@@ -55,7 +71,7 @@ func edgesOf(k entity.Kind) map[entity.Status][]entity.Status {
 // InitialStatus is the status a new case of kind k is created in.
 func InitialStatus(k entity.Kind) (entity.Status, error) {
 	switch k {
-	case entity.KindOrderDispute:
+	case entity.KindOrderDispute, entity.KindPostRelease:
 		return entity.StatusAwaitingSeller, nil
 	case entity.KindSystemDispute, entity.KindViolation:
 		return entity.StatusAnalyzing, nil

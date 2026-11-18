@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"math/big"
 	"strings"
 	"time"
 
@@ -35,7 +36,7 @@ func (u *CaseUsecase) Queue(ctx context.Context, v Viewer, status, kind string) 
 		return nil, fmt.Errorf("%w: status must be IN_REVIEW, AWAITING_APPROVAL, AWAITING_INFO, CONFIRMED, ANALYZING, APPEAL_WINDOW, APPEALED or IN_APPEAL_REVIEW", ErrValidation)
 	}
 	if kind != "" && kind != string(entity.KindOrderDispute) && kind != string(entity.KindSystemDispute) &&
-		kind != string(entity.KindViolation) {
+		kind != string(entity.KindViolation) && kind != string(entity.KindPostRelease) {
 		return nil, fmt.Errorf("%w: unknown kind", ErrValidation)
 	}
 	// ponytail: first 100 by deadline, no paging; add a cursor when the backlog outgrows it.
@@ -73,10 +74,34 @@ func (u *CaseUsecase) Claim(ctx context.Context, v Viewer, caseNo string) (*enti
 	})
 }
 
-// needsFourEyes: amounts above the moderator limit, and every non-VND case
-// (no FX snapshot yet, ADR-006), need an admin plus a second approver (D9).
+// needsFourEyes: amounts above the moderator limit, every non-VND case (no
+// FX snapshot yet, ADR-006), and every post_release case whatever its amount
+// (01_DESIGN §8: staff set the sum) need an admin plus a second approver (D9).
 func (u *CaseUsecase) needsFourEyes(c *entity.Case) bool {
-	return c.Amount != nil && (c.Currency != "VND" || c.Amount.Cmp(u.cfg.ModeratorMaxVND) > 0)
+	return c.Kind == entity.KindPostRelease ||
+		c.Amount != nil && (c.Currency != "VND" || c.Amount.Cmp(u.cfg.ModeratorMaxVND) > 0)
+}
+
+// rulingAmount checks the amount sent with a ruling: post_release favor_buyer
+// needs 1 ≤ amount ≤ max_amount, favor_seller none (or 0); other cases are
+// all or nothing and take no amount. Returns the amount to record.
+func rulingAmount(c *entity.Case, outcome string, amount *big.Int) (*big.Int, error) {
+	if c.Kind != entity.KindPostRelease {
+		if amount != nil {
+			return nil, fmt.Errorf("%w: only a post-release ruling takes an amount", ErrValidation)
+		}
+		return nil, nil
+	}
+	if outcome == outcomeFavorSeller {
+		if amount != nil && amount.Sign() != 0 {
+			return nil, fmt.Errorf("%w: favor_seller gives nothing back", ErrValidation)
+		}
+		return new(big.Int), nil
+	}
+	if amount == nil || amount.Sign() <= 0 || c.MaxAmount == nil || amount.Cmp(c.MaxAmount) > 0 {
+		return nil, fmt.Errorf("%w: amount must be between 1 and %v", ErrValidation, c.MaxAmount)
+	}
+	return amount, nil
 }
 
 func cleanRationale(s string) (string, error) {
@@ -99,6 +124,12 @@ func (u *CaseUsecase) Decide(ctx context.Context, v Viewer, caseNo, outcome, rat
 // §6), required when DISPUTE_DECISION_SIGNATURE=required. It is checked after
 // role, state and claim, inside the same transaction as the ruling.
 func (u *CaseUsecase) DecideSigned(ctx context.Context, v Viewer, caseNo, outcome, rationale string, sig *Signed) (*entity.Case, error) {
+	return u.DecideAmount(ctx, v, caseNo, outcome, rationale, nil, sig)
+}
+
+// DecideAmount is DecideSigned with the amount a post_release ruling gives
+// back (ADR-053); nil for every other case.
+func (u *CaseUsecase) DecideAmount(ctx context.Context, v Viewer, caseNo, outcome, rationale string, amount *big.Int, sig *Signed) (*entity.Case, error) {
 	if outcome != outcomeFavorBuyer && outcome != outcomeFavorSeller {
 		return nil, fmt.Errorf("%w: outcome must be favor_buyer or favor_seller", ErrValidation)
 	}
@@ -110,8 +141,12 @@ func (u *CaseUsecase) DecideSigned(ctx context.Context, v Viewer, caseNo, outcom
 		if !isStaff(role) {
 			return ErrForbidden
 		}
+		amount, err := rulingAmount(c, outcome, amount)
+		if err != nil {
+			return err
+		}
 		if c.Status == entity.StatusInAppealReview && c.Kind != entity.KindViolation {
-			return u.decideAppeal(ctx, tx, v, c, role, outcome, rationale, sig, now)
+			return u.decideAppeal(ctx, tx, v, c, role, outcome, rationale, amount, sig, now)
 		}
 		if c.Status != entity.StatusInReview || c.Kind == entity.KindViolation {
 			return ErrInvalidState
@@ -121,7 +156,7 @@ func (u *CaseUsecase) DecideSigned(ctx context.Context, v Viewer, caseNo, outcom
 		}
 		id := v.AccountID
 		if !u.needsFourEyes(c) {
-			if err := u.verifySigned(ctx, tx, v, c, role, eip712.ActionDecide, outcome, sig, now); err != nil {
+			if err := u.verifySigned(ctx, tx, v, c, role, eip712.ActionDecide, outcome, amount, sig, now); err != nil {
 				return err
 			}
 			via := role
@@ -129,15 +164,16 @@ func (u *CaseUsecase) DecideSigned(ctx context.Context, v Viewer, caseNo, outcom
 				via = "superadmin"
 			}
 			return u.decide(ctx, tx, c, &entity.Decision{DecidedBy: &id, DecidedVia: via, Outcome: outcome,
-				Rationale: rationale}, actorOf(role), now)
+				Rationale: rationale, Amount: amount}, actorOf(role), now)
 		}
 		if role != roleAdmin {
 			return ErrForbidden // above the moderator limit (§10)
 		}
-		if err := u.verifySigned(ctx, tx, v, c, role, eip712.ActionDecide, outcome, sig, now); err != nil {
+		if err := u.verifySigned(ctx, tx, v, c, role, eip712.ActionDecide, outcome, amount, sig, now); err != nil {
 			return err
 		}
 		c.ProposedOutcome, c.ProposedRationale, c.ProposedBy, c.ProposedAt = outcome, rationale, &id, &now
+		c.ProposedAmount = amount
 		return transition(ctx, tx, c, entity.StatusAwaitingApproval, Change{Action: "decision_proposed",
 			Actor: entity.ActorAdmin, ActorID: &id, Payload: digest(struct{ Outcome, Rationale string }{outcome, rationale}),
 			Summary: "Decision proposed, waiting for a second approver"}, now)
@@ -162,7 +198,7 @@ func (u *CaseUsecase) decide(ctx context.Context, tx *repository.Tx, c *entity.C
 	}
 	due := now.Add(u.cfg.AppealWindow)
 	c.SLADueAt = &due
-	c.ProposedOutcome, c.ProposedRationale, c.ProposedBy, c.ProposedAt = "", "", nil, nil
+	c.ProposedOutcome, c.ProposedRationale, c.ProposedBy, c.ProposedAt, c.ProposedAmount = "", "", nil, nil, nil
 	c.BuyerAcceptedAt, c.SellerAcceptedAt = nil, nil
 	who := d.DecidedBy
 	if d.SecondApprover != nil {
@@ -209,11 +245,12 @@ func (u *CaseUsecase) ApproveSigned(ctx context.Context, v Viewer, caseNo string
 			return u.enforce(ctx, tx, c, id, now)
 		}
 		if approve {
-			if err := u.verifySigned(ctx, tx, v, c, role, eip712.ActionApprove, c.ProposedOutcome, sig, now); err != nil {
+			if err := u.verifySigned(ctx, tx, v, c, role, eip712.ActionApprove, c.ProposedOutcome, c.ProposedAmount, sig, now); err != nil {
 				return err
 			}
 			return u.decide(ctx, tx, c, &entity.Decision{DecidedBy: c.ProposedBy, DecidedVia: roleAdmin,
-				Outcome: c.ProposedOutcome, Rationale: c.ProposedRationale, SecondApprover: &id}, entity.ActorAdmin, now)
+				Outcome: c.ProposedOutcome, Rationale: c.ProposedRationale, Amount: c.ProposedAmount,
+				SecondApprover: &id}, entity.ActorAdmin, now)
 		}
 		sum := sha256.Sum256([]byte(note))
 		ev := &entity.Evidence{ID: uuid.New(), CaseID: c.ID, SubmittedBy: &id, Party: roleModerator, Kind: "text",
@@ -222,7 +259,7 @@ func (u *CaseUsecase) ApproveSigned(ctx context.Context, v Viewer, caseNo string
 		if err := tx.InsertEvidence(ctx, ev); err != nil {
 			return err
 		}
-		c.ProposedOutcome, c.ProposedRationale, c.ProposedBy, c.ProposedAt = "", "", nil, nil
+		c.ProposedOutcome, c.ProposedRationale, c.ProposedBy, c.ProposedAt, c.ProposedAmount = "", "", nil, nil, nil
 		if enforcement {
 			c.UpdatedAt = now
 			if err := tx.SaveCase(ctx, c); err != nil {

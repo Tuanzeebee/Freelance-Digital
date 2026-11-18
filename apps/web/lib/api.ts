@@ -258,6 +258,11 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       TX_ALREADY_USED: 'Giao dịch này đã được dùng cho một đơn khác.',
       WRONG_CHAIN: 'Giao dịch không nằm trên mạng Avalanche Fuji.',
       CLAIM_WINDOW_CLOSED: 'Đã hết thời hạn khiếu nại cho đơn này.',
+      // post-release claims (ADR-053)
+      CLAIM_WINDOW_OVER: 'Đã hết thời hạn báo lỗi sau mua cho đơn này. Nếu có mã độc hoặc vi phạm bản quyền, hãy dùng Báo cáo vi phạm.',
+      NO_HOLDBACK: 'Đơn này không còn khoản giữ lại nào để hoàn, nên không gửi được yêu cầu hoàn tiền sau mua.',
+      ALREADY_CLAIMED: 'Đơn này đã có một yêu cầu sau mua. Theo dõi ở mục Tranh chấp & Bản quyền.',
+      USE_POST_RELEASE_CLAIM: 'Đơn đã hoàn tất. Hãy dùng nút Báo lỗi sau mua trong trang đơn hàng.',
       // Shared by orders and jobs, so it names neither.
       INVALID_STATE: 'Dữ liệu đã chuyển sang trạng thái khác nên không thể thực hiện thao tác này, hãy tải lại.',
       // job-service

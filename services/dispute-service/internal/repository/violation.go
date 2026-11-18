@@ -77,7 +77,7 @@ func (s *Store) UpsertKYC(ctx context.Context, accountID uuid.UUID, verified boo
 func (s *Store) HasOpenDisputeAsBuyer(ctx context.Context, assetID, buyerID uuid.UUID) (bool, error) {
 	var ok bool
 	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM dispute.cases WHERE asset_id = $1 AND buyer_id = $2
-		AND kind = 'order_dispute' AND status NOT IN ('CLOSED','FINAL','WITHDRAWN'))`, assetID, buyerID).Scan(&ok); err != nil {
+		AND kind IN ('order_dispute','post_release') AND status NOT IN ('CLOSED','FINAL','WITHDRAWN'))`, assetID, buyerID).Scan(&ok); err != nil {
 		return false, fmt.Errorf("Store.HasOpenDisputeAsBuyer: %w", err)
 	}
 	return ok, nil

@@ -113,6 +113,14 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 - Code: `usecase/licenses.go`, `order_usecase.go`, `funding_usecase.go`, `offer_usecase.go`, `repository/store.go` (`LicenseState`, `LockAwaitingForAsset`), `entity/order.go`. Test: `license_integration_test.go`; E2E `asset-service/test/e2e/e2e_licenses.py`.
 - **Chưa đổi luồng tiền và thuế** (ADR-050 D7): escrow, phí, holdback giữ nguyên; rà soát pháp lý riêng trước khi thương mại hoá.
 
+### Khiếu nại sau hoàn tất (ADR-053, 18/11/2026)
+- `POST /orders/:id/claims {category, reason, requested_amount}` (buyer, 201): đơn `COMPLETED`, `FIAT_QR`, trong `POST_RELEASE_CLAIM_DAYS` (14) từ `completed_at`, một lần mỗi đơn. 409 `CLAIM_WINDOW_OVER` / `NO_HOLDBACK` / `ALREADY_CLAIMED` / `INVALID_STATE`; `requested_amount` > holdback còn lại → 400. `/dispute` trên đơn COMPLETED còn hạn → 409 `USE_POST_RELEASE_CLAIM`.
+- **Chỉ lấy từ holdback**, không bao giờ từ reserve: `settleClaim` kẹp `min(amount, holdback còn lại)` rồi gọi `clawback(..., "post_release_claim")`. Đơn giữ `COMPLETED`, không qua `transition()`, mỗi bước `appendNote`. Claim không còn `OPEN` = event lặp, bỏ qua.
+- Claim `OPEN` ghim holdback: `HoldbackPinned` đếm cả claim mở, `DueHoldbacks` bỏ qua đơn có claim mở.
+- `GET /orders/:id` có `post_release_claim_days` (mọi đơn) và `post_release {available, deadline, claim_days, max_amount, claim}` (đơn COMPLETED của buyer).
+- `ApplyDisputeResolved` / `ApplyDisputeWithdrawn` rẽ nhánh theo `kind = post_release` của `caseMessage` (`amount` là số staff quyết).
+- Code: migration 0018 (`escrow.post_release_claims`, view `admin_read.post_release_claims` không có lý do), `usecase/claim_usecase.go`, `settle_usecase.go`, `repository/claims.go`, `order_usecase.go` (`postRelease`), `handler.go` (`claimOrder`). Test: `claim_integration_test.go`, `repository/claims_integration_test.go`, `read_integration_test.go`; E2E `e2e_dispute.py` mục ADR-053.
+
 ### Frontend `apps/web`
 - `lib/orders.ts`: hook và helper.
 - `marketplace/CheckoutPanel.tsx`: chọn rail, QR, ví, sau khi trả; chứa luôn `DownloadButton`. Có `license` (ADR-050) thì hỏi tên dự án (cảnh báo hiện công khai) + đồng ý điều khoản trước khi bật rail, và "Mua thêm một giấy phép" sau khi đã trả.
@@ -130,7 +138,7 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 
 **API:**
 - Public: `POST /payments/webhook/:provider` (xác thực bằng chữ ký; `sepay` 404 khi `SEPAY_WEBHOOK_SECRET` rỗng; `sandbox` chỉ bật khi `APP_ENV` được đặt tường minh là `development` hoặc `test` (để trống = tắt), còn lại 404, ADR-037 D8), `GET /orders/:id/proof` (chỉ trả hash).
-- Buyer/seller: `POST /orders`, `GET /orders/payment-methods` (rail đang bật; ví chỉ có khi đặt treasury, ADR-011), `GET /orders/:id`, `GET /orders/:id/timeline`, `POST /orders/:id/{cancel,chain-submission,confirm,dispute}`, `GET /me/orders?role=&asset_id=&status=`, `GET /me/escrow-summary`, `GET|POST|DELETE /me/payout-accounts` (POST cần step-up).
+- Buyer/seller: `POST /orders`, `GET /orders/payment-methods` (rail đang bật; ví chỉ có khi đặt treasury, ADR-011), `GET /orders/:id`, `GET /orders/:id/timeline`, `POST /orders/:id/{cancel,chain-submission,confirm,dispute,claims}` (`claims`: ADR-053), `GET /me/orders?role=&asset_id=&status=`, `GET /me/escrow-summary`, `GET|POST|DELETE /me/payout-accounts` (POST cần step-up).
 - Admin: `GET /admin/payments/unmatched`, `POST /admin/orders/:id/{resolve,clawback}`, `GET /admin/{payouts,refunds}[?status=]`, `GET /admin/{payouts,refunds}/:id/instructions` (có audit), `POST /admin/{payouts,refunds}/:id/mark-executed`.
 - Dev (chỉ `APP_ENV` = `development`/`test`, cùng allow-list với webhook sandbox; tắt ở staging và production): `POST /dev/simulate-payment`.
 
@@ -138,6 +146,7 @@ escrow-worker mỗi ANCHOR_INTERVAL ──▶ Merkle root ──▶ anchor.reque
 - `escrow.created`, `escrow.funded`, `escrow.cancelled`, `escrow.expired`, `escrow.completed`, `escrow.disputed`, `escrow.refunded{revokes_purchase}`, `escrow.payout_paid`;
 - `payment.completed` (contract Ke_hoach §10.3, asset-service consume);
 - `payment.chain_submitted`, `anchor.requested`;
+- `escrow.claim_opened` (ADR-053: `requested_amount`, `max_amount` = holdback còn lại, `category`, `reason`);
 - `dev.clock_advanced {event_id, offset_seconds}` (chỉ development/test, cùng commit với `POST /dev/clock`; offset là tổng, dispute-service giữ giá trị lớn nhất, verified escrow P5).
 
 **Consume:**

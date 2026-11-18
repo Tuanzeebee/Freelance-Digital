@@ -225,7 +225,32 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Order" }
         "400": { description: VALIDATION_ERROR }
-        "409": { description: "INVALID_STATE | CLAIM_WINDOW_CLOSED" }
+        "409": { description: "INVALID_STATE | CLAIM_WINDOW_CLOSED | USE_POST_RELEASE_CLAIM (order COMPLETED within POST_RELEASE_CLAIM_DAYS)" }
+  /orders/{id}/claims:
+    post:
+      summary: Buyer reports a problem after the order COMPLETED (ADR-053, 01_DESIGN §8)
+      description: >-
+        FIAT_QR only, within POST_RELEASE_CLAIM_DAYS (default 14) of completed_at, one claim per order, ever.
+        Refunds come only from the holdback still held; the claim holds it until the case ends. Publishes
+        escrow.claim_opened; dispute-service opens a post_release case. dispute.resolved (kind post_release,
+        amount) refunds min(amount, holdback left) and the order stays COMPLETED.
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category, reason, requested_amount]
+              properties:
+                category: { type: string, enum: [not_as_described, not_working, missing_files, corrupted_file, malware, license_issue, other] }
+                reason: { type: string, minLength: 10, maxLength: 2000 }
+                requested_amount: { type: string, pattern: "^[1-9][0-9]*$", description: "smallest unit; at most the holdback still held" }
+      responses:
+        "201": { $ref: "#/components/responses/Order" }
+        "400": { description: VALIDATION_ERROR }
+        "404": { description: NOT_FOUND (not the buyer) }
+        "409": { description: "INVALID_STATE | CLAIM_WINDOW_OVER | NO_HOLDBACK | ALREADY_CLAIMED" }
   /admin/orders/{id}/resolve:
     post:
       x-phase: 3
@@ -653,6 +678,24 @@ components:
         project_name: { type: string, nullable: true }
         terms_version: { type: string, nullable: true }
         terms_accepted_at: { type: string, format: date-time, nullable: true }
+        post_release_claim_days: { type: integer, description: "ADR-053: days after completion a problem can still be reported" }
+        post_release:
+          description: "ADR-053: only for the buyer of a COMPLETED order; null otherwise"
+          type: object
+          nullable: true
+          properties:
+            available: { type: boolean, description: "FIAT_QR, before deadline, holdback held and not pinned, no claim yet" }
+            deadline: { type: string, format: date-time }
+            claim_days: { type: integer }
+            max_amount: { type: string, description: holdback still held }
+            claim:
+              type: object
+              nullable: true
+              properties:
+                status: { type: string, enum: [OPEN, UPHELD, REJECTED, WITHDRAWN] }
+                requested_amount: { type: string }
+                approved_amount: { type: string, nullable: true }
+                created_at: { type: string, format: date-time }
         payment:
           description: Only for the buyer while AWAITING_PAYMENT
           oneOf:

@@ -60,30 +60,45 @@ const caseColumns = `id, case_no, kind, status, order_id, asset_id, opener_id, b
 	coalesce(currency,''), amount::text, assigned_to, assigned_at, sla_due_at, seller_silent, parent_case_id,
 	policy_version, created_at, updated_at, coalesce(proposed_outcome,''), coalesce(proposed_rationale,''),
 	proposed_by, proposed_at, buyer_accepted_at, seller_accepted_at, frozen_at, frozen_until,
-	coalesce(freeze_reason,''), escalated_at, coalesce(awaiting_party,'')`
+	coalesce(freeze_reason,''), escalated_at, coalesce(awaiting_party,''), max_amount::text, proposed_amount::text`
 
 func scanCase(row pgx.Row) (*entity.Case, error) {
 	var c entity.Case
-	var amount *string
+	var amount, maxAmount, proposed *string
 	err := row.Scan(&c.ID, &c.CaseNo, &c.Kind, &c.Status, &c.OrderID, &c.AssetID, &c.OpenerID, &c.BuyerID, &c.SellerID,
 		&c.Category, &c.Currency, &amount, &c.AssignedTo, &c.AssignedAt, &c.SLADueAt, &c.SellerSilent, &c.ParentCaseID,
 		&c.PolicyVersion, &c.CreatedAt, &c.UpdatedAt, &c.ProposedOutcome, &c.ProposedRationale,
 		&c.ProposedBy, &c.ProposedAt, &c.BuyerAcceptedAt, &c.SellerAcceptedAt, &c.FrozenAt, &c.FrozenUntil,
-		&c.FreezeReason, &c.EscalatedAt, &c.AwaitingParty)
+		&c.FreezeReason, &c.EscalatedAt, &c.AwaitingParty, &maxAmount, &proposed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	if amount != nil {
-		v, ok := new(big.Int).SetString(*amount, 10)
-		if !ok {
-			return nil, fmt.Errorf("bad numeric %q", *amount)
+	for _, f := range []struct {
+		s   *string
+		dst **big.Int
+	}{{amount, &c.Amount}, {maxAmount, &c.MaxAmount}, {proposed, &c.ProposedAmount}} {
+		if f.s == nil {
+			continue
 		}
-		c.Amount = v
+		v, ok := new(big.Int).SetString(*f.s, 10)
+		if !ok {
+			return nil, fmt.Errorf("bad numeric %q", *f.s)
+		}
+		*f.dst = v
 	}
 	return &c, nil
+}
+
+// numeric is the text form of an optional amount for a ::numeric parameter.
+func numeric(v *big.Int) *string {
+	if v == nil {
+		return nil
+	}
+	s := v.String()
+	return &s
 }
 
 // CurrentPolicy is the policy version in force at t (spec §11).
@@ -115,17 +130,13 @@ func (t *Tx) NextCaseNo(ctx context.Context, kind entity.Kind, at time.Time) (st
 
 // InsertCase stores a new case. ErrDuplicate: an open case already exists.
 func (t *Tx) InsertCase(ctx context.Context, c *entity.Case) error {
-	var amount *string
-	if c.Amount != nil {
-		s := c.Amount.String()
-		amount = &s
-	}
 	_, err := t.tx.Exec(ctx, `
 		INSERT INTO dispute.cases (id, case_no, kind, status, order_id, asset_id, opener_id, buyer_id, seller_id,
-			category, currency, amount, sla_due_at, parent_case_id, policy_version, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,nullif($11,''),$12::numeric,$13,$14,$15,$16,$16)`,
+			category, currency, amount, sla_due_at, parent_case_id, policy_version, created_at, updated_at, max_amount)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,nullif($11,''),$12::numeric,$13,$14,$15,$16,$16,$17::numeric)`,
 		c.ID, c.CaseNo, c.Kind, c.Status, c.OrderID, c.AssetID, c.OpenerID, c.BuyerID, c.SellerID,
-		c.Category, c.Currency, amount, c.SLADueAt, c.ParentCaseID, c.PolicyVersion, c.CreatedAt)
+		c.Category, c.Currency, numeric(c.Amount), c.SLADueAt, c.ParentCaseID, c.PolicyVersion, c.CreatedAt,
+		numeric(c.MaxAmount))
 	if isUnique(err) {
 		return fmt.Errorf("Tx.InsertCase: %w", ErrDuplicate)
 	}
@@ -151,11 +162,11 @@ func (t *Tx) SaveCase(ctx context.Context, c *entity.Case) error {
 			seller_silent = $6, updated_at = $7, proposed_outcome = nullif($8,''), proposed_rationale = nullif($9,''),
 			proposed_by = $10, proposed_at = $11, buyer_accepted_at = $12, seller_accepted_at = $13,
 			frozen_at = $14, frozen_until = $15, freeze_reason = nullif($16,''), escalated_at = $17,
-			awaiting_party = nullif($18,'')
+			awaiting_party = nullif($18,''), proposed_amount = $19::numeric
 		WHERE id = $1`,
 		c.ID, c.Status, c.AssignedTo, c.AssignedAt, c.SLADueAt, c.SellerSilent, c.UpdatedAt, c.ProposedOutcome,
 		c.ProposedRationale, c.ProposedBy, c.ProposedAt, c.BuyerAcceptedAt, c.SellerAcceptedAt, c.FrozenAt,
-		c.FrozenUntil, c.FreezeReason, c.EscalatedAt, c.AwaitingParty)
+		c.FrozenUntil, c.FreezeReason, c.EscalatedAt, c.AwaitingParty, numeric(c.ProposedAmount))
 	if err != nil {
 		return fmt.Errorf("Tx.SaveCase: %w", err)
 	}
@@ -311,26 +322,37 @@ func (s *Store) Messages(ctx context.Context, caseID uuid.UUID) ([]entity.Messag
 func (t *Tx) InsertDecision(ctx context.Context, d *entity.Decision) error {
 	if _, err := t.tx.Exec(ctx, `
 		INSERT INTO dispute.decisions (id, case_id, stage, decided_by, decided_via, outcome, rationale, rule_id,
-			second_approver, policy_version, created_at, ai_analysis_id, ai_agreed)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,nullif($8,''),$9,$10,$11,$12,$13)`,
+			second_approver, policy_version, created_at, ai_analysis_id, ai_agreed, amount)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,nullif($8,''),$9,$10,$11,$12,$13,$14::numeric)`,
 		d.ID, d.CaseID, d.Stage, d.DecidedBy, d.DecidedVia, d.Outcome, d.Rationale, d.RuleID,
-		d.SecondApprover, d.PolicyVersion, d.CreatedAt, d.AIAnalysisID, d.AIAgreed); err != nil {
+		d.SecondApprover, d.PolicyVersion, d.CreatedAt, d.AIAnalysisID, d.AIAgreed, numeric(d.Amount)); err != nil {
 		return fmt.Errorf("Tx.InsertDecision: %w", err)
 	}
 	return nil
 }
 
 const decisionColumns = `id, case_id, stage, decided_by, decided_via, outcome, rationale, coalesce(rule_id,''),
-	second_approver, policy_version, created_at, ai_analysis_id, ai_agreed`
+	second_approver, policy_version, created_at, ai_analysis_id, ai_agreed, amount::text`
 
 func scanDecision(row pgx.Row) (*entity.Decision, error) {
 	var d entity.Decision
+	var amount *string
 	err := row.Scan(&d.ID, &d.CaseID, &d.Stage, &d.DecidedBy, &d.DecidedVia, &d.Outcome, &d.Rationale, &d.RuleID,
-		&d.SecondApprover, &d.PolicyVersion, &d.CreatedAt, &d.AIAnalysisID, &d.AIAgreed)
+		&d.SecondApprover, &d.PolicyVersion, &d.CreatedAt, &d.AIAnalysisID, &d.AIAgreed, &amount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
-	return &d, err
+	if err != nil {
+		return nil, err
+	}
+	if amount != nil {
+		v, ok := new(big.Int).SetString(*amount, 10)
+		if !ok {
+			return nil, fmt.Errorf("bad numeric %q", *amount)
+		}
+		d.Amount = v
+	}
+	return &d, nil
 }
 
 // LatestDecision is the ruling in force for a case (appeal decisions come later).
@@ -374,7 +396,7 @@ func (s *Store) BuyerHistory(ctx context.Context, buyerID, exceptCase uuid.UUID,
 		FROM dispute.cases c
 		LEFT JOIN LATERAL (SELECT outcome, decided_via FROM dispute.decisions
 			WHERE case_id = c.id ORDER BY created_at DESC, id DESC LIMIT 1) d ON true
-		WHERE c.buyer_id = $1 AND c.kind = 'order_dispute' AND c.id <> $2 AND c.created_at >= $3`,
+		WHERE c.buyer_id = $1 AND c.kind IN ('order_dispute','post_release') AND c.id <> $2 AND c.created_at >= $3`,
 		buyerID, exceptCase, since, now).
 		Scan(&h.Opened, &h.Upheld, &h.Rejected, &h.Withdrawn, &h.Open, &h.AbusiveStrikes)
 	if err != nil {

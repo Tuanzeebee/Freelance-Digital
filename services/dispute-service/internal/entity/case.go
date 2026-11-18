@@ -16,6 +16,7 @@ const (
 	KindOrderDispute  Kind = "order_dispute"  // buyer disputes one order
 	KindSystemDispute Kind = "system_dispute" // opened by enforcement for orders of a removed asset
 	KindViolation     Kind = "violation"      // anyone reports an asset
+	KindPostRelease   Kind = "post_release"   // buyer claims after the order COMPLETED (ADR-053)
 )
 
 // Status of a case (ADR-006 state machine).
@@ -64,7 +65,8 @@ type Case struct {
 	SellerID      uuid.UUID
 	Category      string
 	Currency      string   // VND | AVAX_WEI; empty for violations
-	Amount        *big.Int // nil for violations
+	Amount        *big.Int // nil for violations; post_release: what the buyer asked for
+	MaxAmount     *big.Int // post_release only: holdback held when the claim opened
 	AssignedTo    *uuid.UUID
 	AssignedAt    *time.Time
 	SLADueAt      *time.Time
@@ -79,6 +81,7 @@ type Case struct {
 	ProposedRationale string
 	ProposedBy        *uuid.UUID
 	ProposedAt        *time.Time
+	ProposedAmount    *big.Int // post_release
 	// Both parties accepting the decision close the appeal window early (D6).
 	BuyerAcceptedAt  *time.Time
 	SellerAcceptedAt *time.Time
@@ -173,6 +176,7 @@ type Decision struct {
 	Rationale      string
 	RuleID         string
 	SecondApprover *uuid.UUID // four-eyes (D9)
+	Amount         *big.Int   // post_release staff ruling: what the buyer gets back; nil otherwise
 	PolicyVersion  string
 	CreatedAt      time.Time
 	// Research metric (spec §1.4): the AI recommendation in force when a
