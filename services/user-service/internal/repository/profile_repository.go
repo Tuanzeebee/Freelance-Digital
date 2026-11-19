@@ -18,6 +18,8 @@ import (
 type ProfileRepository interface {
 	Create(ctx context.Context, p *entity.Profile) error
 	GetByAccountID(ctx context.Context, id uuid.UUID) (*entity.Profile, error)
+	// ListByAccountIDs reads many profiles in one query; unknown ids are absent from the map.
+	ListByAccountIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*entity.Profile, error)
 	// GetForUpdate locks the row for the current transaction (PATCH flow).
 	GetForUpdate(ctx context.Context, id uuid.UUID) (*entity.Profile, error)
 	GetByUsername(ctx context.Context, username string) (*entity.Profile, error)
@@ -115,6 +117,29 @@ func (r *pgProfileRepository) getBy(ctx context.Context, where string, args ...a
 
 func (r *pgProfileRepository) GetByAccountID(ctx context.Context, id uuid.UUID) (*entity.Profile, error) {
 	return r.getBy(ctx, "id = $1", id)
+}
+
+func (r *pgProfileRepository) ListByAccountIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*entity.Profile, error) {
+	out := make(map[uuid.UUID]*entity.Profile, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := r.db.Query(ctx, "SELECT "+profileColumns+" FROM profiles WHERE id = ANY($1)", ids)
+	if err != nil {
+		return nil, fmt.Errorf("pgProfileRepository.ListByAccountIDs: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		p, err := r.scan(rows)
+		if err != nil {
+			return nil, fmt.Errorf("pgProfileRepository.ListByAccountIDs: %w", err)
+		}
+		out[p.ID] = p
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("pgProfileRepository.ListByAccountIDs: %w", err)
+	}
+	return out, nil
 }
 
 func (r *pgProfileRepository) GetForUpdate(ctx context.Context, id uuid.UUID) (*entity.Profile, error) {

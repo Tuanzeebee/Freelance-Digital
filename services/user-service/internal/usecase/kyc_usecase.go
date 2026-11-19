@@ -819,6 +819,7 @@ func (u *KYCUsecase) deleteKeys(ctx context.Context, keys ...string) bool {
 // ---- reviewer surface ----
 
 // ListPending pages submissions awaiting a reviewer, oldest first.
+// ponytail: a few queries per item (profile, related accounts); admin-only, 20 per page. Batch the profile reads with ListByAccountIDs if the queue gets slow (ADR-057).
 func (u *KYCUsecase) ListPending(ctx context.Context, limit, offset int) ([]KYCQueueItem, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 20
