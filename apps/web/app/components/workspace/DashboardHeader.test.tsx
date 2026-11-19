@@ -7,7 +7,7 @@ vi.mock('../notifications/NotificationBell',()=>({default:()=>null}));
 vi.mock('../marketplace/CartDropdown',()=>({default:()=>null}));
 const m=vi.hoisted(()=>({avatar:'https://example.com/avatar.jpg'}));
 vi.mock('../../../lib/billing', async (orig) => ({ ...(await orig<typeof import('../../../lib/billing')>()), useBillingMe: () => ({ data: undefined }) }));
-vi.mock('../../../lib/session',async orig=>({...await orig<typeof import('../../../lib/session')>(),useSession:()=>({accountId:'self',displayName:'Real User',email:'',roles:['BOTH'],wallets:['0x123'],avatarUrl:m.avatar})}));
+vi.mock('../../../lib/session',async orig=>({...await orig<typeof import('../../../lib/session')>(),useSession:()=>({accountId:'self',displayName:'Real User',email:'',roles:['BOTH','SANDBOX'],wallets:['0x123'],avatarUrl:m.avatar})}));
 vi.mock('../../../lib/profile',()=>({initialsOf:()=> 'RU',useMyProfile:()=>({data:{kyc_status:'none'}})}));
 afterEach(cleanup);
 describe('account menu links',()=>{

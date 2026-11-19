@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronDown, CheckCircle2, Sparkles, ArrowRight, LogOut } from 'lucide-react';
 import { canUseRole, isAdmin, useSession } from '@/lib/session';
+import { isSandbox } from '@/lib/sandboxWallet';
 import { initialsOf, useMyProfile } from '@/lib/profile';
 import { avatarOrDefault } from '@/lib/avatar';
 import { dashboardHref, requestOpen } from '@/lib/nav';
@@ -138,13 +139,13 @@ export default function UserProfileDropdown({
                         <span>{lang === 'VN' ? 'Hồ sơ cá nhân' : 'My Profile'}</span>
                         <Sparkles className="w-3.5 h-3.5 text-brand-cobalt" />
                       </a>
-                      <a href={dashboardHref('wallet',userRole)}
+                      {isSandbox(session) && <a href={dashboardHref('wallet',userRole)}
                         onClick={event => openMenuLink(event, 'wallet')}
                         className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                       >
                         <span>{lang === 'VN' ? 'Ví & Doanh thu' : 'Wallet & Earnings'}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
-                      </a>
+                      </a>}
                       <a href={dashboardHref('billing',userRole)}
                         onClick={event => openMenuLink(event, 'billing')}
                         className="w-full flex items-center px-3 py-2 rounded-xl text-xs font-bold text-text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
