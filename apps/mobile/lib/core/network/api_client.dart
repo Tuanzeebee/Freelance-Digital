@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import 'api_exception.dart';
+import 'network_status.dart';
 import 'session_tokens.dart';
 
 /// Turns the envelope's `data` into the caller's type.
@@ -48,6 +49,7 @@ class ApiClient {
     required Decode<T> decode,
     bool noRefresh = false,
     bool raw = false,
+    Map<String, String>? headers,
   }) => _send(
     'POST',
     path,
@@ -55,6 +57,7 @@ class ApiClient {
     decode: decode,
     noRefresh: noRefresh,
     raw: raw,
+    headers: headers,
   );
 
   Future<T> put<T>(String path, {Object? body, required Decode<T> decode}) =>
@@ -102,6 +105,7 @@ class ApiClient {
         ),
       );
     } on DioException {
+      appNetwork.reportUnreachable();
       throw ApiException.network;
     }
     final status = res.statusCode ?? 0;
@@ -117,6 +121,7 @@ class ApiClient {
     try {
       res = await _dio.download(url, path);
     } on DioException {
+      appNetwork.reportUnreachable();
       throw ApiException.network;
     }
     final status = res.statusCode ?? 0;
@@ -219,6 +224,7 @@ class ApiClient {
       );
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) rethrow;
+      appNetwork.reportUnreachable();
       throw ApiException.network;
     }
   }

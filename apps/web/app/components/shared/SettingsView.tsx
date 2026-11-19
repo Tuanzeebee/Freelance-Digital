@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { Sun, Moon, Palette, CheckCircle2, ShieldCheck, Bell, ExternalLink, Compass, Play } from 'lucide-react';
 import { PRIVY_ENABLED } from '@/lib/privy';
 import LoginMethodsSection from './LoginMethodsSection';
+import DeleteAccountPanel from './DeleteAccountPanel';
 import { useSession } from '@/lib/session';
 import { toursForRole, type TourRole } from '@/lib/tours';
 import { useTour } from '../tour/TourProvider';
@@ -24,6 +25,8 @@ type SettingsTab = 'appearance' | 'notifications' | 'preferences' | 'guide';
 
 export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, onNavigateToProfile, role, onOpenScreen }: SettingsViewProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
+  const session = useSession();
+  const deleteConfirm = session?.email || session?.username;
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [smartContractAlerts, setSmartContractAlerts] = useState(true);
   const [escrowMilestonePings, setEscrowMilestonePings] = useState(true);
@@ -364,6 +367,8 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
           </motion.div>
         )}
       </div>
+
+      {deleteConfirm && <DeleteAccountPanel lang={lang} confirmValue={deleteConfirm} />}
     </div>
   );
 }

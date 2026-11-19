@@ -21,6 +21,19 @@ class MeRepository {
     }
   }
 
+  /// POST `/me/deletion`: returns when the personal data will be erased.
+  Future<DateTime> requestDeletion(String email) => _api.post(
+    '/me/deletion',
+    body: {'email': email},
+    decode: (data) => DateTime.parse((data! as Map)['purge_at'] as String),
+  );
+
+  Future<void> markTourSeen(String id) =>
+      _api.put('/me/tours/${Uri.encodeComponent(id)}', decode: (_) {});
+
+  Future<void> acceptTerms(String version) =>
+      _api.put('/me/terms', body: {'version': version}, decode: (_) {});
+
   Future<String> walletLinkNonce(String address, int chainId) => _api.post(
     '/auth/wallets/nonce',
     body: {'address': address, 'chainId': chainId},

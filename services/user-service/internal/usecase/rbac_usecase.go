@@ -229,6 +229,9 @@ func (u *RBACUsecase) CheckPermission(
 	if acct.Status == entity.StatusSuspended {
 		return PermissionDecision{Reason: "account suspended"}, nil
 	}
+	if acct.DeletionRequestedAt != nil {
+		return PermissionDecision{Reason: "account deletion pending"}, nil
+	}
 
 	// Layer 3 — scope.
 	if perm.Scope == entity.ScopeOwn && resourceOwnerID != uuid.Nil && resourceOwnerID != accountID {

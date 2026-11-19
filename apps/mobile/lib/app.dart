@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/config/theme/app_theme.dart';
+import 'core/network/network_status.dart';
 import 'core/router/app_router.dart';
 import 'features/inbox/presentation/call_layer.dart';
+import 'shared/widgets/network_gate.dart';
 
 /// Root widget of the Prova mobile app.
 class ProvaApp extends StatelessWidget {
@@ -21,7 +23,10 @@ class ProvaApp extends StatelessWidget {
       supportedLocales: const [Locale('vi')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: appRouter,
-      builder: (context, child) => CallLayer(child: child!),
+      builder: (context, child) => NetworkGate(
+        status: appNetwork,
+        child: CallLayer(child: child!),
+      ),
     );
   }
 }

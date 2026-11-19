@@ -160,10 +160,11 @@ func main() {
 		}
 	}()
 	go queue.RunConsumer(ctx, cfg.RabbitURL, map[string]queue.Handler{
-		queue.TopicAnchorConfirmed:      chain.ApplyConfirmed,
-		queue.TopicAnchorFailed:         chain.ApplyFailed,
-		queue.TopicImageModeratedJob:    files.HandleModerated,
-		usecase.TopicEntitlementChanged: limits.OnEntitlement,
+		queue.TopicAnchorConfirmed:            chain.ApplyConfirmed,
+		queue.TopicAnchorFailed:               chain.ApplyFailed,
+		queue.TopicImageModeratedJob:          files.HandleModerated,
+		usecase.TopicEntitlementChanged:       limits.OnEntitlement,
+		usecase.TopicAccountDeletionRequested: jobs.OnAccountDeletion,
 	})
 
 	app := fiber.New(fiber.Config{

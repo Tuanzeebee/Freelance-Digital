@@ -1,0 +1,315 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/theme/app_spacing.dart';
+import '../../../core/config/theme/app_typography.dart';
+import '../../../core/router/route_names.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/async_view.dart';
+import '../../../shared/widgets/project_limit.dart';
+import '../../../shared/widgets/store_purchase_notice.dart';
+import '../../jobs/presentation/widgets/job_workspace_ui.dart';
+import '../../jobs/presentation/widgets/jobs_ui.dart';
+import '../../jobs/providers/jobs_providers.dart';
+import '../../marketplace/presentation/widgets/load_more.dart';
+import '../../marketplace/providers/seller_providers.dart';
+import '../data/billing_repository.dart';
+import '../providers/billing_providers.dart';
+
+String _planName(String code) => switch (code) {
+  'pro' => 'Pro',
+  'plus' => 'Plus',
+  _ => 'Free',
+};
+
+String _actionName(String code) => switch (code) {
+  'job_brief_optimize' => 'Tối ưu brief job',
+  'asset_description_optimize' => 'Tối ưu mô tả tài sản',
+  _ => 'Dùng AI',
+};
+
+String _txName(CreditTx t) => switch (t.kind) {
+  'grant' when t.reason == 'upgrade_diff' => 'Credit cộng thêm theo gói',
+  'grant' => 'Cấp Credit tháng mới',
+  'hold' =>
+    t.reason.endsWith('_optimize')
+        ? _actionName(t.reason)
+        : 'Giữ Credit cho một lần AI',
+  'commit' => 'AI đã trả kết quả, Credit đã giữ được trừ',
+  'release' => 'Hoàn Credit (AI chưa trả kết quả)',
+  'expire' => 'Credit cũ hết hạn',
+  'adjust' => 'Điều chỉnh',
+  _ => 'Giao dịch Credit',
+};
+
+String _limitText(ProjectLimit l, String noun) =>
+    l.limit == null ? '${l.active} $noun' : '${l.active}/${l.limit} $noun';
+
+/// The plan and AI Credits, to read only: plans are bought on the web
+/// (ADR-055), so nothing here offers one.
+class BillingScreen extends ConsumerWidget {
+  const BillingScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => LoadMoreScope(
+    onNearEnd: () {
+      if (context.mounted) ref.read(creditHistoryProvider.notifier).loadMore();
+    },
+    child: JobWorkspaceFrame(
+      title: 'Gói & AI Credit',
+      subtitle: 'Hạn mức và số dư của tài khoản',
+      backFallback: RouteNames.more,
+      children: [
+        AsyncView(
+          value: ref.watch(billingMeProvider),
+          onRetry: () => ref.invalidate(billingMeProvider),
+          data: (me) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _PlanPanel(me: me),
+              const SizedBox(height: AppSpacing.sm),
+              _CreditPanel(wallet: me.wallet),
+            ],
+          ),
+        ),
+        if (ref.watch(aiPricesProvider).value case final prices?
+            when prices.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _PricesPanel(prices: prices),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        Text('Lịch sử Credit', style: workspaceText(14, strong: true)),
+        const SizedBox(height: AppSpacing.sm),
+        AsyncView(
+          value: ref.watch(creditHistoryProvider),
+          onRetry: () => ref.invalidate(creditHistoryProvider),
+          data: (list) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (list.items.isEmpty)
+                JobPanel(
+                  child: Text(
+                    'Chưa dùng Credit nào. Mỗi lần nhờ AI tối ưu nội dung '
+                    'sẽ hiện ở đây.',
+                    style: workspaceText(12),
+                  ),
+                ),
+              for (final tx in list.items) _TxRow(tx: tx),
+              LoadMoreFooter(
+                loading: list.loadingMore,
+                failed: list.moreFailed,
+                onRetry: () => ref
+                    .read(creditHistoryProvider.notifier)
+                    .loadMore(retry: true),
+                skeleton: const LoadMoreBlock(height: 52),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _PlanPanel extends ConsumerWidget {
+  const _PlanPanel({required this.me});
+  final BillingMe me;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final assets = ref.watch(assetLimitProvider).value;
+    final jobs = ref.watch(jobLimitProvider).value;
+    final projects = [
+      if (assets != null) _limitText(assets, 'tài sản'),
+      if (jobs != null) _limitText(jobs, 'job'),
+    ];
+    final (status, ok) = switch (me.status) {
+      'grace' => ('Đã hết kỳ', false),
+      'expired' => ('Đã hết hạn', false),
+      _ => ('Đang hoạt động', true),
+    };
+    return JobPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Gói hiện tại: ${_planName(me.plan)}',
+                  style: workspaceText(14, strong: true),
+                ),
+              ),
+              WorkspaceBadge(status, neutral: !ok),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          if (me.periodEnd case final end?)
+            Text('Kỳ đến ${formatDate(end)}', style: workspaceText(12)),
+          if (me.status == 'grace' && me.graceEnd != null)
+            Text(
+              'Vẫn dùng được đến ${formatDate(me.graceEnd!)}',
+              style: workspaceText(12),
+            ),
+          if (projects.isNotEmpty)
+            Text('Dự án: ${projects.join(', ')}', style: workspaceText(12)),
+          const SizedBox(height: AppSpacing.sm),
+          const StorePurchaseNotice(),
+        ],
+      ),
+    );
+  }
+}
+
+class _CreditPanel extends StatelessWidget {
+  const _CreditPanel({required this.wallet});
+  final CreditWallet wallet;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = [
+      ('Đã dùng', wallet.periodUsed, AppColors.textSecondary),
+      ('Đang xử lý', wallet.held, AppColors.warning),
+      ('Còn lại', wallet.balance, AppColors.primary),
+    ];
+    return JobPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${wallet.balance}',
+            style: AppTypography.headingXL.copyWith(fontSize: 44, height: 1.1),
+          ),
+          Text('Credit còn lại', style: workspaceText(13, strong: true)),
+          if (wallet.periodEnd case final end?)
+            Text(
+              'Dùng được đến ${formatDate(end)}. Credit còn lại không '
+              'chuyển sang tháng sau.',
+              style: workspaceText(12),
+            ),
+          const SizedBox(height: AppSpacing.md),
+          Semantics(
+            label:
+                'Đã dùng ${wallet.periodUsed}, đang xử lý ${wallet.held}, '
+                'còn lại ${wallet.balance} Credit',
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(5),
+              child: SizedBox(
+                height: 10,
+                child: ColoredBox(
+                  color: AppColors.borderSoft,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (_, value, color) in parts)
+                        if (value > 0)
+                          Expanded(
+                            flex: value,
+                            child: ColoredBox(color: color),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ExcludeSemantics(
+            child: Wrap(
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.xs,
+              children: [
+                for (final (label, value, color) in parts)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const SizedBox.square(dimension: 8),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text('$label $value', style: workspaceText(12)),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PricesPanel extends StatelessWidget {
+  const _PricesPanel({required this.prices});
+  final List<AiPrice> prices;
+
+  @override
+  Widget build(BuildContext context) => JobPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Giá mỗi lần', style: workspaceText(13, strong: true)),
+        for (final p in prices)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_actionName(p.action), style: workspaceText(12)),
+                Text(
+                  '${p.shortCost} Credit đến ${p.longThreshold} ký tự, '
+                  '${p.longCost} Credit nếu dài hơn',
+                  style: workspaceText(11),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Chỉ trừ khi bạn xác nhận và AI trả kết quả. Lỗi thì Credit '
+          'được hoàn.',
+          style: workspaceText(11),
+        ),
+      ],
+    ),
+  );
+}
+
+class _TxRow extends StatelessWidget {
+  const _TxRow({required this.tx});
+  final CreditTx tx;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_txName(tx), style: workspaceText(12, strong: true)),
+              if (tx.createdAt case final at?)
+                Text(formatDateTime(at), style: workspaceText(11)),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Text(
+          tx.amount > 0
+              ? '+${tx.amount}'
+              : tx.amount < 0
+              ? '${tx.amount}'
+              : '',
+          style: workspaceText(13, strong: true),
+        ),
+      ],
+    ),
+  );
+}

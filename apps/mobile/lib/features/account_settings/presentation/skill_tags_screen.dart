@@ -11,8 +11,43 @@ import '../../profile/data/profile_models.dart';
 import '../../profile/providers/profile_providers.dart';
 import 'widgets/account_settings_ui.dart';
 
+const _levels = [
+  ('beginner', 'Cơ bản'),
+  ('intermediate', 'Trung bình'),
+  ('expert', 'Chuyên gia'),
+];
+
+const _maxYears = 50;
+
+// The same categories as web `lib/skillCategories.ts`.
+const _categories = [
+  ('frontend', 'Frontend'),
+  ('backend', 'Backend'),
+  ('blockchain', 'Blockchain & Web3'),
+  ('design', 'Thiết kế'),
+  ('mobile', 'Di động'),
+  ('data-ai', 'Dữ liệu & AI'),
+  ('content', 'Nội dung'),
+  ('other', 'Khác'),
+];
+
+/// `Trung bình, 3 năm`.
+String skillDetail(ProfileSkill skill) {
+  final level = [
+    for (final (value, label) in _levels)
+      if (value == skill.level) label,
+  ].firstOrNull;
+  return [?level, if (skill.years != null) '${skill.years} năm'].join(', ');
+}
+
+/// The server's duplicate check ignores case, accents and punctuation.
+String _skillKey(String name) => name
+    .toLowerCase()
+    .replaceAll('đ', 'd')
+    .replaceAll(RegExp(r'[^\p{L}\p{N}+#]', unicode: true), '');
+
 /// Picks skills from the catalog (`GET /skills`); saving replaces the whole
-/// set (`PUT /profiles/me/skills`).
+/// set (`PUT /profiles/me/skills`), with each skill's level and years.
 class SkillTagsScreen extends ConsumerWidget {
   const SkillTagsScreen({super.key, required this.inbox});
 
@@ -50,24 +85,152 @@ class _SkillTags extends ConsumerStatefulWidget {
 }
 
 class _SkillTagsState extends ConsumerState<_SkillTags> {
-  late final _selected = [
-    for (final s in widget.profile.skills)
-      CatalogSkill(id: s.skillId, name: s.name, category: s.category ?? ''),
-  ];
+  late final _selected = [...widget.profile.skills];
   String _query = '';
+  String _typed = '';
   bool _busy = false;
+
+  void _add(CatalogSkill skill) => setState(
+    () => _selected.add(
+      ProfileSkill(
+        skillId: skill.id,
+        name: skill.name,
+        category: skill.category,
+      ),
+    ),
+  );
+
+  Future<void> _edit(ProfileSkill skill) async {
+    var level = skill.level;
+    var years = skill.years ?? 0;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setSheet) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(skill.name, style: AppTypography.headingLG),
+              const SizedBox(height: 8),
+              RadioGroup<String>(
+                groupValue: level,
+                onChanged: (value) => setSheet(() => level = value),
+                child: Column(
+                  children: [
+                    for (final (value, label) in _levels)
+                      RadioListTile<String>(
+                        value: value,
+                        title: Text(label),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text('Số năm', style: AppTypography.headingSM),
+                  ),
+                  IconButton(
+                    tooltip: 'Giảm một năm',
+                    onPressed: years > 0 ? () => setSheet(() => years--) : null,
+                    icon: const Icon(Icons.remove_rounded),
+                  ),
+                  Text('$years', style: AppTypography.headingSM),
+                  IconButton(
+                    tooltip: 'Thêm một năm',
+                    onPressed: years < _maxYears
+                        ? () => setSheet(() => years++)
+                        : null,
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => Navigator.pop(sheet, 'save'),
+                child: const Text('Xong'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(sheet, 'remove'),
+                style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                child: const Text('Xoá kỹ năng'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    final index = _selected.indexOf(skill);
+    if (index < 0) return;
+    setState(() {
+      if (action == 'remove') {
+        _selected.removeAt(index);
+      } else {
+        _selected[index] = skill.copyWith(level: level, years: years);
+      }
+    });
+  }
+
+  Future<void> _propose() async {
+    final name = _typed;
+    final category = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheet) => SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text('Nhóm của "$name"', style: AppTypography.headingMD),
+            ),
+            for (final (value, label) in _categories)
+              ListTile(
+                title: Text(label),
+                onTap: () => Navigator.pop(sheet, value),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (category == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final skill = await ref
+          .read(profileRepositoryProvider)
+          .proposeSkill(name, category);
+      if (!mounted) return;
+      setState(() {
+        if (!_selected.any((s) => s.skillId == skill.skillId)) {
+          _selected.add(skill);
+        }
+      });
+    } on Object catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _save() async {
     if (_busy) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(profileRepositoryProvider).setSkills([
-        for (final s in _selected) s.id,
-      ]);
+      await ref.read(profileRepositoryProvider).setSkills(_selected);
       await ref.read(myProfileProvider.notifier).reload();
       if (!mounted) return;
-      context.go(RouteNames.profile);
+      // Back to where it was opened from (the profile editor keeps its edits).
+      context.canPop() ? context.pop() : context.go(RouteNames.profile);
       messenger.showSnackBar(const SnackBar(content: Text('Đã lưu kỹ năng.')));
     } on Object catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
@@ -80,9 +243,15 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
   Widget build(BuildContext context) {
     final suggestions = widget.catalog.where(
       (skill) =>
-          !_selected.any((selected) => selected.id == skill.id) &&
+          !_selected.any((selected) => selected.skillId == skill.id) &&
           skill.name.toLowerCase().contains(_query),
     );
+    final typedKey = _skillKey(_typed);
+    final canPropose =
+        typedKey.length >= 2 &&
+        _typed.length <= 40 &&
+        !widget.catalog.any((s) => _skillKey(s.name) == typedKey) &&
+        !_selected.any((s) => _skillKey(s.name) == typedKey);
     return AccountSettingsFrame(
       inbox: widget.inbox,
       avatar: 'avatar-freelancer',
@@ -134,8 +303,10 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
                 color: AppColors.textSecondary,
               ),
             ),
-            onChanged: (query) =>
-                setState(() => _query = query.trim().toLowerCase()),
+            onChanged: (query) => setState(() {
+              _typed = query.trim();
+              _query = _typed.toLowerCase();
+            }),
           ),
           Row(
             children: [
@@ -156,27 +327,26 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
           ),
           if (_selected.isEmpty)
             const Text('Chưa chọn kỹ năng.', style: AppTypography.bodySM),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final skill in _selected)
-                InputChip(
-                  label: Text(skill.name),
-                  labelStyle: AppTypography.labelMD.copyWith(
-                    color: AppColors.textOnDark,
-                  ),
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  backgroundColor: AppColors.primary,
-                  deleteIconColor: AppColors.textOnDark,
-                  deleteIcon: const Icon(Icons.close_rounded, size: 15),
-                  side: BorderSide.none,
-                  shape: const StadiumBorder(),
-                  visualDensity: VisualDensity.compact,
-                  onDeleted: () => setState(() => _selected.remove(skill)),
-                ),
-            ],
-          ),
+          for (final skill in _selected)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(skill.name, style: AppTypography.labelLG),
+              subtitle: skillDetail(skill).isEmpty
+                  ? const Text(
+                      'Chạm để chọn trình độ',
+                      style: AppTypography.bodySM,
+                    )
+                  : Text(skillDetail(skill), style: AppTypography.bodySM),
+              trailing: skill.pending
+                  ? Text(
+                      'Chờ duyệt',
+                      style: AppTypography.labelSM.copyWith(
+                        color: AppColors.warning,
+                      ),
+                    )
+                  : const Icon(Icons.chevron_right_rounded),
+              onTap: () => _edit(skill),
+            ),
           const SizedBox(height: 10),
           const Divider(color: AppColors.borderSoft),
           const SizedBox(height: 5),
@@ -194,6 +364,14 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
             const Text(
               'Không tìm thấy kỹ năng để thêm.',
               style: AppTypography.bodySM,
+            ),
+          if (canPropose)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: _busy ? null : _propose,
+                child: Text('Đề xuất "$_typed"'),
+              ),
             ),
           Wrap(
             spacing: 6,
@@ -220,7 +398,7 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
                   shape: const StadiumBorder(),
                   side: const BorderSide(color: AppColors.border),
                   visualDensity: VisualDensity.compact,
-                  onPressed: () => setState(() => _selected.add(skill)),
+                  onPressed: () => _add(skill),
                 ),
             ],
           ),

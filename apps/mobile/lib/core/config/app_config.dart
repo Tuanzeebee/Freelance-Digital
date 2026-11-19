@@ -7,6 +7,7 @@ class AppConfig {
     required this.privyAppId,
     required this.privyClientId,
     required this.reownProjectId,
+    this.storeBuild = false,
   });
 
   factory AppConfig.fromEnvironment() {
@@ -16,12 +17,19 @@ class AppConfig {
       privyAppId: const String.fromEnvironment('PRIVY_APP_ID'),
       privyClientId: const String.fromEnvironment('PRIVY_CLIENT_ID'),
       reownProjectId: const String.fromEnvironment('REOWN_PROJECT_ID'),
+      storeBuild: storeBuildDefine,
     );
   }
+
+  /// `PROVA_STORE_BUILD`, for code that runs before providers exist.
+  static const storeBuildDefine = bool.fromEnvironment('PROVA_STORE_BUILD');
 
   /// Gateway origin without a trailing slash, e.g. `https://provaspace.app`.
   final String apiOrigin;
   final String privyAppId, privyClientId, reownProjectId;
+
+  /// Google Play build (ADR-055): view and use only, no purchases, no crypto.
+  final bool storeBuild;
 
   bool get apiConfigured => apiOrigin.isNotEmpty;
   bool get privyConfigured => privyAppId.isNotEmpty && privyClientId.isNotEmpty;

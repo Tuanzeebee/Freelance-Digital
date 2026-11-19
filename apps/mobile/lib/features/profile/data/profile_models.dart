@@ -76,13 +76,31 @@ abstract class ProfileSkill with _$ProfileSkill {
     required String skillId,
     required String name,
     String? category,
+    String? level,
+    int? years,
+    @Default('active') String status,
   }) = _ProfileSkill;
 
   factory ProfileSkill.fromApi(Map<String, Object?> j) => ProfileSkill(
     skillId: _text(j['skill_id']) ?? '',
     name: _text(j['name']) ?? _text(j['slug']) ?? '',
     category: _text(j['category']),
+    level: _text(j['level']),
+    years: (j['years'] as num?)?.toInt(),
+    status: _text(j['status']) ?? 'active',
   );
+
+  const ProfileSkill._();
+
+  /// One entry of `PUT /profiles/me/skills`. The PUT replaces the whole set,
+  /// so level and years must travel back or the server forgets them.
+  Map<String, Object?> toApi() => {
+    'skill_id': skillId,
+    'level': ?level,
+    'years': ?years,
+  };
+
+  bool get pending => status == 'pending';
 }
 
 /// One entry of `GET /skills`.

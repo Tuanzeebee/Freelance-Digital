@@ -65,15 +65,17 @@ class _FakeLink implements CallLink {
     FakeTokens('t'),
   );
   final links = <_FakeLink>[];
-  final calls = CallController(
-    api,
-    (servers, {required onConnected, required onFailed, required onChanged}) {
-      expect(servers.single['urls'], ['stun:x']);
-      final l = _FakeLink(onConnected, noMedia: noMedia);
-      links.add(l);
-      return l;
-    },
-  );
+  final calls = CallController(api, (
+    servers, {
+    required onConnected,
+    required onFailed,
+    required onChanged,
+  }) {
+    expect(servers.single['urls'], ['stun:x']);
+    final l = _FakeLink(onConnected, noMedia: noMedia);
+    links.add(l);
+    return l;
+  });
   return (calls: calls, adapter: adapter, links: links);
 }
 
@@ -190,9 +192,7 @@ void main() {
     s.calls.dispose();
   });
 
-  testWidgets('call layer shows an incoming call over the app', (
-    tester,
-  ) async {
+  testWidgets('call layer shows an incoming call over the app', (tester) async {
     final s = _setup();
     await tester.pumpWidget(
       const MaterialApp(home: CallLayer(child: Text('app'))),

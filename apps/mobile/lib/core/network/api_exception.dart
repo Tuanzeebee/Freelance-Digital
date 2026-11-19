@@ -6,6 +6,7 @@ class ApiException implements Exception {
     required this.message,
     this.requestId,
     this.fields = const {},
+    this.details = const {},
   });
 
   /// Reads the Gateway envelope `{success, data, error, meta}`; any other body
@@ -20,10 +21,14 @@ class ApiException implements Exception {
     final server = error['message'] is String
         ? (error['message'] as String).trim()
         : '';
+    final details = error['details'] is Map
+        ? (error['details'] as Map).cast<String, Object?>()
+        : const <String, Object?>{};
     return ApiException(
       status: status,
       code: code,
-      message: _messageFor(status, code, server),
+      details: details,
+      message: _messageFor(status, code, server, details),
       requestId: meta['request_id'] is String
           ? meta['request_id'] as String
           : null,
@@ -55,6 +60,9 @@ class ApiException implements Exception {
   /// `error.details.fields` of a VALIDATION_ERROR: field → server message.
   final Map<String, String> fields;
 
+  /// `error.details` as sent, e.g. `limit`, `active`, `cost`, `balance`.
+  final Map<String, Object?> details;
+
   bool get isUnauthorized => status == 401;
 
   static const _busy = 'Prova đang bận. Vui lòng thử lại sau.';
@@ -63,12 +71,15 @@ class ApiException implements Exception {
     int status,
     String code,
     String server,
+    Map<String, Object?> details,
   ) => switch (code) {
     'OTP_INVALID' => 'Mã xác thực không đúng hoặc đã hết hạn.',
     'ASSET_NOT_REGISTERED' =>
       'Tài sản cần đăng ký on-chain xong mới đăng bán được.',
     'ASSET_FROZEN' => 'Tài sản đang tạm ngừng bán vì có báo cáo vi phạm.',
     'PRICE_REQUIRED' => 'Đặt giá bán trên web trước khi đăng bán.',
+    'EXCLUSIVE_SOLD' =>
+      'Giấy phép độc quyền của tài sản này đã bán nên không sửa được các gói.',
     'PRECONDITION_FAILED' => 'Tài sản vừa thay đổi. Tải lại rồi thử lại.',
     'STEP_UP_REQUIRED' =>
       'Đăng nhập lại bằng mã email hoặc mã 2FA rồi đổi tài khoản nhận tiền trong 15 phút.',
@@ -139,6 +150,37 @@ class ApiException implements Exception {
       'Hợp đồng vừa hoàn tất nên không chấm dứt được nữa.',
     'REVISIONS_EXHAUSTED' => 'Milestone này đã dùng hết số lần yêu cầu sửa.',
     'FILE_EXPIRED' => 'Tệp đã hết thời gian lưu trữ.',
+    'PROJECT_LIMIT_REACHED' => switch ((details['active'], details['limit'])) {
+      (final num active, final num limit) =>
+        'Bạn đang có ${active.toInt()}/${limit.toInt()} dự án. Đóng hoặc tạm dừng một mục để đăng tiếp.',
+      _ => 'Bạn đã dùng hết số dự án. Đóng hoặc tạm dừng một mục để đăng tiếp.',
+    },
+    'LICENSE_SOLD_OUT' => 'Gói giấy phép này đã hết suất.',
+    'ALREADY_PURCHASED' => 'Bạn đã có tài sản này.',
+    'OFFER_UNAVAILABLE' => 'Tài sản hiện không còn được bán.',
+    'ORDER_OPEN' => 'Bạn còn một đơn đang chờ xử lý cho tài sản này.',
+    'RAIL_UNAVAILABLE' => 'Tài sản này chưa hỗ trợ phương thức đã chọn.',
+    'SELF_PURCHASE' => 'Đây là tài sản của chính bạn.',
+    'CLAIM_WINDOW_CLOSED' => 'Đã hết thời hạn khiếu nại cho đơn này.',
+    'CLAIM_WINDOW_OVER' =>
+      'Đã hết thời hạn báo lỗi sau mua cho đơn này. Nếu có mã độc hoặc vi phạm bản quyền, hãy dùng Báo cáo vi phạm.',
+    'NO_HOLDBACK' =>
+      'Đơn này không còn khoản giữ lại nào để hoàn, nên không gửi được yêu cầu hoàn tiền sau mua.',
+    'ALREADY_CLAIMED' =>
+      'Đơn này đã có một yêu cầu sau mua. Theo dõi ở mục Tranh chấp.',
+    'USE_POST_RELEASE_CLAIM' =>
+      'Đơn đã hoàn tất. Hãy dùng nút Báo lỗi sau mua trong trang đơn hàng.',
+    'INSUFFICIENT_CREDITS' =>
+      'Không đủ AI Credit cho lần này. Credit được cấp lại vào kỳ tới.',
+    'COST_CHANGED' => 'Số Credit cần dùng vừa thay đổi, hãy xác nhận lại.',
+    'CHAT_BLOCKED' => 'Không thể gửi tin nhắn trong cuộc trò chuyện này.',
+    'ACCOUNT_DELETION_PENDING' =>
+      'Tài khoản đang chờ xoá nên không đăng nhập được. Liên hệ hỗ trợ nếu đây là nhầm lẫn.',
+    'DELETION_EMAIL_MISMATCH' => 'Thông tin xác nhận không khớp với tài khoản.',
+    'STAFF_ACCOUNT' =>
+      'Tài khoản nhân sự không tự xoá được. Hãy liên hệ quản trị viên.',
+    'TERMS_VERSION_INVALID' =>
+      'Điều khoản vừa được cập nhật. Hãy đọc lại rồi đồng ý.',
     _ => switch (status) {
       400 => server.isNotEmpty ? server : 'Dữ liệu chưa hợp lệ.',
       401 => 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',

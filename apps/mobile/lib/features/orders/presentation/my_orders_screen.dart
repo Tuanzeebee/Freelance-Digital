@@ -8,6 +8,7 @@ import '../../../core/config/theme/app_shadows.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/config/theme/ref_tokens.dart';
 import '../../../core/router/route_names.dart';
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/async_view.dart';
@@ -302,12 +303,14 @@ class _Empty extends StatelessWidget {
           SizedBox(height: 5 * s),
           Text(
             buyer
-                ? 'Mua tài sản trên Marketplace, đơn sẽ hiện ở đây ngay khi tạo.'
+                ? (storeBuildOf(context)
+                      ? 'Đơn của bạn sẽ hiện ở đây.'
+                      : 'Mua tài sản trên Marketplace, đơn sẽ hiện ở đây ngay khi tạo.')
                 : 'Khi có người mua tài sản của bạn, đơn sẽ hiện ở đây.',
             textAlign: TextAlign.center,
             style: RefTokens.text(12.5, color: RefTokens.muted, height: 1.5),
           ),
-          if (buyer) ...[
+          if (buyer && !storeBuildOf(context)) ...[
             SizedBox(height: 17 * s),
             RefOutlinedButton(
               label: 'Mở Marketplace',

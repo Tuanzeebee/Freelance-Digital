@@ -7,6 +7,8 @@ import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../inbox/data/inbox_preview.dart';
+import '../../inbox/data/safety_repository.dart';
+import '../../inbox/presentation/widgets/safety_sheets.dart';
 import '../data/profile_models.dart';
 import '../providers/profile_providers.dart';
 import 'widgets/profile_ui.dart';
@@ -54,6 +56,22 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
             data: _body,
           ),
         ],
+      ),
+    );
+  }
+
+  void _report(Profile p) {
+    final account = p.id ?? p.username;
+    showReportSheet(
+      context,
+      kind: ReportKind.user,
+      targetId: account,
+      onBlock: () => blockUser(
+        context,
+        widget.inbox,
+        accountId: account,
+        name: p.displayName ?? p.username,
+        announce: true,
       ),
     );
   }
@@ -111,6 +129,9 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                               Icons.work_outline_rounded,
                               () => context.push(RouteNames.jobCreate),
                             ),
+                            if (ref.watch(myProfileProvider).value?.username !=
+                                p.username)
+                              ReportMenuButton(onReport: () => _report(p)),
                           ],
                         ),
                       ),

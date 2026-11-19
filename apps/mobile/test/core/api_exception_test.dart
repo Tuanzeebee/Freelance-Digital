@@ -9,6 +9,53 @@ Map<String, Object?> envelope(Map<String, Object?> error, {String? id}) => {
 };
 
 void main() {
+  test('purchase_claim_and_limit_codes_have_vietnamese_copy', () {
+    const generic = {
+      'Dữ liệu chưa hợp lệ.',
+      'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
+      'Bạn không có quyền thực hiện thao tác này.',
+      'Không tìm thấy dữ liệu.',
+      'Dữ liệu đã tồn tại hoặc vừa thay đổi.',
+      'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.',
+      'Prova đang bận. Vui lòng thử lại sau.',
+    };
+    for (final code in const [
+      'PROJECT_LIMIT_REACHED',
+      'LICENSE_SOLD_OUT',
+      'ALREADY_PURCHASED',
+      'OFFER_UNAVAILABLE',
+      'ORDER_OPEN',
+      'RAIL_UNAVAILABLE',
+      'SELF_PURCHASE',
+      'CLAIM_WINDOW_CLOSED',
+      'CLAIM_WINDOW_OVER',
+      'NO_HOLDBACK',
+      'ALREADY_CLAIMED',
+      'USE_POST_RELEASE_CLAIM',
+      'INSUFFICIENT_CREDITS',
+      'COST_CHANGED',
+      'CHAT_BLOCKED',
+      'ACCOUNT_DELETION_PENDING',
+      'TERMS_VERSION_INVALID',
+    ]) {
+      final message = ApiException.of(409, code).message;
+      expect(generic, isNot(contains(message)), reason: code);
+      expect(message.toLowerCase(), isNot(contains('nâng cấp')), reason: code);
+    }
+  });
+
+  test('project_limit_shows_active_of_limit', () {
+    final e = ApiException.fromResponse(
+      403,
+      envelope({
+        'code': 'PROJECT_LIMIT_REACHED',
+        'details': {'limit': 7, 'active': 7},
+      }),
+    );
+    expect(e.message, contains('7/7'));
+    expect(e.details['limit'], 7);
+  });
+
   test('maps_known_code', () {
     final e = ApiException.fromResponse(400, envelope({'code': 'OTP_INVALID'}));
     expect(e.code, 'OTP_INVALID');

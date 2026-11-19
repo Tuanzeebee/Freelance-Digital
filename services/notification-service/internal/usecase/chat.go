@@ -29,6 +29,15 @@ type ChatStore interface {
 	ChatContexts(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, *entity.ChatContextRef) ([]entity.ChatContext, error)
 	ArchiveChat(context.Context, uuid.UUID, uuid.UUID, bool) error
 	ChatCounterpart(context.Context, uuid.UUID, entity.ChatContextRef) (uuid.UUID, error)
+	ChatBlocked(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	ChatAccountExists(context.Context, uuid.UUID) (bool, error)
+	BlockChatUser(context.Context, uuid.UUID, uuid.UUID) error
+	UnblockChatUser(context.Context, uuid.UUID, uuid.UUID) error
+	ChatBlocks(context.Context, uuid.UUID) ([]entity.ChatBlock, error)
+	ChatMessageForReport(context.Context, uuid.UUID, uuid.UUID) (*entity.ChatMessage, error)
+	SafetyReportID(context.Context, uuid.UUID, string, string) (uuid.UUID, bool, error)
+	SafetyReportsToday(context.Context, uuid.UUID) (int, error)
+	InsertSafetyReport(context.Context, entity.SafetyReport) (uuid.UUID, bool, error)
 }
 type ChatPusher interface {
 	ChatChanged(context.Context, uuid.UUID, uuid.UUID)
@@ -80,6 +89,9 @@ func (u *ChatUsecase) Open(ctx context.Context, self, peer uuid.UUID) (uuid.UUID
 	if self == peer || peer == uuid.Nil {
 		return uuid.Nil, fmt.Errorf("usecase.ChatOpen: %w", ErrValidation)
 	}
+	if err := u.ensureNotBlocked(ctx, self, peer); err != nil {
+		return uuid.Nil, chatError("Open", err)
+	}
 	id, err := u.store.OpenChat(ctx, self, peer)
 	return id, chatError("Open", err)
 }
@@ -101,6 +113,9 @@ func (u *ChatUsecase) OpenAbout(ctx context.Context, self, peer uuid.UUID, ref e
 	}
 	if self == peer {
 		return uuid.Nil, nil, fmt.Errorf("usecase.ChatOpenAbout: %w", ErrValidation)
+	}
+	if err := u.ensureNotBlocked(ctx, self, peer); err != nil {
+		return uuid.Nil, nil, chatError("OpenAbout", err)
 	}
 	// uuid.Nil conversation: nothing has been said yet, so only the base visibility rules apply.
 	shared, err := u.store.ChatContexts(ctx, self, peer, uuid.Nil, &ref)
@@ -201,6 +216,9 @@ func (u *ChatUsecase) Send(ctx context.Context, self, id, client uuid.UUID, body
 	if err != nil {
 		return nil, chatError("Send", err)
 	}
+	if err := u.ensureNotBlocked(ctx, self, peer); err != nil {
+		return nil, chatError("Send", err)
+	}
 	title := ""
 	if ref != nil {
 		mine, err := u.store.ChatContexts(ctx, self, peer, id, ref)
@@ -248,6 +266,9 @@ func (u *ChatUsecase) Archive(ctx context.Context, self, id uuid.UUID, archived 
 func (u *ChatUsecase) Typing(ctx context.Context, self, id uuid.UUID) error {
 	peer, err := u.store.ChatPeer(ctx, self, id)
 	if err != nil {
+		return chatError("Typing", err)
+	}
+	if err := u.ensureNotBlocked(ctx, self, peer); err != nil {
 		return chatError("Typing", err)
 	}
 	if u.signals != nil {

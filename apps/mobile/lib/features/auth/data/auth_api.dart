@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/config/app_config.dart';
 import 'auth_session.dart';
+import '../../../core/network/network_status.dart';
 
 /// Auth traffic goes through the Gateway, using its existing mobile transport.
 class AuthApi {
@@ -125,12 +126,16 @@ class AuthApi {
     } on AuthFailure {
       rethrow;
     } on TimeoutException {
+      appNetwork.reportUnreachable();
       throw const AuthFailure(
         'Kết nối quá lâu. Vui lòng kiểm tra mạng và thử lại.',
+        code: AuthFailure.networkCode,
       );
     } on http.ClientException {
+      appNetwork.reportUnreachable();
       throw const AuthFailure(
         'Không kết nối được Prova. Vui lòng kiểm tra mạng.',
+        code: AuthFailure.networkCode,
       );
     } on FormatException {
       throw const AuthFailure(

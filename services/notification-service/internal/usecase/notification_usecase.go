@@ -47,6 +47,10 @@ type Page struct {
 type NotificationUsecase struct {
 	store Store
 	push  Pusher
+
+	cleanup        AccountCleanupStore
+	cleanupBlob    AttachmentBlob
+	cleanupBuckets []string
 }
 
 // NewNotificationUsecase returns a NotificationUsecase.
@@ -58,6 +62,9 @@ func NewNotificationUsecase(store Store, push Pusher) *NotificationUsecase {
 // a redelivered event inserts nothing and pushes nothing. An ErrPermanent result means the event is
 // unusable; any other error means the store failed and the delivery should be retried.
 func (u *NotificationUsecase) Ingest(ctx context.Context, exchange, routingKey string, payload []byte, messageID string) error {
+	if isAccountEvent(routingKey) {
+		return u.applyAccountEvent(ctx, routingKey, payload)
+	}
 	ns, err := BuildNotifications(exchange, routingKey, payload, messageID)
 	if err != nil {
 		return fmt.Errorf("usecase.Ingest: %w", err)

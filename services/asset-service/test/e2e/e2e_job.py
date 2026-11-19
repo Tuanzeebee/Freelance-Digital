@@ -49,7 +49,7 @@ milestones; an approved image is delivered, the contract terminated in review, a
 after closing, a retention round purges a delivered file's object (410 FILE_EXPIRED, hash and proof kept).
 Stdlib only. Needs postgres redis rabbitmq minio minio-init clamav mailhog + user-service,
 job-service, notification-service (up before the job events), api-gateway, ai-service (profile ai). Run from this directory (see README.md)."""
-import base64, datetime, hashlib, io, json, os, re, socket, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
+import atexit, base64, datetime, hashlib, io, json, os, re, socket, struct, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile, zlib
 
 GW = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:28080") + "/api/v1"
 MAILHOG = "http://localhost:28025"
@@ -96,6 +96,17 @@ def err(j):
 def psql(sql):
     return subprocess.run(["docker", "exec", "p3e2e-postgres-1", "psql", "-U", "freelance", "-tAc", sql],
                           capture_output=True, text=True).stdout.strip()
+
+
+# This script opens many jobs per client; the Free plan allows 3 (ADR-048 §7). While it runs,
+# job-service's copy of the Free limit is unlimited; e2e_billing.py covers the limits. Removed
+# again on exit.
+psql("""CREATE OR REPLACE FUNCTION job.e2e_unlimited() RETURNS trigger AS $$
+BEGIN IF NEW.plan = 'free' THEN NEW.project_limit := NULL; END IF; RETURN NEW; END $$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS e2e_unlimited ON job.plan_limits;
+CREATE TRIGGER e2e_unlimited BEFORE INSERT OR UPDATE ON job.plan_limits FOR EACH ROW EXECUTE FUNCTION job.e2e_unlimited();
+UPDATE job.plan_limits SET project_limit = NULL WHERE plan = 'free';""")
+atexit.register(psql, "DROP TRIGGER IF EXISTS e2e_unlimited ON job.plan_limits; DROP FUNCTION IF EXISTS job.e2e_unlimited();")
 
 
 def claims(tok):

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/providers/core_providers.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_gradients.dart';
 import '../../../core/config/theme/app_radius.dart';
@@ -33,48 +34,55 @@ class WalletBalanceScreen extends ConsumerWidget {
   );
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => WalletFrame(
-    inbox: inbox,
-    title: 'Ví của bạn',
-    subtitle: 'Tiền bảo chứng theo đơn hàng và ví blockchain của bạn',
-    children: [
-      _BalanceCard(address: ref.watch(walletAddressProvider).value),
-      const SizedBox(height: 12),
-      AsyncView(
-        value: ref.watch(escrowSummaryProvider),
-        onRetry: () => ref.invalidate(escrowSummaryProvider),
-        data: (s) => _summary(context, s),
-      ),
-      const SizedBox(height: 12),
-      const WalletPanel(
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            _WalletLink(
-              'Lịch sử giao dịch',
-              Icons.receipt_long_outlined,
-              RouteNames.walletHistory,
-            ),
-            _WalletLink(
-              'Thu nhập',
-              Icons.trending_up_rounded,
-              RouteNames.walletEarnings,
-            ),
-            _WalletLink(
-              'Chi tiêu',
-              Icons.bar_chart_rounded,
-              RouteNames.walletSpending,
-            ),
-            _WalletLink(
-              'Tài khoản nhận tiền',
-              Icons.account_balance_outlined,
-              RouteNames.profilePayout,
-            ),
-          ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(appConfigProvider).storeBuild;
+    return WalletFrame(
+      inbox: inbox,
+      title: store ? 'Thu nhập & chi tiêu' : 'Ví của bạn',
+      subtitle: store
+          ? 'Tiền bảo chứng theo đơn hàng của bạn'
+          : 'Tiền bảo chứng theo đơn hàng và ví blockchain của bạn',
+      children: [
+        if (!store) ...[
+          _BalanceCard(address: ref.watch(walletAddressProvider).value),
+          const SizedBox(height: 12),
+        ],
+        AsyncView(
+          value: ref.watch(escrowSummaryProvider),
+          onRetry: () => ref.invalidate(escrowSummaryProvider),
+          data: (s) => _summary(context, s),
         ),
-      ),
-    ],
-  );
+        const SizedBox(height: 12),
+        const WalletPanel(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              _WalletLink(
+                'Lịch sử giao dịch',
+                Icons.receipt_long_outlined,
+                RouteNames.walletHistory,
+              ),
+              _WalletLink(
+                'Thu nhập',
+                Icons.trending_up_rounded,
+                RouteNames.walletEarnings,
+              ),
+              _WalletLink(
+                'Chi tiêu',
+                Icons.bar_chart_rounded,
+                RouteNames.walletSpending,
+              ),
+              _WalletLink(
+                'Tài khoản nhận tiền',
+                Icons.account_balance_outlined,
+                RouteNames.profilePayout,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _summary(BuildContext context, EscrowSummary s) => WalletPanel(
     padding: const EdgeInsets.symmetric(horizontal: 10),

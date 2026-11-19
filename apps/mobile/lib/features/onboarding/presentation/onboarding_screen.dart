@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/prova_logo.dart';
@@ -185,7 +186,7 @@ class OnboardingScreen extends StatelessWidget {
                                             ),
                                             SizedBox(height: 10 * scale),
                                             Text(
-                                              'Mua bán, trao đổi và phát triển tài sản số\n'
+                                              '${storeBuildOf(context) ? 'Trao đổi' : 'Mua bán, trao đổi'} và phát triển tài sản số\n'
                                               'an toàn cho cộng đồng freelancer Việt Nam.',
                                               style:
                                                   AppTypography.sized(

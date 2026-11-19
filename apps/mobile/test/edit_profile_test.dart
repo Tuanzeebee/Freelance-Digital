@@ -114,18 +114,24 @@ void main() {
     expect(fake.calls.where((c) => c.startsWith('update')), isEmpty);
   });
 
-  testWidgets('skill_must_exist_in_catalog', (tester) async {
+  testWidgets('plus_opens_skill_tags_and_returns_to_the_editor', (
+    tester,
+  ) async {
     final (fake, _, _) = await openEdit(tester);
-    final add = find.byKey(const Key('profile-skill'));
+    expect(find.byKey(const Key('profile-skill')), findsNothing);
+    await tester.enterText(field('display_name'), 'Vy mới');
+    final add = find.byKey(const Key('profile-skill-add'));
     await tester.ensureVisible(add);
-    await tester.enterText(add, 'Cobol');
-    await tap(tester, find.byTooltip('Thêm kỹ năng'));
-    expect(find.text('Kỹ năng không có trong danh mục.'), findsOneWidget);
-    await tester.enterText(add, 'go');
-    await tap(tester, find.byTooltip('Thêm kỹ năng'));
-    expect(find.text('Go'), findsOneWidget);
-    await tap(tester, find.text('Lưu cập nhật'));
+    await tap(tester, add);
+    expect(find.text('Thiết lập skill tags'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('account-skill-search')), 'go');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Go'));
+    await tap(tester, find.text('Lưu kỹ năng'));
     expect(fake.calls, contains('skills:s-flutter,s-dart,s-go'));
+    expect(find.text('Chỉnh sửa hồ sơ'), findsOneWidget);
+    expect(find.text('Go'), findsOneWidget);
+    expect(find.text('Vy mới'), findsOneWidget, reason: 'edits are kept');
   });
 
   testWidgets('avatar_upload_reloads_profile', (tester) async {

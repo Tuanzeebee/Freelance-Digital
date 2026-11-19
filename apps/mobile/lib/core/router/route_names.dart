@@ -29,8 +29,11 @@ class RouteNames {
   static const String chatThread = '$_chat/:conversationId';
   static const String notifications = '/notifications';
   static const String profile = '/profile';
+  static const String termsAccept = '/terms/accept';
   static const String settings = '/settings';
   static const String settingsWallets = '/settings/wallets';
+  static const String settingsBlocked = '/settings/blocked';
+  static const String settingsDelete = '/settings/delete-account';
   static const String profileEdit = '/profile/edit';
   static const String profileTotp = '/profile/security/totp';
   static const String profileSkills = '/profile/skills';
@@ -61,6 +64,12 @@ class RouteNames {
 
   /// Seller's assets (T9).
   static const String myAssets = '/my-assets';
+  static const String editAsset = '/my-assets/:assetId/edit';
+  static String editAssetPath(String assetId) =>
+      '$myAssets/${Uri.encodeComponent(assetId)}/edit';
+  static const String editLicenses = '/my-assets/:assetId/licenses';
+  static String editLicensesPath(String assetId) =>
+      '$myAssets/${Uri.encodeComponent(assetId)}/licenses';
   static const String jobs = '/jobs';
   static const String exploreWorkSegment = 'workspace';
   static const String exploreAssetsSegment = 'assets';
@@ -85,6 +94,7 @@ class RouteNames {
   static const String jobDetail = '$_jobDetail/:jobId';
   static const String jobApplications = '/jobs/applications';
   static const String jobManage = '/jobs/manage';
+  static const String billing = '/billing';
   static const String jobPricing = '/jobs/price-suggestion';
   static const String jobRecommendations = '/jobs/recommendations';
   static const String _jobStatus = '/jobs/status';
@@ -105,6 +115,9 @@ class RouteNames {
   static String checkoutPath(String assetId) =>
       '$_checkout/${Uri.encodeComponent(assetId)}';
 
+  static const String reportAsset = '$projectDetail/:assetId/report';
+  static String reportAssetPath(String assetId) =>
+      '${projectDetailPath(assetId)}/report';
   static String projectDetailPath(String assetId) =>
       '$projectDetail/${Uri.encodeComponent(assetId)}';
 
@@ -123,6 +136,11 @@ class RouteNames {
       '$_jobStatus/${Uri.encodeComponent(id)}';
 
   /// Order disputes (T11).
+  static const String licenses = '/licenses';
+  static const String licenseVerify = '/licenses/verify';
+  static const String licenseDetail = '/licenses/:code';
+  static String licenseDetailPath(String code) =>
+      '$licenses/${Uri.encodeComponent(code)}';
   static const String cases = '/cases';
   static const String caseDetail = '/cases/:caseNo';
   static String casePath(String no) => '$cases/${Uri.encodeComponent(no)}';

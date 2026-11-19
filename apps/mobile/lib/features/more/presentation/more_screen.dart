@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_shadows.dart';
@@ -146,8 +147,12 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
       children: [
         for (final (label, description, path) in [
           (
-            'Hướng dẫn mua tài sản số',
-            'Xem sản phẩm, tạo đơn và thanh toán.',
+            storeBuildOf(context)
+                ? 'Xem tài sản số'
+                : 'Hướng dẫn mua tài sản số',
+            storeBuildOf(context)
+                ? 'Xem sản phẩm và thông tin người bán.'
+                : 'Xem sản phẩm, tạo đơn và thanh toán.',
             RouteNames.marketplace,
           ),
           (
@@ -178,15 +183,20 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
   @override
   Widget build(BuildContext context) {
     final query = foldVietnamese(_query.trim());
+    final store = storeBuildOf(context);
     bool matches(MoreMenuEntry entry) =>
         foldVietnamese('${entry.title} ${entry.subtitle}').contains(query);
     final quick = quickMenu
+        .map((entry) => entry.display(storeBuild: store))
         .where(
           (entry) =>
               query.isEmpty ? _quickIds.contains(entry.id) : matches(entry),
         )
         .toList();
-    final utilities = utilityMenu.where(matches).toList();
+    final utilities = utilityMenu
+        .map((entry) => entry.display(storeBuild: store))
+        .where(matches)
+        .toList();
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: Colors.transparent,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/router/route_names.dart';
@@ -24,6 +25,8 @@ class ExploreHubScreen extends StatelessWidget {
     showBack: true,
     subtitle: work
         ? 'Tìm dự án phù hợp, theo dõi công việc.'
+        : storeBuildOf(context)
+        ? 'Khám phá và quản lý tài sản số.'
         : 'Khám phá, mua và quản lý tài sản số.',
     children: [
       Padding(

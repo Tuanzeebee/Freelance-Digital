@@ -75,6 +75,42 @@ class OrderEvent {
   final String? anchorTx;
 }
 
+/// A post-release claim on a completed order (ADR-053).
+class OrderClaim {
+  const OrderClaim({
+    required this.status,
+    required this.requestedVnd,
+    required this.createdAt,
+    this.approvedVnd,
+  });
+
+  /// OPEN, UPHELD, REJECTED or WITHDRAWN.
+  final String status;
+  final int requestedVnd;
+  final int? approvedVnd;
+  final DateTime createdAt;
+}
+
+/// What the buyer of a completed order may still claim (ADR-053).
+class PostRelease {
+  const PostRelease({
+    required this.available,
+    required this.deadline,
+    required this.claimDays,
+    required this.maxAmountVnd,
+    this.blocked = '',
+    this.claim,
+  });
+
+  final bool available;
+
+  /// RAIL, EXPIRED, NO_HOLDBACK, or empty.
+  final String blocked;
+  final DateTime deadline;
+  final int claimDays, maxAmountVnd;
+  final OrderClaim? claim;
+}
+
 class Order {
   Order({
     required this.id,
@@ -90,6 +126,12 @@ class Order {
     this.caseNo,
     this.chatId,
     this.claimWindowEnds,
+    this.paymentRail = 'FIAT_QR',
+    this.licenseTier,
+    this.projectName,
+    this.postRelease,
+    this.postReleaseClaimDays = 0,
+    this.postReleaseClaims = false,
     List<OrderEvent>? events,
   }) : events = events ?? [];
 
@@ -113,6 +155,29 @@ class Order {
 
   /// The server's end of the claim window; the demo counts 7 days.
   final DateTime? claimWindowEnds;
+
+  final String paymentRail;
+
+  /// The license bought (ADR-050); null on an order from before tiers.
+  final String? licenseTier;
+  final String? projectName;
+
+  /// Only for the buyer of a completed order.
+  PostRelease? postRelease;
+
+  /// Days after completion a problem can be reported (server config).
+  final int postReleaseClaimDays;
+  final bool postReleaseClaims;
+
+  /// Whether a problem can still be reported after confirming.
+  bool get claimsAfterRelease => postReleaseClaims || paymentRail == 'FIAT_QR';
+
+  String get licenseLabel => switch (licenseTier) {
+    'personal' => AssetLicense.personal.label,
+    'commercial' => AssetLicense.commercial.label,
+    'extended' => AssetLicense.extended.label,
+    _ => asset.license.label,
+  };
 
   static const claimWindowDays = 7;
   int get amountVnd => asset.priceVnd;
@@ -224,15 +289,52 @@ class OrdersPreview extends OrdersStore {
   @override
   Future<void> confirm(Order order) async {
     order.completedAt = now;
+    order.postRelease = PostRelease(
+      available: true,
+      deadline: now.add(const Duration(days: 14)),
+      claimDays: 14,
+      maxAmountVnd: order.amountVnd ~/ 10,
+    );
     _move(order, OrderStatus.completed, 'Bạn');
   }
 
   @override
-  Future<void> dispute(Order order, String reason) async {
+  Future<void> dispute(
+    Order order, {
+    required String category,
+    required String reason,
+  }) async {
     assert(reason.trim().length >= 10);
     order.caseNo = 'DSP-${order.code.substring(3, 8)}';
     _move(order, OrderStatus.disputed, 'Bạn');
   }
+
+  @override
+  Future<void> claim(
+    Order order, {
+    required String category,
+    required String reason,
+    required int requestedVnd,
+  }) async {
+    final current = order.postRelease!;
+    order
+      ..caseNo = 'DSP-${order.code.substring(3, 8)}'
+      ..postRelease = PostRelease(
+        available: false,
+        deadline: current.deadline,
+        claimDays: current.claimDays,
+        maxAmountVnd: current.maxAmountVnd,
+        claim: OrderClaim(
+          status: 'OPEN',
+          requestedVnd: requestedVnd,
+          createdAt: now,
+        ),
+      );
+    notifyListeners();
+  }
+
+  @override
+  Future<String?> openCaseNo(Order order, String kind) async => order.caseNo;
 
   void _move(Order order, OrderStatus to, String actor) {
     order.status = to;

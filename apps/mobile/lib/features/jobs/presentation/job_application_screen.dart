@@ -6,9 +6,13 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../../inbox/data/safety_repository.dart';
+import '../../inbox/presentation/widgets/safety_sheets.dart';
+import '../../profile/data/profile_level.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
+import 'widgets/apply_profile_sheet.dart';
 import 'widgets/job_attachments.dart';
 import 'widgets/jobs_ui.dart';
 
@@ -122,8 +126,21 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
   @override
   Widget build(BuildContext context) {
     final s = JobsStyle.scale(context);
-    final verified = ref.watch(myProfileProvider).value?.kycVerified ?? false;
+    final me = ref.watch(myProfileProvider).value;
+    final verified = me?.kycVerified ?? false;
+    final missing = me == null || locked
+        ? const <ApplyItem>[]
+        : applyMissing(me);
     return JobsPage(
+      menu: job.clientId != null && job.clientId == me?.id
+          ? null
+          : ReportMenuButton(
+              onReport: () => showReportSheet(
+                context,
+                kind: ReportKind.job,
+                targetId: job.id,
+              ),
+            ),
       title: 'Ứng tuyển',
       subtitle: locked
           ? 'Job bảo mật: ký NDA để xem chi tiết và ứng tuyển'
@@ -132,13 +149,36 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
         key: const Key('job-primary-action'),
         label: locked ? 'Đọc và ký NDA' : 'Gửi ứng tuyển',
         icon: locked ? Icons.lock_open_rounded : Icons.send_outlined,
-        onPressed: _busy || job.status != JobStatus.open
+        onPressed: _busy || job.status != JobStatus.open || missing.isNotEmpty
             ? null
             : locked
             ? _signNda
             : _submit,
       ),
       children: [
+        if (missing.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(10 * s, 0, 10 * s, 10 * s),
+            child: JobPanel(
+              padding: 14,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Hãy thêm tiêu đề và kỹ năng vào hồ sơ trước khi gửi.',
+                      style: JobsStyle.text(12.5),
+                    ),
+                  ),
+                  SizedBox(width: 8 * s),
+                  TextButton(
+                    onPressed: () =>
+                        showApplyProfileSheet(context, me!, missing),
+                    child: const Text('Bổ sung hồ sơ'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 10 * s),
           child: JobPanel(

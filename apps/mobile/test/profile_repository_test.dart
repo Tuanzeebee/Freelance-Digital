@@ -232,7 +232,10 @@ void main() {
 
   test('skills_put_replaces_whole_set', () async {
     final (r, adapter) = repo((_) => json(200, ok({'skills': []})));
-    await r.setSkills(['s-1', 's-2']);
+    await r.setSkills(const [
+      ProfileSkill(skillId: 's-1', name: 'A'),
+      ProfileSkill(skillId: 's-2', name: 'B'),
+    ]);
     expect(adapter.requests.single.method, 'PUT');
     expect(adapter.requests.single.path, '/profiles/me/skills');
     expect(adapter.requests.single.data, {

@@ -175,7 +175,6 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                         ? null
                         : 'Vui lòng nhập email hợp lệ.',
                     decoration: InputDecoration(
-                      hintText: 'nguyenvanan@example.com',
                       hintStyle: authText(15),
                       filled: true,
                       fillColor: Colors.white,
@@ -277,7 +276,6 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                                     ? _confirm()
                                     : _focus[i + 1].requestFocus(),
                                 decoration: InputDecoration(
-                                  hintText: '${i + 1}',
                                   hintStyle: authText(18),
                                   contentPadding: EdgeInsets.zero,
                                   filled: true,

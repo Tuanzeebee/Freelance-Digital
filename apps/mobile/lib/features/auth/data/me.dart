@@ -2,6 +2,9 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'me.freezed.dart';
 
+/// The platform terms users must accept (user-service `PlatformTermsVersion`).
+const platformTermsVersion = '2026-11';
+
 /// The signed-in account, read from GET `/me` like web `loadMe`.
 @freezed
 abstract class Me with _$Me {
@@ -15,6 +18,12 @@ abstract class Me with _$Me {
     @Default(<LinkedWallet>[]) List<LinkedWallet> wallets,
     DateTime? createdAt,
     DateTime? onboardingCompletedAt,
+    String? termsAcceptedVersion,
+
+    /// The server reports `terms_accepted_version` (empty until accepted).
+    /// A server without it cannot record an acceptance, so nothing is gated.
+    @Default(true) bool termsSupported,
+    @Default(<String>[]) List<String> toursSeen,
   }) = _Me;
 
   factory Me.fromApi(Map<String, Object?> data) {
@@ -41,6 +50,11 @@ abstract class Me with _$Me {
       ],
       createdAt: _date(account['created_at']),
       onboardingCompletedAt: _date(account['onboarding_completed_at']),
+      termsAcceptedVersion: account['terms_accepted_version'] as String?,
+      termsSupported: account.containsKey('terms_accepted_version'),
+      toursSeen: [
+        for (final id in account['tours_seen'] as List? ?? const []) '$id',
+      ],
     );
   }
 }

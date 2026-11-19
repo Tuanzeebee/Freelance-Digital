@@ -8,6 +8,7 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/notification-service/internal/usecase"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"io"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -54,6 +55,47 @@ func TestChatHandler_NoIdentity_Unauthorized(t *testing.T) {
 }
 
 type chatMemberStore struct{ usecase.ChatStore }
+
+func (chatMemberStore) ChatBlocked(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
+}
+
+type chatBlockedStore struct{ chatMemberStore }
+
+func (chatBlockedStore) ChatBlocked(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return true, nil
+}
+
+func TestChatHandler_Blocked_Returns403(t *testing.T) {
+	app := fiber.New()
+	auth := func(c *fiber.Ctx) error { c.Locals(goauth.LocalAccountID, uuid.New()); return c.Next() }
+	RegisterChat(app, auth, usecase.NewChatUsecase(chatBlockedStore{}, nil))
+	res, err := app.Test(httptest.NewRequest("POST", "/api/v1/chat/conversations/"+uuid.NewString()+"/typing", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	if res.StatusCode != 403 || !strings.Contains(string(body), "CHAT_BLOCKED") {
+		t.Fatalf("status=%d body=%s", res.StatusCode, body)
+	}
+}
+
+func TestChatHandler_BlockRoutes_InvalidID_Returns400(t *testing.T) {
+	app := fiber.New()
+	auth := func(c *fiber.Ctx) error { c.Locals(goauth.LocalAccountID, uuid.New()); return c.Next() }
+	RegisterChat(app, auth, usecase.NewChatUsecase(chatMemberStore{}, nil))
+	for _, method := range []string{"PUT", "DELETE"} {
+		res, err := app.Test(httptest.NewRequest(method, "/api/v1/chat/blocks/bad", nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != 400 {
+			t.Fatalf("%s: %d", method, res.StatusCode)
+		}
+	}
+}
 
 func (chatMemberStore) ChatPeer(context.Context, uuid.UUID, uuid.UUID) (uuid.UUID, error) {
 	return uuid.New(), nil

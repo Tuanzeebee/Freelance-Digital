@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/router/route_names.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../home/presentation/widgets/home_icons.dart';
@@ -65,7 +65,9 @@ class ExploreScreen extends ConsumerWidget {
                 _Portal(
                   key: const Key('explore-assets'),
                   title: 'Tài sản số',
-                  subtitle: 'Mua & quản lý',
+                  subtitle: storeBuildOf(context)
+                      ? 'Xem & quản lý'
+                      : 'Mua & quản lý',
                   icon: HomeIcons.box,
                   onTap: () => context.push(RouteNames.exploreAssets),
                 ),
@@ -304,7 +306,7 @@ class _AssetCard extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     AppText.price(
-                      formatVnd(asset.priceVnd),
+                      asset.priceLabel,
                       color: AppColors.textPrimary,
                     ),
                     AppText.bodySM(

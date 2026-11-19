@@ -5,7 +5,11 @@ import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/marketplace/data/seller_repository.dart';
 
+import 'package:freelance_digital_mobile/features/marketplace/data/market_repository.dart';
+
 import 'support/api_fakes.dart';
+
+import 'package:freelance_digital_mobile/features/marketplace/providers/seller_providers.dart';
 
 Map<String, Object?> _asset({String sale = 'PAUSED'}) => {
   'id': 'a1',
@@ -25,6 +29,15 @@ Future<void> _open(WidgetTester tester, String path) async {
   await tester.pumpAndSettle();
 }
 
+class _OneAsset extends PreviewSellerRepository {
+  _OneAsset(this.asset);
+  final SellerAsset asset;
+
+  @override
+  Future<MarketPage<SellerAsset>> mine({String? cursor}) async =>
+      MarketPage([asset]);
+}
+
 void main() {
   test('price update sends If-Match from updated_at microseconds', () async {
     final (api, adapter) = client(
@@ -41,7 +54,7 @@ void main() {
       FakeTokens('t'),
     );
     final repo = ApiSellerRepository(api);
-    final a = (await repo.mine()).single;
+    final a = (await repo.mine()).items.single;
     expect(a.registered, isTrue);
     expect(a.statusLabel, 'Tạm ngừng bán');
     await repo.setPrice(a, 650000);
@@ -60,7 +73,43 @@ void main() {
       (_) => json(403, failure('FORBIDDEN')),
       FakeTokens('t'),
     );
-    expect(await ApiSellerRepository(api).mine(), isEmpty);
+    expect((await ApiSellerRepository(api).mine()).items, isEmpty);
+  });
+
+  test('legacyAsset_keepsPricePatch', () async {
+    final (api, adapter) = client(
+      (_) => json(200, ok(_asset())),
+      FakeTokens('t'),
+    );
+    final repo = ApiSellerRepository(api);
+    final legacy = SellerAsset.fromApi(_asset());
+    expect(legacy.hasLicenses, isFalse);
+    await repo.setPrice(legacy, 500000);
+    expect(adapter.requests.single.data, {'price_vnd': 500000});
+  });
+
+  testWidgets('assetWithLicenses_hidesQuickPrice', (tester) async {
+    final licensed = SellerAsset.fromApi({
+      ..._asset(),
+      'licenses': [
+        {'tier': 'personal', 'price_vnd': 500000, 'price_avax_wei': '1'},
+      ],
+    });
+    final router = createAppRouter(initialLocation: RouteNames.myAssets);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sellerRepositoryProvider.overrideWithValue(_OneAsset(licensed)),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sửa giá'), findsNothing);
+    await tester.tap(find.text('Sửa giá theo gói'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('asset-price')), findsNothing);
   });
 
   testWidgets('my assets: edit price, pause sale, open the NFT proof', (

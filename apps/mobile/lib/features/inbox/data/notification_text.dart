@@ -1,3 +1,4 @@
+import '../../../core/utils/formatters.dart';
 import '../../../core/router/route_names.dart';
 
 /// The wording and the screen of a stored notification (T17). The server
@@ -46,8 +47,89 @@ String _reminder(String kind, String seq, String title) => switch (kind) {
   _ => 'Có nhắc nhở về tiến độ job “$title”.',
 };
 
+/// Disputes and violations: enums and the case number only, never a message
+/// or a rationale (notification-service build_dispute.go).
+String _caseNotice(String kind, Map<String, String> d) {
+  String v(String k) => d[k] ?? '';
+  final no = v('case_no');
+  final buyer = v('role') == 'buyer';
+  final system = v('case_kind') == 'system_dispute';
+  final postRelease = v('case_kind') == 'post_release';
+  final favorBuyer = v('outcome') == 'favor_buyer';
+  return switch (kind) {
+    'dispute.opened' when postRelease =>
+      'Người mua báo lỗi sau khi đơn đã hoàn tất ($no). Hãy trả lời trước hạn: hoàn tiền, đề nghị sửa hoặc phản bác.',
+    'dispute.opened' =>
+      'Một đơn hàng của bạn bị khiếu nại ($no). Hãy trả lời trước hạn: hoàn tiền, đề nghị sửa hoặc phản bác.',
+    'dispute.seller_responded' => switch (v('action')) {
+      'accept_refund' => 'Người bán đồng ý hoàn tiền cho khiếu nại $no.',
+      'offer' =>
+        'Người bán đề nghị sửa lỗi cho khiếu nại $no. Hãy đồng ý hoặc từ chối trước hạn.',
+      'contest' =>
+        'Người bán phản bác khiếu nại $no; vụ được chuyển cho kiểm duyệt xem xét.',
+      _ => 'Người bán đã trả lời khiếu nại $no.',
+    },
+    'dispute.escalated' when v('seller_silent').isNotEmpty =>
+      buyer
+          ? 'Người bán không trả lời đúng hạn; khiếu nại $no được chuyển cho kiểm duyệt.'
+          : 'Bạn chưa trả lời khiếu nại $no đúng hạn; vụ đã được chuyển cho kiểm duyệt.',
+    'dispute.escalated' => 'Khiếu nại $no được chuyển cho kiểm duyệt xem xét.',
+    'dispute.decided' when system =>
+      buyer
+          ? 'Tài sản bạn mua đã bị gỡ vì vi phạm; đơn sẽ được hoàn tiền khi hết thời hạn kháng cáo ($no).'
+          : 'Một đơn của tài sản bị gỡ sẽ được hoàn cho người mua khi hết thời hạn kháng cáo ($no).',
+    'dispute.decided' =>
+      favorBuyer == buyer
+          ? 'Có quyết định cho vụ $no: bạn thắng. Quyết định có hiệu lực khi hết thời hạn kháng cáo.'
+          : 'Có quyết định cho vụ $no: bạn không thắng. Bạn có thể kháng cáo một lần, kèm bằng chứng mới, trước khi hết hạn.',
+    'dispute.appealed' =>
+      'Bên kia đã kháng cáo quyết định của vụ $no; một quản trị viên khác sẽ xét lại.',
+    'dispute.resolved' when postRelease =>
+      favorBuyer
+          ? 'Yêu cầu báo lỗi sau mua $no được chấp nhận; khoản hoàn đang được xử lý.'
+          : 'Yêu cầu báo lỗi sau mua $no không được chấp nhận; vụ đã kết thúc.',
+    'dispute.resolved' =>
+      favorBuyer
+          ? 'Vụ $no đã kết thúc: người mua được hoàn tiền.'
+          : 'Vụ $no đã kết thúc: tiền được giải ngân cho người bán.',
+    'dispute.withdrawn' when postRelease =>
+      'Người mua đã rút yêu cầu báo lỗi sau mua $no.',
+    'dispute.withdrawn' =>
+      system
+          ? 'Vụ vi phạm liên quan đã được xét lại; yêu cầu hoàn tiền $no bị huỷ, đơn trở lại bình thường.'
+          : 'Người mua đã rút khiếu nại $no; đơn trở lại thời gian khiếu nại.',
+    'violation.frozen' =>
+      'Tài sản của bạn tạm ngừng bán trong lúc kiểm duyệt xem xét báo cáo vi phạm ($no).',
+    'violation.unfrozen' => 'Tài sản của bạn đã được mở bán lại ($no).',
+    'violation.rejected' =>
+      'Báo cáo vi phạm về tài sản của bạn đã bị bác ($no).',
+    'violation.enforced' =>
+      'Tài sản của bạn đã bị gỡ vì vi phạm ($no). Bạn có thể kháng cáo một lần trước khi hết hạn.',
+    'violation.closed' =>
+      'Vụ vi phạm $no đã khép lại; quyết định gỡ tài sản có hiệu lực.',
+    'violation.restored' =>
+      'Kháng cáo thành công: tài sản của bạn được khôi phục ($no) và có thể đăng bán lại.',
+    _ => 'Có cập nhật cho vụ $no.',
+  };
+}
+
+String _planName(String code) => switch (code) {
+  'pro' => 'Pro',
+  'plus' => 'Plus',
+  'free' => 'Free',
+  _ => '',
+};
+
+String _day(String iso) => switch (DateTime.tryParse(iso)) {
+  final at? => formatDate(at.toLocal()),
+  null => '',
+};
+
 String notificationText(String kind, Map<String, String> d) {
   String v(String k) => d[k] ?? '';
+  if (kind.startsWith('dispute.') || kind.startsWith('violation.')) {
+    return _caseNotice(kind, d);
+  }
   final title = v('job_title');
   final version = v('version');
   final seq = v('milestone_seq');
@@ -118,6 +200,19 @@ String notificationText(String kind, Map<String, String> d) {
       v('error').isNotEmpty
           ? 'Ghi tài sản lên blockchain thất bại: ${v('error')}'
           : 'Tài sản đã được ghi lên blockchain',
+    // Plans (ADR-048 §8). Mobile never invites a payment (ADR-055).
+    'billing.renewal_due' =>
+      'Gói ${_planName(v('plan'))} hết hạn ngày ${_day(v('period_end'))}. Sau ngày này tài khoản về gói Free.',
+    'billing.subscription.activated' =>
+      v('change') == 'renewed'
+          ? 'Gói ${_planName(v('plan'))} được dùng tới ${_day(v('period_end'))}.'
+          : 'Gói ${_planName(v('plan'))} đã kích hoạt, dùng tới ${_day(v('period_end'))}.',
+    'billing.subscription.expired' =>
+      'Gói ${_planName(v('plan'))} đã hết hạn, tài khoản về gói Free. Dự án đang mở vẫn giữ nguyên.',
+    'billing.payment_mismatch' =>
+      'Khoản chuyển gần đây không khớp hoá đơn. Prova sẽ kiểm tra và xử lý.',
+    'wallet.topup.sent' => 'Đã gửi token thử nghiệm tới ví của bạn.',
+    'wallet.topup.failed' => 'Nạp token thử nghiệm không thành công.',
     _ => 'Bạn có thông báo mới',
   };
 }
@@ -129,6 +224,11 @@ String? notificationRoute(String kind, Map<String, String> d) {
     return v('contract_id').isEmpty
         ? RouteNames.jobContracts
         : RouteNames.contractPath(v('contract_id'));
+  }
+  if (kind.startsWith('dispute.') || kind.startsWith('violation.')) {
+    return v('case_no').isEmpty
+        ? RouteNames.cases
+        : RouteNames.casePath(v('case_no'));
   }
   return switch (kind) {
     'chat.call_missed' || 'chat.message' =>
@@ -149,6 +249,8 @@ String? notificationRoute(String kind, Map<String, String> d) {
           : RouteNames.jobDetailPath(v('job_id')),
     'asset.detection_completed' ||
     'asset.registry_confirmed' => RouteNames.myAssets,
+    'wallet.topup.sent' || 'wallet.topup.failed' => RouteNames.wallet,
+    _ when kind.startsWith('billing.') => RouteNames.billing,
     _ => null,
   };
 }

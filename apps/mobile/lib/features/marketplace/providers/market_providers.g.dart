@@ -136,6 +136,111 @@ final class MarketSearchFamily extends $Family
   String toString() => r'marketSearchProvider';
 }
 
+/// The Marketplace screen's list, one page at a time.
+
+@ProviderFor(MarketListing)
+const marketListingProvider = MarketListingFamily._();
+
+/// The Marketplace screen's list, one page at a time.
+final class MarketListingProvider
+    extends $AsyncNotifierProvider<MarketListing, PagedList<MarketAsset>> {
+  /// The Marketplace screen's list, one page at a time.
+  const MarketListingProvider._({
+    required MarketListingFamily super.from,
+    required MarketFilter super.argument,
+  }) : super(
+         retry: null,
+         name: r'marketListingProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$marketListingHash();
+
+  @override
+  String toString() {
+    return r'marketListingProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  MarketListing create() => MarketListing();
+
+  @override
+  bool operator ==(Object other) {
+    return other is MarketListingProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$marketListingHash() => r'55a0fbbb9bb7fd4967c3a5719451b23dfa2bc8f0';
+
+/// The Marketplace screen's list, one page at a time.
+
+final class MarketListingFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          MarketListing,
+          AsyncValue<PagedList<MarketAsset>>,
+          PagedList<MarketAsset>,
+          FutureOr<PagedList<MarketAsset>>,
+          MarketFilter
+        > {
+  const MarketListingFamily._()
+    : super(
+        retry: null,
+        name: r'marketListingProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The Marketplace screen's list, one page at a time.
+
+  MarketListingProvider call(MarketFilter filter) =>
+      MarketListingProvider._(argument: filter, from: this);
+
+  @override
+  String toString() => r'marketListingProvider';
+}
+
+/// The Marketplace screen's list, one page at a time.
+
+abstract class _$MarketListing extends $AsyncNotifier<PagedList<MarketAsset>> {
+  late final _$args = ref.$arg as MarketFilter;
+  MarketFilter get filter => _$args;
+
+  FutureOr<PagedList<MarketAsset>> build(MarketFilter filter);
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final created = build(_$args);
+    final ref =
+        this.ref
+            as $Ref<AsyncValue<PagedList<MarketAsset>>, PagedList<MarketAsset>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                AsyncValue<PagedList<MarketAsset>>,
+                PagedList<MarketAsset>
+              >,
+              AsyncValue<PagedList<MarketAsset>>,
+              Object?,
+              Object?
+            >;
+    element.handleValue(ref, created);
+  }
+}
+
 @ProviderFor(marketAsset)
 const marketAssetProvider = MarketAssetFamily._();
 

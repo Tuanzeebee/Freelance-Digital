@@ -21,8 +21,11 @@ class PreviewMessage {
     this.isMine = false,
     this.sequence = 0,
     this.attachment,
+    this.id = '',
   });
 
+  /// Server id; empty in the demo and until the thread has loaded.
+  final String id;
   final String text;
   final String time;
   final bool isMine;
@@ -68,6 +71,8 @@ class PreviewConversation {
   final List<PreviewMessage> _messages;
   int _unreadCount;
   bool _archived = false;
+  bool _blockedByMe = false;
+  bool _canMessage = true;
 
   /// The highest sequence the other side has read.
   int _peerRead = 0;
@@ -76,6 +81,15 @@ class PreviewConversation {
   PreviewMessage get latest => _messages.last;
   int get unreadCount => _unreadCount;
   bool get archived => _archived;
+
+  /// The signed-in user blocked the other person.
+  bool get blockedByMe => _blockedByMe;
+
+  /// False when either side blocked; says nothing about which one.
+  bool get canMessage => _canMessage;
+
+  /// The account to block or report; demo threads only have their own id.
+  String get safetyId => peerId.isEmpty ? id : peerId;
 
   /// The other side has read [message] (only known with a backend).
   bool seen(PreviewMessage message) =>
@@ -212,6 +226,24 @@ class InboxPreview extends ChangeNotifier {
   void setArchived(PreviewConversation conversation, bool archived) {
     if (conversation._archived == archived) return;
     conversation._archived = archived;
+    notifyListeners();
+  }
+
+  Iterable<PreviewConversation> get _threads => _conversations;
+
+  /// Shows a block just made or lifted in every thread with [accountId].
+  Future<void> applyBlock(String accountId, {required bool blocked}) async {
+    for (final c in _threads.where((c) => c.safetyId == accountId)) {
+      c
+        .._blockedByMe = blocked
+        .._canMessage = !blocked;
+    }
+    notifyListeners();
+  }
+
+  /// The server refused a message: this thread is closed.
+  void markUnreachable(PreviewConversation conversation) {
+    conversation._canMessage = false;
     notifyListeners();
   }
 

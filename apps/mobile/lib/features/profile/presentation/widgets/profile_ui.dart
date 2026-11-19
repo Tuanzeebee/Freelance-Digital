@@ -12,6 +12,7 @@ import '../../../home/presentation/widgets/home_navigation_header.dart';
 import '../../../inbox/data/inbox_preview.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../data/profile_models.dart';
+import '../../../../shared/widgets/store_purchase_notice.dart';
 import '../../data/profile_preview.dart' show profileMedia;
 
 const profileInset = EdgeInsets.symmetric(horizontal: 16);
@@ -449,12 +450,17 @@ class ProfileStats extends StatelessWidget {
               : CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              s.value,
-              textAlign: compact ? TextAlign.center : TextAlign.start,
-              style: compact || tinted
-                  ? AppTypography.headingMD
-                  : AppTypography.headingLG,
+            // A long amount shrinks instead of breaking in the middle.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                s.value,
+                maxLines: 1,
+                textAlign: compact ? TextAlign.center : TextAlign.start,
+                style: compact || tinted
+                    ? AppTypography.headingMD
+                    : AppTypography.headingLG,
+              ),
             ),
             const SizedBox(height: 3),
             Text(
@@ -762,7 +768,7 @@ class ProfileChainCard extends StatelessWidget {
           children: [
             for (final (value, label) in [
               ...facts,
-              ('Avalanche Fuji', 'Mạng demo'),
+              if (!storeBuildOf(context)) ('Avalanche Fuji', 'Mạng demo'),
             ])
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -18,6 +18,7 @@ AuthController _mobileAuth(AppConfig config) => AuthController(
   api: AuthApi(baseUrl: config.apiOrigin),
   device: SecureDeviceCredentials(),
   privy: config.privyConfigured ? PrivySdkGateway(config) : null,
+  storeBuild: config.storeBuild,
 );
 
 class AuthController extends ChangeNotifier implements SessionTokens {
@@ -27,6 +28,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     PrivyGateway? privy,
     WalletConnector? wallets,
     DateTime Function()? now,
+    this.storeBuild = false,
   }) : privy = privy ?? const UnconfiguredPrivy(),
        wallets = wallets ?? const UnconfiguredWallets(),
        _now = now ?? DateTime.now;
@@ -37,6 +39,9 @@ class AuthController extends ChangeNotifier implements SessionTokens {
   /// without it email falls back to the backend OTP (ADR-044).
   final PrivyGateway privy;
   final WalletConnector wallets;
+
+  /// The Play build never creates an embedded wallet (ADR-055).
+  final bool storeBuild;
   final DateTime Function() _now;
   Future<void>? _initialization;
   Completer<void>? _idle;
@@ -45,12 +50,24 @@ class AuthController extends ChangeNotifier implements SessionTokens {
   AuthSession? session;
   String? error;
   String? _mfaToken;
+  String? _loginEmail; // the email an OTP sign-in used (Privy sends none)
 
   /// The pending login came from Privy (its embedded wallet follows).
   bool _viaPrivy = false;
   bool busy = false;
   bool ready = false;
   bool biometricAvailable = false;
+  bool _termsRequired = false;
+
+  /// The account has not accepted the current terms; the router holds it on
+  /// the terms screen.
+  bool get termsRequired => _termsRequired;
+  set termsRequired(bool value) {
+    if (_termsRequired == value) return;
+    _termsRequired = value;
+    notifyListeners();
+  }
+
   bool quickLoginEnabled = false;
   bool get needsMfa => _mfaToken != null;
 
@@ -104,6 +121,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     }
     if (privy.configured) {
       await privy.loginWithEmailCode(email, code);
+      _loginEmail = email.trim();
       return _exchangePrivy();
     }
     _viaPrivy = false;
@@ -113,6 +131,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
   Future<bool> signInWithGoogle() => _run(() async {
     session = null;
     _mfaToken = null;
+    _loginEmail = null; // a Google address may not be a Privy email login
     await privy.loginWithGoogle();
     return _exchangePrivy();
   });
@@ -122,6 +141,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     session = null;
     _mfaToken = null;
     _viaPrivy = false;
+    _loginEmail = null;
     final address = await wallets.connect(brand);
     final message = await api.walletNonce(address, fujiChainId);
     final signature = await wallets.personalSign(message, address);
@@ -146,14 +166,14 @@ class AuthController extends ChangeNotifier implements SessionTokens {
       _mfaToken = challenge;
       return false;
     }
-    final verified = _parseSession(output);
+    final verified = _parseSession(output).orEmail(_loginEmail);
     // Switching accounts or completing a fresh OTP login invalidates old quick credentials.
     if (remembered != null || quickLoginEnabled) await device.clear();
     remembered = null;
     quickLoginEnabled = false;
     session = verified;
     _mfaToken = null;
-    if (_viaPrivy) await _linkEmbeddedWallet(verified);
+    if (_viaPrivy && !storeBuild) await _linkEmbeddedWallet(verified);
     return true;
   }
 
@@ -222,7 +242,9 @@ class AuthController extends ChangeNotifier implements SessionTokens {
       );
     }
     try {
-      final renewed = _parseSession(await api.refresh(token));
+      final renewed = _parseSession(
+        await api.refresh(token),
+      ).orEmail(account.email.isEmpty ? null : account.email);
       if (renewed.account.id != account.id) {
         throw const FormatException('Account mismatch');
       }
@@ -232,6 +254,10 @@ class AuthController extends ChangeNotifier implements SessionTokens {
       remembered = renewed.account;
       session = renewed;
       return true;
+    } on AuthFailure catch (failure) {
+      // Offline: the saved login stays for the next try (and the next launch).
+      if (!failure.isNetwork) await _invalidateQuickLogin();
+      rethrow;
     } on Object {
       await _invalidateQuickLogin();
       rethrow;
@@ -254,7 +280,10 @@ class AuthController extends ChangeNotifier implements SessionTokens {
 
   Future<String?> _renew(AuthSession current) async {
     try {
-      final renewed = _parseSession(await api.refresh(current.refreshToken));
+      final known = current.account.email;
+      final renewed = _parseSession(
+        await api.refresh(current.refreshToken),
+      ).orEmail(known.isEmpty ? null : known);
       if (renewed.account.id != current.account.id) {
         throw const FormatException('Account mismatch');
       }
@@ -268,6 +297,8 @@ class AuthController extends ChangeNotifier implements SessionTokens {
       session = renewed;
       return renewed.accessToken;
     } on AuthFailure catch (failure) {
+      // Offline: keep the session; the next request refreshes again.
+      if (failure.isNetwork) return null;
       if (identical(session, current)) session = null;
       // Only a rejected token makes the saved quick-login copy useless.
       if (failure.code == 'TOKEN_INVALID' || failure.code == 'TOKEN_REUSED') {

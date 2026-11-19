@@ -183,7 +183,7 @@ void main() {
     });
     expect(store.mine(OrderRole.buyer).first, created);
 
-    await store.dispute(o, 'Thiếu thư mục backend');
+    await store.dispute(o, category: 'other', reason: 'Thiếu thư mục backend');
     expect(store.find('o1')!.status, OrderStatus.disputed);
     expect(store.find('o1')!.caseNo, 'DSP-0001');
   });

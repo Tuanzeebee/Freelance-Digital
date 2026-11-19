@@ -77,6 +77,9 @@ func (u *ChatUsecase) StartAttachment(ctx context.Context, self, id uuid.UUID, n
 	case err != nil || len(digest) != sha256.Size:
 		return nil, fmt.Errorf("usecase.StartAttachment: sha256 must be 64 hex characters: %w", ErrValidation)
 	}
+	if err := u.ensurePeerReachable(ctx, self, id); err != nil {
+		return nil, chatError("StartAttachment", err)
+	}
 	att := entity.ChatAttachment{ID: uuid.New(), ConversationID: id, UploaderID: self, FileName: name, SizeBytes: size, SHA256: digest}
 	att.StorageKey = "conversations/" + id.String() + "/" + att.ID.String()
 	saved, err := u.store.CreateChatAttachment(ctx, att)

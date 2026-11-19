@@ -76,7 +76,16 @@ func main() {
 	presence := usecase.NewPresenceUsecase(cache, store, publisher)
 	// Stored notifications go out as notification.created; every pod's RunFanout pushes them to the
 	// sockets it holds (spec D9).
+	var files usecase.AttachmentBlob
+	if cfg.MinioEndpoint != "" && cfg.ClamdAddr != "" {
+		blob, err := storage.New(storage.Config{Endpoint: cfg.MinioEndpoint, PublicEndpoint: cfg.MinioPublicEndpoint, AccessKey: cfg.MinioAccessKey, SecretKey: cfg.MinioSecretKey, UseSSL: cfg.MinioUseSSL})
+		if err != nil {
+			log.Fatalf("storage: %v", err)
+		}
+		files = blob
+	}
 	uc := usecase.NewNotificationUsecase(repository.NewStore(pool), alsoToPhones{consumer.NewFanoutPublisher(cfg.RabbitURL), devices})
+	uc.WithAccountCleanup(store, files, cfg.ChatStagingBucket, cfg.ChatAttachmentBucket)
 	ingestDone := make(chan struct{})
 	go func() {
 		defer close(ingestDone)
@@ -94,12 +103,8 @@ func main() {
 	})
 	handler.New(uc, hub).WithPresence(presence).WithDevices(devices).Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
 	chat := usecase.NewChatUsecase(store, publisher).WithPresence(cache).WithNotifications(publisher).WithSignals(publisher)
-	if cfg.MinioEndpoint != "" && cfg.ClamdAddr != "" {
-		blob, err := storage.New(storage.Config{Endpoint: cfg.MinioEndpoint, PublicEndpoint: cfg.MinioPublicEndpoint, AccessKey: cfg.MinioAccessKey, SecretKey: cfg.MinioSecretKey, UseSSL: cfg.MinioUseSSL})
-		if err != nil {
-			log.Fatalf("storage: %v", err)
-		}
-		chat.WithAttachments(blob, &filescan.Clamd{Addr: cfg.ClamdAddr, Timeout: 60 * time.Second}, usecase.AttachmentConfig{
+	if files != nil {
+		chat.WithAttachments(files, &filescan.Clamd{Addr: cfg.ClamdAddr, Timeout: 60 * time.Second}, usecase.AttachmentConfig{
 			StagingBucket: cfg.ChatStagingBucket, Bucket: cfg.ChatAttachmentBucket, MaxBytes: cfg.ChatAttachmentMaxBytes, UploadTTL: 15 * time.Minute})
 	} else {
 		log.Println("chat attachments off: MINIO_ENDPOINT or CLAMD_ADDR not set")

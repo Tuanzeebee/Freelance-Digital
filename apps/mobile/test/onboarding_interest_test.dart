@@ -28,16 +28,14 @@ void main() {
     expect(find.byType(OnboardingGridCard), findsNWidgets(12));
     expect(
       tester
-          .widget<OnboardingGridCard>(find.byType(OnboardingGridCard).first)
-          .selected,
-      isTrue,
+          .widgetList<OnboardingGridCard>(find.byType(OnboardingGridCard))
+          .where((card) => card.selected),
+      isEmpty,
     );
     expect(
       tester.getTopLeft(find.text(OnboardingInterest.sourceCode.label)).dx,
       lessThan(tester.getTopLeft(find.text(OnboardingInterest.music.label)).dx),
     );
-    await tester.tap(find.text(OnboardingInterest.sourceCode.label));
-    await tester.pumpAndSettle();
     expect(
       tester
           .widget<PrimaryButton>(find.byKey(const Key('onboarding-continue')))

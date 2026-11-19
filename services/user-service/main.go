@@ -291,7 +291,12 @@ func main() {
 
 	// rlBackend (not limiter) so the per-key handler limits honor the knob too.
 	handler.NewAuthHandler(authUC, rlBackend, cfg.AppURL).Register(api, requireAuth, rl)
-	handler.NewMeHandler(accountRepo, rbacUC, walletRepo, usecase.NewOnboardingUsecase(txRunner, time.Now), usecase.NewTourUsecase(accountRepo)).Register(api, requireAuth, rl)
+	purgeDeps := usecase.AccountPurgeDeps{Purge: repository.NewAccountPurgeRepository(pool), Privy: privyRepo, Store: kycStore}
+	if cfg.PrivyAppID != "" && cfg.PrivyAppSecret != "" {
+		purgeDeps.Client = privy.NewClient(cfg.PrivyAppID, cfg.PrivyAppSecret)
+	}
+	deletionUC := usecase.NewAccountDeletionUsecase(txRunner, accountRepo, rbacRepo, codes, time.Now).WithPurge(purgeDeps)
+	handler.NewMeHandler(accountRepo, rbacUC, walletRepo, usecase.NewOnboardingUsecase(txRunner, time.Now), usecase.NewTourUsecase(accountRepo), usecase.NewTermsUsecase(accountRepo, time.Now), deletionUC).Register(api, requireAuth, rl)
 	handler.NewRBACHandler(rbacUC).Register(api, requireAuth, requireAdmin)
 	// Prova Admin (ADR-036): queries over the admin_read views and shared dashboards.
 	handler.NewAdminHandler(usecase.NewAdminQueryUsecase(repository.NewAdminRepository(pool), time.Now), auditWriter).
@@ -352,6 +357,7 @@ func main() {
 		go syncer.Run(ctx)
 	}
 	go kycUC.RunSweep(ctx)
+	go deletionUC.RunSweep(ctx)
 	app.Static("/media", cfg.MediaDir) // public media (avatars); KYC docs never land here
 
 	// --- Run with graceful shutdown

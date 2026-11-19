@@ -97,6 +97,8 @@ type Config struct {
 	// Privy login (ADR-010). Both empty/unset => /auth/privy/* answers 503.
 	PrivyAppID           string
 	PrivyVerificationKey string // PEM; literal backslash-n escapes accepted
+	// Server secret, only used to delete users when an account is purged (ADR-055).
+	PrivyAppSecret string
 
 	AuditQueueSize int
 
@@ -172,6 +174,7 @@ func Load() (*Config, error) {
 
 		PrivyAppID:           os.Getenv("PRIVY_APP_ID"),
 		PrivyVerificationKey: os.Getenv("PRIVY_VERIFICATION_KEY"),
+		PrivyAppSecret:       os.Getenv("PRIVY_APP_SECRET"),
 
 		AuditQueueSize: getEnvInt("AUDIT_QUEUE_SIZE", 1024),
 

@@ -20,6 +20,35 @@ type fakeAccountRepo struct {
 	accounts    map[uuid.UUID]*entity.Account
 	tours       map[uuid.UUID][]string
 	markTourErr error
+	terms       map[uuid.UUID]fakeTerms
+}
+
+type fakeTerms struct {
+	version string
+	at      time.Time
+}
+
+func (f *fakeAccountRepo) RequestDeletion(_ context.Context, id uuid.UUID, requestedAt, purgeAt time.Time) (time.Time, bool, error) {
+	a := f.accounts[id]
+	if a.DeletionPurgeAt != nil {
+		return *a.DeletionPurgeAt, false, nil
+	}
+	a.DeletionRequestedAt, a.DeletionPurgeAt = &requestedAt, &purgeAt
+	return purgeAt, true, nil
+}
+
+func (f *fakeAccountRepo) AcceptTerms(_ context.Context, id uuid.UUID, version string, at time.Time) (time.Time, error) {
+	if f.markTourErr != nil {
+		return time.Time{}, f.markTourErr
+	}
+	if f.terms == nil {
+		f.terms = map[uuid.UUID]fakeTerms{}
+	}
+	if old, ok := f.terms[id]; ok && old.version == version {
+		return old.at, nil
+	}
+	f.terms[id] = fakeTerms{version, at}
+	return at, nil
 }
 
 func (f *fakeAccountRepo) MarkTourSeen(_ context.Context, id uuid.UUID, tour string) ([]string, error) {

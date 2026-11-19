@@ -2,9 +2,16 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/orders/presentation/my_licenses_screen.dart';
+import '../../features/marketplace/presentation/report_asset_screen.dart';
+import '../config/app_config.dart';
 import '../network/api_client.dart';
 import '../providers/core_providers.dart';
 import '../../features/account_settings/data/account_settings_preview.dart';
+import '../../features/account_settings/presentation/blocked_users_screen.dart';
+import '../../features/billing/presentation/billing_screen.dart';
+import '../../features/auth/presentation/accept_terms_screen.dart';
+import '../../features/account_settings/presentation/delete_account_screen.dart';
 import '../../features/account_settings/presentation/kyc_settings_screen.dart';
 import '../../features/account_settings/presentation/payout_account_screen.dart';
 import '../../features/account_settings/presentation/linked_wallets_screen.dart';
@@ -46,6 +53,8 @@ import '../../features/marketplace/data/marketplace_preview.dart';
 import '../../features/marketplace/presentation/asset_loader.dart';
 import '../../features/marketplace/presentation/marketplace_screen.dart';
 import '../../features/more/presentation/more_screen.dart';
+import '../../features/marketplace/presentation/edit_asset_screen.dart';
+import '../../features/marketplace/presentation/edit_licenses_screen.dart';
 import '../../features/marketplace/presentation/my_assets_screen.dart';
 import '../../features/nft/presentation/nft_ownership_screen.dart';
 import '../../features/orders/presentation/checkout_screen.dart';
@@ -72,32 +81,42 @@ import 'route_names.dart';
 /// Top-level `GoRouter` for the Prova mobile app.
 ///
 /// The tab roots and wallet detail routes share a `StatefulShellRoute`.
-final GoRouter appRouter = createAppRouter();
+final GoRouter appRouter = createAppRouter(
+  storeBuild: AppConfig.storeBuildDefine,
+);
 
 GoRouter createAppRouter({
   String initialLocation = RouteNames.onboarding,
   AuthController? auth,
+  bool storeBuild = false,
 }) {
   final session = auth ?? mobileAuth;
-  return GoRouter(
+  late final GoRouter router;
+  router = GoRouter(
     initialLocation: initialLocation,
-    refreshListenable: _SessionEnded(session),
-    redirect: (_, state) => authRedirect(session, state.uri.path),
+    refreshListenable: _AuthRefresh(
+      session,
+      () => router.routerDelegate.currentConfiguration.uri.path,
+    ),
+    redirect: (_, state) => authRedirect(session, state.uri),
     routes: _routes(
       session.api.configured
           ? ApiInbox(ApiClient(origin: session.api.baseUrl, tokens: session))
           : InboxPreview(),
       AccountSettingsPreview(),
       session,
+      storeBuild: storeBuild,
     ),
   );
+  return router;
 }
 
 /// With a backend, only onboarding and sign-in are open without a session,
-/// and a signed-in user skips the login screens. The demo (no backend) is
-/// never gated.
-String? authRedirect(AuthController auth, String path) {
+/// a signed-in user skips the login screens, and nothing opens until the
+/// current terms are accepted. The demo (no backend) is never gated.
+String? authRedirect(AuthController auth, Uri uri) {
   if (!auth.api.configured) return null;
+  final path = uri.path;
   final open =
       path == RouteNames.onboarding ||
       path.startsWith('/onboarding/') ||
@@ -106,31 +125,58 @@ String? authRedirect(AuthController auth, String path) {
   final signedIn = auth.session != null;
   if (!signedIn && !open) return RouteNames.login;
   if (signedIn && path.startsWith(RouteNames.login)) return RouteNames.home;
+  if (!signedIn) return null;
+  final atTerms = path == RouteNames.termsAccept;
+  if (auth.termsRequired && !atTerms) {
+    return Uri(
+      path: RouteNames.termsAccept,
+      queryParameters: {'from': uri.toString()},
+    ).toString();
+  }
+  if (!auth.termsRequired && atTerms) {
+    final from = uri.queryParameters['from'] ?? '';
+    final inside =
+        from.startsWith('/') &&
+        !from.startsWith('//') &&
+        !from.startsWith(RouteNames.termsAccept);
+    return inside ? from : RouteNames.home;
+  }
   return null;
 }
 
-/// Re-runs [authRedirect] when the session ends. Not on sign-in: the login
-/// screens finish their own flow (biometric offer, onboarding) first.
-class _SessionEnded extends ChangeNotifier {
-  _SessionEnded(this._auth) : _signedIn = _auth.session != null {
+/// Re-runs [authRedirect] when the session ends or the terms gate changes.
+/// Not on sign-in: the login screens finish their own flow (biometric offer,
+/// onboarding) first, and their last navigation meets the gate.
+class _AuthRefresh extends ChangeNotifier {
+  _AuthRefresh(this._auth, this._path)
+    : _signedIn = _auth.session != null,
+      _terms = _auth.termsRequired {
     _auth.addListener(_check);
   }
 
   final AuthController _auth;
+  final String Function() _path;
   bool _signedIn;
+  bool _terms;
 
   void _check() {
     final signedIn = _auth.session != null;
-    if (_signedIn && !signedIn) notifyListeners();
+    final terms = _auth.termsRequired;
+    final ended = _signedIn && !signedIn;
+    final gateMoved =
+        signedIn && terms != _terms && !_path().startsWith(RouteNames.login);
     _signedIn = signedIn;
+    _terms = terms;
+    if (ended || gateMoved) notifyListeners();
   }
 }
 
 List<RouteBase> _routes(
   InboxPreview inbox,
   AccountSettingsPreview settings,
-  AuthController auth,
-) {
+  AuthController auth, {
+  bool storeBuild = false,
+}) {
   return <RouteBase>[
     GoRoute(
       path: RouteNames.onboarding,
@@ -405,7 +451,20 @@ List<RouteBase> _routes(
       ),
     ),
     GoRoute(
+      path: RouteNames.termsAccept,
+      builder: (_, __) => const AcceptTermsScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.settingsDelete,
+      builder: (_, __) => const DeleteAccountScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.settingsBlocked,
+      builder: (_, __) => BlockedUsersScreen(inbox: inbox),
+    ),
+    GoRoute(
       path: RouteNames.settingsWallets,
+      redirect: storeBuild ? (_, __) => RouteNames.settings : null,
       builder: (_, __) => LinkedWalletsScreen(inbox: inbox),
     ),
     GoRoute(
@@ -463,6 +522,7 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.loginWallet,
+      redirect: storeBuild ? (_, __) => RouteNames.login : null,
       builder: (_, state) => WalletLoginScreen(
         initialProvider: state.uri.queryParameters['provider'],
         auth: auth,
@@ -499,7 +559,17 @@ List<RouteBase> _routes(
       ),
     ),
     GoRoute(
+      path: RouteNames.reportAsset,
+      builder: (_, state) =>
+          ReportAssetScreen(assetId: state.pathParameters['assetId']!),
+    ),
+    GoRoute(
       path: RouteNames.checkout,
+      // The Play build has no in-app purchase (ADR-055), even by deep link.
+      redirect: storeBuild
+          ? (_, state) =>
+                RouteNames.projectDetailPath(state.pathParameters['assetId']!)
+          : null,
       builder: (_, state) => AssetLoader(
         assetId: state.pathParameters['assetId']!,
         builder: (asset) => CheckoutScreen(asset: asset),
@@ -508,6 +578,19 @@ List<RouteBase> _routes(
     GoRoute(
       path: RouteNames.orders,
       builder: (_, __) => const MyOrdersScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.licenses,
+      builder: (_, __) => const MyLicensesScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.licenseVerify,
+      builder: (_, __) => const LicenseVerifyScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.licenseDetail,
+      builder: (_, state) =>
+          LicenseDetailScreen(code: state.pathParameters['code']!),
     ),
     GoRoute(path: RouteNames.cases, builder: (_, __) => const CasesScreen()),
     GoRoute(
@@ -541,6 +624,16 @@ List<RouteBase> _routes(
       builder: (_, __) => const MyAssetsScreen(),
     ),
     GoRoute(
+      path: RouteNames.editAsset,
+      builder: (_, state) =>
+          EditAssetScreen(assetId: state.pathParameters['assetId']!),
+    ),
+    GoRoute(
+      path: RouteNames.editLicenses,
+      builder: (_, state) =>
+          EditLicensesScreen(assetId: state.pathParameters['assetId']!),
+    ),
+    GoRoute(
       path: RouteNames.jobCreate,
       builder: (_, state) => CreateJobScreen(
         initialBudget: switch (state.extra) {
@@ -555,6 +648,10 @@ List<RouteBase> _routes(
         key: ValueKey(state.pathParameters['jobId']),
         jobId: state.pathParameters['jobId'],
       ),
+    ),
+    GoRoute(
+      path: RouteNames.billing,
+      builder: (_, __) => const BillingScreen(),
     ),
     GoRoute(
       path: RouteNames.jobManage,

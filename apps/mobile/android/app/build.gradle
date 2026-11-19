@@ -14,6 +14,11 @@ if (hasReleaseKeystore) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
+// A Play bundle signed with the debug key would be rejected; fail early.
+if (!hasReleaseKeystore && gradle.startParameter.taskNames.any { it.toLowerCase().contains("bundlerelease") }) {
+    throw new GradleException("android/key.properties is required to build a release bundle")
+}
+
 android {
     namespace = "com.freelancedigital.mobile"
     compileSdk = flutter.compileSdkVersion

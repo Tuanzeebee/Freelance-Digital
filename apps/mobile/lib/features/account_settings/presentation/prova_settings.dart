@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/media/open_url.dart';
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_shadows.dart';
@@ -176,11 +178,18 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                                     context.push(RouteNames.profileTotp),
                               ),
                               ProvaSettingsRow(
-                                icon: HomeIcons.wallet,
-                                title: 'Ví đã liên kết',
+                                icon: Icons.block_rounded,
+                                title: 'Người đã chặn',
                                 onTap: () =>
-                                    context.push(RouteNames.settingsWallets),
+                                    context.push(RouteNames.settingsBlocked),
                               ),
+                              if (!storeBuildOf(context))
+                                ProvaSettingsRow(
+                                  icon: HomeIcons.wallet,
+                                  title: 'Ví đã liên kết',
+                                  onTap: () =>
+                                      context.push(RouteNames.settingsWallets),
+                                ),
                               MergeSemantics(
                                 child: ProvaSettingsRow(
                                   icon: HomeIcons.fingerprint,
@@ -203,6 +212,12 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                                     ),
                                   ),
                                 ),
+                              ),
+                              ProvaSettingsRow(
+                                icon: Icons.delete_outline_rounded,
+                                title: 'Xoá tài khoản',
+                                onTap: () =>
+                                    context.push(RouteNames.settingsDelete),
                               ),
                             ],
                           ),
@@ -227,6 +242,24 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                                 title: 'Ngôn ngữ',
                                 value: provaLanguage,
                                 onTap: () => showProvaLanguage(context),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          _SettingsGroup(
+                            title: 'Pháp lý',
+                            rows: [
+                              ProvaSettingsRow(
+                                icon: Icons.description_outlined,
+                                title: 'Điều khoản',
+                                onTap: () =>
+                                    openLegalPage(context, LegalPage.terms),
+                              ),
+                              ProvaSettingsRow(
+                                icon: Icons.privacy_tip_outlined,
+                                title: 'Chính sách bảo mật',
+                                onTap: () =>
+                                    openLegalPage(context, LegalPage.privacy),
                               ),
                             ],
                           ),

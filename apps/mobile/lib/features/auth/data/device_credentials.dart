@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
+import 'auth_session.dart';
+
 abstract interface class DeviceCredentials {
   Future<bool> canUseBiometrics();
   Future<String?> readAccount();
@@ -12,8 +14,24 @@ abstract interface class DeviceCredentials {
 }
 
 /// The OS protects the token itself; a successful UI callback cannot unlock it.
+/// The first read or write in a run asks for the fingerprint through the
+/// Keystore; the unlocked key then stays in memory, so rotating the token
+/// after a quick sign-in asks nothing more (ADR-044). A later sign-in in the
+/// same run asks for the fingerprint itself first.
 class SecureDeviceCredentials implements DeviceCredentials {
+  SecureDeviceCredentials({Future<bool> Function()? confirm})
+    : _confirm = confirm;
+
   final _auth = LocalAuthentication();
+  final Future<bool> Function()? _confirm;
+  bool _unlocked = false;
+
+  Future<bool> _askFingerprint() =>
+      _confirm?.call() ??
+      _auth.authenticate(
+        localizedReason: 'Xác thực để đăng nhập nhanh Prova',
+        biometricOnly: true,
+      );
   static const _metadata = FlutterSecureStorage(
     aOptions: AndroidOptions(storageNamespace: 'prova_login_metadata'),
     iOptions: IOSOptions(
@@ -25,7 +43,7 @@ class SecureDeviceCredentials implements DeviceCredentials {
     aOptions: AndroidOptions.biometric(
       storageNamespace: 'prova_login_biometric',
       enforceBiometrics: true,
-      requireBiometricsPerOperation: true,
+      requireBiometricsPerOperation: false,
       biometricType: AndroidBiometricType.strongBiometricOnly,
       resetOnError: false,
       biometricPromptTitle: 'Đăng nhập nhanh Prova',
@@ -60,10 +78,21 @@ class SecureDeviceCredentials implements DeviceCredentials {
   Future<void> writeAccount(String value) =>
       _metadata.write(key: 'account', value: value);
   @override
-  Future<String?> unlockRefreshToken() => _protected.read(key: 'refresh_token');
+  Future<String?> unlockRefreshToken() async {
+    if (_unlocked && !await _askFingerprint()) {
+      throw AuthFailure.cancelled;
+    }
+    final token = await _protected.read(key: 'refresh_token');
+    _unlocked = true;
+    return token;
+  }
+
   @override
-  Future<void> saveRefreshToken(String value) =>
-      _protected.write(key: 'refresh_token', value: value);
+  Future<void> saveRefreshToken(String value) async {
+    await _protected.write(key: 'refresh_token', value: value);
+    _unlocked = true;
+  }
+
   @override
   Future<void> clear() async {
     await _metadata.delete(key: 'account');

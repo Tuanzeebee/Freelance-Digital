@@ -4,7 +4,6 @@ import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_shadows.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/config/theme/ref_tokens.dart';
-import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../data/marketplace_preview.dart';
 import 'asset_thumb.dart';
@@ -83,10 +82,7 @@ class MarketAssetCard extends StatelessWidget {
                       ),
                     ),
                     SizedBox(height: 3 * s),
-                    AppText.price(
-                      formatVnd(asset.priceVnd),
-                      color: RefTokens.blue,
-                    ),
+                    AppText.price(asset.priceLabel, color: RefTokens.blue),
                     SizedBox(height: 4 * s),
                     Wrap(
                       spacing: 10 * s,

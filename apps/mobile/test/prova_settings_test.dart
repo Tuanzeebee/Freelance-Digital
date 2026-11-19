@@ -211,6 +211,12 @@ void main() {
       await _tap(tester, toggle);
       expect(tester.widget<Switch>(toggle).value, isFalse);
       expect(find.textContaining('đang mô phỏng'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Ảnh nền trang chủ'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       await _tap(tester, find.text('Ảnh nền trang chủ'));
       await _tap(tester, find.text('Xanh tối giản'));
       await _tap(tester, find.byTooltip('Về Trang chủ'));

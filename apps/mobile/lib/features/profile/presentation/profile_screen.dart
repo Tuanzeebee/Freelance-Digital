@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_typography.dart';
@@ -13,6 +14,7 @@ import '../../../shared/widgets/async_view.dart';
 import '../../inbox/data/inbox_preview.dart';
 import '../data/profile_models.dart';
 import '../providers/profile_providers.dart';
+import 'widgets/profile_level_card.dart';
 import 'widgets/profile_ui.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -126,6 +128,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 )
               : null,
         ),
+        const SizedBox(height: 12),
+        ProfileLevelCard(profile: p),
         const SizedBox(height: 16),
         ProfileTabs(
           labels: const [
@@ -168,13 +172,15 @@ class _Overview extends ConsumerWidget {
         ),
         stat(Icons.task_alt_rounded, o.completedProjects, 'Dự án hoàn thành'),
         stat(Icons.token_outlined, o.nftsOwned, 'NFT sở hữu'),
-        stat(
-          Icons.account_balance_wallet_outlined,
-          o.linkedWallets,
-          'Ví đã liên kết',
-        ),
+        if (!storeBuildOf(context))
+          stat(
+            Icons.account_balance_wallet_outlined,
+            o.linkedWallets,
+            'Ví đã liên kết',
+          ),
         for (final m in o.earnings)
-          stat(Icons.storage_rounded, moneyText(m), 'Thu nhập'),
+          if (!storeBuildOf(context) || m.currency != 'AVAX_WEI')
+            stat(Icons.storage_rounded, moneyText(m), 'Thu nhập'),
         if (o.reputationScore != null)
           stat(Icons.shield_outlined, o.reputationScore!, 'Điểm uy tín'),
       ],
@@ -229,7 +235,8 @@ class _OnChain extends ConsumerWidget {
       children: [
         ProfileChainCard(
           facts: [
-            ('${o.linkedWallets}', 'Ví đã liên kết'),
+            if (!storeBuildOf(context))
+              ('${o.linkedWallets}', 'Ví đã liên kết'),
             ('${o.nftsOwned}', 'NFT sở hữu'),
           ],
           proofs: [

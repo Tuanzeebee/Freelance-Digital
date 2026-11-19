@@ -59,7 +59,38 @@ type Conversation struct {
 	PeerRead    int64           `json:"peer_read"`
 	Archived    bool            `json:"archived"`
 	UpdatedAt   time.Time       `json:"updated_at"`
+	// BlockedByMe: the caller blocked the peer. CanMessage is false when either side blocked,
+	// so the blocked person learns only that messages cannot be sent (ADR-055).
+	BlockedByMe bool `json:"blocked_by_me"`
+	CanMessage  bool `json:"can_message"`
 }
+
+// ChatBlock is one person the caller has blocked.
+type ChatBlock struct {
+	User      ChatUser  `json:"user"`
+	BlockedAt time.Time `json:"blocked_at"`
+}
+
+// What a safety report points at.
+const (
+	ReportUser    = "user"
+	ReportMessage = "message"
+	ReportJob     = "job"
+)
+
+// SafetyReport is a report for moderators (admin_read.safety_reports).
+type SafetyReport struct {
+	ID              uuid.UUID
+	ReporterID      uuid.UUID
+	TargetKind      string
+	TargetID        string
+	TargetAccountID *uuid.UUID
+	ConversationID  *uuid.UUID
+	MessageSnapshot *string
+	Reason          string
+	Note            string
+}
+
 type ChatMessage struct {
 	Notification   *Notification   `json:"-"`
 	ID             uuid.UUID       `json:"id"`

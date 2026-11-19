@@ -6,6 +6,10 @@ class AuthFailure implements Exception {
   /// The user closed a sign-in sheet: not an error to show.
   static const cancelled = AuthFailure('', code: 'CANCELLED');
   bool get isCancelled => code == cancelled.code;
+
+  /// The request got no answer: says nothing about the saved session.
+  static const networkCode = 'NETWORK';
+  bool get isNetwork => code == networkCode;
 }
 
 /// Display metadata only. No access token, refresh token, OTP or biometric data.
@@ -36,6 +40,18 @@ class SavedAccount {
     'refresh_expires_at': refreshExpiresAt.toUtc().toIso8601String(),
   };
 
+  /// Privy accounts carry no email (ADR-010 §3.2): the one known from the
+  /// sign-in is kept so quick login can send its code.
+  SavedAccount orEmail(String? known) => email.isNotEmpty || known == null
+      ? this
+      : SavedAccount(
+          id: id,
+          email: known,
+          displayName: displayName,
+          endpoint: endpoint,
+          refreshExpiresAt: refreshExpiresAt,
+        );
+
   String get maskedEmail {
     final parts = email.split('@');
     if (parts.length != 2 || parts.first.isEmpty) return 'Email đã lưu';
@@ -54,6 +70,13 @@ class AuthSession {
   final SavedAccount account;
   final String accessToken, refreshToken;
   final DateTime accessExpiresAt;
+
+  AuthSession orEmail(String? known) => AuthSession(
+    account: account.orEmail(known),
+    accessToken: accessToken,
+    refreshToken: refreshToken,
+    accessExpiresAt: accessExpiresAt,
+  );
 
   factory AuthSession.fromJson(Map<String, dynamic> json, String endpoint) {
     final account = json['account'] as Map<String, dynamic>;

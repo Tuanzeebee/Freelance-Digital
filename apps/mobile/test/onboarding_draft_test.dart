@@ -66,9 +66,17 @@ void main() {
     });
   });
 
-  test('an old goal in a saved link falls back to the first goal', () {
+  test('an old goal in a saved link leaves the goal to choose again', () {
     final draft = OnboardingDraft.fromQuery(const {'goal': 'trackPortfolio'});
     addTearDown(draft.dispose);
-    expect(draft.goal, OnboardingGoal.smartEscrow);
+    expect(draft.goal, isNull);
+  });
+
+  test('a new draft chooses nothing for the user', () {
+    final draft = OnboardingDraft.fromQuery(const {});
+    addTearDown(draft.dispose);
+    expect((draft.role, draft.source, draft.goal), (null, null, null));
+    expect(draft.interests, isEmpty);
+    expect(draft.query, isEmpty);
   });
 }

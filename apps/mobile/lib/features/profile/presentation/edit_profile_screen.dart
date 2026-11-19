@@ -96,7 +96,6 @@ class _EditForm extends ConsumerStatefulWidget {
 
 class _EditFormState extends ConsumerState<_EditForm> {
   final _form = GlobalKey<FormState>();
-  final _skill = TextEditingController();
   late final _text = {
     for (final (key, _, _, _) in [
       ..._identity,
@@ -105,8 +104,6 @@ class _EditFormState extends ConsumerState<_EditForm> {
     ])
       key: TextEditingController(text: _valueOf(widget.profile, key)),
   };
-  late final _skills = List<ProfileSkill>.of(widget.profile.skills);
-  String? _skillError;
   bool _showAllSkills = false;
   bool _busy = false;
 
@@ -115,40 +112,12 @@ class _EditFormState extends ConsumerState<_EditForm> {
     for (final c in _text.values) {
       c.dispose();
     }
-    _skill.dispose();
     super.dispose();
   }
 
   void _say(String message) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
-
-  Future<void> _addSkill(String raw) async {
-    final name = raw.trim().toLowerCase();
-    if (name.isEmpty) return;
-    final catalog = await ref.read(skillCatalogProvider.future);
-    final match = catalog
-        .where((s) => s.name.toLowerCase() == name)
-        .firstOrNull;
-    setState(() {
-      if (match == null) {
-        _skillError = 'Kỹ năng không có trong danh mục.';
-        return;
-      }
-      _skillError = null;
-      if (!_skills.any((s) => s.skillId == match.id)) {
-        _skills.add(
-          ProfileSkill(
-            skillId: match.id,
-            name: match.name,
-            category: match.category,
-          ),
-        );
-        _showAllSkills = true;
-      }
-      _skill.clear();
-    });
-  }
 
   Future<void> _chooseAvatar() async {
     final source = await showModalBottomSheet<ImageSource>(
@@ -203,14 +172,9 @@ class _EditFormState extends ConsumerState<_EditForm> {
         if (c.text.trim() != _valueOf(widget.profile, key))
           key: key == 'country' ? c.text.trim().toUpperCase() : c.text.trim(),
     };
-    final ids = [for (final s in _skills) s.skillId];
-    final skillsChanged =
-        ids.join(',') !=
-        [for (final s in widget.profile.skills) s.skillId].join(',');
     await _guard(() async {
       final repo = ref.read(profileRepositoryProvider);
       if (changes.isNotEmpty) await repo.update(changes);
-      if (skillsChanged) await repo.setSkills(ids);
       await ref.read(myProfileProvider.notifier).reload();
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
@@ -319,12 +283,15 @@ class _EditFormState extends ConsumerState<_EditForm> {
               ),
               const SizedBox(height: 14),
               const Text('Kỹ năng', style: AppTypography.headingSM),
+              const SizedBox(height: 5),
+              // Chosen on the skill tag screen: catalog search and proposals.
               Wrap(
                 spacing: 4,
+                runSpacing: 4,
                 children: [
                   for (final skill
-                      in _showAllSkills ? _skills : _skills.take(7))
-                    InputChip(
+                      in _showAllSkills ? p.skills : p.skills.take(7))
+                    Chip(
                       label: Text(skill.name),
                       labelStyle: AppTypography.labelSM,
                       labelPadding: const EdgeInsets.symmetric(horizontal: 2),
@@ -332,36 +299,37 @@ class _EditFormState extends ConsumerState<_EditForm> {
                       shape: const StadiumBorder(),
                       side: const BorderSide(color: AppColors.borderSoft),
                       visualDensity: VisualDensity.compact,
-                      onDeleted: () => setState(() => _skills.remove(skill)),
                     ),
-                  if (_skills.length > 7 && !_showAllSkills)
+                  if (p.skills.length > 7 && !_showAllSkills)
                     ActionChip(
-                      label: Text('+${_skills.length - 7}'),
+                      label: Text('+${p.skills.length - 7}'),
                       labelStyle: AppTypography.labelSM,
                       side: BorderSide.none,
                       backgroundColor: AppColors.surfaceSecondary,
                       onPressed: () => setState(() => _showAllSkills = true),
                     ),
-                ],
-              ),
-              TextField(
-                key: const Key('profile-skill'),
-                controller: _skill,
-                maxLength: 40,
-                onSubmitted: _addSkill,
-                decoration: _field(hint: 'Thêm kỹ năng (ví dụ: Python)')
-                    .copyWith(
-                      counterText: '',
-                      errorText: _skillError,
-                      suffixIcon: IconButton(
-                        tooltip: 'Thêm kỹ năng',
-                        onPressed: () => _addSkill(_skill.text),
-                        icon: const Icon(
-                          Icons.add_circle_outline_rounded,
-                          color: AppColors.primary,
-                        ),
-                      ),
+                  ActionChip(
+                    key: const Key('profile-skill-add'),
+                    avatar: const Icon(
+                      Icons.add_rounded,
+                      size: 18,
+                      color: AppColors.primary,
                     ),
+                    label: Text(
+                      p.skills.isEmpty ? 'Thêm kỹ năng' : 'Thêm / sửa kỹ năng',
+                    ),
+                    labelStyle: AppTypography.labelSM.copyWith(
+                      color: AppColors.primary,
+                    ),
+                    shape: const StadiumBorder(),
+                    side: BorderSide(
+                      color: AppColors.primary.withValues(alpha: .3),
+                    ),
+                    backgroundColor: AppColors.surface,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => context.push(RouteNames.profileSkills),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
               const Text('Liên hệ', style: AppTypography.headingSM),

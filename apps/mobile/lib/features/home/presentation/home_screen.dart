@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_gradients.dart';
 import '../../../core/config/theme/app_radius.dart';
@@ -11,7 +12,6 @@ import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/router/route_names.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../inbox/data/inbox_preview.dart';
@@ -25,6 +25,7 @@ import 'widgets/home_artwork.dart';
 import 'widgets/home_icons.dart';
 import 'widgets/home_tour.dart';
 import 'widgets/project_card.dart';
+import '../../auth/presentation/widgets/complete_sign_in.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.inbox, this.illustratedBackground});
@@ -91,7 +92,16 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    HomeTour.maybeAutoStart(context);
+    HomeTour.maybeAutoStart(
+      context,
+      then: () => offerQuickLogin(
+        context,
+        ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(authControllerProvider),
+      ),
+    );
   }
 
   @override
@@ -177,9 +187,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     ProjectCard(
                                       title: item.title,
-                                      priceLabel: formatVnd(
-                                        item.asset.priceVnd,
-                                      ),
+                                      priceLabel: item.asset.priceLabel,
                                       thumbnail: item.cover ?? '',
                                       artwork: item.cover == null
                                           ? AssetThumb(
@@ -308,7 +316,7 @@ class _HomeActions extends StatelessWidget {
     );
     final buy = _HomeAction(
       key: HomeTour.buy,
-      title: 'Mua tài sản số',
+      title: storeBuildOf(context) ? 'Xem tài sản số' : 'Mua tài sản số',
       subtitle: 'Source code, template, plugin…',
       icon: HomeIcons.box,
       onTap: onBuy,

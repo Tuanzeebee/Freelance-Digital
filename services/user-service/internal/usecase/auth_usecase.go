@@ -32,6 +32,8 @@ var (
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	ErrAccountBanned      = errors.New("account banned")
 	ErrAccountSuspended   = errors.New("account suspended")
+	// ErrAccountDeletionPending: the owner asked to delete this account.
+	ErrAccountDeletionPending = errors.New("account deletion pending")
 	ErrAccountLocked      = errors.New("account locked")
 	ErrEmailNotVerified   = errors.New("email not verified")
 	ErrEmailTaken         = errors.New("email already registered")
@@ -196,6 +198,9 @@ func (u *AuthUsecase) guardAccountLoginable(acct *entity.Account) error {
 	}
 	if accountIsBanned(acct, u.now()) || acct.OnChainBanned {
 		return ErrAccountBanned
+	}
+	if acct.DeletionRequestedAt != nil {
+		return ErrAccountDeletionPending
 	}
 	switch acct.Status {
 	case entity.StatusBanned:
@@ -580,14 +585,18 @@ func (u *AuthUsecase) LogoutAll(ctx context.Context, accountID uuid.UUID, jti st
 }
 
 func (u *AuthUsecase) denylistAccessToken(ctx context.Context, jti string, expiresAt time.Time) error {
+	return denylistToken(ctx, u.codes, u.now(), jti, expiresAt)
+}
+
+func denylistToken(ctx context.Context, codes CodeStore, now time.Time, jti string, expiresAt time.Time) error {
 	if jti == "" {
 		return nil
 	}
-	ttl := expiresAt.Sub(u.now())
+	ttl := expiresAt.Sub(now)
 	if ttl <= 0 {
 		return nil
 	}
-	if err := u.codes.Set(ctx, denylistKey(jti), "1", ttl); err != nil {
+	if err := codes.Set(ctx, denylistKey(jti), "1", ttl); err != nil {
 		return fmt.Errorf("denylistAccessToken: %w", err)
 	}
 	return nil

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/store_purchase_notice.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import 'onboarding_choice_surface.dart';
 import 'onboarding_icon_tile.dart';
@@ -92,7 +93,9 @@ class OnboardingRoleCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      role.description,
+                      storeBuildOf(context) && role == OnboardingRole.client
+                          ? 'Tìm tài sản số, thuê freelancer và làm việc an toàn.'
+                          : role.description,
                       style: AppTypography.bodyMD.copyWith(height: 1.3),
                     ),
                   ],

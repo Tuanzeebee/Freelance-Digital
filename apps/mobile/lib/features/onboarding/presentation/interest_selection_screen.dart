@@ -36,7 +36,7 @@ class InterestSelectionScreen extends StatefulWidget {
   const InterestSelectionScreen({
     super.key,
     required this.onContinue,
-    this.initialInterests = const {OnboardingInterest.sourceCode},
+    this.initialInterests = const {},
   });
 
   final ValueChanged<Set<OnboardingInterest>> onContinue;

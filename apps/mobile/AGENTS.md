@@ -9,6 +9,8 @@ Viết hoặc sửa widget: đọc `DESIGN.md` trong thư mục này trước.
 
 Đang nối API theo `docs/superpowers/plans/2026-11-12-mobile-backend-integration.md` (ADR-045, từng phase chờ owner duyệt); quyết định UI xóa/thêm trước khi nối nằm ở `docs/planning/2026-11-12-mobile-ui-gap-review.md`.
 
+Bản Google Play (ADR-055): `scripts/build-play.sh` build với `PROVA_STORE_BUILD=true` (`AppConfig.storeBuild`). Bản này không có mua hàng, QR, nâng gói, ví hay AVAX; mọi màn mới phải giữ điều đó.
+
 ## Stack đang chạy
 
 `pubspec.yaml` là nguồn: Flutter ≥ 3.38, Dart ≥ 3.10, `go_router`, `http` (chỉ `AuthApi` cũ), `local_auth`, `flutter_secure_storage`, Riverpod 3 + `riverpod_generator`, `freezed` + `json_serializable`, `dio`, `cached_network_image`, `image_picker`, `file_picker`, `open_filex`, `path_provider`, `crypto`, `flutter_webrtc`, `firebase_core` + `firebase_messaging` + `flutter_local_notifications` (ADR-046), `flutter_localizations` (giao diện widget sẵn có tiếng Việt, locale `vi`) (ADR-045); font đóng gói sẵn trong `assets/fonts/` (không dùng `google_fonts`). Gói dự kiến cho các phase sau ghi trong ADR-045; gói ngoài danh sách đó thì hỏi trước khi thêm.

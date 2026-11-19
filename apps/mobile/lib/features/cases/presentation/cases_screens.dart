@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/theme/app_colors.dart';
+import '../../../shared/widgets/app_text.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/media/open_file.dart';
@@ -78,6 +80,46 @@ class CasesScreen extends ConsumerWidget {
       ),
     ],
   );
+}
+
+/// The money of a post-release claim (ADR-053 D6).
+class _ClaimAmounts extends ConsumerWidget {
+  const _ClaimAmounts(this.dispute);
+  final DisputeCase dispute;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final orderId = dispute.orderId;
+    final approved = orderId == null
+        ? null
+        : ref.watch(claimApprovedProvider(orderId)).value;
+    Widget row(String label, int? vnd) => vnd == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: [
+                Expanded(child: AppText.bodySM(label)),
+                AppText.price(formatVnd(vnd), align: TextAlign.end),
+              ],
+            ),
+          );
+    return JobPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AppText.label(
+            'Khiếu nại sau hoàn tất',
+            color: AppColors.textPrimary,
+          ),
+          const SizedBox(height: 4),
+          row('Yêu cầu hoàn', dispute.amountVnd),
+          row('Tối đa', dispute.maxAmountVnd),
+          row('Được duyệt', approved),
+        ],
+      ),
+    );
+  }
 }
 
 /// One dispute: where it stands, the thread, the evidence and what this
@@ -277,6 +319,7 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
   Widget _body(CaseDetail c) {
     final d = c.dispute;
     final step = casePartyStep(d.status);
+    final steps = casePartyStepsFor(d.kind);
     const gap = SizedBox(height: 10);
     Widget action(
       String label,
@@ -313,7 +356,7 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  for (final (i, s) in casePartySteps.indexed)
+                  for (final (i, s) in steps.indexed)
                     Expanded(
                       child: Column(
                         children: [
@@ -350,6 +393,7 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
             ],
           ),
         ),
+        if (d.postRelease) ...[gap, _ClaimAmounts(d)],
         if (c.canRespond) action('Trả lời khiếu nại', _respond),
         if (c.canAnswerOffer) ...[
           action(

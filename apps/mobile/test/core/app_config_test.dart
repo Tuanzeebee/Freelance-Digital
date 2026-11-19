@@ -2,6 +2,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/config/app_config.dart';
 
 void main() {
+  group('AppConfig.storeBuild', () {
+    test('defaults_to_false', () {
+      const config = AppConfig(
+        apiOrigin: '',
+        privyAppId: '',
+        privyClientId: '',
+        reownProjectId: '',
+      );
+      expect(config.storeBuild, isFalse);
+    });
+
+    test('can_be_enabled', () {
+      const config = AppConfig(
+        apiOrigin: '',
+        privyAppId: '',
+        privyClientId: '',
+        reownProjectId: '',
+        storeBuild: true,
+      );
+      expect(config.storeBuild, isTrue);
+    });
+  });
+
   group('AppConfig.validateOrigin', () {
     test('accepts_https_origin', () {
       expect(

@@ -18,7 +18,11 @@ abstract interface class ProfileRepository {
   Future<List<CatalogSkill>> catalog();
 
   /// Replaces the whole skill set.
-  Future<void> setSkills(List<String> skillIds);
+  Future<void> setSkills(List<ProfileSkill> skills);
+
+  /// Adds a skill missing from the catalog; it stays pending until reviewed.
+  /// A name that already exists returns that skill.
+  Future<ProfileSkill> proposeSkill(String name, String category);
   Future<ProfileOverview> overview({String? cursor});
   Future<PortfolioPage> portfolio(
     String username, {
@@ -97,12 +101,25 @@ class ApiProfileRepository implements ProfileRepository {
   );
 
   @override
-  Future<void> setSkills(List<String> skillIds) => _api.put(
+  Future<ProfileSkill> proposeSkill(String name, String category) => _api.post(
+    '/profiles/me/skills/proposals',
+    body: {'name': name, 'category': category},
+    decode: (d) {
+      final m = _map(d);
+      return ProfileSkill(
+        skillId: '${m['id']}',
+        name: '${m['name']}',
+        category: m['category'] as String?,
+        status: m['status'] == 'pending' ? 'pending' : 'active',
+      );
+    },
+  );
+
+  @override
+  Future<void> setSkills(List<ProfileSkill> skills) => _api.put(
     '/profiles/me/skills',
     body: {
-      'skills': [
-        for (final id in skillIds) {'skill_id': id},
-      ],
+      'skills': [for (final skill in skills) skill.toApi()],
     },
     decode: (_) {},
   );

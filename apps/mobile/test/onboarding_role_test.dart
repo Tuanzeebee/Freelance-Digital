@@ -8,8 +8,10 @@ import 'package:freelance_digital_mobile/core/router/route_names.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/role_selection_screen.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/widgets/onboarding_role_card.dart';
 
+import 'support/onboarding_steps.dart';
+
 void main() {
-  testWidgets('Role selection defaults to freelancer and submits chosen role', (
+  testWidgets('Role selection starts empty and submits the chosen role', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(393, 780);
@@ -27,10 +29,13 @@ void main() {
     expect(find.byType(OnboardingRoleCard), findsNWidgets(4));
     expect(
       tester
-          .widget<OnboardingRoleCard>(find.byType(OnboardingRoleCard).first)
-          .selected,
-      isTrue,
+          .widgetList<OnboardingRoleCard>(find.byType(OnboardingRoleCard))
+          .where((card) => card.selected),
+      isEmpty,
     );
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pump();
+    expect(submitted, isNull, reason: 'nothing chosen yet');
     for (final role in OnboardingRole.values) {
       await tester.ensureVisible(find.text(role.title));
       await tester.tap(find.text(role.title));
@@ -111,6 +116,7 @@ void main() {
       MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
     );
     await tester.pumpAndSettle();
+    await chooseFirst(tester);
 
     // Two taps land before go_router has pushed the next page.
     await tester.tap(find.text('Tiếp tục'));
@@ -135,6 +141,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(OnboardingRole.freelancer.title));
     await tester.pumpAndSettle();
 
     await tester.fling(find.text('Bước 1/5'), const Offset(-300, 0), 1000);

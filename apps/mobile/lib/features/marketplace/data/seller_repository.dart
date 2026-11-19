@@ -1,5 +1,57 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../shared/widgets/project_limit.dart';
+import 'market_repository.dart';
+
+/// One license tier of an asset (ADR-050). Every field the server sent is
+/// kept so a later PATCH cannot drop what this app does not show.
+class SellerLicense {
+  const SellerLicense({
+    required this.tier,
+    required this.priceVnd,
+    this.priceAvaxWei = '',
+    this.slots,
+    this.attributionRequired = false,
+    this.priorLicenses,
+    this.priorLicensesNote,
+  });
+
+  factory SellerLicense.fromApi(Map<String, Object?> j) => SellerLicense(
+    tier: '${j['tier'] ?? ''}',
+    priceVnd: (j['price_vnd'] as num?)?.toInt() ?? 0,
+    priceAvaxWei: '${j['price_avax_wei'] ?? ''}',
+    slots: (j['slots'] as num?)?.toInt(),
+    attributionRequired: j['attribution_required'] == true,
+    priorLicenses: j['prior_licenses'] as String?,
+    priorLicensesNote: j['prior_licenses_note'] as String?,
+  );
+
+  final String tier, priceAvaxWei;
+  final int priceVnd;
+  final int? slots;
+  final bool attributionRequired;
+  final String? priorLicenses, priorLicensesNote;
+
+  SellerLicense withPrice(int vnd) => SellerLicense(
+    tier: tier,
+    priceVnd: vnd,
+    priceAvaxWei: priceAvaxWei,
+    slots: slots,
+    attributionRequired: attributionRequired,
+    priorLicenses: priorLicenses,
+    priorLicensesNote: priorLicensesNote,
+  );
+
+  Map<String, Object?> toApi() => {
+    'tier': tier,
+    'price_vnd': priceVnd,
+    'price_avax_wei': priceAvaxWei,
+    'slots': ?slots,
+    'attribution_required': attributionRequired,
+    'prior_licenses': ?priorLicenses,
+    'prior_licenses_note': ?priorLicensesNote,
+  };
+}
 
 /// One of my assets (T9), as `/me/assets` returns it.
 class SellerAsset {
@@ -9,22 +61,33 @@ class SellerAsset {
     required this.status,
     required this.saleStatus,
     required this.updatedAt,
+    this.description = '',
     this.priceVnd,
     this.statusReason = '',
+    this.licenses = const [],
   });
 
   factory SellerAsset.fromApi(Map<String, Object?> j) => SellerAsset(
     id: '${j['id']}',
     title: '${j['title'] ?? ''}',
+    description: '${j['description'] ?? ''}',
     status: '${j['status'] ?? ''}',
     saleStatus: '${j['sale_status'] ?? ''}',
     priceVnd: (j['price_vnd'] as num?)?.toInt(),
     statusReason: '${j['status_reason'] ?? ''}',
     updatedAt: DateTime.parse('${j['updated_at']}'),
+    licenses: [
+      for (final l in j['licenses'] as List? ?? const [])
+        SellerLicense.fromApi((l as Map).cast()),
+    ],
   );
 
-  final String id, title, status, saleStatus, statusReason;
+  final String id, title, description, status, saleStatus, statusReason;
   final int? priceVnd;
+  final List<SellerLicense> licenses;
+
+  /// Priced per tier: `price_vnd` alone must not be patched (ADR-050).
+  bool get hasLicenses => licenses.isNotEmpty;
   final DateTime updatedAt;
 
   bool get registered => status == 'REGISTERED';
@@ -62,8 +125,24 @@ typedef Ownership = ({
 /// Seller tools: my assets, VND price, on/off sale, and the NFT proof.
 /// Upload stays on web: it needs a SIWE wallet and the on-chain register tx.
 abstract interface class SellerRepository {
-  Future<List<SellerAsset>> mine();
+  Future<MarketPage<SellerAsset>> mine({String? cursor});
+
+  /// Listed assets and the plan's limit.
+  Future<ProjectLimit> assetLimit();
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd);
+
+  /// Changes the fields given; null leaves one as it is.
+  Future<SellerAsset> setDetails(
+    SellerAsset asset, {
+    String? title,
+    String? description,
+  });
+
+  /// Replaces the whole license set; the seller has confirmed the rights.
+  Future<SellerAsset> setLicenses(
+    SellerAsset asset,
+    List<SellerLicense> licenses,
+  );
   Future<SellerAsset> setListed(String id, bool listed);
   Future<Ownership> ownership(String assetId);
 }
@@ -78,24 +157,60 @@ class ApiSellerRepository implements SellerRepository {
 
   /// A buyer-only account may not sell (403): it simply has no assets.
   @override
-  Future<List<SellerAsset>> mine() => _api
+  Future<MarketPage<SellerAsset>> mine({String? cursor}) => _api
       .get(
         '/me/assets',
-        query: {'limit': 50},
-        decode: (d) => [
-          for (final a in ((d! as Map)['items'] as List? ?? const []))
-            SellerAsset.fromApi((a as Map).cast()),
-        ],
+        query: {'limit': 50, 'cursor': ?cursor},
+        decode: (d) => MarketPage(
+          [
+            for (final a in ((d! as Map)['items'] as List? ?? const []))
+              SellerAsset.fromApi((a as Map).cast()),
+          ],
+          nextCursor: switch ((d as Map)['next_cursor']) {
+            final String next when next.isNotEmpty => next,
+            _ => null,
+          },
+        ),
       )
       .catchError(
-        (Object _) => <SellerAsset>[],
+        (Object _) => const MarketPage<SellerAsset>([]),
         test: (e) => e is ApiException && e.status == 403,
       );
+
+  @override
+  Future<ProjectLimit> assetLimit() =>
+      _api.get('/me/assets/limit', decode: ProjectLimit.fromApi);
 
   @override
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd) => _api.patch(
     '/assets/${Uri.encodeComponent(asset.id)}',
     body: {'price_vnd': vnd},
+    headers: {'If-Match': asset.etag},
+    decode: _one,
+  );
+
+  @override
+  Future<SellerAsset> setDetails(
+    SellerAsset asset, {
+    String? title,
+    String? description,
+  }) => _api.patch(
+    '/assets/${Uri.encodeComponent(asset.id)}',
+    body: {'title': ?title, 'description': ?description},
+    headers: {'If-Match': asset.etag},
+    decode: _one,
+  );
+
+  @override
+  Future<SellerAsset> setLicenses(
+    SellerAsset asset,
+    List<SellerLicense> licenses,
+  ) => _api.patch(
+    '/assets/${Uri.encodeComponent(asset.id)}',
+    body: {
+      'licenses': [for (final l in licenses) l.toApi()],
+      'rights_warranty': true,
+    },
     headers: {'If-Match': asset.etag},
     decode: _one,
   );
@@ -151,22 +266,50 @@ class PreviewSellerRepository implements SellerRepository {
   SellerAsset _get(String id) =>
       _assets[id] ?? (throw ApiException.of(404, 'NOT_FOUND'));
 
-  SellerAsset _with(SellerAsset a, {int? price, String? sale}) =>
-      _assets[a.id] = SellerAsset(
-        id: a.id,
-        title: a.title,
-        status: a.status,
-        saleStatus: sale ?? a.saleStatus,
-        priceVnd: price ?? a.priceVnd,
-        updatedAt: DateTime.now(),
-      );
+  SellerAsset _with(
+    SellerAsset a, {
+    int? price,
+    String? sale,
+    List<SellerLicense>? licenses,
+    String? title,
+    String? description,
+  }) => _assets[a.id] = SellerAsset(
+    id: a.id,
+    title: title ?? a.title,
+    description: description ?? a.description,
+    status: a.status,
+    saleStatus: sale ?? a.saleStatus,
+    priceVnd: price ?? a.priceVnd,
+    updatedAt: DateTime.now(),
+    licenses: licenses ?? a.licenses,
+  );
 
   @override
-  Future<List<SellerAsset>> mine() async => _assets.values.toList();
+  Future<MarketPage<SellerAsset>> mine({String? cursor}) async =>
+      MarketPage(_assets.values.toList());
+
+  @override
+  Future<ProjectLimit> assetLimit() async => ProjectLimit(
+    active: _assets.values.where((a) => a.listed).length,
+    limit: 7,
+  );
 
   @override
   Future<SellerAsset> setPrice(SellerAsset asset, int vnd) async =>
       _with(_get(asset.id), price: vnd);
+
+  @override
+  Future<SellerAsset> setDetails(
+    SellerAsset asset, {
+    String? title,
+    String? description,
+  }) async => _with(_get(asset.id), title: title, description: description);
+
+  @override
+  Future<SellerAsset> setLicenses(
+    SellerAsset asset,
+    List<SellerLicense> licenses,
+  ) async => _with(_get(asset.id), licenses: licenses);
 
   @override
   Future<SellerAsset> setListed(String id, bool listed) async {

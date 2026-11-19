@@ -12,7 +12,23 @@ class MoreMenuEntry {
     this.icon,
     this.color, {
     this.route,
+    this.storeTitle,
+    this.storeSubtitle,
   });
+
+  /// Wording for the Play build (ADR-055), when it differs.
+  final String? storeTitle, storeSubtitle;
+
+  MoreMenuEntry display({required bool storeBuild}) => storeBuild
+      ? MoreMenuEntry(
+          id,
+          storeTitle ?? title,
+          storeSubtitle ?? subtitle,
+          icon,
+          color,
+          route: route,
+        )
+      : this;
 
   final String id, title, subtitle;
   final IconData icon;
@@ -28,6 +44,7 @@ const quickMenu = [
     HomeIcons.shoppingBag,
     AppColors.primary,
     route: RouteNames.marketplace,
+    storeSubtitle: 'Xem & quản lý tài sản số',
   ),
   MoreMenuEntry(
     'post-job',
@@ -60,6 +77,15 @@ const quickMenu = [
     HomeIcons.box,
     AppColors.utilityAmber,
     route: RouteNames.orders,
+    storeSubtitle: 'Theo dõi đơn hàng',
+  ),
+  MoreMenuEntry(
+    'licenses',
+    'Giấy phép của tôi',
+    'Chứng nhận & tra mã',
+    HomeIcons.shieldCheck,
+    AppColors.utilityGreen,
+    route: RouteNames.licenses,
   ),
   MoreMenuEntry(
     'matching',
@@ -121,12 +147,21 @@ const utilityMenu = [
     route: RouteNames.jobManage,
   ),
   MoreMenuEntry(
+    'billing',
+    'Gói & AI Credit',
+    'Hạn mức và số dư Credit',
+    HomeIcons.layers,
+    AppColors.primary,
+    route: RouteNames.billing,
+  ),
+  MoreMenuEntry(
     'history',
     'Lịch sử giao dịch',
     'Lịch sử giao dịch ví',
     HomeIcons.clock,
     AppColors.aiAccent,
     route: RouteNames.walletHistory,
+    storeSubtitle: 'Giao dịch theo đơn hàng',
   ),
   MoreMenuEntry(
     'security',
@@ -165,5 +200,7 @@ const utilityMenu = [
     HomeIcons.wallet,
     AppColors.primary,
     route: RouteNames.wallet,
+    storeTitle: 'Thu nhập & chi tiêu',
+    storeSubtitle: 'Tiền bảo chứng theo đơn hàng',
   ),
 ];
