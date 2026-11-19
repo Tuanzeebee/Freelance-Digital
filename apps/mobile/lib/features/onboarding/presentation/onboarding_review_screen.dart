@@ -44,14 +44,14 @@ class OnboardingReviewScreen extends StatelessWidget {
         _tile(
           OnboardingReviewSection.role,
           'Vai trò',
-          draft.role.title,
+          draft.role!.title,
           OnboardingGlyph.user,
           scale,
         ),
         _tile(
           OnboardingReviewSection.source,
           'Kênh biết đến Prova',
-          draft.source.label,
+          draft.source!.label,
           draft.source == DiscoverySource.youtube
               ? OnboardingGlyph.video
               : OnboardingGlyph.share,
@@ -69,8 +69,8 @@ class OnboardingReviewScreen extends StatelessWidget {
         _tile(
           OnboardingReviewSection.goal,
           'Mục tiêu chính',
-          draft.goal.label.replaceAll('\n', ' '),
-          draft.goal.icon,
+          draft.goal!.label.replaceAll('\n', ' '),
+          draft.goal!.icon,
           scale,
         ),
       ],

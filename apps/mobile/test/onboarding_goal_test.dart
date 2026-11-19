@@ -26,10 +26,13 @@ void main() {
       expect(find.byType(OnboardingGridCard), findsNWidgets(4));
       expect(
         tester
-            .widget<OnboardingGridCard>(find.byType(OnboardingGridCard).first)
-            .selected,
-        isTrue,
+            .widgetList<OnboardingGridCard>(find.byType(OnboardingGridCard))
+            .where((card) => card.selected),
+        isEmpty,
       );
+      await tester.tap(find.text('Hoàn tất'));
+      await tester.pump();
+      expect(completed, isNull, reason: 'nothing chosen yet');
       for (final goal in OnboardingGoal.values) {
         await tester.ensureVisible(find.text(goal.label));
         await tester.tap(find.text(goal.label));

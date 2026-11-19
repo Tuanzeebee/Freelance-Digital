@@ -14,7 +14,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Me {
 
- String get accountId; String get email; String get displayName; String? get username; String? get avatarUrl; List<String> get roles; List<LinkedWallet> get wallets; DateTime? get createdAt; DateTime? get onboardingCompletedAt; String? get termsAcceptedVersion; List<String> get toursSeen;
+ String get accountId; String get email; String get displayName; String? get username; String? get avatarUrl; List<String> get roles; List<LinkedWallet> get wallets; DateTime? get createdAt; DateTime? get onboardingCompletedAt; String? get termsAcceptedVersion;/// The server reports `terms_accepted_version` (empty until accepted).
+/// A server without it cannot record an acceptance, so nothing is gated.
+ bool get termsSupported; List<String> get toursSeen;
 /// Create a copy of Me
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +27,16 @@ $MeCopyWith<Me> get copyWith => _$MeCopyWithImpl<Me>(this as Me, _$identity);
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Me&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.email, email) || other.email == email)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.username, username) || other.username == username)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&const DeepCollectionEquality().equals(other.roles, roles)&&const DeepCollectionEquality().equals(other.wallets, wallets)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.onboardingCompletedAt, onboardingCompletedAt) || other.onboardingCompletedAt == onboardingCompletedAt)&&(identical(other.termsAcceptedVersion, termsAcceptedVersion) || other.termsAcceptedVersion == termsAcceptedVersion)&&const DeepCollectionEquality().equals(other.toursSeen, toursSeen));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Me&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.email, email) || other.email == email)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.username, username) || other.username == username)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&const DeepCollectionEquality().equals(other.roles, roles)&&const DeepCollectionEquality().equals(other.wallets, wallets)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.onboardingCompletedAt, onboardingCompletedAt) || other.onboardingCompletedAt == onboardingCompletedAt)&&(identical(other.termsAcceptedVersion, termsAcceptedVersion) || other.termsAcceptedVersion == termsAcceptedVersion)&&(identical(other.termsSupported, termsSupported) || other.termsSupported == termsSupported)&&const DeepCollectionEquality().equals(other.toursSeen, toursSeen));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,accountId,email,displayName,username,avatarUrl,const DeepCollectionEquality().hash(roles),const DeepCollectionEquality().hash(wallets),createdAt,onboardingCompletedAt,termsAcceptedVersion,const DeepCollectionEquality().hash(toursSeen));
+int get hashCode => Object.hash(runtimeType,accountId,email,displayName,username,avatarUrl,const DeepCollectionEquality().hash(roles),const DeepCollectionEquality().hash(wallets),createdAt,onboardingCompletedAt,termsAcceptedVersion,termsSupported,const DeepCollectionEquality().hash(toursSeen));
 
 @override
 String toString() {
-  return 'Me(accountId: $accountId, email: $email, displayName: $displayName, username: $username, avatarUrl: $avatarUrl, roles: $roles, wallets: $wallets, createdAt: $createdAt, onboardingCompletedAt: $onboardingCompletedAt, termsAcceptedVersion: $termsAcceptedVersion, toursSeen: $toursSeen)';
+  return 'Me(accountId: $accountId, email: $email, displayName: $displayName, username: $username, avatarUrl: $avatarUrl, roles: $roles, wallets: $wallets, createdAt: $createdAt, onboardingCompletedAt: $onboardingCompletedAt, termsAcceptedVersion: $termsAcceptedVersion, termsSupported: $termsSupported, toursSeen: $toursSeen)';
 }
 
 
@@ -45,7 +47,7 @@ abstract mixin class $MeCopyWith<$Res>  {
   factory $MeCopyWith(Me value, $Res Function(Me) _then) = _$MeCopyWithImpl;
 @useResult
 $Res call({
- String accountId, String email, String displayName, String? username, String? avatarUrl, List<String> roles, List<LinkedWallet> wallets, DateTime? createdAt, DateTime? onboardingCompletedAt, String? termsAcceptedVersion, List<String> toursSeen
+ String accountId, String email, String displayName, String? username, String? avatarUrl, List<String> roles, List<LinkedWallet> wallets, DateTime? createdAt, DateTime? onboardingCompletedAt, String? termsAcceptedVersion, bool termsSupported, List<String> toursSeen
 });
 
 
@@ -62,7 +64,7 @@ class _$MeCopyWithImpl<$Res>
 
 /// Create a copy of Me
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? accountId = null,Object? email = null,Object? displayName = null,Object? username = freezed,Object? avatarUrl = freezed,Object? roles = null,Object? wallets = null,Object? createdAt = freezed,Object? onboardingCompletedAt = freezed,Object? termsAcceptedVersion = freezed,Object? toursSeen = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? accountId = null,Object? email = null,Object? displayName = null,Object? username = freezed,Object? avatarUrl = freezed,Object? roles = null,Object? wallets = null,Object? createdAt = freezed,Object? onboardingCompletedAt = freezed,Object? termsAcceptedVersion = freezed,Object? termsSupported = null,Object? toursSeen = null,}) {
   return _then(_self.copyWith(
 accountId: null == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
 as String,email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
@@ -74,7 +76,8 @@ as List<String>,wallets: null == wallets ? _self.wallets : wallets // ignore: ca
 as List<LinkedWallet>,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,onboardingCompletedAt: freezed == onboardingCompletedAt ? _self.onboardingCompletedAt : onboardingCompletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,termsAcceptedVersion: freezed == termsAcceptedVersion ? _self.termsAcceptedVersion : termsAcceptedVersion // ignore: cast_nullable_to_non_nullable
-as String?,toursSeen: null == toursSeen ? _self.toursSeen : toursSeen // ignore: cast_nullable_to_non_nullable
+as String?,termsSupported: null == termsSupported ? _self.termsSupported : termsSupported // ignore: cast_nullable_to_non_nullable
+as bool,toursSeen: null == toursSeen ? _self.toursSeen : toursSeen // ignore: cast_nullable_to_non_nullable
 as List<String>,
   ));
 }
@@ -160,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String accountId,  String email,  String displayName,  String? username,  String? avatarUrl,  List<String> roles,  List<LinkedWallet> wallets,  DateTime? createdAt,  DateTime? onboardingCompletedAt,  String? termsAcceptedVersion,  List<String> toursSeen)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String accountId,  String email,  String displayName,  String? username,  String? avatarUrl,  List<String> roles,  List<LinkedWallet> wallets,  DateTime? createdAt,  DateTime? onboardingCompletedAt,  String? termsAcceptedVersion,  bool termsSupported,  List<String> toursSeen)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Me() when $default != null:
-return $default(_that.accountId,_that.email,_that.displayName,_that.username,_that.avatarUrl,_that.roles,_that.wallets,_that.createdAt,_that.onboardingCompletedAt,_that.termsAcceptedVersion,_that.toursSeen);case _:
+return $default(_that.accountId,_that.email,_that.displayName,_that.username,_that.avatarUrl,_that.roles,_that.wallets,_that.createdAt,_that.onboardingCompletedAt,_that.termsAcceptedVersion,_that.termsSupported,_that.toursSeen);case _:
   return orElse();
 
 }
@@ -181,10 +184,10 @@ return $default(_that.accountId,_that.email,_that.displayName,_that.username,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String accountId,  String email,  String displayName,  String? username,  String? avatarUrl,  List<String> roles,  List<LinkedWallet> wallets,  DateTime? createdAt,  DateTime? onboardingCompletedAt,  String? termsAcceptedVersion,  List<String> toursSeen)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String accountId,  String email,  String displayName,  String? username,  String? avatarUrl,  List<String> roles,  List<LinkedWallet> wallets,  DateTime? createdAt,  DateTime? onboardingCompletedAt,  String? termsAcceptedVersion,  bool termsSupported,  List<String> toursSeen)  $default,) {final _that = this;
 switch (_that) {
 case _Me():
-return $default(_that.accountId,_that.email,_that.displayName,_that.username,_that.avatarUrl,_that.roles,_that.wallets,_that.createdAt,_that.onboardingCompletedAt,_that.termsAcceptedVersion,_that.toursSeen);case _:
+return $default(_that.accountId,_that.email,_that.displayName,_that.username,_that.avatarUrl,_that.roles,_that.wallets,_that.createdAt,_that.onboardingCompletedAt,_that.termsAcceptedVersion,_that.termsSupported,_that.toursSeen);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -201,10 +204,10 @@ return $default(_that.accountId,_that.email,_that.displayName,_that.username,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String accountId,  String email,  String displayName,  String? username,  String? avatarUrl,  List<String> roles,  List<LinkedWallet> wallets,  DateTime? createdAt,  DateTime? onboardingCompletedAt,  String? termsAcceptedVersion,  List<String> toursSeen)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String accountId,  String email,  String displayName,  String? username,  String? avatarUrl,  List<String> roles,  List<LinkedWallet> wallets,  DateTime? createdAt,  DateTime? onboardingCompletedAt,  String? termsAcceptedVersion,  bool termsSupported,  List<String> toursSeen)?  $default,) {final _that = this;
 switch (_that) {
 case _Me() when $default != null:
-return $default(_that.accountId,_that.email,_that.displayName,_that.username,_that.avatarUrl,_that.roles,_that.wallets,_that.createdAt,_that.onboardingCompletedAt,_that.termsAcceptedVersion,_that.toursSeen);case _:
+return $default(_that.accountId,_that.email,_that.displayName,_that.username,_that.avatarUrl,_that.roles,_that.wallets,_that.createdAt,_that.onboardingCompletedAt,_that.termsAcceptedVersion,_that.termsSupported,_that.toursSeen);case _:
   return null;
 
 }
@@ -216,7 +219,7 @@ return $default(_that.accountId,_that.email,_that.displayName,_that.username,_th
 
 
 class _Me implements Me {
-  const _Me({required this.accountId, required this.email, required this.displayName, this.username, this.avatarUrl, final  List<String> roles = const <String>[], final  List<LinkedWallet> wallets = const <LinkedWallet>[], this.createdAt, this.onboardingCompletedAt, this.termsAcceptedVersion, final  List<String> toursSeen = const <String>[]}): _roles = roles,_wallets = wallets,_toursSeen = toursSeen;
+  const _Me({required this.accountId, required this.email, required this.displayName, this.username, this.avatarUrl, final  List<String> roles = const <String>[], final  List<LinkedWallet> wallets = const <LinkedWallet>[], this.createdAt, this.onboardingCompletedAt, this.termsAcceptedVersion, this.termsSupported = true, final  List<String> toursSeen = const <String>[]}): _roles = roles,_wallets = wallets,_toursSeen = toursSeen;
   
 
 @override final  String accountId;
@@ -241,6 +244,9 @@ class _Me implements Me {
 @override final  DateTime? createdAt;
 @override final  DateTime? onboardingCompletedAt;
 @override final  String? termsAcceptedVersion;
+/// The server reports `terms_accepted_version` (empty until accepted).
+/// A server without it cannot record an acceptance, so nothing is gated.
+@override@JsonKey() final  bool termsSupported;
  final  List<String> _toursSeen;
 @override@JsonKey() List<String> get toursSeen {
   if (_toursSeen is EqualUnmodifiableListView) return _toursSeen;
@@ -259,16 +265,16 @@ _$MeCopyWith<_Me> get copyWith => __$MeCopyWithImpl<_Me>(this, _$identity);
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Me&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.email, email) || other.email == email)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.username, username) || other.username == username)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&const DeepCollectionEquality().equals(other._roles, _roles)&&const DeepCollectionEquality().equals(other._wallets, _wallets)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.onboardingCompletedAt, onboardingCompletedAt) || other.onboardingCompletedAt == onboardingCompletedAt)&&(identical(other.termsAcceptedVersion, termsAcceptedVersion) || other.termsAcceptedVersion == termsAcceptedVersion)&&const DeepCollectionEquality().equals(other._toursSeen, _toursSeen));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Me&&(identical(other.accountId, accountId) || other.accountId == accountId)&&(identical(other.email, email) || other.email == email)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.username, username) || other.username == username)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&const DeepCollectionEquality().equals(other._roles, _roles)&&const DeepCollectionEquality().equals(other._wallets, _wallets)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.onboardingCompletedAt, onboardingCompletedAt) || other.onboardingCompletedAt == onboardingCompletedAt)&&(identical(other.termsAcceptedVersion, termsAcceptedVersion) || other.termsAcceptedVersion == termsAcceptedVersion)&&(identical(other.termsSupported, termsSupported) || other.termsSupported == termsSupported)&&const DeepCollectionEquality().equals(other._toursSeen, _toursSeen));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,accountId,email,displayName,username,avatarUrl,const DeepCollectionEquality().hash(_roles),const DeepCollectionEquality().hash(_wallets),createdAt,onboardingCompletedAt,termsAcceptedVersion,const DeepCollectionEquality().hash(_toursSeen));
+int get hashCode => Object.hash(runtimeType,accountId,email,displayName,username,avatarUrl,const DeepCollectionEquality().hash(_roles),const DeepCollectionEquality().hash(_wallets),createdAt,onboardingCompletedAt,termsAcceptedVersion,termsSupported,const DeepCollectionEquality().hash(_toursSeen));
 
 @override
 String toString() {
-  return 'Me(accountId: $accountId, email: $email, displayName: $displayName, username: $username, avatarUrl: $avatarUrl, roles: $roles, wallets: $wallets, createdAt: $createdAt, onboardingCompletedAt: $onboardingCompletedAt, termsAcceptedVersion: $termsAcceptedVersion, toursSeen: $toursSeen)';
+  return 'Me(accountId: $accountId, email: $email, displayName: $displayName, username: $username, avatarUrl: $avatarUrl, roles: $roles, wallets: $wallets, createdAt: $createdAt, onboardingCompletedAt: $onboardingCompletedAt, termsAcceptedVersion: $termsAcceptedVersion, termsSupported: $termsSupported, toursSeen: $toursSeen)';
 }
 
 
@@ -279,7 +285,7 @@ abstract mixin class _$MeCopyWith<$Res> implements $MeCopyWith<$Res> {
   factory _$MeCopyWith(_Me value, $Res Function(_Me) _then) = __$MeCopyWithImpl;
 @override @useResult
 $Res call({
- String accountId, String email, String displayName, String? username, String? avatarUrl, List<String> roles, List<LinkedWallet> wallets, DateTime? createdAt, DateTime? onboardingCompletedAt, String? termsAcceptedVersion, List<String> toursSeen
+ String accountId, String email, String displayName, String? username, String? avatarUrl, List<String> roles, List<LinkedWallet> wallets, DateTime? createdAt, DateTime? onboardingCompletedAt, String? termsAcceptedVersion, bool termsSupported, List<String> toursSeen
 });
 
 
@@ -296,7 +302,7 @@ class __$MeCopyWithImpl<$Res>
 
 /// Create a copy of Me
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? accountId = null,Object? email = null,Object? displayName = null,Object? username = freezed,Object? avatarUrl = freezed,Object? roles = null,Object? wallets = null,Object? createdAt = freezed,Object? onboardingCompletedAt = freezed,Object? termsAcceptedVersion = freezed,Object? toursSeen = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? accountId = null,Object? email = null,Object? displayName = null,Object? username = freezed,Object? avatarUrl = freezed,Object? roles = null,Object? wallets = null,Object? createdAt = freezed,Object? onboardingCompletedAt = freezed,Object? termsAcceptedVersion = freezed,Object? termsSupported = null,Object? toursSeen = null,}) {
   return _then(_Me(
 accountId: null == accountId ? _self.accountId : accountId // ignore: cast_nullable_to_non_nullable
 as String,email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
@@ -308,7 +314,8 @@ as List<String>,wallets: null == wallets ? _self._wallets : wallets // ignore: c
 as List<LinkedWallet>,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,onboardingCompletedAt: freezed == onboardingCompletedAt ? _self.onboardingCompletedAt : onboardingCompletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,termsAcceptedVersion: freezed == termsAcceptedVersion ? _self.termsAcceptedVersion : termsAcceptedVersion // ignore: cast_nullable_to_non_nullable
-as String?,toursSeen: null == toursSeen ? _self._toursSeen : toursSeen // ignore: cast_nullable_to_non_nullable
+as String?,termsSupported: null == termsSupported ? _self.termsSupported : termsSupported // ignore: cast_nullable_to_non_nullable
+as bool,toursSeen: null == toursSeen ? _self._toursSeen : toursSeen // ignore: cast_nullable_to_non_nullable
 as List<String>,
   ));
 }

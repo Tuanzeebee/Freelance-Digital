@@ -10,6 +10,7 @@ import 'package:freelance_digital_mobile/features/onboarding/presentation/discov
 import 'package:freelance_digital_mobile/features/onboarding/presentation/interest_selection_screen.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/goal_selection_screen.dart';
 import 'package:freelance_digital_mobile/features/auth/presentation/email_login_screen.dart';
+import 'support/onboarding_steps.dart';
 
 void main() {
   testWidgets('Login renders Email, Wallet and the Google button', (
@@ -77,15 +78,19 @@ void main() {
     await tester.tap(find.text('Bắt đầu'));
     await tester.pumpAndSettle();
     expect(find.byType(RoleSelectionScreen), findsOneWidget);
+    await chooseFirst(tester);
     await tester.tap(find.text('Tiếp tục'));
     await tester.pumpAndSettle();
     expect(find.byType(DiscoverySourceScreen), findsOneWidget);
+    await chooseFirst(tester);
     await tester.tap(find.text('Tiếp tục'));
     await tester.pumpAndSettle();
     expect(find.byType(InterestSelectionScreen), findsOneWidget);
+    await chooseFirst(tester);
     await tester.tap(find.text('Tiếp tục'));
     await tester.pumpAndSettle();
     expect(find.byType(GoalSelectionScreen), findsOneWidget);
+    await chooseFirst(tester);
     await tester.tap(find.text('Hoàn tất'));
     await tester.pumpAndSettle();
     expect(find.byType(OnboardingReviewScreen), findsOneWidget);

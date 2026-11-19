@@ -19,6 +19,10 @@ abstract class Me with _$Me {
     DateTime? createdAt,
     DateTime? onboardingCompletedAt,
     String? termsAcceptedVersion,
+
+    /// The server reports `terms_accepted_version` (empty until accepted).
+    /// A server without it cannot record an acceptance, so nothing is gated.
+    @Default(true) bool termsSupported,
     @Default(<String>[]) List<String> toursSeen,
   }) = _Me;
 
@@ -47,6 +51,7 @@ abstract class Me with _$Me {
       createdAt: _date(account['created_at']),
       onboardingCompletedAt: _date(account['onboarding_completed_at']),
       termsAcceptedVersion: account['terms_accepted_version'] as String?,
+      termsSupported: account.containsKey('terms_accepted_version'),
       toursSeen: [
         for (final id in account['tours_seen'] as List? ?? const []) '$id',
       ],

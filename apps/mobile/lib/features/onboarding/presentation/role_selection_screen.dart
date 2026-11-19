@@ -9,18 +9,18 @@ class RoleSelectionScreen extends StatefulWidget {
   const RoleSelectionScreen({
     super.key,
     required this.onContinue,
-    this.initialRole = OnboardingRole.freelancer,
+    this.initialRole,
   });
 
   final ValueChanged<OnboardingRole> onContinue;
-  final OnboardingRole initialRole;
+  final OnboardingRole? initialRole;
 
   @override
   State<RoleSelectionScreen> createState() => _RoleSelectionScreenState();
 }
 
 class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
-  late OnboardingRole _role = widget.initialRole;
+  late OnboardingRole? _role = widget.initialRole;
 
   @override
   void didUpdateWidget(covariant RoleSelectionScreen oldWidget) {
@@ -36,7 +36,10 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
     title: 'Bạn tham gia Prova với vai trò nào?',
     description:
         'Chọn vai trò để thiết lập quy trình ký quỹ Smart Escrow và bảng điều khiển phù hợp.',
-    onContinue: () => widget.onContinue(_role),
+    onContinue: _role == null
+        ? null
+        // Read at tap time: a tap right after choosing sends that choice.
+        : () => widget.onContinue(_role!),
     content: (context, scale) => Column(
       children: [
         for (final role in OnboardingRole.values)

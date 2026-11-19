@@ -15,54 +15,51 @@ import 'package:freelance_digital_mobile/features/onboarding/presentation/onboar
 import 'package:freelance_digital_mobile/features/onboarding/presentation/widgets/onboarding_grid_card.dart';
 
 void main() {
-  testWidgets(
-    'Discovery defaults to YouTube and submits exactly one chosen source',
-    (tester) async {
-      tester.view.physicalSize = const Size(393, 780);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      DiscoverySource? submitted;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          home: DiscoverySourceScreen(
-            onContinue: (source) => submitted = source,
-          ),
-        ),
-      );
+  testWidgets('Discovery starts empty and submits exactly one chosen source', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    DiscoverySource? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: DiscoverySourceScreen(onContinue: (source) => submitted = source),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bước 2/5'), findsOneWidget);
+    expect(find.byType(DiscoverySourceCard), findsNWidgets(7));
+    expect(
+      tester
+          .widgetList<DiscoverySourceCard>(find.byType(DiscoverySourceCard))
+          .where((card) => card.selected),
+      isEmpty,
+    );
+    final cards = find.byType(DiscoverySourceCard);
+    final youtube = tester.getRect(cards.at(0));
+    final tiktok = tester.getRect(cards.at(1));
+    expect(youtube.top, closeTo(tiktok.top, 0.1));
+    expect(youtube.left, lessThan(tiktok.left));
+    for (final source in DiscoverySource.values) {
+      await tester.ensureVisible(find.text(source.label));
+      await tester.tap(find.text(source.label));
       await tester.pumpAndSettle();
-      expect(find.text('Bước 2/5'), findsOneWidget);
-      expect(find.byType(DiscoverySourceCard), findsNWidgets(7));
       expect(
         tester
-            .widget<DiscoverySourceCard>(find.byType(DiscoverySourceCard).first)
-            .selected,
-        isTrue,
+            .widgetList<DiscoverySourceCard>(find.byType(DiscoverySourceCard))
+            .where((card) => card.selected)
+            .single
+            .source,
+        source,
       );
-      final cards = find.byType(DiscoverySourceCard);
-      final youtube = tester.getRect(cards.at(0));
-      final tiktok = tester.getRect(cards.at(1));
-      expect(youtube.top, closeTo(tiktok.top, 0.1));
-      expect(youtube.left, lessThan(tiktok.left));
-      for (final source in DiscoverySource.values) {
-        await tester.ensureVisible(find.text(source.label));
-        await tester.tap(find.text(source.label));
-        await tester.pumpAndSettle();
-        expect(
-          tester
-              .widgetList<DiscoverySourceCard>(find.byType(DiscoverySourceCard))
-              .where((card) => card.selected)
-              .single
-              .source,
-          source,
-        );
-        await tester.tap(find.text('Tiếp tục'));
-        await tester.pump();
-        expect(submitted, source);
-      }
-      expect(tester.takeException(), isNull);
-    },
-  );
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pump();
+      expect(submitted, source);
+    }
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'Real routes carry multiple interests to review and login, and restore them on back',
@@ -75,14 +72,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
       expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
       await tester.tap(find.text('Khách hàng'));
+      await tester.pump(); // Continue turns on once a role is chosen.
       await tester.tap(find.text('Tiếp tục'));
       await tester.pumpAndSettle();
       expect(find.byType(DiscoverySourceScreen), findsOneWidget);
       expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
       expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
       expect(
         GoRouterState.of(
           tester.element(find.byType(DiscoverySourceScreen)),
@@ -90,11 +88,16 @@ void main() {
         'client',
       );
       await tester.tap(find.text('TikTok'));
+      await tester.pump();
       await tester.tap(find.text('Tiếp tục'));
       await tester.pumpAndSettle();
       expect(find.byType(InterestSelectionScreen), findsOneWidget);
       expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
       expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+      await tester.ensureVisible(
+        find.text(OnboardingInterest.sourceCode.label),
+      );
+      await tester.tap(find.text(OnboardingInterest.sourceCode.label));
       await tester.ensureVisible(find.text('UI/UX'));
       await tester.tap(find.text('UI/UX'));
       await tester.pump();
@@ -104,9 +107,10 @@ void main() {
       expect(find.byType(GoalSelectionScreen), findsOneWidget);
       expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
       expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
       await tester.ensureVisible(find.text(OnboardingGoal.nftCopyright.label));
       await tester.tap(find.text(OnboardingGoal.nftCopyright.label));
+      await tester.pump();
       await tester.tap(find.text('Hoàn tất'));
       await tester.pumpAndSettle();
       expect(find.byType(OnboardingReviewScreen), findsOneWidget);

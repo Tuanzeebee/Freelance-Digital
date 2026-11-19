@@ -25,6 +25,7 @@ import 'widgets/home_artwork.dart';
 import 'widgets/home_icons.dart';
 import 'widgets/home_tour.dart';
 import 'widgets/project_card.dart';
+import '../../auth/presentation/widgets/complete_sign_in.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.inbox, this.illustratedBackground});
@@ -91,7 +92,16 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    HomeTour.maybeAutoStart(context);
+    HomeTour.maybeAutoStart(
+      context,
+      then: () => offerQuickLogin(
+        context,
+        ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(authControllerProvider),
+      ),
+    );
   }
 
   @override

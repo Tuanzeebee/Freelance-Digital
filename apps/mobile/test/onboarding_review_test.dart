@@ -10,6 +10,7 @@ import 'package:freelance_digital_mobile/features/onboarding/presentation/onboar
 import 'package:freelance_digital_mobile/features/onboarding/presentation/widgets/onboarding_grid_card.dart';
 import 'package:freelance_digital_mobile/features/onboarding/presentation/widgets/onboarding_role_card.dart';
 import 'package:freelance_digital_mobile/features/auth/presentation/login_screen.dart';
+import 'support/onboarding_steps.dart';
 
 void main() {
   const reviewUrl =
@@ -128,9 +129,11 @@ void main() {
       await tester.pumpWidget(const ProvaApp());
       await tester.pumpAndSettle();
       for (int i = 0; i < 3; i++) {
+        await chooseFirst(tester);
         await tester.tap(find.text('Tiếp tục'));
         await tester.pumpAndSettle();
       }
+      await chooseFirst(tester);
       await tester.tap(find.text('Hoàn tất'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('review-role')));
@@ -150,6 +153,7 @@ void main() {
             .role,
         OnboardingRole.client,
       );
+      // The choices made before are kept.
       for (int i = 0; i < 3; i++) {
         await tester.tap(find.text('Tiếp tục'));
         await tester.pumpAndSettle();

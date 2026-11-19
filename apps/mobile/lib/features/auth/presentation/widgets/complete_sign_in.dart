@@ -16,7 +16,21 @@ Future<void> completeSignIn(
   if (auth.session == null) return;
   await auth.initialize();
   if (!context.mounted) return;
-  if (offerBiometrics && auth.biometricAvailable && !auth.quickLoginEnabled) {
+  // Asked on the home screen, once terms and onboarding are done.
+  _offerQuickLogin =
+      offerBiometrics && auth.biometricAvailable && !auth.quickLoginEnabled;
+  if (context.mounted) await enterApp(context, auth);
+}
+
+bool _offerQuickLogin = false;
+
+/// After a fresh sign-in, offers fingerprint sign-in once the account is in
+/// the app.
+Future<void> offerQuickLogin(BuildContext context, AuthController auth) async {
+  if (!_offerQuickLogin) return;
+  _offerQuickLogin = false;
+  if (auth.session == null || auth.quickLoginEnabled) return;
+  {
     final enable = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -46,7 +60,6 @@ Future<void> completeSignIn(
       }
     }
   }
-  if (context.mounted) await enterApp(context, auth);
 }
 
 /// Home once the account has finished onboarding. Answers chosen before

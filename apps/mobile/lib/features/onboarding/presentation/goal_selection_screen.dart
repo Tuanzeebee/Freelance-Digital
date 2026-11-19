@@ -32,18 +32,18 @@ class GoalSelectionScreen extends StatefulWidget {
   const GoalSelectionScreen({
     super.key,
     required this.onComplete,
-    this.initialGoal = OnboardingGoal.smartEscrow,
+    this.initialGoal,
   });
 
   final ValueChanged<OnboardingGoal> onComplete;
-  final OnboardingGoal initialGoal;
+  final OnboardingGoal? initialGoal;
 
   @override
   State<GoalSelectionScreen> createState() => _GoalSelectionScreenState();
 }
 
 class _GoalSelectionScreenState extends State<GoalSelectionScreen> {
-  late OnboardingGoal _goal = widget.initialGoal;
+  late OnboardingGoal? _goal = widget.initialGoal;
 
   @override
   void didUpdateWidget(covariant GoalSelectionScreen oldWidget) {
@@ -59,7 +59,10 @@ class _GoalSelectionScreenState extends State<GoalSelectionScreen> {
     title: 'Bạn hứng thú điều gì ở Prova?',
     description: 'Chọn mục tiêu chính để Prova đề xuất trải nghiệm phù hợp.',
     buttonLabel: 'Hoàn tất',
-    onContinue: () => widget.onComplete(_goal),
+    onContinue: _goal == null
+        ? null
+        // Read at tap time: a tap right after choosing sends that choice.
+        : () => widget.onComplete(_goal!),
     content: (context, scale) => OnboardingChoiceGrid(
       scale: scale,
       children: [

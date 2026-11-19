@@ -10,18 +10,18 @@ class DiscoverySourceScreen extends StatefulWidget {
   const DiscoverySourceScreen({
     super.key,
     required this.onContinue,
-    this.initialSource = DiscoverySource.youtube,
+    this.initialSource,
   });
 
   final ValueChanged<DiscoverySource> onContinue;
-  final DiscoverySource initialSource;
+  final DiscoverySource? initialSource;
 
   @override
   State<DiscoverySourceScreen> createState() => _DiscoverySourceScreenState();
 }
 
 class _DiscoverySourceScreenState extends State<DiscoverySourceScreen> {
-  late DiscoverySource _source = widget.initialSource;
+  late DiscoverySource? _source = widget.initialSource;
 
   @override
   void didUpdateWidget(covariant DiscoverySourceScreen oldWidget) {
@@ -36,7 +36,10 @@ class _DiscoverySourceScreenState extends State<DiscoverySourceScreen> {
     step: 2,
     title: 'Bạn biết đến Prova qua kênh nào?',
     description: 'Giúp chúng tôi hiểu cách bạn tìm thấy nền tảng.',
-    onContinue: () => widget.onContinue(_source),
+    onContinue: _source == null
+        ? null
+        // Read at tap time: a tap right after choosing sends that choice.
+        : () => widget.onContinue(_source!),
     content: (context, scale) => OnboardingChoiceGrid(
       scale: scale,
       children: [

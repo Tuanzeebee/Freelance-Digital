@@ -109,12 +109,18 @@ abstract final class HomeTour {
   static Future<void> start(BuildContext context) =>
       showGuidedTour(context, stepsFor(storeBuild: storeBuildOf(context)));
 
-  /// Opens the tour after the first frame if [autoStart] is still on.
-  static void maybeAutoStart(BuildContext context) {
-    if (!autoStart) return;
+  /// Opens the tour after the first frame if [autoStart] is still on, then
+  /// runs [then] (it waits for the tour to close).
+  static void maybeAutoStart(
+    BuildContext context, {
+    Future<void> Function()? then,
+  }) {
+    final run = autoStart;
     autoStart = false;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted) _startOnce(context);
+    if (!run && then == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (run && context.mounted) await _startOnce(context);
+      if (context.mounted) await then?.call();
     });
   }
 

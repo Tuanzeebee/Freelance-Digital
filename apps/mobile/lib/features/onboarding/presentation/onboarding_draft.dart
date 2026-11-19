@@ -10,19 +10,20 @@ import 'widgets/onboarding_role_card.dart';
 /// This draft grants no account role and creates no authenticated session.
 class OnboardingDraft extends ChangeNotifier {
   OnboardingDraft.fromQuery(Map<String, String> query)
-    : role = _readRole(query['role']) ?? OnboardingRole.freelancer,
+    : role = _readRole(query['role']),
       source = _read(DiscoverySource.values, query['source']),
       _interests = _readInterests(query['interest']),
       goal = _read(OnboardingGoal.values, query['goal']);
 
-  OnboardingRole role;
-  DiscoverySource source;
+  // Nothing is chosen for the user: each step waits for a tap.
+  OnboardingRole? role;
+  DiscoverySource? source;
   Set<OnboardingInterest> _interests;
   Set<OnboardingInterest> get interests => _interests;
-  OnboardingGoal goal;
+  OnboardingGoal? goal;
 
-  static T _read<T extends Enum>(List<T> values, String? name) => values
-      .firstWhere((value) => value.name == name, orElse: () => values.first);
+  static T? _read<T extends Enum>(List<T> values, String? name) =>
+      values.where((value) => value.name == name).firstOrNull;
 
   static OnboardingRole? _readRole(String? name) {
     if (name == 'auditor') return OnboardingRole.studio;
@@ -34,9 +35,7 @@ class OnboardingDraft extends ChangeNotifier {
     final valid = OnboardingInterest.values.where(
       (value) => names.contains(value.name),
     );
-    return Set.unmodifiable(
-      valid.isEmpty ? const [OnboardingInterest.sourceCode] : valid,
-    );
+    return Set.unmodifiable(valid);
   }
 
   static bool isComplete(Map<String, String> query) =>
@@ -51,18 +50,19 @@ class OnboardingDraft extends ChangeNotifier {
       OnboardingGoal.values.any((v) => v.name == query['goal']);
 
   Map<String, String> get query => {
-    'role': role.name,
-    'source': source.name,
-    'interest': interests.map((value) => value.name).join(','),
-    'goal': goal.name,
+    'role': ?role?.name,
+    'source': ?source?.name,
+    if (interests.isNotEmpty)
+      'interest': interests.map((value) => value.name).join(','),
+    'goal': ?goal?.name,
   };
 
   /// Body of `PUT /api/v1/me/onboarding`, sent once after sign-in.
   Map<String, Object> get apiBody => {
-    'persona': role.apiValue,
-    'source': source.apiValue,
+    'persona': role!.apiValue,
+    'source': source!.apiValue,
     'domains': [for (final interest in interests) interest.apiValue],
-    'primary_goal': goal.apiValue,
+    'primary_goal': goal!.apiValue,
   };
 
   void update({

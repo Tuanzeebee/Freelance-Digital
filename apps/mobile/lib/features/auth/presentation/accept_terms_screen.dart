@@ -36,6 +36,7 @@ void syncTermsGate(AuthController auth, AsyncValue<Me?> me) {
     case AsyncData(value: final account):
       auth.termsRequired =
           account != null &&
+          account.termsSupported &&
           account.termsAcceptedVersion != platformTermsVersion;
     case AsyncError():
       auth.termsRequired = true;
