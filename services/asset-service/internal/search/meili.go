@@ -158,8 +158,10 @@ var sorts = map[string][]string{
 // Filter renders the Meilisearch filter expression for q.
 func (q Query) Filter() string {
 	var parts []string
-	if !q.IncludeDemo { // also matches documents without the field
-		parts = append(parts, "demo != true")
+	if !q.IncludeDemo {
+		// Not "demo != true": Meilisearch answers that with nothing while no document
+		// in the index has the field yet.
+		parts = append(parts, "NOT demo = true")
 	}
 	if q.Category != "" {
 		parts = append(parts, fmt.Sprintf("category = %q", q.Category))

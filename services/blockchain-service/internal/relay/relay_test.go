@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -34,6 +35,8 @@ var (
 func ether(n int64) *big.Int { return new(big.Int).Mul(big.NewInt(n), oneEther) }
 
 type fixture struct {
+	commitMu sync.Mutex // SimulatedBeacon.Commit deadlocks when called concurrently
+
 	t                                 *testing.T
 	backend                           *simulated.Backend
 	client                            simulated.Client
@@ -111,6 +114,12 @@ func newFixture(t *testing.T, faucetFunds *big.Int) *fixture {
 		feeTo: address(fee), faucetOwner: address(faucet)}
 }
 
+func (f *fixture) commit() {
+	f.commitMu.Lock()
+	defer f.commitMu.Unlock()
+	f.backend.Commit()
+}
+
 // mine commits blocks until the test ends.
 func (f *fixture) mine() {
 	stop, done := make(chan struct{}), make(chan struct{})
@@ -121,7 +130,7 @@ func (f *fixture) mine() {
 			case <-stop:
 				return
 			case <-time.After(3 * time.Millisecond):
-				f.backend.Commit()
+				f.commit()
 			}
 		}
 	}()
@@ -160,7 +169,7 @@ func (f *fixture) deposit(orderRef string) QuoteRequested {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	f.backend.Commit()
+	f.commit()
 	r, err := f.client.TransactionReceipt(context.Background(), tx.Hash())
 	if err != nil || r.Status != types.ReceiptStatusSuccessful {
 		f.t.Fatalf("deposit: %+v %v", r, err)
