@@ -41,5 +41,5 @@ Build APK cho máy thật và lỗi `libflutter.so`: xem `README.md`.
 - Điều hướng qua `go_router` với hằng trong `RouteNames`.
 - 5 tab gốc theo thứ tự `home`, `jobs`, `inbox`, `profile`, `more` nằm trong `StatefulShellRoute` (`main_shell.dart`, bottom nav). Mở tab bằng `context.go` và màn chi tiết bằng `context.push`. Ví `/wallet` và các màn con thuộc nhánh Thêm, giữ thanh điều hướng. Nhấn Thêm luôn về `/more`.
 - Mọi ảnh khai báo trong `flutter.assets` của `pubspec.yaml` phải có file thật, thiếu file thì đóng gói APK thất bại.
-- Android tối thiểu API 31 (`android/app/build.gradle`).
+- Android tối thiểu API 28 (Android 9, mức thấp nhất của privy_flutter) (`android/app/build.gradle`).
 - Màn hoặc widget mới đi kèm widget test trong `test/`.

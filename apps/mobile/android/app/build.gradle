@@ -37,8 +37,8 @@ android {
 
     defaultConfig {
         applicationId = "com.freelancedigital.mobile"
-        // Android 12 (API 31) up to the latest stable target from the Flutter SDK.
-        minSdk = 31
+        // Android 9 (API 28, privy_flutter minimum) up to the latest stable target from the Flutter SDK.
+        minSdk = 28
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
