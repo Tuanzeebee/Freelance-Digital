@@ -6,6 +6,7 @@ import '../../../../core/config/theme/app_gradients.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/config/theme/app_spacing.dart';
+import '../../../../shared/widgets/store_purchase_notice.dart';
 import 'home_artwork.dart';
 import 'home_icons.dart';
 
@@ -42,6 +43,26 @@ class _HeroCardState extends State<HeroCard> {
     ),
   ];
 
+  /// Play build (ADR-055): same slide order, no escrow, NFT or on-chain wording.
+  static const _storeSlides = [
+    (
+      'Freelance\nHợp đồng\nTài sản số',
+      'Tìm việc, quản lý hợp đồng\nvà tài sản số của bạn.',
+      'Khám phá ngay',
+    ),
+    (
+      'AI Matching',
+      'Tìm công việc phù hợp\nvới kỹ năng của bạn.',
+      'Xem AI Matching',
+    ),
+    ('Đơn hàng', 'Theo dõi đơn hàng\nvà tiến độ bàn giao.', 'Xem đơn hàng'),
+    (
+      'Hồ sơ năng lực',
+      'Xem tài sản số\nvà portfolio của bạn.',
+      'Xem portfolio',
+    ),
+  ];
+
   int _active = 0;
 
   @override
@@ -51,6 +72,8 @@ class _HeroCardState extends State<HeroCard> {
   );
 
   Widget _buildHero(BuildContext context, double width) {
+    final store = storeBuildOf(context);
+    final slides = store ? _storeSlides : _slides;
     const badge = 'Marketplace tài sản số & Freelance';
     final badgeStyle = AppTypography.bodySM.copyWith(
       color: AppColors.textOnDark,
@@ -78,7 +101,7 @@ class _HeroCardState extends State<HeroCard> {
       return height;
     }
 
-    final (headline, description, _) = _slides.first;
+    final (headline, description, _) = slides.first;
     final height = math.max(
       190.0,
       110 +
@@ -97,30 +120,32 @@ class _HeroCardState extends State<HeroCard> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Positioned(
-                top: 0,
-                right: 0,
-                height: height * 0.94,
-                // The artwork is near square: cap its width on wide screens
-                // so BoxFit.fill does not stretch it.
-                width: math.min(width * 0.47, height * 0.94 * 1.1),
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (bounds) => const LinearGradient(
-                    colors: [Colors.transparent, Colors.white, Colors.white],
-                    stops: [0, 0.19, 1],
-                  ).createShader(bounds),
-                  child: Opacity(
-                    opacity: compact ? 0.2 : 1,
-                    child: const HomeArtwork('hero', fit: BoxFit.fill),
+              // The artwork shows an NFT badge, so the Play build leaves it out.
+              if (!store)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  height: height * 0.94,
+                  // The artwork is near square: cap its width on wide screens
+                  // so BoxFit.fill does not stretch it.
+                  width: math.min(width * 0.47, height * 0.94 * 1.1),
+                  child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (bounds) => const LinearGradient(
+                      colors: [Colors.transparent, Colors.white, Colors.white],
+                      stops: [0, 0.19, 1],
+                    ).createShader(bounds),
+                    child: Opacity(
+                      opacity: compact ? 0.2 : 1,
+                      child: const HomeArtwork('hero', fit: BoxFit.fill),
+                    ),
                   ),
                 ),
-              ),
               PageView.builder(
-                itemCount: _slides.length,
+                itemCount: slides.length,
                 onPageChanged: (page) => setState(() => _active = page),
                 itemBuilder: (context, index) {
-                  final (title, body, action) = _slides[index];
+                  final (title, body, action) = slides[index];
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                     child: Column(
@@ -191,7 +216,7 @@ class _HeroCardState extends State<HeroCard> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      for (var i = 0; i < _slides.length; i++)
+                      for (var i = 0; i < slides.length; i++)
                         Container(
                           margin: const EdgeInsets.symmetric(horizontal: 2.5),
                           width: 6,

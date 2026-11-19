@@ -7,6 +7,7 @@ import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/app_text.dart';
 import 'home_artwork.dart';
 import 'home_icons.dart';
+import '../../../../shared/widgets/store_purchase_notice.dart';
 
 class ProjectCard extends StatelessWidget {
   const ProjectCard({
@@ -75,17 +76,19 @@ class ProjectCard extends StatelessWidget {
                         ),
                       if (onChain) ...[
                         const SizedBox(height: AppSpacing.sm),
-                        const Row(
+                        Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
+                            const Icon(
                               HomeIcons.circleCheck,
                               size: 14,
                               color: AppColors.verified,
                             ),
-                            SizedBox(width: AppSpacing.xs),
+                            const SizedBox(width: AppSpacing.xs),
                             AppText.bodySM(
-                              'On-chain',
+                              storeBuildOf(context)
+                                  ? 'Đã xác minh'
+                                  : 'On-chain',
                               color: AppColors.textPrimary,
                               weight: FontWeight.w500,
                             ),

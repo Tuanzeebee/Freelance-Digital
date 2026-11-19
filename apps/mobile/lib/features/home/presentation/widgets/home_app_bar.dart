@@ -9,6 +9,7 @@ import '../../../../core/config/theme/app_spacing.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/config/theme/ref_tokens.dart';
 import '../../../../shared/widgets/prova_logo.dart';
+import '../../../../shared/widgets/store_purchase_notice.dart';
 import 'home_icons.dart';
 import 'home_tour.dart';
 
@@ -102,7 +103,9 @@ class HomeAppBar extends StatelessWidget {
                       ),
                     _HomeHeaderAction(
                       key: tourTargets ? HomeTour.orders : null,
-                      icon: HomeIcons.shoppingCart,
+                      icon: storeBuildOf(context)
+                          ? HomeIcons.receipt
+                          : HomeIcons.shoppingCart,
                       label: 'Đơn hàng của tôi',
                       onTap: onOpenOrders,
                       plain: plain,

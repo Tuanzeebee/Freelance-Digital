@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../shared/widgets/store_purchase_notice.dart';
 import 'widgets/onboarding_role_card.dart';
 import 'widgets/onboarding_scaffold.dart';
 
@@ -34,8 +36,9 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   Widget build(BuildContext context) => OnboardingScaffold(
     step: 1,
     title: 'Bạn tham gia Prova với vai trò nào?',
-    description:
-        'Chọn vai trò để thiết lập quy trình ký quỹ Smart Escrow và bảng điều khiển phù hợp.',
+    description: storeBuildOf(context)
+        ? 'Chọn vai trò để Prova thiết lập bảng điều khiển phù hợp.'
+        : 'Chọn vai trò để thiết lập quy trình ký quỹ Smart Escrow và bảng điều khiển phù hợp.',
     onContinue: _role == null
         ? null
         // Read at tap time: a tap right after choosing sends that choice.

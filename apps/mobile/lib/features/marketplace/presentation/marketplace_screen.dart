@@ -11,6 +11,7 @@ import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/ref_widgets.dart';
+import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../home/presentation/widgets/bottom_nav_bar.dart';
 import '../../home/presentation/widgets/home_app_bar.dart';
 import '../../inbox/data/inbox_preview.dart';
@@ -166,9 +167,12 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                                 weight: FontWeight.w800,
                               ),
                             ),
-                            const AppText.body(
-                              'Chợ tài sản số cho mã nguồn, template, ứng dụng và '
-                              'workflow — xác thực on-chain, giao dịch an toàn.',
+                            AppText.body(
+                              storeBuildOf(context)
+                                  ? 'Mã nguồn, template, ứng dụng và workflow '
+                                        'từ người bán đã xác minh.'
+                                  : 'Chợ tài sản số cho mã nguồn, template, ứng dụng và '
+                                        'workflow — xác thực on-chain, giao dịch an toàn.',
                               color: RefTokens.cardMeta,
                             ),
                             SizedBox(height: 10 * s),

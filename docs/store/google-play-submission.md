@@ -10,7 +10,7 @@ Tài liệu này không khẳng định app sẽ được duyệt và không ph�
 |---|---|
 | Tên app (tối đa 30 ký tự) | Prova |
 | Package ID | `com.freelancedigital.mobile` (O3, không đổi được sau lần upload đầu) |
-| Phiên bản đầu | `1.0.0+1` (`apps/mobile/pubspec.yaml`) |
+| Phiên bản đầu | `1.0.0+2` (versionCode 1 đã bị dùng, lần upload sau dùng +3) (`apps/mobile/pubspec.yaml`) |
 | Danh mục | Kinh doanh (Business) |
 | Quảng cáo | Không có. Không có SDK quảng cáo trong `apps/mobile/pubspec.yaml` |
 | Mua trong app | Không có |

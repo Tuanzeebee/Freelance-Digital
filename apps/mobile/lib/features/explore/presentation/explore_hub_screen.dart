@@ -284,7 +284,9 @@ class _HubTile extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             AppText.body(
-              entry.title,
+              storeBuildOf(context) && entry.key == 'nft'
+                  ? 'Chứng nhận sở hữu'
+                  : entry.title,
               color: AppColors.textPrimary,
               weight: FontWeight.w600,
               align: TextAlign.center,

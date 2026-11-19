@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/store_purchase_notice.dart';
 import 'widgets/onboarding_choice_grid.dart';
 import 'widgets/onboarding_grid_card.dart';
 import 'widgets/onboarding_icon_tile.dart';
@@ -21,6 +22,14 @@ enum OnboardingGoal {
   instantPayout('instant_payout', 'Thanh toán\ntức thì', OnboardingGlyph.coins);
 
   const OnboardingGoal(this.apiValue, this.label, this.icon);
+
+  /// Play build wording (ADR-055): no escrow, on-chain or payout claims.
+  String get storeLabel => switch (this) {
+    smartEscrow => 'Hợp đồng\nrõ ràng',
+    aiMatching => label,
+    nftCopyright => 'Bảo vệ quyền\nsở hữu',
+    instantPayout => 'Theo dõi\nthu nhập',
+  };
 
   /// Value `PUT /me/onboarding` expects in `primary_goal`.
   final String apiValue;
@@ -68,7 +77,7 @@ class _GoalSelectionScreenState extends State<GoalSelectionScreen> {
       children: [
         for (final goal in OnboardingGoal.values)
           OnboardingGridCard(
-            label: goal.label,
+            label: storeBuildOf(context) ? goal.storeLabel : goal.label,
             icon: goal.icon.image(
               34 * scale,
               OnboardingIconTile.foreground(goal == _goal),

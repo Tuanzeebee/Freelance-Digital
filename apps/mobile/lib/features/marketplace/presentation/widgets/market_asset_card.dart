@@ -5,6 +5,7 @@ import '../../../../core/config/theme/app_shadows.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/config/theme/ref_tokens.dart';
 import '../../../../shared/widgets/app_text.dart';
+import '../../../../shared/widgets/store_purchase_notice.dart';
 import '../../data/marketplace_preview.dart';
 import 'asset_thumb.dart';
 
@@ -107,17 +108,19 @@ class MarketAssetCard extends StatelessWidget {
                             horizontal: 8 * s,
                             vertical: 4 * s,
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.link_rounded,
                                 size: 14,
                                 color: RefTokens.successInk,
                               ),
-                              SizedBox(width: 5),
+                              const SizedBox(width: 5),
                               Flexible(
                                 child: AppText.labelSM(
-                                  'Đã đăng ký on-chain',
+                                  storeBuildOf(context)
+                                      ? 'Đã xác minh'
+                                      : 'Đã đăng ký on-chain',
                                   color: RefTokens.successInk,
                                 ),
                               ),
