@@ -667,12 +667,12 @@ Migration thêm: `terms_accepted_version TEXT`, `terms_accepted_at TIMESTAMPTZ`,
 
 ### Task I2: Kiểm tra toàn bộ
 
-- [ ] Chạy V-M; V-G cho `user-service`, `notification-service`, `escrow-service`, `dispute-service`, `asset-service`, `job-service`; V-W; E2E liên quan trong `test/e2e`.
-- [ ] `bash scripts/build-play.sh`, lưu kết quả kiểm tra. Build web bằng `npm run build`.
-- [ ] Render UI-01 đến UI-20 bằng công cụ `apps/mobile/tool/render_*.dart` ở 393 × 852 và 320 × 640, xem từng ảnh, sửa lỗi bố cục. Lưu ảnh ngoài git và ghi đường dẫn vào progress.
-- [ ] Rà `lib/` với bản Play cho `checkout`, `Mua ngay`, `AVAX`, `Fuji`, `dữ liệu mẫu`; mọi kết quả còn lại phải giải thích được.
-- [ ] Chạy `graphify update .`, commit `chore(graphify): update graph`.
-- [ ] Viết báo cáo cuối vào progress: commit, số test, đường dẫn AAB, phần chưa kiểm trên máy thật, việc owner.
+- [x] Chạy V-M; V-G cho `user-service`, `notification-service`, `escrow-service`, `dispute-service`, `asset-service`, `job-service`; V-W; E2E liên quan trong `test/e2e`.
+- [x] `bash scripts/build-play.sh`, lưu kết quả kiểm tra. Build web bằng `npm run build`.
+- [x] Render UI-01 đến UI-20 bằng công cụ `apps/mobile/tool/render_*.dart` ở 393 × 852 và 320 × 640, xem từng ảnh, sửa lỗi bố cục. Lưu ảnh ngoài git và ghi đường dẫn vào progress.
+- [x] Rà `lib/` với bản Play cho `checkout`, `Mua ngay`, `AVAX`, `Fuji`, `dữ liệu mẫu`; mọi kết quả còn lại phải giải thích được.
+- [x] Chạy `graphify update .`, commit `chore(graphify): update graph`.
+- [x] Viết báo cáo cuối vào progress: commit, số test, đường dẫn AAB, phần chưa kiểm trên máy thật, việc owner.
 
 ## Definition of Done toàn plan
 
