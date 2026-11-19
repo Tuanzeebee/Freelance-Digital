@@ -8,6 +8,7 @@ import { CONTRACT_NOTICES, useMyContracts, type ContractListItem, type PartyRole
 import { FilterTabs } from '../project-ui';
 import ContractDetail, { type ContractTab } from './ContractDetail';
 import ContractListCard from './ContractListCard';
+import WorkspaceHero from '../workspace/WorkspaceHero';
 import styles from './contracts.module.css';
 
 type Lang = 'VN' | 'EN';
@@ -41,15 +42,14 @@ export default function ContractsView({ lang, role, contractId, onOpen, initialT
   const shown = items.filter((x) => IN[filter](x.contract.status));
   return (
     <div className="min-w-0 text-left">
-      <div className="space-y-2">
-        <h2 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl dark:text-white">{t('Hợp đồng', 'Contracts')}</h2>
-        <p className="flex items-start gap-2 text-sm text-amber-600 dark:text-amber-400"><Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{t('Vui lòng đọc kỹ các điều khoản trước khi ký.', 'Please read the terms carefully before signing.')}</p>
+      <WorkspaceHero art="contracts" title={t('Hợp đồng', 'Contracts')} subtitle={t('Soạn, ký và theo dõi các hợp đồng bạn thuê hoặc được thuê.', 'Draft, sign and follow the contracts you hired for or were hired on.')}>
+        <p className="mt-3 flex items-start gap-2 text-sm font-semibold text-amber-600 dark:text-amber-400"><Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{t('Vui lòng đọc kỹ các điều khoản trước khi ký.', 'Please read the terms carefully before signing.')}</p>
         {CONTRACT_NOTICES.map(([vn, en]) => (
-          <p key={vn} className="text-xs text-slate-500 dark:text-slate-400">
+          <p key={vn} className="mt-1 max-w-xl text-xs text-slate-500 dark:text-slate-400">
             {lang === 'VN' ? vn : en}
           </p>
         ))}
-      </div>
+      </WorkspaceHero>
       <div data-tour="contracts-filters" className={styles.filters}>
         <FilterTabs
           ariaLabel={t('Vai trong hợp đồng', 'Side of the contract')}

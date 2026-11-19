@@ -31,6 +31,7 @@ import DisputeConsoleView from '../admin/DisputeConsoleView';
 import ArbiterWalletsView from '../admin/ArbiterWalletsView';
 import KycReviewView from '../admin/KycReviewView';
 import WorkspaceShell from './WorkspaceShell';
+import WorkspaceHero from './WorkspaceHero';
 import type { ContractTab } from '../contracts/ContractDetail';
 import ContractsView from '../contracts/ContractsView';
 import InProgressView from '../contracts/InProgressView';
@@ -912,7 +913,11 @@ export default function DashboardView({
                 transition={{ duration: 0.35 }}
               >
                 <div className="space-y-5 text-left">
-                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">{lang === 'VN' ? 'Đang làm' : 'In progress'}</h2>
+                  <WorkspaceHero
+                    art="inprogress"
+                    title={lang === 'VN' ? 'Đang làm' : 'In progress'}
+                    subtitle={lang === 'VN' ? 'Hợp đồng đã ký và tiến độ bảng task của từng dự án.' : 'Your signed contracts and the progress of each task board.'}
+                  />
                   <InProgressView lang={lang} role="freelancer" onOpen={(id) => openContract(id, 'board')} />
                 </div>
               </motion.div>
