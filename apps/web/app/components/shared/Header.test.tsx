@@ -71,9 +71,11 @@ describe('homepage header avatar',()=>{
   expect(screen.queryByTitle('Logout session')).toBeNull();
   expect(screen.queryByText('Sign Out Securely')).toBeNull();
   fireEvent.click(screen.getByText('Real User'));
-  for(const [name,tab] of [['My Profile','profile'],['Wallet & Earnings','wallet'],['Account Settings','settings']]){
+  for(const [name,tab] of [['My Profile','profile'],['Account Settings','settings']]){
    expect(screen.getByRole('link',{name}).getAttribute('href')).toBe('/?v=dashboard&role=freelancer&tab='+tab);
   }
+  // ADR-054: only sandbox accounts have a wallet screen
+  expect(screen.queryByRole('link',{name:'Wallet & Earnings'})).toBeNull();
   expect(screen.queryByText('KYC Verified')).toBeNull();
   fireEvent.click(screen.getByRole('button',{name:'Sign Out Securely'}));expect(logout).toHaveBeenCalledOnce();
  });

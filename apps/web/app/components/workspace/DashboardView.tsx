@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import MyWalletView from '../wallet/MyWalletView';
 import SandboxWalletView from '../wallet/SandboxWalletView';
 import ChatMessagesView from './ChatMessagesView';
 import CallLayer from './chat/CallLayer';
@@ -112,7 +111,15 @@ export default function DashboardView({
   const [userRole, setUserRole] = useState<'client' | 'freelancer'>(initialUserRole || 'client');
   
   // Active sub-page tab state. Default depends on the active role
-  const [activeSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'spending'));
+  const [requestedSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'spending'));
+  const session = useSession();
+  // The wallet screen is the testnet wallet of sandbox accounts (ADR-054); anyone else would
+  // only see sample figures, so its entries are hidden and any other way in (header search,
+  // account menu, a notification, a saved link) shows the default tab instead.
+  const sandbox = isSandbox(session);
+  const activeSidebar = requestedSidebar === 'wallet' && session && !sandbox
+    ? (userRole === 'freelancer' ? 'job-recommendations' : 'spending')
+    : requestedSidebar;
   const [conversationId, setConversationId] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().conversation : undefined);
   const [chatContext, setChatContext] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().cctx : undefined);
   // Asset Hub selection; declared before the open-request handler, which can set it.
@@ -249,7 +256,6 @@ export default function DashboardView({
 
 
   // Asset Hub (asset-service): views load their own data; only the selection lives here.
-  const session = useSession();
   const chatConversations = useConversations(session?.accountId ?? "");
   const chatUnread = chatConversations.data?.reduce((total, c) => total + c.unread, 0) ?? 0;
   const seller = canSell(session);
@@ -435,7 +441,7 @@ export default function DashboardView({
     }
   }[lang];
 
-  const roleItems = userRole === 'client' ? [
+  const roleItems = (userRole === 'client' ? [
     { id: 'manage-jobs', label: lang === 'VN' ? "Quản lý Job" : "Manage Jobs", icon: List },
     { id: 'ai-matching', label: lang === 'VN' ? "AI Matching Engine" : "AI Match Engine", icon: Brain },
     { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
@@ -465,7 +471,7 @@ export default function DashboardView({
     ...kycReviewItem,
     { id: 'billing', label: lang === 'VN' ? "Gói & AI Credit" : "Plan & AI Credits", icon: Gem },
     { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
-  ];
+  ]).filter((item) => item.id !== 'wallet' || sandbox);
   const assetItems = [
     { id: 'asset-marketplace', label: lang === 'VN' ? "Marketplace" : "Marketplace", icon: ShoppingBag },
     { id: 'asset-orders', label: lang === 'VN' ? "Đơn hàng của tôi" : "My orders", icon: FileText },
@@ -481,7 +487,7 @@ export default function DashboardView({
   const mobileTabs = (userRole === 'client'
     ? [['manage-jobs', 'Manage Jobs'], ['ai-matching', 'AI Match'], ['contracts', 'Contracts'], ['wallet', 'Wallet'], ['transactions', 'Tx History']]
     : [['job-list', 'Job Board'], ['contracts', 'Contracts'], ['wallet', 'Earnings'], ['transactions', 'Tx History']]
-  ).map(([id, label]) => ({ id, label, icon: List }));
+  ).filter(([id]) => id !== 'wallet' || sandbox).map(([id, label]) => ({ id, label, icon: List }));
   // A sub-page keeps its menu entry lit: applicants / edit / post / close under Manage Jobs, apply under the Job Board.
   const isActive = (id: string) => activeSidebar === id
     || (id === 'manage-jobs' && ['job-applicants', 'edit-job', 'post-job', 'close-job'].includes(activeSidebar))
@@ -784,7 +790,7 @@ export default function DashboardView({
             )}
 
             {/* WALLET VIEW */}
-            {activeSidebar === 'wallet' && (
+            {activeSidebar === 'wallet' && sandbox && (
               <motion.div
                 key="wallet-screen"
                 initial={{ opacity: 0, y: 15 }}
@@ -792,8 +798,7 @@ export default function DashboardView({
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.35, ease: "easeInOut" }}
               >
-                {/* Sandbox accounts see their real testnet wallet, not the sample screen (ADR-054). */}
-                {isSandbox(session) ? <SandboxWalletView lang={lang} /> : <MyWalletView lang={lang} theme={theme} />}
+                <SandboxWalletView lang={lang} />
               </motion.div>
             )}
 

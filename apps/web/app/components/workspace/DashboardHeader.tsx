@@ -21,6 +21,7 @@ import { LogoSVG } from '../shared/LogoSVG';
 import NotificationBell from '../notifications/NotificationBell';
 import CartDropdown from '../marketplace/CartDropdown';
 import { useSession } from '@/lib/session';
+import { isSandbox } from '@/lib/sandboxWallet';
 import { requestOpen } from '@/lib/nav';
 import UserProfileDropdown from '../shared/UserProfileDropdown';
 import { requestTourHelp } from '../tour/TourProvider';
@@ -196,7 +197,7 @@ export default function DashboardHeader({
         setIsMobileSearchOpen(false);
       }
     }
-  ];
+  ].filter((item) => item.id !== 'wallet' || isSandbox(session)); // ADR-054: testnet wallet only
 
   const filteredSuggestions = searchQuery.trim() === ''
     ? searchSuggestions
