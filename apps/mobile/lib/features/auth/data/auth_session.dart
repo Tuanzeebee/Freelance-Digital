@@ -20,9 +20,14 @@ class SavedAccount {
     required this.displayName,
     required this.endpoint,
     required this.refreshExpiresAt,
+    this.method = '',
   });
   final String id, email, displayName, endpoint;
   final DateTime refreshExpiresAt;
+
+  /// How this account signed in: `email`, `google`, `wallet`, or '' when
+  /// it was saved before this was recorded. Quick login offers the same way.
+  final String method;
 
   factory SavedAccount.fromJson(Map<String, dynamic> json) => SavedAccount(
     id: json['id'] as String,
@@ -30,9 +35,11 @@ class SavedAccount {
     displayName: json['display_name'] as String,
     endpoint: json['endpoint'] as String,
     refreshExpiresAt: DateTime.parse(json['refresh_expires_at'] as String),
+    method: json['method'] as String? ?? '',
   );
 
   Map<String, dynamic> toJson() => {
+    'method': method,
     'id': id,
     'email': email,
     'display_name': displayName,
@@ -42,15 +49,15 @@ class SavedAccount {
 
   /// Privy accounts carry no email (ADR-010 §3.2): the one known from the
   /// sign-in is kept so quick login can send its code.
-  SavedAccount orEmail(String? known) => email.isNotEmpty || known == null
-      ? this
-      : SavedAccount(
-          id: id,
-          email: known,
-          displayName: displayName,
-          endpoint: endpoint,
-          refreshExpiresAt: refreshExpiresAt,
-        );
+  /// The sign-in [method] is kept the same way.
+  SavedAccount orEmail(String? known, {String? method}) => SavedAccount(
+    id: id,
+    email: email.isNotEmpty || known == null ? email : known,
+    displayName: displayName,
+    endpoint: endpoint,
+    refreshExpiresAt: refreshExpiresAt,
+    method: method ?? this.method,
+  );
 
   String get maskedEmail {
     final parts = email.split('@');
@@ -71,8 +78,8 @@ class AuthSession {
   final String accessToken, refreshToken;
   final DateTime accessExpiresAt;
 
-  AuthSession orEmail(String? known) => AuthSession(
-    account: account.orEmail(known),
+  AuthSession orEmail(String? known, {String? method}) => AuthSession(
+    account: account.orEmail(known, method: method),
     accessToken: accessToken,
     refreshToken: refreshToken,
     accessExpiresAt: accessExpiresAt,

@@ -19,6 +19,7 @@ import '../../home/presentation/widgets/home_icons.dart';
 import '../data/auth_controller.dart';
 import '../data/auth_session.dart';
 import 'widgets/complete_sign_in.dart';
+import 'widgets/login_reference_icon.dart';
 import 'widgets/otp_code_input.dart';
 
 class QuickLoginScreen extends StatefulWidget {
@@ -361,12 +362,39 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
           const SizedBox(height: AppSpacing.md),
           if (auth.needsMfa)
             const AppText.bodySM('Mở ứng dụng xác thực của bạn để lấy mã 6 số.')
-          else if (widget.account.email.isEmpty)
-            // Signed in with Google or a wallet: no email to send a code to.
+          else if (widget.account.email.isEmpty &&
+              widget.account.method == 'wallet')
             const AppText.bodySM(
-              'Tài khoản này không đăng nhập bằng email. '
-              'Hãy dùng sinh trắc học hoặc chọn "Đổi phương thức".',
-              key: Key('quick-login-no-email'),
+              'Tài khoản này đăng nhập bằng ví. '
+              'Hãy dùng sinh trắc học hoặc "Đăng nhập bằng Ví".',
+              key: Key('quick-login-wallet'),
+            )
+          else if (widget.account.email.isEmpty)
+            // Google (or saved before the method was recorded): a code sent
+            // to the Gmail address would open another Privy account.
+            OutlinedButton.icon(
+              key: const Key('quick-login-google'),
+              onPressed: auth.busy
+                  ? null
+                  : () => runSignIn(
+                      context,
+                      widget.auth,
+                      widget.auth.signInWithGoogle,
+                    ),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(44),
+                foregroundColor: AppColors.primary,
+                side: BorderSide(
+                  color: AppColors.primary.withValues(alpha: 0.18),
+                ),
+                shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
+              ),
+              icon: const LoginReferenceIcon(
+                region: Rect.fromLTWH(180, 1320, 49, 47),
+                width: 22,
+                height: 22,
+              ),
+              label: const Text('Tiếp tục với Google'),
             )
           else
             OutlinedButton.icon(
