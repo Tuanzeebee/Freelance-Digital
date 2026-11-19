@@ -23,6 +23,11 @@ const nextConfig = {
   // Same-origin API: the browser calls /api/v1/* on the web origin and Next
   // proxies to the gateway, so no CORS and the httpOnly refresh cookie
   // (SameSite=Strict, Path=/api/v1/auth) just works.
+  // public/images are not content-hashed, so no `immutable`: a day fresh, then served from cache while
+  // the browser revalidates in the background for a week (Next defaults public/ to max-age=0).
+  async headers() {
+    return [{ source: "/images/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] }];
+  },
   async rewrites() {
     const gateway = process.env.API_PROXY_URL || "http://localhost:8080";
     return [{ source: "/api/v1/:path*", destination: `${gateway}/api/v1/:path*` }];

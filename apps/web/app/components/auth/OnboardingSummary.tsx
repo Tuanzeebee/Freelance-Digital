@@ -45,7 +45,7 @@ export default function OnboardingSummary({ lang, name, rows, onEdit }: Props) {
         </section>
         <div className={styles.summaryAside}>
           <div className={styles.summaryArt}>
-            <Image src="/images/onboarding/genesis-member.png" alt="" aria-hidden="true" width={1780} height={920} priority />
+            <Image src="/images/onboarding/genesis-member.webp" alt="" aria-hidden="true" width={1780} height={920} priority />
           </div>
           <div className={styles.summaryWelcome}>
             <span className={styles.summaryWelcomeIcon}><Zap size={30} aria-hidden="true" /></span>

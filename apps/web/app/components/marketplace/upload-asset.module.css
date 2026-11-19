@@ -15,7 +15,7 @@
 .page :is(input, textarea, select, button) { font-family: inherit; }
 .page :is(input, textarea, select, button):focus-visible { outline: 2px solid var(--upload-blue); outline-offset: 3px; }
 .header { position: relative; overflow: hidden; border-radius: 1.5rem; min-height: 9.8rem; padding: 1.35rem 2.2rem 1rem; margin: -1rem -.6rem .25rem; background: linear-gradient(105deg, #f2f8ff, #f8fbff); }
-.header::before { content: ''; position: absolute; pointer-events: none; inset: 0 0 0 25%; background: url('/images/marketplace/backgroundtop_asset-upload.png') right center / 100% auto no-repeat; opacity: .7; }
+.header::before { content: ''; position: absolute; pointer-events: none; inset: 0 0 0 25%; background: url('/images/marketplace/backgroundtop_asset-upload.webp') right center / 100% auto no-repeat; opacity: .7; }
 .header > header { position: relative; min-width: 0; }
 .header header > div > div { max-width: 38rem; }
 .header header > div > div > p:first-child:not(:last-child) { color: var(--upload-blue); text-transform: none; letter-spacing: 0; font-size: .875rem; }
