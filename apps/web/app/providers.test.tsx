@@ -7,7 +7,6 @@ import Providers from './providers';
 
 const m = vi.hoisted(() => ({ session: null as { accountId: string; roles: string[] } | null }));
 vi.mock('@/lib/session', () => ({ useSession: () => m.session }));
-vi.mock('@/lib/privy', () => ({ PRIVY_APP_ID: '', PRIVY_ENABLED: false }));
 
 const KEY = ['job', 'j1'];
 const account = (accountId: string, roles = ['FREELANCER']) => ({ accountId, roles });

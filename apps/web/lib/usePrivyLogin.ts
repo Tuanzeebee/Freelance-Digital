@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useIdentityToken, useLoginWithEmail, useLoginWithOAuth, usePrivy } from '@privy-io/react-auth';
 
 import { errorMessage } from './api';
-import { setPrivyLogout } from './privy';
+import { FRESH_LOGIN_KEY, setPrivyLogout } from './privy';
 import { isRestrictedError, privyExchange, restoreSession, type Session } from './session';
 
 export type PrivyLoginStatus = 'idle' | 'exchanging' | 'mfa' | 'restricted' | 'done' | 'error';
@@ -22,9 +22,8 @@ interface State {
 
 const IDLE: State = { status: 'idle' };
 
-// Set when this tab starts a Privy sign-in; sessionStorage survives the
-// same-tab OAuth redirect. Only a marked login may mint a Prova session.
-const FRESH_LOGIN = 'prova_privy_login';
+// Only a login marked in this tab (FRESH_LOGIN_KEY) may mint a Prova session.
+const FRESH_LOGIN = FRESH_LOGIN_KEY;
 
 function markFreshLogin() {
   try {
@@ -94,9 +93,12 @@ export function usePrivyLogin(onSession: (s: Session) => void, lang: 'VN' | 'EN'
     if (!identityToken || exchanged.current) return;
     exchanged.current = true;
     void (async () => {
+      // Read the marker before waiting: a sign-in clicked during the wait must not turn this
+      // (possibly stale) Privy session into a Prova one. Privy now mounts late (ADR-056 D4).
+      const fresh = takeFreshLogin();
       // A reload restores the Prova session while Privy restores its own: wait for it.
       const existing = await restoreSession();
-      if (!takeFreshLogin()) {
+      if (!fresh) {
         // A Privy session alone must not outlive a revoked or expired Prova
         // session (logout-all, refresh revocation, the 7-day limit).
         if (!existing) void logout().catch(() => undefined);

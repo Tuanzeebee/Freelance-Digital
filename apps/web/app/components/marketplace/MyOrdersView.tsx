@@ -15,7 +15,8 @@ import SandboxBanner from '../shared/SandboxBanner';
 import { LicenseCertificate } from './LicenseCertificate';
 import OrderEscrowDetail from './OrderEscrowDetail';
 
-import { Chip, CopyValue, EmptyState, ErrorBox, Lang, PageHeader, Segmented, Shimmer, card, heading, t } from './ui';
+import { Chip, CopyValue, EmptyState, ErrorBox, Lang, Segmented, Shimmer, card, heading, t } from './ui';
+import WorkspaceHero from '../workspace/WorkspaceHero';
 
 export default function MyOrdersView({ lang, onOpenAsset, onOpenCase }: {
   lang: Lang; onOpenAsset: (assetId: string) => void; onOpenCase?: (caseNo: string) => void;
@@ -29,8 +30,8 @@ export default function MyOrdersView({ lang, onOpenAsset, onOpenCase }: {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-16">
-      <PageHeader
-        kicker={t(lang, 'Giao dịch bảo chứng', 'Escrow')}
+      <WorkspaceHero
+        art="escrow"
         title={t(lang, 'Đơn hàng của tôi', 'My orders')}
         subtitle={t(lang, 'Tiền được giữ trung gian đến khi người mua xác nhận hoặc hết hạn khiếu nại.', 'Funds are held in escrow until the buyer confirms or the claim window ends.')}
       />

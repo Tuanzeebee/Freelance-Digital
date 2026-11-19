@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { Session } from '../../../lib/session';
 import ClientLayout from './ClientLayout';
 import { requestOpen } from '../../../lib/nav';
@@ -17,6 +17,8 @@ vi.mock('motion/react',async original=>{
 });
 vi.mock('./Header',()=>({default:(p:{onAuthClick?: (mode:'login')=>void;onLogout?:()=>void})=><><button onClick={()=>p.onAuthClick?.('login')}>Open test sign-in</button><button onClick={p.onLogout}>Test sign out</button></>}));
 vi.mock('../workspace/DashboardHeader',()=>({default:()=>null}));
+// Privy + wagmi load lazily (ADR-056); here a pass-through, so no SDK is pulled into jsdom.
+vi.mock('../auth/WalletProviders',()=>({default:(p:{children:React.ReactNode})=><div data-testid="wallet-providers">{p.children}</div>,PrivyLoginGate:(p:{children:React.ReactNode})=><>{p.children}</>}));
 vi.mock('../auth/AuthView',()=>({default:(p:{onBack:()=>void;onAuthSuccess:(data:unknown)=>void})=> <div role="dialog" aria-label="Đăng nhập"><button onClick={p.onBack}>Cancel test sign-in</button><button onClick={()=>p.onAuthSuccess({email:'',fullName:'Real User',role:'client'})}>Complete test sign-in</button></div>,toAuthUserData:vi.fn()}));
 vi.mock('../workspace/DashboardView',()=>({default:(p:{initialUserRole:string;initialActiveSidebar:string})=><div data-testid="dashboard">{p.initialUserRole}:{p.initialActiveSidebar}</div>}));
 vi.mock('../admin/AdminWorkspaceView',()=>({default:(p:{initialTab?:string})=><div data-testid="dashboard">admin:{p.initialTab}</div>}));
@@ -149,6 +151,20 @@ describe('homepage workspace journeys',()=>{
   const root=container.querySelector('#prova-root');
   expect(root?.tagName).toBe('SECTION');
   expect(root?.classList.contains(workspaceBackground.shell)).toBe(true);
+ });
+ it('TestClientLayout_Landing_LoadsWalletProvidersOnlyWhenSignInOpens',async()=>{
+  render(<ClientLayout/>);
+  await waitFor(()=>expect(m.restore).toHaveBeenCalled());
+  await new Promise((r)=>setTimeout(r,50));
+  expect(screen.queryByTestId('wallet-providers')).toBeNull(); // a visitor never downloads Privy/wagmi (ADR-056)
+  fireEvent.click(screen.getByText('Open test sign-in'));
+  expect(await screen.findByTestId('wallet-providers')).toBeTruthy();
+  expect(await screen.findByRole('dialog',{name:'Đăng nhập'})).toBeTruthy();
+ });
+ it('TestClientLayout_WorkspaceUrl_LoadsWalletProvidersAtBoot',async()=>{
+  m.session=session('CLIENT');resumeWorkspaceEntry();
+  expect(await screen.findByTestId('wallet-providers')).toBeTruthy();
+  expect(await screen.findByTestId('dashboard')).toBeTruthy();
  });
  it('opens the existing login popup when signed out',async()=>{
   resumeWorkspaceEntry();

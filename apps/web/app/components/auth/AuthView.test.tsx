@@ -18,7 +18,7 @@ vi.mock('wagmi', () => ({
   useSignMessage: () => ({ signMessageAsync: vi.fn() }),
 }));
 vi.mock('../../../lib/wagmi', () => ({ CHAIN: { id: 43113 } }));
-vi.mock('../../../lib/privy', () => ({ privyLogout: vi.fn() }));
+vi.mock('../../../lib/privy', async (orig) => ({ ...(await orig<typeof import('../../../lib/privy')>()), privyLogout: vi.fn() }));
 vi.mock('../wallet/WalletOnlyView', () => ({ default: () => <div>wallet-only</div> }));
 vi.mock('../../../lib/session', async () => ({
   ...(await vi.importActual<typeof import('../../../lib/session')>('../../../lib/session')),
@@ -268,6 +268,17 @@ describe('AuthView across the two domains (ADR-039)', () => {
     await waitFor(() => expect(ready.loginWithGoogle).toHaveBeenCalledTimes(1));
     view.rerender(<PrivyLoginContext.Provider value={{ ...ready }}><AuthView lang="EN" onBack={vi.fn()} autoStart={{ method: 'google' }} /></PrivyLoginContext.Provider>);
     expect(ready.loginWithGoogle).toHaveBeenCalledTimes(1);
+  });
+
+  it('Privy sign-in buttons stay disabled until the SDK is ready (it mounts with the modal, ADR-056)', () => {
+    const view = renderAuth(privyLogin(false), {});
+    const google = () => screen.getByRole('button', { name: /Google/ }) as HTMLButtonElement;
+    expect(google().disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /GitHub/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Email' }));
+    expect((screen.getByRole('button', { name: 'Send login code' }) as HTMLButtonElement).disabled).toBe(true);
+    view.rerender(<PrivyLoginContext.Provider value={privyLogin(true)}><AuthView lang="EN" onBack={vi.fn()} /></PrivyLoginContext.Provider>);
+    expect((screen.getByRole('button', { name: 'Send login code' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('workspace: a handed-over email gets its code sent and the code step shown', async () => {

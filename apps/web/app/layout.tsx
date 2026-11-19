@@ -20,6 +20,8 @@ const jetbrainsMono = JetBrains_Mono({
   variable: '--font-jetbrains-mono',
   weight: ['400', '500', '600', '700'],
   display: 'swap',
+  // Mono only shows on hashes and codes inside the workspace, never above the fold: don't compete with the hero.
+  preload: false,
 });
 
 const title = 'Prova – Thuê freelancer Việt Nam & mua bán tài sản số';

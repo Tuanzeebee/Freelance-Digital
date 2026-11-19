@@ -82,6 +82,9 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true, 
   const vn = lang === 'VN';
   const tr = (a: string, b: string) => (vn ? a : b);
   const privy = useContext(PrivyLoginContext);
+  // Privy mounts with this modal (ADR-056): a login started before it is ready fails, and its stale-session
+  // cleanup must finish first (D4).
+  const privyStarting = !!privy && !privy.ready;
   const [tab, setTab] = useState<'wallet' | 'email'>('wallet');
   const [formStep, setStep] = useState<'email' | 'otp'>('email');
   // A wallet (SIWE) sign-in on a TOTP-enabled account; the Privy one lives in its context.
@@ -355,7 +358,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true, 
           {errorAlert}
           {info && <p className="text-xs font-semibold text-emerald-600">{info}</p>}
 
-          <button type="submit" disabled={!!busy || (step === 'otp' && code.length !== 6)} className={primaryBtn}>
+          <button type="submit" disabled={!!busy || (step !== 'mfa' && privyStarting) || (step === 'otp' && code.length !== 6)} className={primaryBtn}>
             {(busy === 'send' || busy === 'verify') && <Loader2 className="w-4 h-4 animate-spin" />}
             {step === 'mfa' && <ShieldCheck className="w-4 h-4" />}
             {{ email: tr('Gửi mã đăng nhập', 'Send login code'), otp: tr('Đăng nhập', 'Sign in'), mfa: tr('Xác nhận', 'Confirm') }[step]}
@@ -383,7 +386,7 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true, 
           </div>
           <div className="grid grid-cols-2 gap-2">
             {([['google', 'Google', <GoogleIcon key="g" />], ['github', 'GitHub', <GithubIcon key="gh" />]] as const).map(([p, label, icon]) => (
-              <button key={p} onClick={() => oauthLogin(p)}disabled={!!busy} className={`${rowBtn} justify-center`}>
+              <button key={p} onClick={() => oauthLogin(p)} disabled={!!busy || privyStarting} className={`${rowBtn} justify-center`}>
                 {busy === p ? <Loader2 className="w-5 h-5 animate-spin" /> : icon}
                 <span className="text-sm font-extrabold text-text-primary">{label}</span>
               </button>

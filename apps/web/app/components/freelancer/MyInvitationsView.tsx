@@ -9,6 +9,7 @@ import { useJobMutations, useMyInvitations, type Invitation } from '../../../lib
 import { ProjectCard } from '../project-ui';
 import ChatOpenError from '../workspace/chat/ChatOpenError';
 import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
+import WorkspaceHero from '../workspace/WorkspaceHero';
 
 interface MyInvitationsViewProps {
   lang: 'VN' | 'EN';
@@ -38,12 +39,11 @@ export default function MyInvitationsView({ lang, onOpenJob }: MyInvitationsView
   return (
     <div className="space-y-6 text-left">
       <ChatOpenError lang={lang} failed={chat.failed} hidden={chat.hidden} />
-      <div className="border-b border-slate-200/60 dark:border-slate-800/60 pb-5">
-        <h1 className="text-2xl md:text-3xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">{t('Lời mời', 'Invitations')}</h1>
-        <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-semibold mt-1">
-          {t('Client mời bạn ứng tuyển. Bạn tự đặt giá và thời gian khi gửi đề xuất.', 'Clients invited you to apply. You set your own price and time.')}
-        </p>
-      </div>
+      <WorkspaceHero
+        art="invitations"
+        title={t('Lời mời', 'Invitations')}
+        subtitle={t('Client mời bạn ứng tuyển. Bạn tự đặt giá và thời gian khi gửi đề xuất.', 'Clients invited you to apply. You set your own price and time.')}
+      />
 
       {declineInvitation.error && (
         <p role="alert" className="text-[11px] font-bold text-red-600 dark:text-red-400">

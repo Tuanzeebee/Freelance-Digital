@@ -146,6 +146,22 @@ describe('usePrivyLogin', () => {
     expect(privy.logout).toHaveBeenCalledTimes(1);
   });
 
+  it('a sign-in clicked while the stale Privy session is being checked does not exchange that session', async () => {
+    // Privy mounts when the sign-in modal opens (ADR-056), restoring an old session; the user clicks meanwhile.
+    let finishRestore: (s: Session | null) => void = () => {};
+    vi.mocked(restoreSession).mockReturnValue(new Promise((r) => { finishRestore = r; }));
+    signInPrivy();
+    const onSession = vi.fn();
+    renderHook(() => usePrivyLogin(onSession));
+    await flush();
+    markFreshLogin();
+    await act(async () => finishRestore(null));
+    await flush();
+    expect(privyExchange).not.toHaveBeenCalled();
+    expect(onSession).not.toHaveBeenCalled();
+    expect(privy.logout).toHaveBeenCalledTimes(1);
+  });
+
   it('explicit login exchanges even when a Prova session exists', async () => {
     vi.mocked(restoreSession).mockResolvedValue(session);
     const other: Session = { ...session, accountId: 'acc-2' };

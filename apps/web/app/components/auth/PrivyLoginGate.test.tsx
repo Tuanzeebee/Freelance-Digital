@@ -23,7 +23,7 @@ vi.mock('@privy-io/react-auth', () => ({
 }));
 vi.mock('../../../lib/usePrivyLogin', () => ({ usePrivyLogin: () => ({ status: sdk.status }) }));
 vi.mock('../../../lib/useEmbeddedWallet', () => ({ useEmbeddedWallet: vi.fn() }));
-vi.mock('../../../lib/privy', () => ({ privyLogout: vi.fn() }));
+vi.mock('../../../lib/privy', async (orig) => ({ ...(await orig<typeof import('../../../lib/privy')>()), privyLogout: vi.fn() }));
 vi.mock('../../../lib/session', () => ({ privySync: vi.fn(), useSession: () => sdk.session }));
 
 const session = (accountId: string): Session => ({ accountId, email: '', displayName: '', roles: [], wallets: [], createdAt: 0 });

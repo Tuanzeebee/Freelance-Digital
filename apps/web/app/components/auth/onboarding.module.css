@@ -31,7 +31,7 @@
 .canvas { max-width: var(--onboarding-max-width); margin: 0 auto; padding: 16px 3.45% 20px; }
 .layout { display: grid; grid-template-columns: minmax(0, 467fr) minmax(0, 1074fr); gap: var(--onboarding-gap); align-items: stretch; }
 .sidebar { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.pass { position: relative; overflow: hidden; min-height: 285px; border: 1px solid #71acff; border-radius: 19px; background: linear-gradient(90deg, #010d1fd9, #010d1f55 62%, transparent) center / cover no-repeat, url('/images/onboarding/genesis-pass.png') center / 121% 126% no-repeat, #010e22; color: white; padding: 16px; box-shadow: 0 8px 20px #183b681a; }
+.pass { position: relative; overflow: hidden; min-height: 285px; border: 1px solid #71acff; border-radius: 19px; background: linear-gradient(90deg, #010d1fd9, #010d1f55 62%, transparent) center / cover no-repeat, url('/images/onboarding/genesis-pass.webp') center / 121% 126% no-repeat, #010e22; color: white; padding: 16px; box-shadow: 0 8px 20px #183b681a; }
 .passHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .passBrand { display: flex; align-items: center; gap: 8px; font-size: 25px; font-weight: 650; letter-spacing: 3px; line-height: 1.2; }
 .passBrand img { width: 28px; height: 28px; }

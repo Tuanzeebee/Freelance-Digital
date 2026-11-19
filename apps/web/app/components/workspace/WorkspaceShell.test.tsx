@@ -43,6 +43,18 @@ describe('WorkspaceShell', () => {
     fireEvent.click(screen.getByText('A'));
     expect(onSelect.mock.calls).toEqual([['c'], ['a']]);
   });
+  it('TestWorkspaceShell_HoverOrFocusOnAnItem_PrefetchesItsScreen', () => {
+    const onPrefetch = vi.fn();
+    render(
+      <WorkspaceShell page="x/a" section="s" breadcrumb="a" roleLabel="r" groups={groups} mobileTabs={[]}
+        isActive={() => false} onSelect={vi.fn()} onPrefetch={onPrefetch}>
+        <p />
+      </WorkspaceShell>,
+    );
+    fireEvent.pointerEnter(screen.getByText('Beta'));
+    fireEvent.focus(screen.getByText('Gamma').closest('button')!);
+    expect(onPrefetch.mock.calls).toEqual([['b'], ['c']]);
+  });
   it('TestWorkspaceShell_TourTargets_SidebarAndGroup', () => {
     shell('a');
     const nav = screen.getByRole('complementary');
