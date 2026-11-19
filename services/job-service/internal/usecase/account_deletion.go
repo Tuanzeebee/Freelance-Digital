@@ -45,22 +45,26 @@ func (u *JobUsecase) closeForDeletion(ctx context.Context, id, client uuid.UUID)
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("lock job: %w", err)
 		}
 		if j.ClientID != client || j.Status != statusOpen {
 			return nil
 		}
-		if _, err := tx.LiveContractForJob(ctx, id); !errors.Is(err, repository.ErrNotFound) {
-			return err // nil: a live contract, so the job stays open
+		_, err = tx.LiveContractForJob(ctx, id)
+		if err == nil {
+			return nil // a live contract, so the job stays open
+		}
+		if !errors.Is(err, repository.ErrNotFound) {
+			return fmt.Errorf("live contract: %w", err)
 		}
 		now := u.now()
 		j.Status, j.CloseReason, j.ClosedAt, j.UpdatedAt = statusClosed, closeReasonAccountDeletion, ptr(now), now
 		if err := tx.SaveJob(ctx, j); err != nil {
-			return err
+			return fmt.Errorf("save job: %w", err)
 		}
 		applicants, err := tx.SubmittedFreelancerIDs(ctx, id)
 		if err != nil {
-			return err
+			return fmt.Errorf("applicants: %w", err)
 		}
 		return enqueueJobEvent(ctx, tx, TopicJobClosed, closedEvent(j, closedByOwner, "", applicants))
 	})

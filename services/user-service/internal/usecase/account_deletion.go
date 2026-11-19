@@ -106,10 +106,10 @@ func (u *AccountDeletionUsecase) Request(ctx context.Context, accountID uuid.UUI
 		var err error
 		purgeAt, first, err = r.Accounts.RequestDeletion(ctx, accountID, now, now.Add(DeletionGrace))
 		if err != nil {
-			return err
+			return fmt.Errorf("request deletion: %w", err)
 		}
 		if err := r.Refresh.RevokeAllForAccount(ctx, accountID); err != nil {
-			return err
+			return fmt.Errorf("revoke sessions: %w", err)
 		}
 		if !first {
 			return nil
@@ -183,12 +183,12 @@ func (u *AccountDeletionUsecase) purgeAccount(ctx context.Context, id uuid.UUID)
 		return errPrivySecretMissing
 	default:
 		if err := u.purge.Client.DeleteUser(ctx, identity.DID); err != nil && !errors.Is(err, privy.ErrUserNotFound) {
-			return err
+			return fmt.Errorf("privy user: %w", err)
 		}
 	}
 	keys, err := u.purge.Purge.KYCImageKeys(ctx, id)
 	if err != nil {
-		return err
+		return fmt.Errorf("kyc image keys: %w", err)
 	}
 	for _, key := range keys {
 		if err := u.purge.Store.Delete(ctx, key); err != nil {
@@ -197,8 +197,11 @@ func (u *AccountDeletionUsecase) purgeAccount(ctx context.Context, id uuid.UUID)
 	}
 	return u.tx.WithinTx(ctx, func(r repository.Repos) error {
 		done, err := r.Purge.Purge(ctx, id, u.now().UTC())
-		if err != nil || !done {
-			return err
+		if err != nil {
+			return fmt.Errorf("purge account: %w", err)
+		}
+		if !done {
+			return nil
 		}
 		return r.Outbox.Insert(ctx, "auth.account.deleted", map[string]any{"account_id": id})
 	})

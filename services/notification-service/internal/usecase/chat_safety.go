@@ -38,7 +38,7 @@ type ReportInput struct {
 func (u *ChatUsecase) ensureNotBlocked(ctx context.Context, self, peer uuid.UUID) error {
 	blocked, err := u.store.ChatBlocked(ctx, self, peer)
 	if err != nil {
-		return err
+		return fmt.Errorf("ChatUsecase.ensureNotBlocked: %w", err)
 	}
 	if blocked {
 		return ErrChatBlocked
@@ -50,7 +50,7 @@ func (u *ChatUsecase) ensureNotBlocked(ctx context.Context, self, peer uuid.UUID
 func (u *ChatUsecase) ensurePeerReachable(ctx context.Context, self, id uuid.UUID) error {
 	peer, err := u.store.ChatPeer(ctx, self, id)
 	if err != nil {
-		return err
+		return fmt.Errorf("ChatUsecase.ensurePeerReachable: %w", err)
 	}
 	return u.ensureNotBlocked(ctx, self, peer)
 }

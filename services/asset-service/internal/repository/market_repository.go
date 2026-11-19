@@ -105,8 +105,11 @@ func (r *pgAssetRepository) PauseListed(ctx context.Context, assetID uuid.UUID, 
 	paused := false
 	err := r.inTx(ctx, func(q *sqlcdb.Queries) error {
 		n, err := q.PauseFrozen(ctx, assetID)
-		if err != nil || n == 0 {
-			return err
+		if err != nil {
+			return fmt.Errorf("pause asset: %w", err)
+		}
+		if n == 0 {
+			return nil
 		}
 		paused = true
 		return insertEvents(ctx, q, []OutboxEvent{delisted})
