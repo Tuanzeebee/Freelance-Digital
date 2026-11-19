@@ -10,6 +10,18 @@
 # /api and /media go straight to the gateway (websockets included), the rest to Next.js.
 {$PUBLIC_WEB_HOST} {
 	encode zstd gzip
+	# Security headers (ADR-057). Camera/mic: KYC selfie and chat calls. CSP is report-only
+	# until the violations from Privy, wagmi, Turnstile and WebRTC are listed; no HSTS preload.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+		Content-Security-Policy-Report-Only "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		-Server
+		-X-Powered-By
+	}
 	handle /api/* {
 		reverse_proxy api-gateway:8080
 	}
