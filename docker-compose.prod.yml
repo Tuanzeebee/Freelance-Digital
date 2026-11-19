@@ -260,6 +260,7 @@ services:
     # Same flags as dev, but the secret, realm and public IP are required: compose refuses to start
     # rather than fall back to the dev secret. Open 3478/udp+tcp and 49160-49200/udp on the VPS
     # firewall; the TURN DNS record must be DNS-only (Cloudflare does not proxy UDP).
+    # Loopback peers are already refused: coturn only has --allow-loopback-peers.
     command: !override
       - -n
       - --log-file=stdout
@@ -275,7 +276,6 @@ services:
       - --no-tls
       - --no-dtls
       - --no-multicast-peers
-      - --no-loopback-peers
       - --denied-peer-ip=0.0.0.0-0.255.255.255
       - --denied-peer-ip=10.0.0.0-10.255.255.255
       - --denied-peer-ip=100.64.0.0-100.127.255.255
