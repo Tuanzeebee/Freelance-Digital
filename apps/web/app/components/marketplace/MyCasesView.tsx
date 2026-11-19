@@ -13,8 +13,9 @@ import { b64ToHex, caseStatusLabel, outcomeLabel, useCaseDetail, useCaseTimeline
 import { formatOffset } from '@/lib/escrowAdmin';
 import { formatAVAX, formatDayTime, formatVND, shortAddress } from '@/lib/format';
 import Dialog, { DIALOG_BTN } from '../project-ui/Dialog';
-import { Button, card, Chip, CopyValue, EmptyState, ErrorBox, heading, Lang, PageHeader, Shimmer, t } from './ui';
+import { Button, card, Chip, CopyValue, EmptyState, ErrorBox, heading, Lang, Shimmer, t } from './ui';
 import SandboxBanner from '../shared/SandboxBanner';
+import WorkspaceHero from '../workspace/WorkspaceHero';
 
 const area = 'w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-[#0B111C] border border-slate-200 dark:border-white/[0.08] text-[#0A2540] dark:text-white focus:outline-none focus:border-brand-cobalt focus:ring-4 focus:ring-brand-cobalt/10';
 const money = (c: Pick<StaffCase, 'amount' | 'currency'>) => (!c.amount ? '—' : c.currency === 'AVAX_WEI' ? `${formatAVAX(c.amount)} AVAX (demo)` : formatVND(Number(c.amount)));
@@ -28,8 +29,8 @@ export default function MyCasesView({ lang, initialCase }: { lang: Lang; initial
   if (open) return <CasePage lang={lang} caseNo={open} onBack={() => setOpen(undefined)} />;
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-16">
-      <PageHeader
-        kicker={t(lang, 'Tranh chấp', 'Disputes')}
+      <WorkspaceHero
+        art="disputes"
         title={t(lang, 'Tranh chấp của tôi', 'My disputes')}
         subtitle={t(lang, 'Tiền vẫn được giữ trung gian trong lúc tranh chấp được giải quyết. Mỗi bước được ghi vào chuỗi sự kiện và neo lên chain.', 'Funds stay in escrow while a dispute is resolved. Every step is recorded in an event chain anchored on chain.')}
       />

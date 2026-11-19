@@ -36,6 +36,30 @@
   --workspace-header: rgb(255 255 255 / 50%);
 }
 
+.shell:has([data-workspace-page$='/contracts']),
+.shell:has([data-workspace-page$='/in-progress']) {
+  --workspace-image-url: url('/images/workspace/contracts-background.webp');
+}
+.shell:has([data-workspace-page$='/escrow']),
+.shell:has([data-workspace-page$='/disputes']) {
+  --workspace-image-url: url('/images/workspace/escrow-background.webp');
+}
+.shell:has([data-workspace-page$='/my-proposals']),
+.shell:has([data-workspace-page$='/invitations']) {
+  --workspace-image-url: url('/images/workspace/proposals-background.webp');
+}
+.shell:has([data-workspace-page$='/contracts']),
+.shell:has([data-workspace-page$='/in-progress']),
+.shell:has([data-workspace-page$='/escrow']),
+.shell:has([data-workspace-page$='/disputes']),
+.shell:has([data-workspace-page$='/my-proposals']),
+.shell:has([data-workspace-page$='/invitations']) {
+  --workspace-image: var(--workspace-image-url);
+  --workspace-canvas: transparent;
+  --workspace-nav: rgb(255 255 255 / 65%);
+  --workspace-header: rgb(255 255 255 / 50%);
+}
+
 .shell:has([data-workspace-page$='/asset-marketplace']),
 .shell:has([data-workspace-page$='/asset-upload']) {
   --workspace-image: linear-gradient(125deg, #f4f9ff, #edf5ff 55%, #fcfdff);
@@ -74,7 +98,13 @@
 :global(.dark) .shell:has([data-workspace-page='client/spending']),
 :global(.dark) .shell:has([data-workspace-page='freelancer/job-list']),
 :global(.dark) .shell:has([data-workspace-page='freelancer/apply-job']),
-:global(.dark) .shell:has([data-workspace-page='client/job-applicants']) {
+:global(.dark) .shell:has([data-workspace-page='client/job-applicants']),
+:global(.dark) .shell:has([data-workspace-page$='/contracts']),
+:global(.dark) .shell:has([data-workspace-page$='/in-progress']),
+:global(.dark) .shell:has([data-workspace-page$='/escrow']),
+:global(.dark) .shell:has([data-workspace-page$='/disputes']),
+:global(.dark) .shell:has([data-workspace-page$='/my-proposals']),
+:global(.dark) .shell:has([data-workspace-page$='/invitations']) {
   --workspace-image: linear-gradient(rgb(13 17 26 / 85%), rgb(13 17 26 / 85%)), var(--workspace-image-url);
   --workspace-nav: rgb(18 24 36 / 75%);
   --workspace-header: rgb(18 24 36 / 75%);

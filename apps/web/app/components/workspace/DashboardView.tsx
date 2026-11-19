@@ -12,6 +12,7 @@ import LimitBanner from '../billing/LimitBanner';
 import LimitReachedDialog from '../billing/LimitReachedDialog';
 import PlanActivatedDialog from '../billing/PlanActivatedDialog';
 import WorkspaceShell from './WorkspaceShell';
+import WorkspaceHero from './WorkspaceHero';
 import type { ContractTab } from '../contracts/ContractDetail';
 import { isSandbox } from '@/lib/sandboxWallet';
 import { canSell, canUseRole, getSession, isModerator, useSession } from '@/lib/session';
@@ -962,7 +963,11 @@ export default function DashboardView({
                 transition={{ duration: 0.35 }}
               >
                 <div className="space-y-5 text-left">
-                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">{lang === 'VN' ? 'Đang làm' : 'In progress'}</h2>
+                  <WorkspaceHero
+                    art="inprogress"
+                    title={lang === 'VN' ? 'Đang làm' : 'In progress'}
+                    subtitle={lang === 'VN' ? 'Hợp đồng đã ký và tiến độ bảng task của từng dự án.' : 'Your signed contracts and the progress of each task board.'}
+                  />
                   <InProgressView lang={lang} role="freelancer" onOpen={(id) => openContract(id, 'board')} />
                 </div>
               </motion.div>

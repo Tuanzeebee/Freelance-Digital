@@ -1,0 +1,41 @@
+.hero {
+  --hero-ink: #101b48;
+  --hero-muted: #5e6f98;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  min-height: 10.5rem;
+  padding: .25rem .25rem 1rem;
+  color: var(--hero-ink);
+  text-align: left;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1.5rem 0 -.5rem 45%;
+  background: var(--hero-art) right center / contain no-repeat;
+  pointer-events: none;
+}
+.hero[data-art='contracts'] { --hero-art: url('/images/workspace/contracts-header.webp'); }
+.hero[data-art='escrow'] { --hero-art: url('/images/workspace/escrow-header.webp'); }
+.hero[data-art='disputes'] { --hero-art: url('/images/workspace/disputes-header.webp'); }
+.hero[data-art='proposals'] { --hero-art: url('/images/workspace/proposals-header.webp'); }
+.hero[data-art='invitations'] { --hero-art: url('/images/workspace/invitations-header.webp'); }
+.hero[data-art='inprogress'] { --hero-art: url('/images/workspace/inprogress-header.webp'); }
+
+.copy { min-width: 0; max-width: 40rem; }
+.hero h1 { font-size: clamp(1.75rem, 2.8vw, 2.35rem); font-weight: 800; line-height: 1.2; letter-spacing: -.03em; }
+.subtitle { margin-top: .4rem; max-width: 36rem; font-size: .9rem; line-height: 1.6; color: var(--hero-muted); }
+
+:global(.dark) .hero { --hero-ink: #edf2ff; --hero-muted: #a5b5d4; }
+:global(.dark) .hero::before { opacity: .55; }
+
+@media (max-width: 900px) {
+  .hero::before { inset: -1rem 0 auto 50%; height: 9rem; opacity: .35; }
+}
+@media (max-width: 639px) {
+  .hero { min-height: 0; }
+  .hero::before { display: none; }
+}

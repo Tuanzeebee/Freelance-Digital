@@ -18,6 +18,7 @@ import {
 import { Dialog, DIALOG_BTN, FilterTabs, ProjectCard } from '../project-ui';
 import ChatOpenError from '../workspace/chat/ChatOpenError';
 import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
+import WorkspaceHero from '../workspace/WorkspaceHero';
 
 type Tab = 'pending' | 'reconfirm' | 'rejected' | 'withdrawn' | 'terminated';
 type Lang = 'VN' | 'EN';
@@ -77,12 +78,12 @@ export default function MyProposalsView({ lang, onOpenJob }: MyProposalsViewProp
   return (
     <div className="space-y-6 text-left">
       <ChatOpenError lang={lang} failed={chat.failed} hidden={chat.hidden} />
-      <div data-tour="proposals-header" className="border-b border-slate-200/60 dark:border-slate-800/60 pb-5">
-        <h1 className="text-2xl md:text-3xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">{t('Đề xuất của tôi', 'My proposals')}</h1>
-        <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-semibold mt-1">
-          {t('Các đề xuất bạn đã gửi và trạng thái của chúng.', 'The proposals you sent and where they stand.')}
-        </p>
-      </div>
+      <WorkspaceHero
+        art="proposals"
+        tour="proposals-header"
+        title={t('Đề xuất của tôi', 'My proposals')}
+        subtitle={t('Các đề xuất bạn đã gửi và trạng thái của chúng.', 'The proposals you sent and where they stand.')}
+      />
 
       <div data-tour="proposals-status">
         <FilterTabs
