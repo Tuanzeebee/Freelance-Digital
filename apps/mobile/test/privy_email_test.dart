@@ -47,6 +47,7 @@ void main() {
     await openQuick(tester, auth);
     expect(find.text('Gửi yêu cầu mã xác nhận'), findsNothing);
     expect(find.byKey(const Key('quick-login-otp')), findsNothing);
+    expect(find.text('Đăng nhập'), findsNothing, reason: 'Google only');
 
     privy.calls.clear();
     final google = find.byKey(const Key('quick-login-google'));

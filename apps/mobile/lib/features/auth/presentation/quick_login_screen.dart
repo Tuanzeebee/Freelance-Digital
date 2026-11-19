@@ -419,29 +419,29 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                 textAlign: TextAlign.center,
               ),
             ),
-          const SizedBox(height: AppSpacing.lg),
-          FilledButton(
-            onPressed: auth.busy
-                ? null
-                : auth.needsMfa || widget.account.email.isNotEmpty
-                ? _verify
-                : _biometric,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              backgroundColor: AppColors.primary,
-              shape: RoundedRectangleBorder(borderRadius: AppRadius.cardMD),
+          // Without an email there is no code: the Google (or wallet) button
+          // and the fingerprint are the ways in.
+          if (auth.needsMfa || widget.account.email.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton(
+              onPressed: auth.busy ? null : _verify,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                backgroundColor: AppColors.primary,
+                shape: RoundedRectangleBorder(borderRadius: AppRadius.cardMD),
+              ),
+              child: auth.busy
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.surface,
+                        semanticsLabel: 'Đang xác thực',
+                      ),
+                    )
+                  : const Text('Đăng nhập'),
             ),
-            child: auth.busy
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.surface,
-                      semanticsLabel: 'Đang xác thực',
-                    ),
-                  )
-                : const Text('Đăng nhập'),
-          ),
+          ],
           const SizedBox(height: AppSpacing.md),
           AdaptiveRow(
             minItemWidth: 120,
