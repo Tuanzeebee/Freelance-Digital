@@ -25,16 +25,20 @@ export interface WorkspaceShellProps {
   mobileTabs: ShellNavItem[];
   isActive: (id: string) => boolean;
   onSelect: (id: string) => void;
+  /** Called on hover/focus of a menu entry, to start loading its screen before the click. */
+  onPrefetch?: (id: string) => void;
   /** Width class of <main>; default 'max-w-[1280px]'. */
   mainClassName?: string;
   children: React.ReactNode;
 }
 
-function NavButton({ item, active, onSelect }: { item: ShellNavItem; active: boolean; onSelect: (id: string) => void }) {
+function NavButton({ item, active, onSelect, onPrefetch }: { item: ShellNavItem; active: boolean; onSelect: (id: string) => void; onPrefetch?: (id: string) => void }) {
   const Icon = item.icon;
   return (
     <button
       onClick={() => onSelect(item.id)}
+      onPointerEnter={onPrefetch && (() => onPrefetch(item.id))}
+      onFocus={onPrefetch && (() => onPrefetch(item.id))}
       className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer ${
         active
           ? 'bg-brand-cobalt text-white shadow-sm'
@@ -66,7 +70,7 @@ export default function WorkspaceShell(p: WorkspaceShellProps) {
         <nav className="flex-1 px-4 py-4 space-y-1">
           {p.groups.map((g, i) => {
             const buttons = g.items.map((item) => (
-              <NavButton key={item.id} item={item} active={p.isActive(item.id)} onSelect={p.onSelect} />
+              <NavButton key={item.id} item={item} active={p.isActive(item.id)} onSelect={p.onSelect} onPrefetch={p.onPrefetch} />
             ));
             if (!g.title) return <React.Fragment key={i}>{buttons}</React.Fragment>;
             return (
@@ -84,7 +88,7 @@ export default function WorkspaceShell(p: WorkspaceShellProps) {
           {p.mobileTop}
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
             {p.mobileTabs.map((t) => (
-              <button key={t.id} onClick={() => p.onSelect(t.id)} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${p.isActive(t.id) ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>{t.label}</button>
+              <button key={t.id} onClick={() => p.onSelect(t.id)} onPointerDown={p.onPrefetch && (() => p.onPrefetch!(t.id))} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold whitespace-nowrap ${p.isActive(t.id) ? 'bg-brand-cobalt text-white' : 'bg-bg-secondary text-text-muted'}`}>{t.label}</button>
             ))}
           </div>
         </div>

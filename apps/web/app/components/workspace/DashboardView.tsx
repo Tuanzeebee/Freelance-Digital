@@ -2,61 +2,110 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import SandboxWalletView from '../wallet/SandboxWalletView';
-import ChatMessagesView from './ChatMessagesView';
+import dynamic from 'next/dynamic';
 import CallLayer from './chat/CallLayer';
 import { useConversations } from '@/lib/chat';
-import MyProfileView from './MyProfileView';
 import { ProfileLevelNudge } from './ProfileLevelCard';
-import SettingsView from '../shared/SettingsView';
 import { TourProvider } from '../tour/TourProvider';
-import BillingWorkspace, { type BillingView } from '../billing/BillingWorkspace';
+import type { BillingView } from '../billing/BillingWorkspace';
 import LimitBanner from '../billing/LimitBanner';
 import LimitReachedDialog from '../billing/LimitReachedDialog';
 import PlanActivatedDialog from '../billing/PlanActivatedDialog';
-import ClientPostJobView from '../client/ClientPostJobView';
-import ClientAIMatchingView from '../client/ClientAIMatchingView';
-import FreelancerJobListView from '../freelancer/FreelancerJobListView';
-import FreelancerApplyJobView from '../freelancer/FreelancerApplyJobView';
-import ClientManageJobs from '../client/ClientManageJobs';
-import JobApplicantsView from '../client/JobApplicantsView';
-import MyProposalsView from '../freelancer/MyProposalsView';
-import MyInvitationsView from '../freelancer/MyInvitationsView';
-import ClientAISuggest from '../client/ClientAISuggest';
-import FreelancerRecommendations from '../freelancer/FreelancerRecommendations';
-import ClientCloseJob from '../client/ClientCloseJob';
-import EscrowView from './EscrowView';
-import MyCasesView from '../marketplace/MyCasesView';
-import DisputeConsoleView from '../admin/DisputeConsoleView';
-import ArbiterWalletsView from '../admin/ArbiterWalletsView';
-import KycReviewView from '../admin/KycReviewView';
 import WorkspaceShell from './WorkspaceShell';
 import type { ContractTab } from '../contracts/ContractDetail';
-import ContractsView from '../contracts/ContractsView';
-import InProgressView from '../contracts/InProgressView';
-
-// Asset Hub NFT Marketplace views
-import UploadAssetView from '../marketplace/UploadAssetView';
-import AssetMarketplaceView from '../marketplace/AssetMarketplaceView';
 import { isSandbox } from '@/lib/sandboxWallet';
 import { canSell, canUseRole, getSession, isModerator, useSession } from '@/lib/session';
-import AssetDetailsView from '../marketplace/AssetDetailsView';
-import CartView from '../marketplace/CartView';
-import MyOrdersView from '../marketplace/MyOrdersView';
-import AssetSearchView from '../marketplace/AssetSearchView';
 
-// Image Mockup Screens
-import AssetUpdateView from '../marketplace/AssetUpdateView';
-import AssetUnlistView from '../marketplace/AssetUnlistView';
-import AssetPreviewWatermarkView from '../presentation/AssetPreviewWatermarkView';
-import VerifyNFTOwnershipView from '../marketplace/VerifyNFTOwnershipView';
-import AssetAnalyticsView from '../marketplace/AssetAnalyticsView';
-import AssetDuplicateForkView from '../marketplace/AssetDuplicateForkView';
+// Each screen is its own chunk: the workspace loads the one that is open, and a menu entry warms its
+// screen on hover/focus (SCREENS[id]()), so the click rarely waits. Keys are sidebar ids.
+const SCREENS = {
+  'post-job': () => import('../client/ClientPostJobView'),
+  'manage-jobs': () => import('../client/ClientManageJobs'),
+  'job-applicants': () => import('../client/JobApplicantsView'),
+  'ai-suggest': () => import('../client/ClientAISuggest'),
+  'close-job': () => import('../client/ClientCloseJob'),
+  'ai-matching': () => import('../client/ClientAIMatchingView'),
+  'job-recommendations': () => import('../freelancer/FreelancerRecommendations'),
+  'job-list': () => import('../freelancer/FreelancerJobListView'),
+  'apply-job': () => import('../freelancer/FreelancerApplyJobView'),
+  'my-proposals': () => import('../freelancer/MyProposalsView'),
+  invitations: () => import('../freelancer/MyInvitationsView'),
+  contracts: () => import('../contracts/ContractsView'),
+  'in-progress': () => import('../contracts/InProgressView'),
+  messages: () => import('./ChatMessagesView'),
+  profile: () => import('./MyProfileView'),
+  wallet: () => import('../wallet/SandboxWalletView'),
+  'stake-overview': () => import('../wallet/StakeOverviewView'),
+  spending: () => import('./SpendingDashboardView'),
+  'financial-report': () => import('./FinancialReportExportView'),
+  transactions: () => import('./EscrowView'),
+  escrow: () => import('../marketplace/MyOrdersView'),
+  disputes: () => import('../marketplace/MyCasesView'),
+  'staff-disputes': () => import('../admin/DisputeConsoleView'),
+  'staff-wallets': () => import('../admin/ArbiterWalletsView'),
+  'kyc-review': () => import('../admin/KycReviewView'),
+  billing: () => import('../billing/BillingWorkspace'),
+  settings: () => import('../shared/SettingsView'),
+  cart: () => import('../marketplace/CartView'),
+  'asset-marketplace': () => import('../marketplace/AssetMarketplaceView'),
+  'asset-upload': () => import('../marketplace/UploadAssetView'),
+  'asset-details': () => import('../marketplace/AssetDetailsView'),
+  'asset-search': () => import('../marketplace/AssetSearchView'),
+  'asset-update': () => import('../marketplace/AssetUpdateView'),
+  'asset-unlist': () => import('../marketplace/AssetUnlistView'),
+  'asset-preview-watermark': () => import('../presentation/AssetPreviewWatermarkView'),
+  'asset-verify-ownership': () => import('../marketplace/VerifyNFTOwnershipView'),
+  'asset-analytics': () => import('../marketplace/AssetAnalyticsView'),
+  'asset-duplicate-fork': () => import('../marketplace/AssetDuplicateForkView'),
+};
+const SCREEN_ALIAS: Record<string, keyof typeof SCREENS> = { 'asset-orders': 'escrow', 'edit-job': 'post-job' };
+const prefetchScreen = (id: string) => {
+  const key = (SCREEN_ALIAS[id] ?? id) as keyof typeof SCREENS;
+  SCREENS[key]?.().catch(() => {}); // a failed warm-up is retried by the real load on click
+};
+// Same box as the screens' own first paint, so opening one doesn't jump the layout.
+const ScreenLoading = () => <div aria-busy="true" className="h-64 rounded-2xl bg-white/60 dark:bg-white/[0.04] motion-safe:animate-pulse" />;
+const screen = <P,>(load: () => Promise<{ default: React.ComponentType<P> }>) => dynamic(load, { ssr: false, loading: ScreenLoading });
 
-// Financial & Management Views
-import SpendingDashboardView from './SpendingDashboardView';
-import StakeOverviewView from '../wallet/StakeOverviewView';
-import FinancialReportExportView from './FinancialReportExportView';
+const ClientPostJobView = screen(SCREENS['post-job']);
+const ClientManageJobs = screen(SCREENS['manage-jobs']);
+const JobApplicantsView = screen(SCREENS['job-applicants']);
+const ClientAISuggest = screen(SCREENS['ai-suggest']);
+const ClientCloseJob = screen(SCREENS['close-job']);
+const ClientAIMatchingView = screen(SCREENS['ai-matching']);
+const FreelancerRecommendations = screen(SCREENS['job-recommendations']);
+const FreelancerJobListView = screen(SCREENS['job-list']);
+const FreelancerApplyJobView = screen(SCREENS['apply-job']);
+const MyProposalsView = screen(SCREENS['my-proposals']);
+const MyInvitationsView = screen(SCREENS['invitations']);
+const ContractsView = screen(SCREENS['contracts']);
+const InProgressView = screen(SCREENS['in-progress']);
+const ChatMessagesView = screen(SCREENS['messages']);
+const MyProfileView = screen(SCREENS['profile']);
+const SandboxWalletView = screen(SCREENS['wallet']);
+const StakeOverviewView = screen(SCREENS['stake-overview']);
+const SpendingDashboardView = screen(SCREENS['spending']);
+const FinancialReportExportView = screen(SCREENS['financial-report']);
+const EscrowView = screen(SCREENS['transactions']);
+const MyOrdersView = screen(SCREENS['escrow']);
+const MyCasesView = screen(SCREENS['disputes']);
+const DisputeConsoleView = screen(SCREENS['staff-disputes']);
+const ArbiterWalletsView = screen(SCREENS['staff-wallets']);
+const KycReviewView = screen(SCREENS['kyc-review']);
+const BillingWorkspace = screen(SCREENS['billing']);
+const SettingsView = screen(SCREENS['settings']);
+const CartView = screen(SCREENS['cart']);
+const AssetMarketplaceView = screen(SCREENS['asset-marketplace']);
+const UploadAssetView = screen(SCREENS['asset-upload']);
+const AssetDetailsView = screen(SCREENS['asset-details']);
+const AssetSearchView = screen(SCREENS['asset-search']);
+const AssetUpdateView = screen(SCREENS['asset-update']);
+const AssetUnlistView = screen(SCREENS['asset-unlist']);
+const AssetPreviewWatermarkView = screen(SCREENS['asset-preview-watermark']);
+const VerifyNFTOwnershipView = screen(SCREENS['asset-verify-ownership']);
+const AssetAnalyticsView = screen(SCREENS['asset-analytics']);
+const AssetDuplicateForkView = screen(SCREENS['asset-duplicate-fork']);
+
 import { useJob, type Job, type JobView } from '../../../lib/jobs';
 import { readNav, useOpenRequests, writeNav } from '@/lib/nav';
 
@@ -517,6 +566,7 @@ export default function DashboardView({
       mobileTabs={mobileTabs}
       isActive={isActive}
       onSelect={setActiveSidebar}
+      onPrefetch={prefetchScreen}
       mainClassName={activeSidebar === 'asset-details' ? 'max-w-[1600px]' : 'max-w-[1280px]'}
     >
           <LimitReachedDialog lang={lang} onOpen={openBilling} />
