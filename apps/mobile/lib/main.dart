@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:async';
 
 import 'app.dart';
+import 'core/config/app_config.dart';
+import 'core/network/network_status.dart';
 import 'features/auth/presentation/accept_terms_screen.dart';
 import 'core/push/phone_push.dart';
 import 'core/router/app_router.dart';
@@ -28,6 +30,10 @@ void main() {
   });
   HomeTour.autoStart = true;
   ApiInbox.realtime = true;
+  NetworkStatus.enabled = true;
+  appNetwork.probe = NetworkStatus.socketProbe(
+    AppConfig.fromEnvironment().apiOrigin,
+  );
   runApp(const ProviderScope(child: TermsGate(child: ProvaApp())));
   unawaited(PhonePush.start(mobileAuth, appRouter));
 }

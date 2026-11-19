@@ -6,6 +6,10 @@ class AuthFailure implements Exception {
   /// The user closed a sign-in sheet: not an error to show.
   static const cancelled = AuthFailure('', code: 'CANCELLED');
   bool get isCancelled => code == cancelled.code;
+
+  /// The request got no answer: says nothing about the saved session.
+  static const networkCode = 'NETWORK';
+  bool get isNetwork => code == networkCode;
 }
 
 /// Display metadata only. No access token, refresh token, OTP or biometric data.
