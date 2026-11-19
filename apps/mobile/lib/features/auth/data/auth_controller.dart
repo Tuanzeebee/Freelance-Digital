@@ -50,6 +50,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
   AuthSession? session;
   String? error;
   String? _mfaToken;
+  String? _loginEmail; // the email an OTP sign-in used (Privy sends none)
 
   /// The pending login came from Privy (its embedded wallet follows).
   bool _viaPrivy = false;
@@ -120,6 +121,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     }
     if (privy.configured) {
       await privy.loginWithEmailCode(email, code);
+      _loginEmail = email.trim();
       return _exchangePrivy();
     }
     _viaPrivy = false;
@@ -129,6 +131,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
   Future<bool> signInWithGoogle() => _run(() async {
     session = null;
     _mfaToken = null;
+    _loginEmail = null; // a Google address may not be a Privy email login
     await privy.loginWithGoogle();
     return _exchangePrivy();
   });
@@ -138,6 +141,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     session = null;
     _mfaToken = null;
     _viaPrivy = false;
+    _loginEmail = null;
     final address = await wallets.connect(brand);
     final message = await api.walletNonce(address, fujiChainId);
     final signature = await wallets.personalSign(message, address);
@@ -162,7 +166,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
       _mfaToken = challenge;
       return false;
     }
-    final verified = _parseSession(output);
+    final verified = _parseSession(output).orEmail(_loginEmail);
     // Switching accounts or completing a fresh OTP login invalidates old quick credentials.
     if (remembered != null || quickLoginEnabled) await device.clear();
     remembered = null;
@@ -238,7 +242,9 @@ class AuthController extends ChangeNotifier implements SessionTokens {
       );
     }
     try {
-      final renewed = _parseSession(await api.refresh(token));
+      final renewed = _parseSession(
+        await api.refresh(token),
+      ).orEmail(account.email.isEmpty ? null : account.email);
       if (renewed.account.id != account.id) {
         throw const FormatException('Account mismatch');
       }
@@ -274,7 +280,10 @@ class AuthController extends ChangeNotifier implements SessionTokens {
 
   Future<String?> _renew(AuthSession current) async {
     try {
-      final renewed = _parseSession(await api.refresh(current.refreshToken));
+      final known = current.account.email;
+      final renewed = _parseSession(
+        await api.refresh(current.refreshToken),
+      ).orEmail(known.isEmpty ? null : known);
       if (renewed.account.id != current.account.id) {
         throw const FormatException('Account mismatch');
       }

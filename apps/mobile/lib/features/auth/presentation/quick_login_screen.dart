@@ -331,23 +331,25 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.xl),
-          AppText.label(
-            auth.needsMfa ? 'Nhập mã xác thực hai bước' : 'Nhập mã xác thực',
-            color: AppColors.textSecondary,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          OtpCodeInput(
-            key: const Key('quick-login-otp'),
-            controller: _code,
-            enabled: !auth.busy,
-            onSubmitted: _verify,
-            onChanged: (_) {
-              if (_inputError != null) setState(() => _inputError = null);
-            },
-            label: auth.needsMfa
-                ? 'Mã xác thực hai bước 6 số'
-                : 'Mã xác thực email 6 số',
-          ),
+          if (auth.needsMfa || widget.account.email.isNotEmpty) ...[
+            AppText.label(
+              auth.needsMfa ? 'Nhập mã xác thực hai bước' : 'Nhập mã xác thực',
+              color: AppColors.textSecondary,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            OtpCodeInput(
+              key: const Key('quick-login-otp'),
+              controller: _code,
+              enabled: !auth.busy,
+              onSubmitted: _verify,
+              onChanged: (_) {
+                if (_inputError != null) setState(() => _inputError = null);
+              },
+              label: auth.needsMfa
+                  ? 'Mã xác thực hai bước 6 số'
+                  : 'Mã xác thực email 6 số',
+            ),
+          ],
           if (error != null)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -359,6 +361,13 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
           const SizedBox(height: AppSpacing.md),
           if (auth.needsMfa)
             const AppText.bodySM('Mở ứng dụng xác thực của bạn để lấy mã 6 số.')
+          else if (widget.account.email.isEmpty)
+            // Signed in with Google or a wallet: no email to send a code to.
+            const AppText.bodySM(
+              'Tài khoản này không đăng nhập bằng email. '
+              'Hãy dùng sinh trắc học hoặc chọn "Đổi phương thức".',
+              key: Key('quick-login-no-email'),
+            )
           else
             OutlinedButton.icon(
               onPressed: auth.busy || _remaining > 0 ? null : _send,
@@ -384,7 +393,11 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
             ),
           const SizedBox(height: AppSpacing.lg),
           FilledButton(
-            onPressed: auth.busy ? null : _verify,
+            onPressed: auth.busy
+                ? null
+                : auth.needsMfa || widget.account.email.isNotEmpty
+                ? _verify
+                : _biometric,
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(48),
               backgroundColor: AppColors.primary,

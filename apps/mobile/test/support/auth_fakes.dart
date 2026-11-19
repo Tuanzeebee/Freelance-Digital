@@ -45,8 +45,9 @@ class MemoryCredentials implements DeviceCredentials {
 Map<String, dynamic> sessionPayload({
   String token = 'refresh-one',
   String id = 'account-one',
+  String email = 'vy@example.com',
 }) => {
-  'account': {'id': id, 'email': 'vy@example.com', 'display_name': 'Trọng Vỹ'},
+  'account': {'id': id, 'email': email, 'display_name': 'Trọng Vỹ'},
   'access_token': 'access-test',
   'access_expires_at': '2030-01-01T00:15:00Z',
   'refresh_token': token,
