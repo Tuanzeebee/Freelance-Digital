@@ -6,6 +6,7 @@ import '../../../../core/config/theme/app_spacing.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/app_text.dart';
+import '../../../../shared/widgets/store_purchase_notice.dart';
 import 'home_icons.dart';
 
 class FeatureShortcuts extends StatelessWidget {
@@ -18,6 +19,14 @@ class FeatureShortcuts extends StatelessWidget {
     (HomeIcons.filePenLine, 'Smart Contract', RouteNames.orders),
     (HomeIcons.layers, 'NFT Ownership', RouteNames.nftOwnership),
     (HomeIcons.scale, 'Dispute Resolution', RouteNames.orders),
+  ];
+
+  /// Play build (ADR-055): plain Vietnamese, no smart contract or NFT wording.
+  static const _storeItems = [
+    (HomeIcons.brainCircuit, 'AI\nMatching', RouteNames.jobMatching),
+    (HomeIcons.filePenLine, 'Hợp\nđồng', RouteNames.orders),
+    (HomeIcons.layers, 'Chứng nhận sở hữu', RouteNames.nftOwnership),
+    (HomeIcons.scale, 'Tranh\nchấp', RouteNames.orders),
   ];
 
   @override
@@ -34,7 +43,8 @@ class FeatureShortcuts extends StatelessWidget {
         gap: AppSpacing.sm,
         minItemWidth: 76.0 * textScale.clamp(1.0, 3.0),
         children: [
-          for (final (icon, label, route) in _items)
+          for (final (icon, label, route)
+              in storeBuildOf(context) ? _storeItems : _items)
             Material(
               color: AppColors.surface.withValues(alpha: 0.88),
               shape: RoundedRectangleBorder(

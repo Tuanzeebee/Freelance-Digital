@@ -102,6 +102,8 @@ const quickMenu = [
     HomeIcons.shieldCheck,
     AppColors.primary,
     route: RouteNames.orders,
+    storeTitle: 'Đơn hàng',
+    storeSubtitle: 'Theo dõi tiến độ đơn',
   ),
   MoreMenuEntry(
     'nft',
@@ -110,6 +112,8 @@ const quickMenu = [
     HomeIcons.layers,
     AppColors.aiAccent,
     route: RouteNames.nftOwnership,
+    storeTitle: 'Chứng nhận sở hữu',
+    storeSubtitle: 'Bản ghi quyền sở hữu',
   ),
   MoreMenuEntry(
     'my-assets',
@@ -126,6 +130,8 @@ const quickMenu = [
     HomeIcons.chart,
     AppColors.utilityGreen,
     route: RouteNames.portfolio,
+    storeTitle: 'Portfolio',
+    storeSubtitle: 'Dự án & tài sản',
   ),
   MoreMenuEntry(
     'disputes',
