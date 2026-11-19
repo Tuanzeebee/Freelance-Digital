@@ -104,6 +104,69 @@ header stay on `provaspace.app`, sign-in opens the workspace there; an upload in
 goes to `https://files.provaspace.app`; `docker compose -p freelance-staging logs caddy` shows
 `certificate obtained successfully` for both hosts.
 
+## Capacity on the one host (ADR-057)
+
+Each step needs the owner's go-ahead; none is run by a deploy.
+
+**Swap** (once). The `mem_limit`s add up to ~20 GiB on 12 GB: when several containers peak
+together, swap makes the host slow down instead of the OOM killer picking a process.
+
+```bash
+sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swap.conf && sudo sysctl --system
+free -h    # Swap: 4.0Gi
+```
+
+**pg_stat_statements** (once, after the first deploy with ADR-057: Postgres must restart to
+preload it). Then the slowest and most-called queries are one SELECT away:
+
+```bash
+docker compose -p freelance-<env> exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements;'
+# before a load test:  SELECT pg_stat_statements_reset();
+# after it:            SELECT calls, round(mean_exec_time::numeric,2) AS ms, left(query,120)
+#                      FROM pg_stat_statements ORDER BY calls DESC LIMIT 20;
+```
+
+A statement whose `calls` is about (list requests × rows per page) is an N+1; one with
+`mean_exec_time` above ~20 ms needs `EXPLAIN ANALYZE` and probably an index.
+
+**Connections.** Each Go process opens at most 10 (`db.New`); `pool_max_conns=N` in its
+`DATABASE_URL` overrides that. Keep the sum under Postgres `max_connections` (120) minus ~20.
+Live count: `SELECT count(*), application_name FROM pg_stat_activity GROUP BY 2;`
+
+**Load test** (k6, on the VM, inside the compose network; it loads staging hard, so pick a
+quiet hour). From outside, every request comes from one IP and the per-IP read limit (120/min)
+answers 429; inside the network the gateway trusts `X-Forwarded-For` (`TRUSTED_PROXIES`), and
+the script gives each VU its own address, so each VU counts as one visitor:
+
+```bash
+# from the repo: releases/<sha> holds only compose files, configs and migrations
+scp services/asset-service/scripts/k6/marketplace_read.js oracle:/tmp/
+# on the VM
+docker run --rm -i --network freelance-staging_default grafana/k6:2.1.0 run \
+  -e BASE_URL=http://api-gateway:8080 -e MAX_VUS=500 - < /tmp/marketplace_read.js
+# optional: -e TOKEN=<access token of one account> adds a light sample of AI matches
+```
+
+The summary lists 429s apart from 5xx. While it runs: `bash scripts/mem-snapshot.sh` and
+`docker stats --no-stream`. Local numbers and the dev-compose override this needs:
+`docs/perf/2026-11-20-baseline.md`.
+
+**More CPU and RAM for free.** Oracle Always Free covers A1 up to 4 OCPU and 24 GB in total
+per tenancy; this VM uses 2 OCPU / 12 GB. In the Console: Governance → Limits, Quotas and
+Usage → filter "A1" to see what is left; if nothing else uses it, Compute → Instances → the
+VM → Edit → Shape → 4 OCPU / 24 GB (the VM reboots: pick a quiet hour). Then raise the caps
+that ADR-057 sized for 2 OCPU (`cpus:` of ai-service/clamav) if the load test asks for it.
+
+**Cloudflare proxy: not yet.** DNS stays "DNS only". Turning the orange cloud on would
+(1) make every client look like a Cloudflare IP to caddy and the gateway, so the per-IP rate
+limits would share a few buckets until caddy trusts Cloudflare's ranges (`trusted_proxies`);
+(2) cap request bodies at 100 MB on the free plan, which breaks large presigned uploads to
+`files.provaspace.app`; (3) change how caddy obtains certificates. Static files already carry
+long `Cache-Control` headers from Next, so the gain is small for now.
+
 ## Normal flow
 
 1. Merge to `main` → CD - Staging builds the 10 images `:<sha>` and deploys staging.
