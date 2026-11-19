@@ -248,6 +248,10 @@ class AuthController extends ChangeNotifier implements SessionTokens {
       remembered = renewed.account;
       session = renewed;
       return true;
+    } on AuthFailure catch (failure) {
+      // Offline: the saved login stays for the next try (and the next launch).
+      if (!failure.isNetwork) await _invalidateQuickLogin();
+      rethrow;
     } on Object {
       await _invalidateQuickLogin();
       rethrow;
@@ -284,6 +288,8 @@ class AuthController extends ChangeNotifier implements SessionTokens {
       session = renewed;
       return renewed.accessToken;
     } on AuthFailure catch (failure) {
+      // Offline: keep the session; the next request refreshes again.
+      if (failure.isNetwork) return null;
       if (identical(session, current)) session = null;
       // Only a rejected token makes the saved quick-login copy useless.
       if (failure.code == 'TOKEN_INVALID' || failure.code == 'TOKEN_REUSED') {
