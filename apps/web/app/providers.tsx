@@ -1,24 +1,14 @@
 'use client';
 
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { PrivyProvider, type PrivyClientConfig } from '@privy-io/react-auth';
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
-import { WagmiProvider } from 'wagmi';
-import { avalancheFuji } from 'wagmi/chains';
 
 import { ApiError } from '@/lib/api';
 import { announceProjectLimit } from '@/lib/billing';
-import { PRIVY_APP_ID, PRIVY_ENABLED } from '@/lib/privy';
 import { useSession } from '@/lib/session';
-import { wagmiConfig } from '@/lib/wagmi';
 
-const privyConfig: PrivyClientConfig = {
-  loginMethods: ['email', 'google', 'github'],
-  // No embeddedWallets.createOnLogin: it only runs for Privy's modal, and login
-  // here is headless. useEmbeddedWallet creates the wallet instead.
-  defaultChain: avalancheFuji,
-  supportedChains: [avalancheFuji],
-};
+// Privy + wagmi are not here: ClientLayout loads them when needed (WalletProviders, ADR-056),
+// so the landing and the public pages don't download them.
 
 export default function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -46,15 +36,5 @@ export default function Providers({ children }: { children: ReactNode }) {
     lastAccount.current = accountId;
     queryClient.clear();
   }, [accountId, queryClient]);
-  const app = (
-    <WagmiProvider config={wagmiConfig}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    </WagmiProvider>
-  );
-  if (!PRIVY_ENABLED) return app;
-  return (
-    <PrivyProvider appId={PRIVY_APP_ID} config={privyConfig}>
-      {app}
-    </PrivyProvider>
-  );
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }

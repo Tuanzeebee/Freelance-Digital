@@ -17,10 +17,9 @@ import Footer from '../landing/Footer';
 import LoadingOverlay from './LoadingOverlay';
 import type { OnboardingData } from '../auth/OnboardingPageView';
 import { toAuthUserData, type AuthUserData } from '../auth/authUserData';
-import PrivyLoginGate from '../auth/PrivyLoginGate';
-import { type Session, canUseRole, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession } from '@/lib/session';
+import { type Session, canUseRole, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession, useSession } from '@/lib/session';
 import { setApiLang } from '@/lib/api';
-import { PRIVY_ENABLED } from '@/lib/privy';
+import { PRIVY_ENABLED, walletBootHint } from '@/lib/privy';
 import { landingRedirect, loginHandoffUrl, readLoginHandoff, readNav, useOpenRequests, workspaceHint, workspaceRedirect, writeNav, type LoginHandoff } from '@/lib/nav';
 import { dropWalletParam, LOGIN_WALLET_PARAM, walletFromUrl } from '@/lib/wallets';
 import workspaceBackground from '../workspace/workspace-background.module.css';
@@ -41,6 +40,16 @@ type View = 'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatch
 // Screens a reload may land on (?v=); login/register open as a modal instead.
 const NAV_VIEWS: View[] = ['login', 'register', 'products', 'pricing', 'aimatching', 'escrow', 'docs', 'dashboard', 'admin', 'onboarding'];
 const SIGNED_IN_VIEWS: View[] = ['dashboard', 'admin', 'onboarding'];
+// Views whose screens call Privy/wagmi hooks: they wait for WalletProviders (ADR-056).
+const WALLET_VIEWS: View[] = ['dashboard', 'admin', 'escrow'];
+
+// Privy + wagmi, fetched once per tab and only when needed (ADR-056 D2).
+type WalletModule = typeof import('../auth/WalletProviders');
+let walletModule: Promise<WalletModule> | null = null;
+const loadWallet = () => (walletModule ??= import('../auth/WalletProviders').catch((e) => {
+  walletModule = null; // the next trigger tries again
+  throw e;
+}));
 
 type WorkspaceRole = 'admin' | 'freelancer' | 'client';
 /** The URL role is a hint: an account only gets a workspace its roles allow. */
@@ -95,6 +104,14 @@ export default function ClientLayout() {
     setViewState((view === 'dashboard' || view === 'admin') && s && needsOnboarding(s) ? 'onboarding' : view);
   };
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
+  // Privy + wagmi arrive when sign-in, a session or a workspace screen needs them (ADR-056); until then
+  // the first render matches the server (no providers) and the landing never downloads them.
+  const session = useSession();
+  const [wallet, setWallet] = useState<WalletModule | null>(null);
+  const [walletAtBoot, setWalletAtBoot] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the URL after hydration on purpose
+  useEffect(() => setWalletAtBoot(walletBootHint()), []);
   // Workspace domain: the sign-in method the landing domain handed over (ADR-039).
   const [loginHandoff, setLoginHandoff] = useState<LoginHandoff | null>(null);
 
@@ -492,8 +509,20 @@ export default function ClientLayout() {
     }
   }, [theme]);
 
+  const signInOpen = isAuthModalOpen || currentView === 'login' || currentView === 'register';
+  const needWallet = walletAtBoot || !!session || signInOpen || WALLET_VIEWS.includes(currentView);
+  useEffect(() => {
+    if (!needWallet || wallet) return;
+    let live = true;
+    loadWallet().then((m) => { if (live) setWallet(m); }, (e) => console.warn('Wallet providers failed to load', e));
+    return () => { live = false; };
+  }, [needWallet, wallet]);
+  // Screens that call wallet hooks show an empty frame until the providers are there.
+  const walletPending = <div aria-busy="true" className="min-h-screen" />;
+
   // Render content based on current view
   const renderContent = () => {
+    if (!wallet && WALLET_VIEWS.includes(currentView)) return walletPending;
     switch (currentView) {
       case 'login':
       case 'register':
@@ -613,7 +642,7 @@ export default function ClientLayout() {
 
   const authModal = (
     <AnimatePresence>
-      {(isAuthModalOpen || currentView === 'login' || currentView === 'register') && (
+      {signInOpen && (
         <AuthView
           lang={lang}
           isModal={true}
@@ -641,7 +670,7 @@ export default function ClientLayout() {
     </AnimatePresence>
   );
 
-  return (
+  const page = (
     <section
       id="prova-root"
       aria-label="Prova"
@@ -715,14 +744,16 @@ export default function ClientLayout() {
         onClose={() => setAskBasics(false)} onDone={() => setAskBasics(false)} />}
 
       {/* Centered Focused Login Modal with Blurred Backdrop */}
-      {PRIVY_ENABLED ? (
-        <PrivyLoginGate
+      {!wallet ? (
+        signInOpen && <LoadingOverlay message={lang === 'VN' ? 'Đang mở đăng nhập...' : 'Opening sign-in...'} />
+      ) : PRIVY_ENABLED ? (
+        <wallet.PrivyLoginGate
           lang={lang}
           onSession={(s) => handleAuthSuccess(toAuthUserData(s))}
           onNeedsModal={() => setIsAuthModalOpen(true)}
         >
           {authModal}
-        </PrivyLoginGate>
+        </wallet.PrivyLoginGate>
       ) : (
         authModal
       )}
@@ -747,4 +778,6 @@ export default function ClientLayout() {
 
     </section>
   );
+  // Wrapping the page when the providers arrive remounts it once; ClientLayout's own state stays (ADR-056 D3).
+  return wallet ? <wallet.default>{page}</wallet.default> : page;
 }

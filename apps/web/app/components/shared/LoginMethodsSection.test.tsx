@@ -36,7 +36,7 @@ vi.mock('@privy-io/react-auth', () => ({
   getIdentityToken: sdk.getIdentityToken,
 }));
 
-vi.mock('../../../lib/privy', () => ({ privyLogout: vi.fn() }));
+vi.mock('../../../lib/privy', async (orig) => ({ ...(await orig<typeof import('../../../lib/privy')>()), privyLogout: vi.fn() }));
 vi.mock('../../../lib/session', () => ({ privySync: vi.fn() }));
 
 const google = { subject: 'g-1', email: 'ann@gmail.com', name: 'Ann' };
