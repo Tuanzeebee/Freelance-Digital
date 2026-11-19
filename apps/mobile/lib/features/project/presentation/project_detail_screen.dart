@@ -10,6 +10,7 @@ import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/app_text.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/store_purchase_notice.dart';
 import '../../home/presentation/widgets/home_icons.dart';
 import '../../inbox/data/inbox_preview.dart';
@@ -41,13 +42,30 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
 
   bool _expanded = false;
 
-  void _openChat() {
+  Future<void> _openChat() async {
     if (_isReference) {
       context.push(RouteNames.chatThreadPath('devstudio'));
       return;
     }
     final asset = _asset;
-    final thread = widget.inbox!.openConversation(
+    final inbox = widget.inbox!;
+    if (inbox.remote) {
+      // The server opens (or reuses) the chat with the seller, as on the web.
+      try {
+        final id = await inbox.openWith(peerId: asset.sellerId);
+        if (id != null && mounted) {
+          await context.push(RouteNames.chatThreadPath(id));
+        }
+      } on Object catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(errorText(e))));
+        }
+      }
+      return;
+    }
+    final thread = inbox.openConversation(
       id: 'listing-${asset.id}',
       name: asset.seller,
       subject: asset.title,

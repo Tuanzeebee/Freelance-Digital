@@ -141,6 +141,8 @@ void main() {
     final titles = HomeTour.stepsFor(storeBuild: true).map((s) => s.title);
     final bodies = HomeTour.stepsFor(storeBuild: true).map((s) => s.body);
     expect(titles, isNot(contains('Mua tài sản số')));
+    expect(titles, contains('Xem tài sản số'));
+    expect(titles, hasLength(HomeTour.stepsFor(storeBuild: false).length));
     for (final body in bodies) {
       expect(body.toLowerCase(), isNot(contains('thanh toán')));
       expect(body, isNot(contains('NFT')));

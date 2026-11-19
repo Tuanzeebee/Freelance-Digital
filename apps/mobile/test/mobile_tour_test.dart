@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/providers/core_providers.dart';
@@ -41,6 +42,19 @@ Future<void> _open(WidgetTester tester, FakeMeRepository repo) async {
 Me _me({List<String> seen = const []}) => fakeMe().copyWith(toursSeen: seen);
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  testWidgets('a tour seen on this device stays closed when the server '
+      'forgot it', (tester) async {
+    final repo = FakeMeRepository(_me());
+    await _open(tester, repo);
+    await tester.tap(find.text('Bỏ qua'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, FakeMeRepository(_me()));
+    expect(find.text('Bỏ qua'), findsNothing);
+  });
+
   test('/me carries the tours the account has seen', () {
     final me = Me.fromApi({
       'account': {

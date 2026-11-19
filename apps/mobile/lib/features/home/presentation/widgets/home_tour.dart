@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../../core/providers/core_providers.dart';
 import '../../../../shared/widgets/store_purchase_notice.dart';
@@ -72,14 +73,15 @@ abstract final class HomeTour {
           'Đăng dự án kèm ngân sách, nhận đề xuất từ freelancer '
           'và chọn người phù hợp nhất.',
     ),
-    if (!storeBuild)
-      TourStep(
-        target: buy,
-        title: 'Mua tài sản số',
-        body:
-            'Mua source code, template, plugin có sẵn; '
-            'tiền được giữ ký quỹ đến khi bạn nhận hàng.',
-      ),
+    TourStep(
+      target: buy,
+      title: storeBuild ? 'Xem tài sản số' : 'Mua tài sản số',
+      body: storeBuild
+          ? 'Xem source code, template, plugin có sẵn '
+                'và nhắn tin với người bán.'
+          : 'Mua source code, template, plugin có sẵn; '
+                'tiền được giữ ký quỹ đến khi bạn nhận hàng.',
+    ),
     TourStep(
       target: shortcuts,
       title: 'Tính năng chính',
@@ -124,6 +126,20 @@ abstract final class HomeTour {
     });
   }
 
+  /// Also remembered on the device, per account: a server without
+  /// `/me/tours` cannot keep it, and the tour would open at every sign-in.
+  static const _device = FlutterSecureStorage(
+    aOptions: AndroidOptions(storageNamespace: 'prova_tours'),
+  );
+
+  static Future<bool> _readSeen(String key) async {
+    try {
+      return await _device.read(key: key) != null;
+    } on Object {
+      return false;
+    }
+  }
+
   static Future<void> _startOnce(BuildContext context) async {
     final container = ProviderScope.containerOf(context, listen: false);
     if (!container.read(authControllerProvider).api.configured) {
@@ -132,9 +148,12 @@ abstract final class HomeTour {
     final account = container.read(currentMeProvider.notifier);
     final me = await account.reload();
     if (me == null || me.toursSeen.contains(mobileHomeTour)) return;
+    final key = 'seen:${me.accountId}:$mobileHomeTour';
+    if (await _readSeen(key)) return;
     if (!context.mounted) return;
     await start(context);
     account.tourSeen(mobileHomeTour);
+    await _device.write(key: key, value: '1').catchError((_) {});
     try {
       await container.read(meRepositoryProvider).markTourSeen(mobileHomeTour);
     } on Object {

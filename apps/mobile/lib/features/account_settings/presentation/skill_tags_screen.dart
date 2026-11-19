@@ -229,7 +229,8 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
       await ref.read(profileRepositoryProvider).setSkills(_selected);
       await ref.read(myProfileProvider.notifier).reload();
       if (!mounted) return;
-      context.go(RouteNames.profile);
+      // Back to where it was opened from (the profile editor keeps its edits).
+      context.canPop() ? context.pop() : context.go(RouteNames.profile);
       messenger.showSnackBar(const SnackBar(content: Text('Đã lưu kỹ năng.')));
     } on Object catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(e))));

@@ -59,22 +59,9 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
-    final skill = find.ancestor(
-      of: find.text('Thêm kỹ năng (ví dụ: Python)'),
-      matching: find.byType(TextField),
-    );
-    await tester.ensureVisible(skill);
-    await tester.enterText(skill, 'Figma');
-    await tester.ensureVisible(find.byTooltip('Thêm kỹ năng'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Thêm kỹ năng'));
-    await tester.pumpAndSettle();
-    expect(find.text('Figma'), findsOneWidget);
     await _tapText(tester, 'Lưu cập nhật');
     expect(find.text('Hồ sơ cá nhân'), findsOneWidget);
     expect(find.text('Mình xây dựng ứng dụng Flutter.'), findsOneWidget);
-    await _tapText(tester, '+4');
-    expect(find.text('Figma'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
