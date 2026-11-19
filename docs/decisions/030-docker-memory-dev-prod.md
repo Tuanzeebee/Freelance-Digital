@@ -47,6 +47,7 @@ Production (`docker-compose.prod.yml` + `docker-compose.images.yml`, Compose ≥
   `GOMEMLIMIT=900MiB`, minio), Postgres 2g with `oom_score_adj -500`, ai-service and
   ClamAV keep 3g (ai-service holds a whole bundle, up to 500 MB, while scanning).
 - Postgres `max_connections=200` (9 pools × 20; also in dev) and `shared_buffers=512MB`.
+  Superseded by ADR-057: 10 pools × 10 (`db.New` default, `pool_max_conns` overrides), prod 120.
 - Redis `maxmemory 256mb`, `noeviction`, AOF on a volume: it holds the JWT denylist,
   OTP/reset tokens, SIWE nonces, download grants and rate limits, all with TTLs, so
   no eviction policy is safe.
