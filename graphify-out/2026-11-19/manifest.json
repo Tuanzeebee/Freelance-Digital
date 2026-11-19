@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java": {
-    "mtime": 1795060724.9642887,
-    "seen": 1795061088.8723042,
-    "ast_hash": "ff1056c1efca4bba46b2331643f9b112",
+    "mtime": 1795064105.7980566,
+    "seen": 1795064254.1483433,
+    "ast_hash": "e706e5d0c9ac9a0d8af75cd70e5772a7",
     "semantic_hash": ""
   },
   "apps/mobile/android/app/src/main/kotlin/com/freelancedigital/mobile/MainActivity.kt": {
@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/app.dart": {
-    "mtime": 1795033607.3756847,
-    "seen": 1795061088.8723042,
-    "ast_hash": "48bb49f639547a3e8e41d5a755128607",
+    "mtime": 1795063503.788895,
+    "seen": 1795064254.1493444,
+    "ast_hash": "860a1505c7d898caab1527aab4598300",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/config/theme/app_colors.dart": {
@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/main.dart": {
-    "mtime": 1795033607.4642735,
-    "seen": 1795061088.8733046,
-    "ast_hash": "047f1381888e2bf64cd42db7418be3c0",
+    "mtime": 1795063502.5677679,
+    "seen": 1795064254.1723537,
+    "ast_hash": "f5c5fde141573394cef29956318a962a",
     "semantic_hash": ""
   },
   "apps/mobile/lib/shared/widgets/primary_button.dart": {
@@ -4932,9 +4932,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/e2e_job.py": {
-    "mtime": 1795028377.2892406,
-    "seen": 1795061088.8743048,
-    "ast_hash": "9b98c947e869302ff80e543f17a5b6a0",
+    "mtime": 1795061380.8771002,
+    "seen": 1795064254.3287106,
+    "ast_hash": "bd71f207e9245466f35c5a315c674c51",
     "semantic_hash": ""
   },
   "services/job-service/go.mod": {
@@ -21996,27 +21996,27 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/data/auth_api.dart": {
-    "mtime": 1795028348.312585,
-    "seen": 1795061088.8723042,
-    "ast_hash": "2e31a433feb3bf7c72af54f14bf28c3a",
+    "mtime": 1795063502.5202336,
+    "seen": 1795064254.1523426,
+    "ast_hash": "ab680aa464d67d7abe90e6371c9c0e9d",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/data/auth_controller.dart": {
-    "mtime": 1795033310.876478,
-    "seen": 1795061088.8723042,
-    "ast_hash": "edddee058b9319e29b537eb32787945b",
+    "mtime": 1795063502.5332024,
+    "seen": 1795064254.1523426,
+    "ast_hash": "8a4546f2c821c9995b81bb5dddae86cd",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/data/auth_session.dart": {
-    "mtime": 1795028348.313188,
-    "seen": 1795061088.8723042,
-    "ast_hash": "74c4494e9a6d4deff7fbea784e197688",
+    "mtime": 1795063502.5212092,
+    "seen": 1795064254.1523426,
+    "ast_hash": "82bd46aeb25c652c304ba4e3dbac5e2d",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/data/device_credentials.dart": {
-    "mtime": 1795028348.313188,
-    "seen": 1795061088.8723042,
-    "ast_hash": "9a1e2ac4b0ff710c9aaf839fcd9d7e96",
+    "mtime": 1795063803.8057706,
+    "seen": 1795064254.1523426,
+    "ast_hash": "6d28340ebfb66930b6d6d751dcc9418c",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/auth/presentation/login_entry_screen.dart": {
@@ -22050,9 +22050,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/device_credentials_test.dart": {
-    "mtime": 1795028348.3634436,
-    "seen": 1795061088.8733046,
-    "ast_hash": "eb73cf00ebf0b4b1843fdbe2bedcde83",
+    "mtime": 1795063805.140733,
+    "seen": 1795064254.1773512,
+    "ast_hash": "7457ad3ba7422a3f016927f4a180356b",
     "semantic_hash": ""
   },
   "apps/mobile/test/quick_login_test.dart": {
@@ -22098,9 +22098,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/044-mobile-biometric-quick-login.md": {
-    "mtime": 1795028348.8886223,
-    "seen": 1795061088.8753045,
-    "ast_hash": "987b01061c6f62c1c6a980f49f210e95",
+    "mtime": 1795063641.7158482,
+    "seen": 1795064254.4629953,
+    "ast_hash": "29b94ba9e39c133eb857f404d61e3a67",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/config/theme/explore_background_theme.dart": {
@@ -23214,9 +23214,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/network/api_client.dart": {
-    "mtime": 1795038778.4016159,
-    "seen": 1795061088.8723042,
-    "ast_hash": "7359e141400cf131f14a2ed56e32a3dd",
+    "mtime": 1795063502.4797304,
+    "seen": 1795064254.1493444,
+    "ast_hash": "e42a35891d898bf2fdd13bb4f07a88c5",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/network/api_exception.dart": {
@@ -26562,9 +26562,27 @@
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-11-18-mobile-google-play-release.md": {
-    "mtime": 1795039522.6792786,
-    "seen": 1795061088.8753045,
-    "ast_hash": "f2d534662a93de6af64c7befd52fc7c5",
+    "mtime": 1795061105.1661592,
+    "seen": 1795064254.472907,
+    "ast_hash": "42f4377ecb6166879822cbcd493507bd",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/core/network/network_status.dart": {
+    "mtime": 1795063499.2842402,
+    "seen": 1795064254.150343,
+    "ast_hash": "4d216f4225ef15648212bee2d9eec39a",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/shared/widgets/network_gate.dart": {
+    "mtime": 1795063499.974072,
+    "seen": 1795064254.173385,
+    "ast_hash": "1933e64e4bfbe59abb4e5daa822beb1d",
+    "semantic_hash": ""
+  },
+  "apps/mobile/test/network_offline_test.dart": {
+    "mtime": 1795063624.7693987,
+    "seen": 1795064254.1798651,
+    "ast_hash": "000cf172894b9088baae16d2d9b6c55b",
     "semantic_hash": ""
   },
   "package-lock.json": {
