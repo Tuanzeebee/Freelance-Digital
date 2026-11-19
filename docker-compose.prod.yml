@@ -33,9 +33,11 @@ services:
     mem_limit: 2g
     oom_score_adj: -500
     stop_grace_period: 30s
-    # Replaces the base command: keep max_connections. 512MB cache on an 8GB box
-    # shared with every other service (the dev default is ~128MB).
-    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=512MB"]
+    # Replaces the base command. 10 pgx pools (7 services + 3 workers) x 10 = 100 (db.New,
+    # ADR-057), plus 20 for migrate, admin_reader and an emergency psql. 512MB cache on a
+    # 12GB box shared with every other service (the dev default is ~128MB).
+    # pg_stat_statements finds slow and N+1 queries: CREATE EXTENSION once (docs/runbooks/deploy.md).
+    command: ["postgres", "-c", "max_connections=120", "-c", "shared_buffers=512MB", "-c", "shared_preload_libraries=pg_stat_statements"]
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     ports: !override ["127.0.0.1:5432:5432"]
@@ -209,6 +211,9 @@ services:
 
   ai-service:
     <<: *run
+    # One Vietnamese match is ~1s of CPU: without a cap a few at once take both OCPUs from
+    # the gateway and Postgres (ADR-057). Repeated queries hit the in-process cache.
+    cpus: "1.0"
     environment:
       RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
       # Warm before traffic: multilingual SBERT (Vietnamese core, ADR-042), the vi->en model
@@ -248,6 +253,7 @@ services:
 
   meilisearch:
     <<: *run
+    cpus: "0.5" # indexing runs in the background; searches stay fast (ADR-057)
     environment:
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY}
       MEILI_ENV: production
@@ -288,10 +294,17 @@ services:
     # Same 1.4 release; the Debian build also ships linux/arm64 (Oracle A1, ADR-039), the
     # Alpine one only amd64.
     image: clamav/clamav-debian:1.4
+    cpus: "1.0" # a signature reload or a large scan must not starve the request path (ADR-057)
     ports: !override ["127.0.0.1:3310:3310"]
 
   prometheus:
     <<: *run
+    # The image's own flags plus a size cap (time retention already defaults to 15d).
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
     ports: !override ["127.0.0.1:9090:9090"]
 
   grafana:
