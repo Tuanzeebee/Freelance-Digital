@@ -58,3 +58,16 @@ def real_profiles() -> list[dict]:
                 }
             )
     return profiles
+
+
+@pytest.fixture(autouse=True)
+def _clear_router_caches():
+    """Tests swap the index and the models per test: a cached match or translation from an
+    earlier test must not answer the next one (ADR-057)."""
+    import sys
+
+    router = sys.modules.get("app.matching.router")
+    if router is not None:
+        router._match_cache.clear()
+        router._translate_cache.clear()
+    yield
