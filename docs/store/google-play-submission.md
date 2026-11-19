@@ -121,7 +121,7 @@ Dán vào mục App access. Tài khoản lấy từ Privy test account và chỉ
 >
 > Đăng nhập: dùng thông tin trong mục App access. Lần đầu vào app, hãy đọc và đồng ý Điều khoản.
 >
-> Báo cáo nội dung: mở một cuộc trò chuyện, chọn menu Tuỳ chọn khác, chọn báo cáo. Có thể báo cáo tin nhắn, người dùng và job.
+> Báo cáo nội dung: mở một cuộc trò chuyện, chạm nút ba chấm ở góc trên, chọn Báo cáo. Có thể báo cáo tin nhắn, người dùng và job.
 >
 > Chặn người dùng: trong cùng menu, chọn chặn. Danh sách đã chặn ở Cài đặt.
 >

@@ -9,6 +9,7 @@ import '../../inbox/data/inbox_preview.dart';
 import '../data/profile_models.dart';
 import '../providers/profile_providers.dart';
 import 'widgets/profile_ui.dart';
+import '../../../shared/widgets/store_purchase_notice.dart';
 
 /// NFTs, sold assets and reviews of [username]; null is the signed-in user.
 class OnchainPortfolioScreen extends ConsumerStatefulWidget {
@@ -236,7 +237,8 @@ class _NftStrip extends StatelessWidget {
                   ),
                 ),
                 Text(portfolioCaption(nft), style: AppTypography.bodySM),
-                const Text('Fuji · Demo', style: AppTypography.labelSM),
+                if (!storeBuildOf(context))
+                  const Text('Fuji · Demo', style: AppTypography.labelSM),
               ],
             ),
           ),

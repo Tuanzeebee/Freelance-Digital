@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/config/app_config.dart';
+import 'package:freelance_digital_mobile/core/config/theme/app_colors.dart';
 import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/providers/core_providers.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
@@ -177,6 +178,10 @@ void main() {
     expect(find.text('Đã dùng 30'), findsOneWidget);
     expect(find.text('Đang xử lý 5'), findsOneWidget);
     expect(find.text('Còn lại 120'), findsOneWidget);
+    final left = find.byWidgetPredicate(
+      (w) => w is ColoredBox && w.color == AppColors.primary,
+    );
+    expect(tester.getSize(left).height, 10, reason: 'the bar is visible');
   });
 
   testWidgets('credit history loads page by page', (tester) async {

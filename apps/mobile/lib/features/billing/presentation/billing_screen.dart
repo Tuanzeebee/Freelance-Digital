@@ -200,6 +200,7 @@ class _CreditPanel extends StatelessWidget {
                 child: ColoredBox(
                   color: AppColors.borderSoft,
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final (_, value, color) in parts)
                         if (value > 0)

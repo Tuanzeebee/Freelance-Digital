@@ -179,7 +179,8 @@ class _Overview extends ConsumerWidget {
             'Ví đã liên kết',
           ),
         for (final m in o.earnings)
-          stat(Icons.storage_rounded, moneyText(m), 'Thu nhập'),
+          if (!storeBuildOf(context) || m.currency != 'AVAX_WEI')
+            stat(Icons.storage_rounded, moneyText(m), 'Thu nhập'),
         if (o.reputationScore != null)
           stat(Icons.shield_outlined, o.reputationScore!, 'Điểm uy tín'),
       ],
