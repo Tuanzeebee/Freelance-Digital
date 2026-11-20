@@ -79,6 +79,18 @@ func TestMigration_Seed_PlansAndActionsPresent(t *testing.T) {
 		}
 	}
 
+	// ADR-059: flat 50 Credits for the two JSON job actions.
+	for _, code := range []string{"job_smart_assist", "job_import"} {
+		var short, long, threshold, max int
+		if err := pool.QueryRow(ctx, `SELECT short_cost, long_cost, long_threshold_chars, max_input_chars
+			FROM billing.ai_actions WHERE code = $1 AND enabled`, code).Scan(&short, &long, &threshold, &max); err != nil {
+			t.Fatalf("%s: %v", code, err)
+		}
+		if short != 50 || long != 50 || threshold != 8000 || max != 8000 {
+			t.Errorf("%s = %d %d %d %d", code, short, long, threshold, max)
+		}
+	}
+
 	for _, code := range []string{"job_brief_optimize", "asset_description_optimize"} {
 		var short, long, threshold, max int
 		var enabled bool

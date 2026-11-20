@@ -12,13 +12,13 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/queue"
 )
 
-func TestAccountUsecase_Catalog_ThreePlansTwoActions(t *testing.T) {
+func TestAccountUsecase_Catalog_ThreePlansFourActions(t *testing.T) {
 	store, _ := newTestStore(t)
 	cat, err := NewAccountUsecase(store, fixedClock(t0)).Catalog(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cat.Plans) != 3 || cat.Plans[0].Code != "free" || cat.Plans[2].Code != "pro" || len(cat.AIActions) != 2 {
+	if len(cat.Plans) != 3 || cat.Plans[0].Code != "free" || cat.Plans[2].Code != "pro" || len(cat.AIActions) != 4 {
 		t.Fatalf("catalog = %+v", cat)
 	}
 }
