@@ -16,6 +16,8 @@ const m = vi.hoisted(() => ({
   jobView: undefined as unknown,
   proposals: undefined as unknown,
   budgetAI: {} as { data?: unknown; isFetching: boolean; isError: boolean },
+  // What a succeeded Smart Assist run returns when its (faked) button is clicked (ADR-059).
+  assistOut: '' as string,
   nda: {} as { data?: unknown; isFetching: boolean; error: unknown },
   // GET /jobs/nda-templates (ADR-014), cut down to one editable and one locked article
   templates: [
@@ -31,7 +33,13 @@ const m = vi.hoisted(() => ({
 }));
 
 // Pure helpers (validateStep, demoPriceTiers, …) stay real; only network-facing hooks are faked.
-vi.mock('../billing/AiConfirmDialog', () => ({ default: () => <button type="button">Tối ưu bằng AI</button> }));
+vi.mock('../billing/AiConfirmDialog', () => ({
+  default: ({ labels, text, onApply }: { labels?: { idle: string }; text: string; onApply: (out: string) => void }) => (
+    <button type="button" disabled={!text} onClick={() => onApply(m.assistOut)}>{labels?.idle ?? 'Tối ưu bằng AI'}</button>
+  ),
+}));
+// ADR-059: the wizard reads the Smart Assist price and the balance; no QueryClient in these tests.
+vi.mock('../../../lib/billing', () => ({ usePlans: () => ({ data: undefined }), useBillingMe: () => ({ data: undefined }) }));
 vi.mock('../../../lib/jobs', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../lib/jobs')>();
   const mut = (fn: unknown) => ({ mutateAsync: fn, isPending: false });
@@ -365,6 +373,29 @@ describe('ClientPostJobView', { timeout: 20_000 }, () => {
     next();
     await screen.findByText('Thiết lập Ngân sách & Thời hạn');
     expect(field(EFFORT)).toBe('5'); // not the AI's 8
+  });
+
+  it('TestPostJob_SmartAssist_NothingChangesUntilApply', async () => {
+    const F = (value: unknown) => ({ value, status: 'inferred', reason: 'Vì mô tả nói vậy' });
+    m.assistOut = JSON.stringify({
+      level: F('expert'), skills: F(['Figma']), target_audience: F('Startup AI'), effort_days: F(6), duration_days: F(12),
+      deliverables: [{ name: 'Design system', explanation: 'Bộ quy chuẩn', expected_result: 'Thư viện Figma', status: 'inferred' }],
+      missing: [],
+    });
+    renderView();
+    await toStep2();
+    expect((screen.getByRole('button', { name: 'Trợ lý AI' }) as HTMLButtonElement).disabled).toBe(true);
+    fillStep2();
+    fireEvent.click(screen.getByRole('button', { name: 'Trợ lý AI' }));
+    const panel = await screen.findByRole('region', { name: 'Gợi ý của Trợ lý AI' });
+    // Nothing applied yet: the form still has only the deliverable typed by hand.
+    expect(screen.queryByText('Design system', { selector: 'span' })).toBeNull();
+    fireEvent.click(within(panel).getByLabelText('Design system', { selector: 'input[type=checkbox]' }));
+    fireEvent.click(within(panel).getByLabelText('Đối tượng người dùng mục tiêu', { selector: 'input[type=checkbox]' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Áp dụng 2 mục đã chọn' }));
+    expect(screen.queryByRole('region', { name: 'Gợi ý của Trợ lý AI' })).toBeNull();
+    expect(screen.getByDisplayValue('Startup AI')).toBeTruthy();
+    expect(screen.getAllByText('Design system').length).toBeGreaterThan(0);
   });
 
   it('TestPostJob_Step3_DurationShorterThanWorkDays_Warns', async () => {

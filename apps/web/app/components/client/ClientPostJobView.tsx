@@ -46,9 +46,12 @@ import { AttachmentThumb } from '../shared/AttachmentImages';
 import HelpTip from '../shared/HelpTip';
 import AiOptimizeButton from '../billing/AiConfirmDialog';
 import FieldHelp from './FieldHelp';
+import JobAiSuggestions from './JobAiSuggestions';
 import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
 import { useSession } from '../../../lib/session';
 import { deadlineWarnings } from '../../../lib/jobDeadline';
+import { assistInput, parseJobAiOutput, type JobAiOutput, type RowKey, type WizardPatch } from '../../../lib/jobAi';
+import { useBillingMe, usePlans } from '../../../lib/billing';
 import type { HelpField } from '../../../lib/jobFieldHelp';
 import {
   ATTACH_ACCEPT,
@@ -702,6 +705,17 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       deadlinePast: "Hạn chót phải sau hôm nay.",
       deadlineTooFar: "Hạn chót phải trong vòng 365 ngày tới.",
       deadlineShort: (n: number) => `Hạn chót ngắn hơn ${n} ngày công: freelancer khó kịp bàn giao.`,
+      aiAssistTitle: "Trợ lý AI đăng job",
+      aiAssistDesc: "AI đọc những gì bạn đã nhập và gợi ý sản phẩm bàn giao, đối tượng, ngày công, thời hạn, kỹ năng. Bạn chọn mục nào thì mới điền mục đó.",
+      aiAssistNeeds: "Nhập tiêu đề và mô tả (ít nhất 30 ký tự, ở Bước 2) để Trợ lý AI có thông tin gợi ý.",
+      aiAssistBtn: "Trợ lý AI",
+      aiAssistRunning: "AI đang gợi ý…",
+      aiAssistConfirm: "Dùng Trợ lý AI?",
+      aiAssistFailed: (n: number) => `AI chưa trả được kết quả. Đã hoàn ${n} Credit.`,
+      aiAssistNote: "AI chỉ gợi ý: bạn xem, sửa và chọn từng mục trước khi điền vào form.",
+      aiAssistBadOutput: "AI trả về kết quả không đọc được. Hãy thử lại.",
+      aiApplied: "Đã điền các mục bạn chọn. Hãy kiểm tra lại trước khi đăng.",
+      aiNdaYes: "Có, cần NDA",
       aiLowConfidence: "Ít dữ liệu, chỉ nên xem để tham khảo.",
       aiBadge: "Gợi ý AI · đơn giá ngày công Việt Nam",
       step4DescAI: "Ba mức giá tính từ đơn giá ngày công tại Việt Nam nhân với khối lượng ở bước 3. Kéo thanh trượt để chỉnh theo ý bạn.",
@@ -889,6 +903,17 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       deadlinePast: "The deadline must be after today.",
       deadlineTooFar: "The deadline must be within the next 365 days.",
       deadlineShort: (n: number) => `The deadline is closer than the ${n} work days: the freelancer will struggle to deliver in time.`,
+      aiAssistTitle: "AI job posting assistant",
+      aiAssistDesc: "AI reads what you have entered and suggests deliverables, audience, work days, duration and skills. Only what you pick goes into the form.",
+      aiAssistNeeds: "Enter a title and a description (at least 30 characters, Step 2) so the AI Assistant has something to work from.",
+      aiAssistBtn: "AI Assistant",
+      aiAssistRunning: "AI is suggesting…",
+      aiAssistConfirm: "Use the AI Assistant?",
+      aiAssistFailed: (n: number) => `The AI did not return a result. ${n} Credits refunded.`,
+      aiAssistNote: "AI only suggests: you review, edit and pick each item before it goes into the form.",
+      aiAssistBadOutput: "The AI returned something unreadable. Please try again.",
+      aiApplied: "The items you picked are filled in. Check them before publishing.",
+      aiNdaYes: "Yes, NDA needed",
       aiLowConfidence: "Little data: treat it as a rough reference.",
       aiBadge: "AI suggestion · Vietnamese day rates",
       step4DescAI: "Three price levels from Vietnamese day rates times the effort in step 3. Drag the slider to adjust.",
@@ -905,8 +930,96 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
     }
   }[lang];
 
+  // ADR-059: Smart Assist / Job Import review. Nothing reaches the form until "Apply" (D9, D12).
+  const [aiReview, setAiReview] = useState<{ mode: 'assist' | 'import'; output: JobAiOutput } | null>(null);
+  const assistBtn = useRef<HTMLButtonElement>(null);
+  const reviewRef = useRef<HTMLDivElement>(null);
+  const aiPlans = usePlans();
+  const billingMe = useBillingMe();
+  const assistCost = aiPlans.data?.ai_actions.find((a) => a.code === 'job_smart_assist')?.short_cost;
+  const assistReady = charCount(jobTitle) > 0 && charCount(description) >= 30;
+  const askAi = () => {
+    const b = assistBtn.current;
+    if (!b || b.disabled) {
+      triggerToast(t.aiAssistNeeds, 'error');
+      return;
+    }
+    b.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    b.click();
+  };
+  const showReview = (mode: 'assist' | 'import', raw: string) => {
+    const output = parseJobAiOutput(raw);
+    if (!output) {
+      triggerToast(t.aiAssistBadOutput, 'error');
+      return;
+    }
+    setAiReview({ mode, output });
+    requestAnimationFrame(() => reviewRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }));
+  };
+  // A wizard default is not the user's own value: only a changed one needs "Replace".
+  const assistFilled: Partial<Record<RowKey, boolean>> = {
+    title: !!jobTitle.trim(),
+    category: !!category,
+    project_type: !!initialJob || projectType !== 'one_time',
+    level: !!initialJob || level !== 'intermediate',
+    description: !!description.trim(),
+    target_audience: !!targetAudience.trim(),
+    effort_days: !!effortDays.trim(),
+    duration_days: !!initialJob || durationDays !== DEFAULT_DAYS,
+    budget: !!(budgetMin || budgetMax || fixedBudget),
+    nda: visibility === 'nda',
+  };
+  const days = (n: unknown) => (isVN ? `${n} ngày` : `${n} days`);
+  const aiCurrent = (): Partial<Record<RowKey, string>> => ({
+    title: jobTitle, category: optionLabel(CATEGORY_OPTIONS, category), level: optionLabel(LEVEL_OPTIONS, level),
+    project_type: projectType === 'one_time' ? t.typeOnce : t.typeLong,
+    description: description.length > 80 ? `${description.slice(0, 80)}…` : description,
+    target_audience: targetAudience, effort_days: effortDays && days(effortDays), duration_days: days(durationDays),
+    budget: pricingType === 'fixed' ? fixedBudget && `${groupVND(Number(fixedBudget))} VND`
+      : [budgetMin, budgetMax].filter(Boolean).map((v) => groupVND(Number(v))).join(' – '),
+  });
+  const aiFormat = (key: RowKey, v: unknown): string => {
+    if (key === 'category') return optionLabel(CATEGORY_OPTIONS, String(v));
+    if (key === 'level') return optionLabel(LEVEL_OPTIONS, String(v));
+    if (key === 'project_type') return v === 'one_time' ? t.typeOnce : t.typeLong;
+    if (key === 'effort_days' || key === 'duration_days') return days(v);
+    if (key === 'nda') return t.aiNdaYes;
+    if (key === 'budget') {
+      const [lo, hi] = v as [number | null, number | null];
+      return [lo, hi].map((x) => (x == null ? '?' : groupVND(x))).join(' – ') + ' VND';
+    }
+    return Array.isArray(v) ? v.join(', ') : String(v ?? '');
+  };
+  const applyAi = (patch: WizardPatch) => {
+    if (patch.title !== undefined) setJobTitle(patch.title);
+    if (patch.category) setCategory(patch.category);
+    if (patch.projectType) setProjectType(patch.projectType);
+    if (patch.level) setLevel(patch.level);
+    if (patch.skills) setSkills(patch.skills);
+    if (patch.description !== undefined) setDescription(patch.description);
+    if (patch.deliverables) setDeliverables(patch.deliverables);
+    if (patch.targetAudience !== undefined) setTargetAudience(patch.targetAudience);
+    if (patch.effortDays) setEffortDays(patch.effortDays);
+    if (patch.durationDays) setDurationDays(patch.durationDays);
+    if (patch.deadline) setDeadlineDate(patch.deadline);
+    if (patch.budgetType) setPricingType(patch.budgetType);
+    if (patch.budgetMin) setBudgetMin(patch.budgetMin);
+    if (patch.budgetMax) setBudgetMax(patch.budgetMax);
+    if (patch.visibility) setVisibility(patch.visibility);
+    setAiReview(null);
+    triggerToast(t.aiApplied);
+  };
+  const aiLabels = {
+    title: t.jobTitleLabel, category: t.categoryLabel, project_type: t.projectTypeLabel, level: t.levelLabel,
+    skills: t.skillsLabel, description: t.descLabel, deliverables: t.deliverablesLabel, target_audience: t.targetAudienceLabel,
+    effort_days: t.effortLabel, duration_days: t.durationLabel, deadline: t.deadlineLabel, budget: t.pricingTypeLabel,
+    budget_min_vnd: t.budgetMinLabel, budget_max_vnd: t.budgetMaxLabel, nda: t.visibilityLabel, nda_required: t.visibilityLabel,
+  };
+
   // ADR-059: the "?" beside each label (free help; AI-suggestable fields also open Smart Assist).
-  const help = (field: HelpField, label: string) => <FieldHelp field={field} lang={lang} label={label} />;
+  const help = (field: HelpField, label: string) => (
+    <FieldHelp field={field} lang={lang} label={label} onAskAi={askAi} aiCost={assistCost} />
+  );
 
   const visText: Record<JobVisibility, [title: string, desc: string]> = {
     public: [t.visPublic, t.visPublicDesc],
@@ -1583,6 +1696,45 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       )}
 
       {/* DYNAMIC STEP CONTENT */}
+      {(edit || activeStep <= 3) && (
+        <div ref={reviewRef} className="space-y-3 scroll-mt-4">
+          <div data-tour="postjob-ai-assist" className="flex flex-col md:flex-row md:items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 shadow-2xs text-left">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0"><Sparkles className="w-4 h-4" aria-hidden /></span>
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-slate-900 dark:text-white">{t.aiAssistTitle}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{assistReady ? t.aiAssistDesc : t.aiAssistNeeds}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 self-end md:self-auto">
+              <AiOptimizeButton
+                lang={lang}
+                action="job_smart_assist"
+                buttonRef={assistBtn}
+                text={assistReady ? assistInput({ title: jobTitle, category, projectType, level, skills, description, deliverables, targetAudience, effortDays, durationDays }) : ''}
+                onApply={(raw) => showReview('assist', raw)}
+                labels={{ idle: t.aiAssistBtn, running: t.aiAssistRunning, title: t.aiAssistConfirm, failed: t.aiAssistFailed, note: t.aiAssistNote }}
+              />
+            </div>
+          </div>
+          {aiReview && (
+            <JobAiSuggestions
+              key={JSON.stringify(aiReview.output).length + aiReview.mode}
+              lang={lang}
+              mode={aiReview.mode}
+              output={aiReview.output}
+              labels={aiLabels}
+              format={aiFormat}
+              current={aiCurrent()}
+              ctx={{ filled: assistFilled, deliverables, skills, today: vnToday(new Date()), deadlineTouched }}
+              balance={billingMe.data?.wallet.balance}
+              onApply={applyAi}
+              onClose={() => setAiReview(null)}
+            />
+          )}
+        </div>
+      )}
+
       <StepFrame
         edit={edit}
         title={initialJob?.title || t.editTitle}
