@@ -1019,7 +1019,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
   const aiLabels = {
     title: t.jobTitleLabel, category: t.categoryLabel, project_type: t.projectTypeLabel, level: t.levelLabel,
     skills: t.skillsLabel, description: t.descLabel, deliverables: t.deliverablesLabel, target_audience: t.targetAudienceLabel,
-    effort_days: t.effortLabel, duration_days: t.durationLabel, deadline: t.deadlineLabel, budget: t.pricingTypeLabel,
+    effort_days: t.effortLabel, duration_days: t.durationLabel, deadline: t.deadlineLabel, budget: isVN ? 'Ngân sách' : 'Budget',
     budget_min_vnd: t.budgetMinLabel, budget_max_vnd: t.budgetMaxLabel, nda: t.visibilityLabel, nda_required: t.visibilityLabel,
   };
 

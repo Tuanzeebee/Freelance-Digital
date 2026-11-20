@@ -97,4 +97,12 @@ describe('JobAiSuggestions', () => {
     screen.getByText(/AI không tìm thấy đề xuất nào/);
     expect((screen.getByRole('button', { name: /Áp dụng/ }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('says so instead of Keep / Replace when the suggestion equals the form', () => {
+    const onApply = vi.fn();
+    render(<JobAiSuggestions lang="VN" mode="import" output={output} labels={labels} current={{ title: 'Logo quán cà phê' }}
+      ctx={ctx({ filled: { title: true } })} onApply={onApply} onClose={() => {}} />);
+    screen.getByText('Giống giá trị đang có trong form.');
+    expect(screen.queryByRole('radio', { name: 'Giữ nguyên' })).toBeNull();
+  });
 });

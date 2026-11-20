@@ -75,6 +75,8 @@ export default function JobAiSuggestions({ lang, mode, output, labels, format, c
     const p = picks[r.key];
     const id = `ai-sugg-${r.key.replace(':', '-')}`;
     const filled = !!ctx.filled[r.key] && r.key !== 'skills';
+    // Same as the form already holds: nothing to keep or replace.
+    const same = filled && (current[r.key] ?? '') === show(r.key, r.value);
     // A deliverable is labelled by the AI's own name, so editing the name does not move the label.
     const label = r.key.startsWith('deliverable:') ? show(r.key, r.value) : labels[baseKey(r.key)] ?? r.key;
     return (
@@ -107,7 +109,7 @@ export default function JobAiSuggestions({ lang, mode, output, labels, format, c
           ) : EDITABLE_NUM.has(r.key) ? (
             <div className="flex items-center gap-2">
               <input aria-label={label} type="number" min={1} max={365} value={String(p.value ?? '')}
-                onChange={(e) => set(r.key, { value: e.target.value === '' ? null : Number(e.target.value) })} className={`${FIELD_INPUT} w-28`} />
+                onChange={(e) => set(r.key, { value: e.target.value === '' ? null : Number(e.target.value) })} className={FIELD_INPUT.replace('w-full', 'w-28')} />
               <span className="text-xs font-bold text-slate-500">{tr(lang, 'ngày', 'days')}</span>
             </div>
           ) : (
@@ -116,7 +118,8 @@ export default function JobAiSuggestions({ lang, mode, output, labels, format, c
 
           {r.reason && <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{r.reason}</p>}
 
-          {filled && (
+          {same && <p className="text-xs text-slate-500 dark:text-slate-400">{tr(lang, 'Giống giá trị đang có trong form.', 'Same as the form already has.')}</p>}
+          {filled && !same && (
             <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5">
               <legend className="sr-only">{tr(lang, `${label} đã có giá trị`, `${label} already has a value`)}</legend>
               <span className="text-xs text-slate-500 dark:text-slate-400">
