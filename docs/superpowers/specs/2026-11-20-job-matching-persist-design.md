@@ -35,11 +35,10 @@ per job.
 ## Data (job-service, migration `0023_job_matches`)
 
 ```sql
-ALTER TABLE jobs ADD COLUMN match_input_hash text;   -- hash of the latest requested input
-
-CREATE TABLE job_matches (
-  job_id           uuid PRIMARY KEY REFERENCES jobs(id),
-  input_hash       text NOT NULL,                     -- input that produced (or will produce) this row
+CREATE TABLE job.job_matches (
+  job_id           uuid PRIMARY KEY REFERENCES job.jobs(id),
+  input_hash       text NOT NULL,                     -- input of the latest requested run
+  result_hash      text,                              -- input that produced `matches`; NULL before the first result
   status           text NOT NULL CHECK (status IN ('pending','ready','failed')),
   retrieval_method text,
   matches          jsonb NOT NULL DEFAULT '[]',
@@ -52,7 +51,7 @@ CREATE TABLE job_matches (
 - `job_id` is the primary key, so it is already indexed.
 - `matches` is a display snapshot, never joined:
   `[{id, username, title, skills, final_score, retrieval_score, skill_match_score, explanation}]`.
-- Down migration drops the table and the column.
+- Down migration drops the table. `job.jobs` is not changed, so no job query changes.
 
 ### Match input hash
 
@@ -72,10 +71,9 @@ The same function builds the queue payload, so payload and hash cannot drift.
 ## Flow
 
 1. **Request.** On `Publish`, and on `Update` of an `open` job whose new hash differs from
-   `jobs.match_input_hash`, inside the same transaction as the job save:
-   - set `jobs.match_input_hash`;
+   `job_matches.input_hash` (or that has no row), inside the same transaction as the job save:
    - upsert `job_matches` to `status='pending', input_hash=<new>, requested_at=now()`
-     (keep the old `matches` so the page can show them while the new run is pending);
+     (keep `matches` and `result_hash` so the page can show the old list while the new run is pending);
    - enqueue through the outbox `job.match_requested`
      `{schema_version:1, job_id, input_hash, title, description, required_skills, top_k}`
      (`description` per D5). Drafts never enqueue.
@@ -89,10 +87,10 @@ The same function builds the queue payload, so payload and hash cannot drift.
    publishes `job.matched` with `error` and no matches. Logs carry `job_id` only, never job
    text (NDA jobs). Malformed messages are logged and acked, like the match-card consumer.
 3. **Store.** job-service handles `job.matched` (new entry in the consumer handler map in
-   `main.go`): one `UPDATE job_matches ... WHERE job_id=$1 AND input_hash=$2` joined to
-   `jobs.match_input_hash = $2`. A result for an older input updates zero rows and is dropped.
-   Success sets `status='ready', matches, retrieval_method, matched_at, error=NULL`; an error
-   sets `status='failed', error` and keeps the previous matches.
+   `main.go`): one `UPDATE job_matches ... WHERE job_id=$1 AND input_hash=$2`. A result for an
+   older input updates zero rows and is dropped.
+   Success sets `status='ready', result_hash=input_hash, matches, retrieval_method, matched_at, error=NULL`;
+   an error sets `status='failed', error` and keeps the previous matches and `result_hash`.
 4. **Manual rerun.** `POST /jobs/:id/matches/refresh` re-enqueues with the current hash and sets
    `status='pending'`, for picking up freelancers who registered later.
 5. **Closed or deleted job.** The row stays so the owner can still look at it; nothing reruns.
@@ -103,21 +101,20 @@ The same function builds the queue payload, so payload and hash cannot drift.
 |---|---|---|
 | `GET /jobs/:id/matches` | job owner only; anyone else gets 404 like other owner-only job routes | `200 {status, stale, retrieval_method, matches[], matched_at, requested_at}` |
 | `POST /jobs/:id/matches/refresh` | job owner, job `open` | `202 {status:'pending'}`; job not open → `409` |
-| `GET /me/jobs` (existing) | owner | each job gains `match_status` (`none`/`pending`/`ready`/`failed`) |
 
 - `status='none'` when the job has no row yet (jobs published before this feature). The page
   then calls `refresh` once by itself, so no backfill script is needed.
-- `stale=true` when the row's `input_hash` differs from `jobs.match_input_hash` (edited, new run
-  pending): the page keeps showing the old list with a "updating for the new job version" label.
-- Gateway: `/jobs/*` is already proxied. Add `perAccountLimit(aiPerMinute)` (30/min per account,
-  same as `/matching/match`) on `POST /jobs/:id/matches/refresh`.
+- `stale=true` when `result_hash` is set and differs from `input_hash` (edited, new run pending):
+  the page keeps showing the old list with a "updating for the new job version" label.
+- Gateway: `/jobs/*` is already proxied, no gateway change. `refresh` gets its own job-service
+  rate limit `h.rateLimit("match", 30, time.Minute)` per account, like the other job routes.
 
 ## Web (existing AI Matching Engine page)
 
 - Data source: `GET /jobs/:id/matches` replaces `matchFreelancers()`. While `pending`, poll every
   3 s; after 60 s without a result show the failed state with "Retry" (calls `refresh`).
-- A job picker at the top: dropdown of the client's `open` jobs (from `GET /me/jobs`), each with
-  a status dot. Opening the sidebar entry with no job selects the most recent open job instead
+- A job picker at the top: dropdown of the client's `open` jobs (from `GET /me/jobs?status=open`,
+  titles only; the selected job's status shows in the AI Analysis card). Opening the sidebar entry with no job selects the most recent open job instead
   of the empty state; no open jobs keeps the empty state with a link to Post Job.
 - "AI Analysis" card: "Saved at 14:32 · matches the current job version", or the stale label.
   "Run again" calls `refresh`.
