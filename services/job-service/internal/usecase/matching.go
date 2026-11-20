@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -128,4 +129,69 @@ func (u *JobUsecase) OnJobMatched(ctx context.Context, body []byte) error {
 		return fmt.Errorf("JobUsecase.OnJobMatched: %w", err)
 	}
 	return nil
+}
+
+// MatchesView is what the owner's AI Matching page reads. Status "none" means the job has no
+// stored result yet (published before ADR-058); Stale means the job was edited and the shown
+// matches are for its previous input while the new run is pending.
+type MatchesView struct {
+	Status          string          `json:"status"`
+	Stale           bool            `json:"stale"`
+	RetrievalMethod string          `json:"retrieval_method"`
+	Matches         json.RawMessage `json:"matches"`
+	RequestedAt     *time.Time      `json:"requested_at"`
+	MatchedAt       *time.Time      `json:"matched_at"`
+}
+
+func viewOf(m *entity.JobMatches) *MatchesView {
+	if m == nil {
+		return &MatchesView{Status: "none", Matches: json.RawMessage("[]")}
+	}
+	at := m.RequestedAt
+	return &MatchesView{Status: m.Status, Stale: m.ResultHash != "" && m.ResultHash != m.InputHash,
+		RetrievalMethod: m.RetrievalMethod, Matches: m.Matches, RequestedAt: &at, MatchedAt: m.MatchedAt}
+}
+
+// Matches returns the stored matching result of the viewer's own job, also once it is closed.
+func (u *JobUsecase) Matches(ctx context.Context, v Viewer, jobID uuid.UUID) (*MatchesView, error) {
+	j, err := u.store.JobByID(ctx, jobID)
+	if errors.Is(err, repository.ErrNotFound) || err == nil && j.ClientID != v.AccountID {
+		return nil, fmt.Errorf("JobUsecase.Matches: %w", ErrNotFound)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.Matches: %w", err)
+	}
+	m, err := u.store.JobMatches(ctx, jobID)
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.Matches: %w", err)
+	}
+	return viewOf(m), nil
+}
+
+// RefreshMatches runs matching again for the viewer's open job with its current input ("Run
+// again"), e.g. to pick up freelancers who registered after the last run.
+func (u *JobUsecase) RefreshMatches(ctx context.Context, v Viewer, jobID uuid.UUID) (*MatchesView, error) {
+	var out *MatchesView
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		j, err := lockJob(ctx, tx, jobID)
+		if err != nil {
+			return err
+		}
+		if j.ClientID != v.AccountID {
+			return ErrNotFound
+		}
+		if j.Status != statusOpen {
+			return ErrInvalidState
+		}
+		if err = requestMatching(ctx, tx, j, u.now(), true); err != nil {
+			return err
+		}
+		m, err := tx.JobMatches(ctx, jobID)
+		out = viewOf(m)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.RefreshMatches: %w", err)
+	}
+	return out, nil
 }

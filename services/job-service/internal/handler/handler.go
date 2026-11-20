@@ -90,6 +90,8 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/jobs/:id/nda/versions/preview", requireIdentity, nda, h.previewNDAVersion)
 	api.Post("/jobs/:id/nda/versions", requireIdentity, nda, h.createNDAVersion)
 	api.Get("/jobs/:id/access-log", requireIdentity, read, h.accessLog)
+	api.Get("/jobs/:id/matches", requireIdentity, read, h.jobMatches) // ADR-058
+	api.Post("/jobs/:id/matches/refresh", requireIdentity, h.rateLimit("match", 30, time.Minute), h.refreshMatches)
 
 	api.Post("/jobs/:id/attachments", requireIdentity, upload, h.submitAttachment)
 	api.Post("/jobs/:id/attachments/:aid/complete", requireIdentity, upload, h.completeAttachment)

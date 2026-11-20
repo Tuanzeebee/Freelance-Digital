@@ -194,3 +194,96 @@ func TestMatch_OnJobMatched_BadPayload_Permanent(t *testing.T) {
 		}
 	}
 }
+
+func TestMatch_Matches_NoRow_None(t *testing.T) {
+	e := newEnv(t)
+	v := clientViewer()
+	id := e.open(v, validInput(tagOf()))
+	// a job published before ADR-058 has no row
+	if _, err := e.pool.Exec(context.Background(), `DELETE FROM job.job_matches WHERE job_id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	mv, err := e.jobs.Matches(context.Background(), v, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mv.Status != "none" || string(mv.Matches) != "[]" || mv.Stale || mv.MatchedAt != nil {
+		t.Fatalf("view = %+v", mv)
+	}
+}
+
+func TestMatch_Matches_Edited_Stale(t *testing.T) {
+	e := newEnv(t)
+	v := clientViewer()
+	in := validInput(tagOf())
+	id := e.open(v, in)
+	if err := e.deliverMatched(id, e.matchRow(id).InputHash, twoMatches); err != nil {
+		t.Fatal(err)
+	}
+	mv, _ := e.jobs.Matches(context.Background(), v, id)
+	if mv.Status != "ready" || mv.Stale {
+		t.Fatalf("fresh view = %+v", mv)
+	}
+	in.Skills = append(in.Skills, "React")
+	e.update(v, id, in)
+	mv, err := e.jobs.Matches(context.Background(), v, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []map[string]any
+	_ = json.Unmarshal(mv.Matches, &got)
+	if mv.Status != "pending" || !mv.Stale || len(got) != 2 || mv.RetrievalMethod != "bm25" {
+		t.Fatalf("edited view = %+v", mv)
+	}
+}
+
+func TestMatch_NotOwner_NotFound(t *testing.T) {
+	e := newEnv(t)
+	id := e.open(clientViewer(), validInput(tagOf()))
+	other := clientViewer()
+	if _, err := e.jobs.Matches(context.Background(), other, id); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Matches by another client: %v", err)
+	}
+	if _, err := e.jobs.RefreshMatches(context.Background(), other, id); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("RefreshMatches by another client: %v", err)
+	}
+	if _, err := e.jobs.Matches(context.Background(), clientViewer(), uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Matches of a missing job: %v", err)
+	}
+}
+
+func TestMatch_ClosedJob_ReadableRefresh409(t *testing.T) {
+	e := newEnv(t)
+	v := clientViewer()
+	id := e.open(v, validInput(tagOf()))
+	if err := e.deliverMatched(id, e.matchRow(id).InputHash, twoMatches); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.jobs.Close(context.Background(), v, id, "hired someone"); err != nil {
+		t.Fatal(err)
+	}
+	if mv, err := e.jobs.Matches(context.Background(), v, id); err != nil || mv.Status != "ready" {
+		t.Fatalf("closed job view = %+v, %v", mv, err)
+	}
+	if _, err := e.jobs.RefreshMatches(context.Background(), v, id); !errors.Is(err, ErrInvalidState) {
+		t.Fatalf("refresh of a closed job: %v", err)
+	}
+}
+
+func TestMatch_Refresh_SameHash_EnqueuesAgain(t *testing.T) {
+	e := newEnv(t)
+	v := clientViewer()
+	id := e.open(v, validInput(tagOf()))
+	h := e.matchRow(id).InputHash
+	if err := e.deliverMatched(id, h, twoMatches); err != nil {
+		t.Fatal(err)
+	}
+	mv, err := e.jobs.RefreshMatches(context.Background(), v, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reqs := e.outbox(id, keyMatchRequested)
+	if mv.Status != "pending" || mv.Stale || len(reqs) != 2 || reqs[1].Fields["input_hash"] != h {
+		t.Fatalf("view = %+v, %d requests", mv, len(reqs))
+	}
+}
