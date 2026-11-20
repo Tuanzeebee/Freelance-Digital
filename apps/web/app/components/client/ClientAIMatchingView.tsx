@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { avatarOrDefault } from '../../../lib/avatar';
 import {
   Sparkles,
@@ -11,11 +11,15 @@ import {
   Info,
   Users,
   AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import ProfileView, { FreelancerProfileData } from '../workspace/ProfileView';
 import InviteDialog from './InviteDialog';
 import { api, ApiError, errorMessage } from '../../../lib/api';
-import { CATEGORY, formatBudget, matchFreelancers, MAX_INVITES_PER_CALL, useJobInvitations, type Job, type MatchedFreelancer } from '../../../lib/jobs';
+import {
+  CATEGORY, formatBudget, jobKeys, matchTimedOut, MAX_INVITES_PER_CALL, refreshJobMatches, useJobInvitations, useJobMatches,
+  useMyJobs, type Job, type MatchedFreelancer,
+} from '../../../lib/jobs';
 import { toProfileData, type PublicProfile } from '../../../lib/profile';
 
 interface ClientAIMatchingViewProps {
@@ -23,12 +27,12 @@ interface ClientAIMatchingViewProps {
   /** The job to find freelancers for. */
   job?: Job;
   onEditJob: () => void;
+  /** Show another of the client's jobs (the picker, or the newest open job when none is selected). */
+  onSelectJob: (job: Job) => void;
   theme: 'light' | 'dark';
 }
 
-const TOP_K = 10;
-
-export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: ClientAIMatchingViewProps) {
+export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob, theme }: ClientAIMatchingViewProps) {
   const isVN = lang === 'VN';
 
   const cat = job?.category ? CATEGORY[job.category] : null;
@@ -45,15 +49,49 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
   const [toastMsg, setToastMsg] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // Keyed by the job and its last edit, so "Edit job" -> save runs the matching again.
-  const matches = useQuery({
-    queryKey: ['matching', job?.id, job?.updated_at],
-    queryFn: () => matchFreelancers(job as Job, TOP_K),
-    enabled: !!job,
-    retry: false,
-  });
-  const freelancers = matches.data?.matches ?? [];
+  // The result job-service stored for this job (ADR-058): it reruns matching itself when an edit changes
+  // what the ranker reads, so opening the page never runs it again.
+  const queryClient = useQueryClient();
+  const matches = useJobMatches(job?.id);
+  const stored = matches.data;
+  const status = matchTimedOut(stored) ? 'failed' : stored?.status;
+  const freelancers = stored?.matches ?? [];
+  const [running, setRunning] = useState(false);
+  const openJobs = (useMyJobs('open').data?.pages ?? []).flatMap((p) => p.items.map((v) => v.job));
   useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastMsg(''), 4500);
+  };
+
+  const runAgain = async () => {
+    if (!job) return;
+    setRunning(true);
+    try {
+      queryClient.setQueryData(jobKeys.matches(job.id), await refreshJobMatches(job.id));
+    } catch (err) {
+      showToast(errorMessage(err, lang));
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  // A job published before ADR-058 has no stored result: ask for one run, once per job.
+  const askedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (job?.status === 'open' && stored?.status === 'none' && askedFor.current !== job.id) {
+      askedFor.current = job.id;
+      void runAgain();
+    }
+  }); // every render: askedFor keeps it to one call per job
+
+  // Opened from the sidebar with no job: show the newest open one.
+  const firstOpen = openJobs[0];
+  useEffect(() => {
+    if (!job && firstOpen) onSelectJob(firstOpen);
+  }, [job, firstOpen, onSelectJob]);
 
   const openProfile = async (f: MatchedFreelancer) => {
     setOpeningProfile(f.username);
@@ -61,9 +99,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
       const p = await api<PublicProfile>(`/profiles/${encodeURIComponent(f.username)}`);
       setSelectedFreelancer(toProfileData(p, { ...f, score: f.final_score }));
     } catch (err) {
-      setToastMsg(errorMessage(err, lang));
-      clearTimeout(toastTimer.current);
-      toastTimer.current = setTimeout(() => setToastMsg(''), 4500);
+      showToast(errorMessage(err, lang));
     } finally {
       setOpeningProfile(null);
     }
@@ -91,7 +127,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
       viewProfile: "Xem hồ sơ",
       loadingProfile: "Đang tải...",
 
-      noJob: "Chọn một job trong Quản lý job để xem freelancer phù hợp.",
+      noJob: "Bạn chưa có job đang mở. Đăng một job để AI tìm freelancer phù hợp.",
       empty: "Chưa có freelancer phù hợp với job này. Hãy thử bổ sung hoặc đổi kỹ năng yêu cầu rồi chạy lại.",
       unavailable: "AI Matching tạm thời không khả dụng. Vui lòng thử lại sau ít phút.",
       retry: "Thử lại",
@@ -102,6 +138,12 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
       inviteN: (n: number) => `Mời ${n} người ứng tuyển`,
       pickedN: (n: number) => `Đã chọn ${n}/${MAX_INVITES_PER_CALL} người`,
       publishFirst: "Đăng job trước khi mời",
+      pickJob: "Chọn job",
+      savedAt: (at: string) => `Kết quả lưu lúc ${at}, khớp với bản job hiện tại`,
+      updating: "Đang cập nhật theo bản job mới",
+      runFailed: "Lần chạy AI Matching gần nhất chưa xong. Chạy lại để lấy kết quả mới.",
+      runAgain: "Chạy lại",
+      noResult: "Chưa có kết quả mới",
     },
     EN: {
       title: "AI Matching Engine",
@@ -122,7 +164,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
       viewProfile: "View Profile",
       loadingProfile: "Loading...",
 
-      noJob: "Pick a job in Manage Jobs to see matching freelancers.",
+      noJob: "You have no open job yet. Post one and AI will find matching freelancers.",
       empty: "No matching freelancer yet. Try adding or changing the required skills, then run it again.",
       unavailable: "AI Matching is temporarily unavailable. Please try again in a few minutes.",
       retry: "Try again",
@@ -133,6 +175,12 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
       inviteN: (n: number) => `Invite ${n} to apply`,
       pickedN: (n: number) => `${n}/${MAX_INVITES_PER_CALL} selected`,
       publishFirst: "Publish the job before inviting",
+      pickJob: "Pick a job",
+      savedAt: (at: string) => `Saved at ${at}, matches the current job version`,
+      updating: "Updating for the new job version",
+      runFailed: "The last AI Matching run did not finish. Run it again to get new results.",
+      runAgain: "Run again",
+      noResult: "No new result yet",
     }
   }[lang];
 
@@ -149,6 +197,13 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
     }
   };
 
+  // The open jobs, plus the shown one when it is not open (a draft or closed job opened from Manage Jobs).
+  const pickable = job && !openJobs.some((j) => j.id === job.id) ? [job, ...openJobs] : openJobs;
+  const savedAt = stored?.matched_at
+    ? new Date(stored.matched_at).toLocaleString(isVN ? 'vi-VN' : 'en-GB', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+    : '';
+  const searchingNow = matches.isLoading || status === 'pending' || status === 'none';
+
   return (
     <div id="client-ai-matching-view" className="space-y-8">
       {/* HEADER SECTION */}
@@ -162,13 +217,25 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button className="relative p-2 rounded-xl bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-            </svg>
-          </button>
-        </div>
+        {pickable.length > 0 && (
+          <label className="flex flex-col gap-1 md:w-72">
+            <span className="sr-only">{t.pickJob}</span>
+            <select
+              aria-label={t.pickJob}
+              value={job?.id ?? ''}
+              onChange={(e) => {
+                const next = pickable.find((j) => j.id === e.target.value);
+                if (next) onSelectJob(next);
+              }}
+              className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 text-xs font-extrabold text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cobalt"
+            >
+              {!job && <option value="">{t.pickJob}</option>}
+              {pickable.map((j) => (
+                <option key={j.id} value={j.id}>{j.title}</option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       {!job ? (
@@ -243,13 +310,33 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
             </div>
 
             <div className="space-y-3 pt-2 text-xs">
-              <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-                <span className="font-bold">{matches.isSuccess ? t.found(freelancers.length) : matches.isError ? '—' : t.searching}</span>
+              <div role="status" className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300">
+                <span className={`w-1.5 h-1.5 rounded-full ${status === 'failed' ? 'bg-amber-500' : 'bg-blue-600'} ${searchingNow ? 'motion-safe:animate-pulse' : ''}`}></span>
+                <span className="font-bold">
+                  {matches.isError ? '—' : status === 'ready' ? t.found(freelancers.length) : status === 'failed' ? t.noResult : t.searching}
+                </span>
               </div>
+              {stored?.stale && status === 'pending' && (
+                <p className="pl-4 font-semibold text-slate-500 dark:text-slate-400">{t.updating}</p>
+              )}
+              {status === 'ready' && savedAt && (
+                <p className="pl-4 font-semibold text-slate-500 dark:text-slate-400">{t.savedAt(savedAt)}</p>
+              )}
             </div>
 
-            {matches.isSuccess && (
+            {job.status === 'open' && (status === 'ready' || status === 'failed') && (
+              <button
+                type="button"
+                onClick={runAgain}
+                disabled={running}
+                className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#0052FF] dark:text-blue-400 hover:underline cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${running ? 'motion-safe:animate-spin' : ''}`} />
+                {status === 'failed' ? t.retry : t.runAgain}
+              </button>
+            )}
+
+            {status === 'ready' && (
               <div className="space-y-1.5 pt-4">
                 <div className="flex justify-between text-[10px] font-extrabold text-slate-400">
                   <span>{t.completed}</span>
@@ -271,8 +358,12 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
             </h3>
           </div>
 
-          {matches.isLoading ? (
-            <p role="status" className="text-xs font-bold text-slate-400 text-center py-12">{t.searching}</p>
+          {searchingNow && freelancers.length === 0 ? (
+            <p className="text-xs font-bold text-slate-400 text-center py-12">{t.searching}</p>
+          ) : status === 'failed' && freelancers.length === 0 ? (
+            <div role="alert" className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/20 rounded-2xl p-4">
+              <p className="text-xs text-amber-700 dark:text-amber-400 font-bold">{t.runFailed}</p>
+            </div>
           ) : matches.isError ? (
             <div role="alert" className="bg-red-50 dark:bg-red-950/20 border border-red-200/60 dark:border-red-900/20 rounded-2xl p-4">
               <p className="text-xs text-red-600 dark:text-red-400 font-bold">{unavailable ? t.unavailable : errorMessage(matches.error, lang)}</p>

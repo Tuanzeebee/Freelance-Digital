@@ -760,6 +760,7 @@ export default function DashboardView({
                   lang={lang} 
                   theme={theme} 
                   job={createdJob ?? undefined}
+                  onSelectJob={setCreatedJob}
                   onEditJob={() => {
                     setActiveSidebar('post-job');
                     setEditingJob(true);

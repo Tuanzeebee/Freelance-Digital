@@ -31,7 +31,10 @@ import {
   MAX_NDA_TERMS,
   MAX_SUMMARY,
   NDA_DISCLAIMER,
-  matchFreelancers,
+  getJobMatches,
+  matchTimedOut,
+  refreshJobMatches,
+  type JobMatches,
   normalizeFigmaUrl,
   rejectReasonText,
   toJobInput,
@@ -476,40 +479,36 @@ describe('network helpers', () => {
     expect(revoke).toHaveBeenCalledWith('blob:x');
   });
 
-  // The gateway forwards ai-service's JSON untouched: no {success,data} envelope.
-  const raw = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  // The matches as job-service stores them: ai-service's MatchedFreelancer list, captured from the live
+  // gateway (2026-10-15, C1 live check), inside the standard envelope of GET /jobs/:id/matches (ADR-058).
+  const LIVE_MATCHES = [{ id: 'c1-figma-0001', title: 'Figma UI designer for landing pages', skills: ['figma', 'ui-design'], final_score: 0.9104,
+    retrieval_score: -0.04556335553493751, skill_match_score: 1.0, explanation: { summary: 'Trùng 2/2 skill yêu cầu: figma, ui-design' },
+    username: 'lan.figma', display_name: 'Lan Figma', avatar_url: '', rating: 4.6 }];
+  const storedMatches = (over: Partial<JobMatches> = {}): JobMatches => ({ status: 'ready', stale: false, retrieval_method: 'bm25', matches: LIVE_MATCHES,
+    requested_at: '2026-11-20T07:00:00Z', matched_at: '2026-11-20T07:00:02Z', ...over });
 
-  it('calls the matching endpoint with the job fields and reads the raw body', async () => {
-    fetchMock.mockResolvedValueOnce(raw({ retrieval_method: 'bm25', matches: [] }));
-    const job = { title: 'Logo', description: 'desc', skills: ['Figma'] } as Job;
-    expect(await matchFreelancers(job)).toEqual({ retrieval_method: 'bm25', matches: [] });
+  it('reads the stored matches of a job', async () => {
+    fetchMock.mockResolvedValueOnce(ok(storedMatches()));
+    const got = await getJobMatches('j1');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/jobs/j1/matches');
+    expect(got.status).toBe('ready');
+    expect(got.matches.map((m) => [m.id, m.username, m.display_name, m.final_score])).toEqual([['c1-figma-0001', 'lan.figma', 'Lan Figma', 0.9104]]);
+  });
+
+  it('refresh POSTs and returns the pending view', async () => {
+    fetchMock.mockResolvedValueOnce(ok(storedMatches({ status: 'pending' }), 202));
+    expect((await refreshJobMatches('j1')).status).toBe('pending');
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/v1/matching/match');
+    expect(url).toBe('/api/v1/jobs/j1/matches/refresh');
     expect(init.method).toBe('POST');
-    expect(JSON.parse(init.body)).toEqual({ title: 'Logo', description: 'desc', required_skills: ['Figma'], top_k: 10 });
-    fetchMock.mockResolvedValueOnce(raw({ retrieval_method: 'bm25', matches: [] }));
-    await matchFreelancers(job, 3);
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body).top_k).toBe(3);
   });
 
-  // The exact body POST /api/v1/matching/match returned through the p3e2e gateway (2026-10-15, C1 live check).
-  const LIVE_MATCH_BODY =
-    '{"retrieval_method":"bm25","matches":[{"id":"c1-figma-0001","title":"Figma UI designer for landing pages","skills":["figma","ui-design"],"final_score":0.9104,"retrieval_score":-0.04556335553493751,"skill_match_score":1.0,"explanation":{"summary":"Trùng 2/2 skill yêu cầu: figma, ui-design","matched_skills":["figma","ui-design"],"skill_jaccard":1.0,"retrieval_score_norm":1.0,"rating_norm":0.92},"username":"lan.figma","display_name":"Lan Figma","avatar_url":"","rating":4.6}]}';
-
-  it('parses the raw body captured from the live gateway', async () => {
-    fetchMock.mockResolvedValueOnce(new Response(LIVE_MATCH_BODY, { status: 200, headers: { 'Content-Type': 'application/json' } }));
-    const job = { title: 'Figma landing page designer', description: 'Design a landing page in Figma for a coffee shop.', skills: ['figma', 'ui-design'] } as Job;
-    const got = await matchFreelancers(job, 5);
-    expect(got.retrieval_method).toBe('bm25');
-    expect(got.matches.map((m) => [m.id, m.username, m.display_name, m.title, m.skills, m.rating, m.final_score])).toEqual([
-      ['c1-figma-0001', 'lan.figma', 'Lan Figma', 'Figma UI designer for landing pages', ['figma', 'ui-design'], 4.6, 0.9104],
-    ]);
-  });
-
-  it('matching: an error status still throws ApiError', async () => {
-    fetchMock.mockResolvedValueOnce(fail(429, 'RATE_LIMITED'));
-    const job = { title: 'Logo', description: 'desc', skills: [] } as unknown as Job;
-    await expect(matchFreelancers(job)).rejects.toMatchObject({ name: 'ApiError', status: 429, code: 'RATE_LIMITED' });
+  it('a run pending for more than a minute counts as timed out', () => {
+    const now = Date.parse('2026-11-20T07:01:01Z');
+    expect(matchTimedOut(storedMatches({ status: 'pending', requested_at: '2026-11-20T07:00:00Z' }), now)).toBe(true);
+    expect(matchTimedOut(storedMatches({ status: 'pending', requested_at: '2026-11-20T07:00:30Z' }), now)).toBe(false);
+    expect(matchTimedOut(storedMatches({ status: 'ready', requested_at: '2026-11-20T06:00:00Z' }), now)).toBe(false);
+    expect(matchTimedOut(undefined, now)).toBe(false);
   });
 });
 

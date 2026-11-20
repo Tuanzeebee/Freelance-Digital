@@ -755,6 +755,7 @@ export const jobKeys = {
   invitations: (id: string) => ['jobs', 'invitations', id] as const,
   revisions: (id: string) => ['jobs', 'revisions', id] as const,
   stats: ['jobs', 'stats'] as const,
+  matches: (id: string) => ['jobs', 'matches', id] as const,
   /** Not under 'jobs': a job write (shortlist, reject, ...) must not re-score (30/min at the gateway). */
   fit: (id: string, ids: string[]) => ['matching', 'fit', id, ids] as const,
 };
@@ -1094,12 +1095,38 @@ export async function downloadFrom(path: string, filename: string): Promise<void
 
 // ---- AI matching ------------------------------------------------------------------
 
-/** The gateway forwards ai-service's JSON untouched (no envelope), so read the raw body. */
-export async function matchFreelancers(job: Job, topK = 10): Promise<{ retrieval_method: string; matches: MatchedFreelancer[] }> {
-  const res = await fetchRaw('/matching/match', {
-    body: { title: job.title, description: job.description, required_skills: job.skills, top_k: topK },
+/** The stored AI matching result of the owner's job (ADR-058). job-service runs matching when the job is
+ *  published and again only when what the ranker reads changes (title, description or summary, skills).
+ *  'none' = no stored result yet (a job published before ADR-058); stale = the job was edited and these
+ *  matches are for its previous version while the new run is pending. */
+export interface JobMatches {
+  status: 'none' | 'pending' | 'ready' | 'failed';
+  stale: boolean;
+  retrieval_method: string;
+  matches: MatchedFreelancer[];
+  requested_at: string | null;
+  matched_at: string | null;
+}
+
+/** A run still pending after this long is shown as failed, with "Retry": the request may be lost
+ *  (a stack without ai-service, ADR-058). */
+export const MATCH_TIMEOUT_MS = 60_000;
+
+export function matchTimedOut(m: JobMatches | undefined, now = Date.now()): boolean {
+  return m?.status === 'pending' && !!m.requested_at && now - Date.parse(m.requested_at) > MATCH_TIMEOUT_MS;
+}
+
+export const getJobMatches = (id: string) => api<JobMatches>(`/jobs/${id}/matches`);
+export const refreshJobMatches = (id: string) => api<JobMatches>(`/jobs/${id}/matches/refresh`, { method: 'POST' });
+
+/** Polls every 3 s while a run is pending, until it lands or times out. */
+export function useJobMatches(id?: string) {
+  return useQuery({
+    queryKey: jobKeys.matches(id ?? ''),
+    enabled: !!id,
+    queryFn: () => getJobMatches(id!),
+    refetchInterval: (q) => (q.state.data?.status === 'pending' && !matchTimedOut(q.state.data) ? 3000 : false),
   });
-  return res.json();
 }
 
 // ---- AI job budget (ADR-013) ------------------------------------------------------
