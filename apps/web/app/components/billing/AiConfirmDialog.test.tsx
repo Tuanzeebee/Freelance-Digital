@@ -106,4 +106,29 @@ describe('AiOptimizeButton', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     await screen.findByRole('dialog', { name: 'Tối ưu bằng AI?' });
   });
+
+  it('uses the labels of another action and opens from a ref', async () => {
+    const ref = React.createRef<HTMLButtonElement>();
+    const labels = { idle: 'Trợ lý AI', running: 'AI đang gợi ý…', title: 'Dùng Trợ lý AI?', failed: (c: number) => `Hoàn ${c}`, note: 'Ghi chú' };
+    renderWithQuery(<AiOptimizeButton lang="VN" action="job_smart_assist" text="{}" onApply={() => {}} labels={labels} buttonRef={ref} />);
+    await screen.findByRole('button', { name: 'Trợ lý AI, 50 Credit' });
+    ref.current?.click();
+    const dialog = await screen.findByRole('dialog', { name: 'Dùng Trợ lý AI?' });
+    within(dialog).getByText('Ghi chú');
+  });
+
+  it('confirm button disabled while sending', async () => {
+    let release: (v: unknown) => void = () => {};
+    h.generate.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    renderWithQuery(<Field initial={long} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tối ưu bằng AI, 15 Credit' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('210 còn 195');
+    const use = within(dialog).getByRole('button', { name: 'Dùng 15 Credit' }) as HTMLButtonElement;
+    fireEvent.click(use);
+    await waitFor(() => expect(use.disabled).toBe(true));
+    fireEvent.click(use);
+    expect(h.generate).toHaveBeenCalledTimes(1);
+    release({ generation_id: 'g1', status: 'pending', cost: 15 });
+  });
 });

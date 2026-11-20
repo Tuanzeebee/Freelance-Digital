@@ -12,7 +12,7 @@ export type PlanCode = 'free' | 'plus' | 'pro';
 export type Rail = 'vietqr' | 'stripe';
 /** How a plan is paid: a rail, or 'manual' when an admin granted it (no invoice). */
 export type SubRail = Rail | 'manual';
-export type AiActionCode = 'asset_description_optimize' | 'job_brief_optimize';
+export type AiActionCode = 'asset_description_optimize' | 'job_brief_optimize' | 'job_smart_assist' | 'job_import';
 
 export interface Plan {
   code: PlanCode;

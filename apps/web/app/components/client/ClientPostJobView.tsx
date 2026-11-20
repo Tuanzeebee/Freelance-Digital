@@ -45,8 +45,11 @@ import JobLogoField from './JobLogoField';
 import { AttachmentThumb } from '../shared/AttachmentImages';
 import HelpTip from '../shared/HelpTip';
 import AiOptimizeButton from '../billing/AiConfirmDialog';
+import FieldHelp from './FieldHelp';
 import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
 import { useSession } from '../../../lib/session';
+import { deadlineWarnings } from '../../../lib/jobDeadline';
+import type { HelpField } from '../../../lib/jobFieldHelp';
 import {
   ATTACH_ACCEPT,
   MAX_NDA_TERMS,
@@ -696,6 +699,9 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       effortHint: "1 ngày công = 8 giờ làm việc. Ngân sách AI tính theo số này.",
       effortTime: (n: number) => `Làm toàn thời gian thì cần khoảng ${n} ngày làm việc.`,
       effortTooShort: (n: number) => `Thời hạn ngắn hơn khối lượng ${n} ngày công: freelancer sẽ phải làm quá 8 giờ mỗi ngày.`,
+      deadlinePast: "Hạn chót phải sau hôm nay.",
+      deadlineTooFar: "Hạn chót phải trong vòng 365 ngày tới.",
+      deadlineShort: (n: number) => `Hạn chót ngắn hơn ${n} ngày công: freelancer khó kịp bàn giao.`,
       aiLowConfidence: "Ít dữ liệu, chỉ nên xem để tham khảo.",
       aiBadge: "Gợi ý AI · đơn giá ngày công Việt Nam",
       step4DescAI: "Ba mức giá tính từ đơn giá ngày công tại Việt Nam nhân với khối lượng ở bước 3. Kéo thanh trượt để chỉnh theo ý bạn.",
@@ -880,6 +886,9 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       effortHint: "1 work day = 8 working hours. The AI budget is computed from this.",
       effortTime: (n: number) => `Full-time, this takes about ${n} working days.`,
       effortTooShort: (n: number) => `The duration is shorter than the ${n} work days: the freelancer would have to work over 8 hours a day.`,
+      deadlinePast: "The deadline must be after today.",
+      deadlineTooFar: "The deadline must be within the next 365 days.",
+      deadlineShort: (n: number) => `The deadline is closer than the ${n} work days: the freelancer will struggle to deliver in time.`,
       aiLowConfidence: "Little data: treat it as a rough reference.",
       aiBadge: "AI suggestion · Vietnamese day rates",
       step4DescAI: "Three price levels from Vietnamese day rates times the effort in step 3. Drag the slider to adjust.",
@@ -895,6 +904,9 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       readyToMatch: "AI Matching Engine is primed to identify top matching candidates immediately."
     }
   }[lang];
+
+  // ADR-059: the "?" beside each label (free help; AI-suggestable fields also open Smart Assist).
+  const help = (field: HelpField, label: string) => <FieldHelp field={field} lang={lang} label={label} />;
 
   const visText: Record<JobVisibility, [title: string, desc: string]> = {
     public: [t.visPublic, t.visPublicDesc],
@@ -1622,7 +1634,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 {/* Job Title */}
                 <div className="space-y-1.5 text-left">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                    {t.jobTitleLabel} <span className="text-rose-500">*</span>
+                    {t.jobTitleLabel} <span className="text-rose-500">*</span>{help('title', t.jobTitleLabel)}
                   </label>
                   <input 
                     type="text"
@@ -1646,7 +1658,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-left">
                   <div className="space-y-1.5">
                     <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                      {t.categoryLabel}
+                      {t.categoryLabel}{help('category', t.categoryLabel)}
                     </label>
                     <div className="relative">
                       <select 
@@ -1665,7 +1677,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                      {t.levelLabel}
+                      {t.levelLabel}{help('level', t.levelLabel)}
                     </label>
                     <div className="relative">
                       <select 
@@ -1685,7 +1697,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 {/* Project Type */}
                 <div className="space-y-1.5 text-left">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                    {t.projectTypeLabel}
+                    {t.projectTypeLabel}{help('projectType', t.projectTypeLabel)}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div 
@@ -1736,7 +1748,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 <div data-tour="postjob-skills" className="space-y-1.5 text-left relative" ref={skillsComboboxRef}>
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                      {t.skillsLabel} <span className="text-rose-500">*</span>
+                      {t.skillsLabel} <span className="text-rose-500">*</span>{help('skills', t.skillsLabel)}
                     </label>
                     <span className="text-xs font-bold text-slate-400">
                       {t.selectedSkillsCount}: <strong className="text-blue-600 dark:text-blue-400 font-extrabold">{skills.length}</strong>
@@ -1940,7 +1952,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 {/* ================= VISIBILITY & NDA ================= */}
                 <fieldset data-tour="postjob-visibility" className="space-y-1.5 text-left min-w-0">
                   <legend className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">
-                    {t.visibilityLabel}
+                    {t.visibilityLabel}{help('nda', t.visibilityLabel)}
                   </legend>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {VISIBILITIES.map((v) => (
@@ -2274,7 +2286,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               <div data-tour="postjob-description" className="space-y-1.5">
                 <div className="flex justify-between items-center">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                    {t.descLabel} <span className="text-rose-500">*</span>
+                    {t.descLabel} <span className="text-rose-500">*</span>{help('description', t.descLabel)}
                   </label>
                   <AiOptimizeButton lang={lang} action="job_brief_optimize" text={description} onBusy={setAiBusy}
                     onApply={(out) => { setDescription(out); triggerToast(t.aiDraftDone); }} />
@@ -2294,7 +2306,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               <div data-tour="postjob-deliverables" className="space-y-1.5 relative" ref={deliverablesComboboxRef}>
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                    {t.deliverablesLabel} <span className="text-rose-500">*</span>
+                    {t.deliverablesLabel} <span className="text-rose-500">*</span>{help('deliverables', t.deliverablesLabel)}
                   </label>
                   <span className="text-xs font-bold text-slate-400">
                     {t.deliverablesCount}: <strong className="text-indigo-600 dark:text-indigo-400 font-extrabold">{deliverables.length}</strong>
@@ -2496,7 +2508,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               {/* Target Audience */}
               <div className="space-y-1.5">
                 <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                  {t.targetAudienceLabel}
+                  {t.targetAudienceLabel}{help('targetAudience', t.targetAudienceLabel)}
                 </label>
                 <input 
                   type="text"
@@ -2749,7 +2761,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               <div data-tour="postjob-budget" className="space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                    {t.pricingTypeLabel}
+                    {t.pricingTypeLabel}{help('budget', t.pricingTypeLabel)}
                   </label>
                   <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800" title={t.currencyLabel}>
                     <span className="px-3 py-1 rounded-lg text-xs font-extrabold bg-blue-600 text-white shadow-2xs">VND</span>
@@ -2784,7 +2796,10 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
 
                 {/* Effort: the AI budget is day rate x these work days (ADR-013) */}
                 <div className="space-y-1.5 pt-1">
-                  <label htmlFor="effort-days" className="text-xs font-bold text-slate-500">{t.effortLabel}</label>
+                  <div className="flex items-center">
+                    <label htmlFor="effort-days" className="text-xs font-bold text-slate-500">{t.effortLabel}</label>
+                    {help('effortDays', t.effortLabel)}
+                  </div>
                   <div className="relative">
                     <input
                       id="effort-days"
@@ -2854,7 +2869,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               <div data-tour="postjob-timeline" className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
                 <div className="space-y-1.5">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                    {t.durationLabel}
+                    {t.durationLabel}{help('durationDays', t.durationLabel)}
                   </label>
                   <div className="relative">
                     <input 
@@ -2875,7 +2890,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                    {t.deadlineLabel}
+                    {t.deadlineLabel}{help('deadline', t.deadlineLabel)}
                   </label>
                   <div className="relative">
                     <input 
@@ -2890,13 +2905,23 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                   </div>
                 </div>
               </div>
-              {effort !== undefined && (
-                (daysOrUndefined(durationDays) ?? Infinity) < effort ? (
-                  <p className="text-xs font-bold text-amber-600 dark:text-amber-400">{t.effortTooShort(effort)}</p>
-                ) : (
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.effortTime(effort)}</p>
-                )
-              )}
+              {(() => {
+                const warns = deadlineWarnings({ effortDays: effort, durationDays: daysOrUndefined(durationDays), deadline: deadlineDate, today: vnToday(new Date()) });
+                if (warns.length === 0) {
+                  return effort !== undefined && <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.effortTime(effort)}</p>;
+                }
+                const text = {
+                  past_or_today: t.deadlinePast,
+                  too_far: t.deadlineTooFar,
+                  shorter_than_effort: t.deadlineShort(effort ?? 0),
+                  duration_below_effort: t.effortTooShort(effort ?? 0),
+                };
+                return (
+                  <ul role="status" className="space-y-1">
+                    {warns.map((w) => <li key={w} className="text-xs font-bold text-amber-600 dark:text-amber-400">{text[w]}</li>)}
+                  </ul>
+                );
+              })()}
 
               {/* Escrow Guarantee Card */}
               <div data-tour="postjob-escrow" className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/30 flex items-start gap-2.5">

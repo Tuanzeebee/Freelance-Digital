@@ -23,6 +23,19 @@ interface Props {
   onApply: (output: string) => void;
   /** True while a run is pending, so the field can be locked. */
   onBusy?: (busy: boolean) => void;
+  /** Copy for actions other than "polish" (ADR-059); the cost is appended to `idle`. */
+  labels?: AiLabels;
+  /** Lets a "?" help box open this dialog by clicking the button. */
+  buttonRef?: React.Ref<HTMLButtonElement>;
+}
+
+export interface AiLabels {
+  idle: string;
+  running: string;
+  title: string;
+  failed: (cost: number) => string;
+  /** Shown under the cost in the confirm dialog. */
+  note?: string;
 }
 
 type Step =
@@ -32,7 +45,7 @@ type Step =
   | { s: 'running'; id: string; cost: number }
   | { s: 'failed'; cost: number };
 
-export default function AiOptimizeButton({ lang, action, text, onApply, onBusy }: Props) {
+export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, labels, buttonRef }: Props) {
   const plans = usePlans();
   const a = plans.data?.ai_actions.find((x) => x.code === action);
   const [step, setStep] = useState<Step>({ s: 'idle' });
@@ -93,6 +106,7 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy }
   return (
     <div className="flex flex-col items-end gap-1">
       <button
+        ref={buttonRef}
         type="button"
         onClick={(e) => void open(e)}
         disabled={empty || tooLong || cost == null || running}
@@ -100,24 +114,26 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy }
         className="inline-flex items-center gap-1.5 min-h-8 text-xs font-semibold text-brand-cobalt hover:underline underline-offset-[3px] cursor-pointer disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed"
       >
         <Sparkles className={`w-3.5 h-3.5 ${running ? 'motion-safe:animate-pulse' : ''}`} strokeWidth={2} aria-hidden />
-        {running
-          ? t(lang, 'AI đang tối ưu…', 'AI is polishing…')
-          : cost == null ? t(lang, 'Tối ưu bằng AI', 'Polish with AI')
-            : t(lang, `Tối ưu bằng AI, ${cost} Credit`, `Polish with AI, ${cost} Credits`)}
+        {labels
+          ? running ? labels.running : cost == null ? labels.idle : t(lang, `${labels.idle}, ${cost} Credit`, `${labels.idle}, ${cost} Credits`)
+          : running
+            ? t(lang, 'AI đang tối ưu…', 'AI is polishing…')
+            : cost == null ? t(lang, 'Tối ưu bằng AI', 'Polish with AI')
+              : t(lang, `Tối ưu bằng AI, ${cost} Credit`, `Polish with AI, ${cost} Credits`)}
       </button>
       {tooLong && a && (
         <span className="text-xs text-text-muted">{t(lang, `Dài hơn ${a.max_input_chars.toLocaleString('vi-VN')} ký tự, hãy rút gọn để dùng AI.`, `Over ${a.max_input_chars.toLocaleString('en-US')} characters; shorten it to use AI.`)}</span>
       )}
       {step.s === 'failed' && (
         <span role="status" className="text-xs text-rose-700 dark:text-rose-300">
-          {t(lang, `Chưa tối ưu được. Đã hoàn ${step.cost} Credit.`, `Could not polish it. ${step.cost} Credits refunded.`)}{' '}
+          {labels ? labels.failed(step.cost) : t(lang, `Chưa tối ưu được. Đã hoàn ${step.cost} Credit.`, `Could not polish it. ${step.cost} Credits refunded.`)}{' '}
           <button type="button" className="font-semibold underline underline-offset-[3px] cursor-pointer" onClick={(e) => void open(e)}>{t(lang, 'Thử lại', 'Try again')}</button>
         </span>
       )}
 
       {step.s === 'confirm' && (
         <Dialog
-          title={t(lang, 'Tối ưu bằng AI?', 'Polish with AI?')}
+          title={labels?.title ?? t(lang, 'Tối ưu bằng AI?', 'Polish with AI?')}
           onClose={close}
           returnFocusTo={opener}
           actions={
@@ -143,6 +159,7 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy }
               </dd>
             </div>
           </dl>
+          {labels?.note && <p className="text-sm text-text-muted">{labels.note}</p>}
           <p className="text-sm text-text-muted">
             {t(lang,
               'Chỉ trừ Credit khi AI trả kết quả. Nội dung được gửi tới OpenAI để viết lại, không kèm tên hay thông tin liên hệ của bạn.',
