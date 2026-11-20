@@ -20,15 +20,19 @@ async def lifespan(app: FastAPI):
     profile_task: asyncio.Task | None = None
     moderation_task: asyncio.Task | None = None
     assist_task: asyncio.Task | None = None
+    job_match_task: asyncio.Task | None = None
     rabbit_url = os.getenv("RABBITMQ_URL")
     if rabbit_url:
         from app.assist.consumer import run_consumer as run_assist_consumer
         from app.matching.consumer import run_profile_consumer
+        from app.matching.job_consumer import run_job_match_consumer
         from app.moderation.consumer import run_consumer as run_moderation_consumer
         from app.similarity.detection.consumer import run_consumer
 
         task = asyncio.create_task(run_consumer(rabbit_url))
         profile_task = asyncio.create_task(run_profile_consumer(rabbit_url))
+        # Persisted job matching (ADR-058): job.match_requested -> job.matched.
+        job_match_task = asyncio.create_task(run_job_match_consumer(rabbit_url))
         moderation_task = asyncio.create_task(run_moderation_consumer(rabbit_url))
         # Paid AI writing help (ai.generate.requested, ADR-048): off without OPENAI_API_KEY/OPENAI_MODEL.
         assist_task = asyncio.create_task(run_assist_consumer(rabbit_url))
@@ -50,7 +54,7 @@ async def lifespan(app: FastAPI):
 
         threading.Thread(target=warm_sbert, name="sbert-warmup", daemon=True).start()
     yield
-    for t in (task, profile_task, moderation_task, assist_task):
+    for t in (task, profile_task, moderation_task, assist_task, job_match_task):
         if t is not None:
             t.cancel()
             with suppress(asyncio.CancelledError, Exception):

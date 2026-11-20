@@ -24,11 +24,13 @@ type outboxRow struct {
 }
 
 // outbox lists the events of one job in insert order, optionally of one routing key. The database is
-// shared by the tests, so rows are told apart by job id.
+// shared by the tests, so rows are told apart by job id. With no key it lists the events for
+// notification-service: job.match_requested goes to ai-service only (ADR-058) and is listed by its key.
 func (e *env) outbox(jobID uuid.UUID, key string) []outboxRow {
 	e.t.Helper()
 	rows, err := e.pool.Query(context.Background(), `SELECT exchange, routing_key, payload::text FROM job.outbox
-		WHERE payload->>'job_id' = $1 AND ($2 = '' OR routing_key = $2) ORDER BY seq`, jobID.String(), key)
+		WHERE payload->>'job_id' = $1 AND ($2 = '' AND routing_key <> 'job.match_requested' OR routing_key = $2)
+		ORDER BY seq`, jobID.String(), key)
 	if err != nil {
 		e.t.Fatalf("read outbox: %v", err)
 	}

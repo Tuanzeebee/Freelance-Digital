@@ -56,13 +56,52 @@ const job = (over: Partial<Job>): Job => ({
 const view = (j: Job, applicants_count = 0): JobView => ({ job: j, attachments: [], applicants_count, access: 'full' });
 
 function renderView() {
-  const nav = { post: vi.fn(), close: vi.fn(), ai: vi.fn(), edit: vi.fn(), applicants: vi.fn(), contract: vi.fn() };
+  const nav = { post: vi.fn(), close: vi.fn(), ai: vi.fn(), edit: vi.fn(), applicants: vi.fn(), contract: vi.fn(), matching: vi.fn() };
   render(
     <ClientManageJobs lang="VN" theme="light" onNavigateToPostJob={nav.post} onNavigateToCloseJob={nav.close} onNavigateToAISuggest={nav.ai}
-      onEditJob={nav.edit} onOpenApplicants={nav.applicants} onOpenContract={nav.contract} />,
+      onEditJob={nav.edit} onOpenApplicants={nav.applicants} onOpenContract={nav.contract} onOpenMatching={nav.matching} />,
   );
   return nav;
 }
+
+describe('ClientManageJobs AI Matching row (ADR-058)', () => {
+  beforeEach(() => {
+    m.hasNextPage = false;
+    m.error = null;
+    m.stats = undefined;
+  });
+  afterEach(cleanup);
+  const withMatch = (j: Job, match?: JobView['match']): JobView => ({ ...view(j), match });
+
+  it('a stored result shows its count and opens the AI Matching page of that job, also when closed', () => {
+    const closed = withMatch(job({ id: 'j3', status: 'closed', title: 'Job đã đóng' }), { status: 'ready', count: 7, matched_at: '2026-11-18T07:30:00Z' });
+    m.items = [withMatch(job({ id: 'j1' }), { status: 'ready', count: 10, matched_at: '2026-11-20T07:32:00Z' }), closed];
+    const nav = renderView();
+    fireEvent.click(screen.getByRole('button', { name: /^AI Matching\s*10 freelancer, lưu / }));
+    expect(nav.matching).toHaveBeenCalledWith(m.items[0]);
+    fireEvent.click(screen.getByRole('button', { name: /^AI Matching\s*7 freelancer, lưu / }));
+    expect(nav.matching).toHaveBeenCalledWith(closed);
+  });
+
+  it('a running, failed or not yet run open job still links to the page with its state', () => {
+    m.items = [
+      withMatch(job({ id: 'j1', title: 'A' }), { status: 'pending', count: 0, matched_at: null }),
+      withMatch(job({ id: 'j2', title: 'B' }), { status: 'failed', count: 0, matched_at: null }),
+      withMatch(job({ id: 'j4', title: 'C' })),
+    ];
+    const nav = renderView();
+    expect(screen.getByRole('button', { name: /^AI Matching\s*Đang tìm freelancer…$/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^AI Matching\s*Chưa có kết quả, xem lại$/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^AI Matching\s*Xem freelancer phù hợp$/ }));
+    expect(nav.matching).toHaveBeenCalledWith(m.items[2]);
+  });
+
+  it('a draft, or a closed job never matched, has no AI Matching button', () => {
+    m.items = [withMatch(job({ id: 'j2', status: 'draft', published_at: null })), withMatch(job({ id: 'j5', status: 'closed', title: 'Cũ' }))];
+    renderView();
+    expect(screen.queryByRole('button', { name: /AI Matching/ })).toBeNull();
+  });
+});
 
 describe('ClientManageJobs', () => {
   beforeEach(() => {

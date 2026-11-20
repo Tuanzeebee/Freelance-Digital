@@ -29,13 +29,16 @@ export default function EntityListView({ preset, lang, extraFilters, onOpenUser,
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState<Sort>(() => ({ key: preset.columns.includes('created_at') ? 'created_at' : preset.columns[0], desc: true }));
 
+  // Only a changed search goes back to page 1: the debounce also fires after mount, with nothing typed.
   useEffect(() => {
+    const next = typed.trim();
+    if (next === search) return;
     const id = setTimeout(() => {
-      setSearch(typed.trim());
+      setSearch(next);
       setPage(0);
     }, 300);
     return () => clearTimeout(id);
-  }, [typed]);
+  }, [typed, search]);
 
   const extraKey = JSON.stringify(extraFilters ?? []);
   const spec = useMemo<QuerySpec>(() => {

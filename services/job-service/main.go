@@ -165,6 +165,7 @@ func main() {
 		queue.TopicImageModeratedJob:          files.HandleModerated,
 		usecase.TopicEntitlementChanged:       limits.OnEntitlement,
 		usecase.TopicAccountDeletionRequested: jobs.OnAccountDeletion,
+		usecase.TopicMatched:                  jobs.OnJobMatched, // ADR-058
 	})
 
 	app := fiber.New(fiber.Config{

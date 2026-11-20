@@ -2,33 +2,30 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { avatarOrDefault } from '../../../lib/avatar';
-import {
-  Sparkles,
-  Star,
-  Heart,
-  Info,
-  Users,
-  AlertCircle,
-} from 'lucide-react';
+import { AlertCircle, ArrowLeft, Heart, RefreshCw, Sparkles, Star, Users } from 'lucide-react';
 import ProfileView, { FreelancerProfileData } from '../workspace/ProfileView';
 import InviteDialog from './InviteDialog';
 import { api, ApiError, errorMessage } from '../../../lib/api';
-import { CATEGORY, formatBudget, matchFreelancers, MAX_INVITES_PER_CALL, useJobInvitations, type Job, type MatchedFreelancer } from '../../../lib/jobs';
+import {
+  CATEGORY, formatBudget, formatSavedAt, jobKeys, matchTimedOut, MAX_INVITES_PER_CALL, refreshJobMatches, useJobInvitations, useJobMatches,
+  type Job, type MatchedFreelancer,
+} from '../../../lib/jobs';
 import { toProfileData, type PublicProfile } from '../../../lib/profile';
+import styles from './ai-matching.module.css';
 
 interface ClientAIMatchingViewProps {
   lang: 'VN' | 'EN';
   /** The job to find freelancers for. */
   job?: Job;
   onEditJob: () => void;
+  /** Back to Manage Jobs, the only way into this page (ADR-058). */
+  onBack: () => void;
   theme: 'light' | 'dark';
 }
 
-const TOP_K = 10;
-
-export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: ClientAIMatchingViewProps) {
+export default function ClientAIMatchingView({ lang, job, onEditJob, onBack, theme }: ClientAIMatchingViewProps) {
   const isVN = lang === 'VN';
 
   const cat = job?.category ? CATEGORY[job.category] : null;
@@ -45,15 +42,42 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
   const [toastMsg, setToastMsg] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // Keyed by the job and its last edit, so "Edit job" -> save runs the matching again.
-  const matches = useQuery({
-    queryKey: ['matching', job?.id, job?.updated_at],
-    queryFn: () => matchFreelancers(job as Job, TOP_K),
-    enabled: !!job,
-    retry: false,
-  });
-  const freelancers = matches.data?.matches ?? [];
+  // The result job-service stored for this job (ADR-058): it reruns matching itself when an edit changes
+  // what the ranker reads, so opening the page never runs it again.
+  const queryClient = useQueryClient();
+  const matches = useJobMatches(job?.id);
+  const stored = matches.data;
+  const status = matchTimedOut(stored) ? 'failed' : stored?.status;
+  const freelancers = stored?.matches ?? [];
+  const [running, setRunning] = useState(false);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastMsg(''), 4500);
+  };
+
+  const runAgain = async () => {
+    if (!job) return;
+    setRunning(true);
+    try {
+      queryClient.setQueryData(jobKeys.matches(job.id), await refreshJobMatches(job.id));
+    } catch (err) {
+      showToast(errorMessage(err, lang));
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  // A job published before ADR-058 has no stored result: ask for one run, once per job.
+  const askedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (job?.status === 'open' && stored?.status === 'none' && askedFor.current !== job.id) {
+      askedFor.current = job.id;
+      void runAgain();
+    }
+  }); // every render: askedFor keeps it to one call per job
 
   const openProfile = async (f: MatchedFreelancer) => {
     setOpeningProfile(f.username);
@@ -61,9 +85,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
       const p = await api<PublicProfile>(`/profiles/${encodeURIComponent(f.username)}`);
       setSelectedFreelancer(toProfileData(p, { ...f, score: f.final_score }));
     } catch (err) {
-      setToastMsg(errorMessage(err, lang));
-      clearTimeout(toastTimer.current);
-      toastTimer.current = setTimeout(() => setToastMsg(''), 4500);
+      showToast(errorMessage(err, lang));
     } finally {
       setOpeningProfile(null);
     }
@@ -75,64 +97,74 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
     VN: {
       title: "AI Matching Engine",
       desc: "AI đã phân tích yêu cầu và tìm thấy những freelancer phù hợp nhất cho dự án của bạn.",
+      back: "Quay lại Quản lý job",
       projectInfoCard: "Thông tin dự án",
       budget: "Ngân sách",
       time: "Thời gian",
       skillsReq: "Kỹ năng yêu cầu",
-      viewDetails: "Xem chi tiết job",
 
-      aiAnalysis: "AI Phân tích",
-      searching: "Đang tìm freelancer phù hợp...",
+      aiAnalysis: "AI phân tích",
+      searching: "Đang tìm freelancer phù hợp…",
       found: (n: number) => `Tìm thấy ${n} freelancer phù hợp`,
-      completed: "Hoàn thành",
 
       topMatches: "Top freelancer phù hợp",
       matchScore: "khớp",
       viewProfile: "Xem hồ sơ",
-      loadingProfile: "Đang tải...",
+      loadingProfile: "Đang tải…",
 
-      noJob: "Chọn một job trong Quản lý job để xem freelancer phù hợp.",
-      empty: "Chưa có freelancer phù hợp với job này. Hãy thử bổ sung hoặc đổi kỹ năng yêu cầu rồi chạy lại.",
+      noJob: "Mở AI Matching từ nút trên mỗi job trong Quản lý job.",
+      empty: "Chưa có freelancer phù hợp với job này. Thử bổ sung hoặc đổi kỹ năng yêu cầu.",
       unavailable: "AI Matching tạm thời không khả dụng. Vui lòng thử lại sau ít phút.",
       retry: "Thử lại",
-      notSatisfied: "Không tìm thấy phù hợp? Chỉnh sửa yêu cầu để AI tìm kiếm tốt hơn",
+      notSatisfied: "Chưa ưng danh sách? Sửa kỹ năng hoặc mô tả job, AI sẽ tự tìm lại theo bản mới.",
       editJobBtn: "Chỉnh sửa job",
       pick: (name: string) => `Chọn ${name}`,
       invited: "Đã mời",
       inviteN: (n: number) => `Mời ${n} người ứng tuyển`,
       pickedN: (n: number) => `Đã chọn ${n}/${MAX_INVITES_PER_CALL} người`,
       publishFirst: "Đăng job trước khi mời",
+      closedJob: "Job đã đóng, không mời thêm được",
+      savedAt: (at: string) => `Kết quả lưu lúc ${at}, khớp với bản job hiện tại`,
+      updating: "Đang cập nhật theo bản job mới",
+      runFailed: "Lần chạy AI Matching gần nhất chưa xong. Bấm Thử lại để lấy kết quả mới.",
+      noResult: "Chưa có kết quả mới",
+      openOnly: "AI Matching chỉ chạy cho job đang mở.",
     },
     EN: {
       title: "AI Matching Engine",
       desc: "AI has parsed your requirements and located the top matching freelancers for your project.",
-      projectInfoCard: "Project Information",
+      back: "Back to Manage Jobs",
+      projectInfoCard: "Project information",
       budget: "Budget",
       time: "Timeline",
-      skillsReq: "Skills Required",
-      viewDetails: "View job details",
+      skillsReq: "Skills required",
 
       aiAnalysis: "AI Analysis",
-      searching: "Finding matching freelancers...",
+      searching: "Finding matching freelancers…",
       found: (n: number) => `Found ${n} matching ${n === 1 ? 'freelancer' : 'freelancers'}`,
-      completed: "Completed",
 
-      topMatches: "Top Matching Freelancers",
+      topMatches: "Top matching freelancers",
       matchScore: "match",
-      viewProfile: "View Profile",
-      loadingProfile: "Loading...",
+      viewProfile: "View profile",
+      loadingProfile: "Loading…",
 
-      noJob: "Pick a job in Manage Jobs to see matching freelancers.",
-      empty: "No matching freelancer yet. Try adding or changing the required skills, then run it again.",
+      noJob: "Open AI Matching from the button on each job in Manage Jobs.",
+      empty: "No matching freelancer yet. Try adding or changing the required skills.",
       unavailable: "AI Matching is temporarily unavailable. Please try again in a few minutes.",
       retry: "Try again",
-      notSatisfied: "Not satisfied? Refine your job specifications to help AI find better matches",
+      notSatisfied: "Not happy with the list? Change the skills or description and AI matches the new version by itself.",
       editJobBtn: "Edit job",
       pick: (name: string) => `Select ${name}`,
       invited: "Invited",
       inviteN: (n: number) => `Invite ${n} to apply`,
       pickedN: (n: number) => `${n}/${MAX_INVITES_PER_CALL} selected`,
       publishFirst: "Publish the job before inviting",
+      closedJob: "This job is closed, no more invitations",
+      savedAt: (at: string) => `Saved at ${at}, matches the current job version`,
+      updating: "Updating for the new job version",
+      runFailed: "The last AI Matching run did not finish. Use Try again to get new results.",
+      noResult: "No new result yet",
+      openOnly: "AI Matching runs for open jobs only.",
     }
   }[lang];
 
@@ -149,285 +181,140 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
     }
   };
 
-  return (
-    <div id="client-ai-matching-view" className="space-y-8">
-      {/* HEADER SECTION */}
-      <div data-tour="match-header" className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-slate-800/60 pb-6">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">
-            {t.title}
-          </h1>
-          <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-semibold mt-1">
-            {t.desc}
-          </p>
-        </div>
+  const savedAt = stored?.matched_at ? formatSavedAt(stored.matched_at) : '';
+  // A job that is not open is never matched: no stored result there means "not run", not "searching".
+  const notRun = status === 'none' && job?.status !== 'open';
+  const searchingNow = matches.isLoading || status === 'pending' || (status === 'none' && !notRun);
 
-        <div className="flex items-center gap-3">
-          <button className="relative p-2 rounded-xl bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-            </svg>
-          </button>
-        </div>
-      </div>
+  return (
+    <div id="client-ai-matching-view" className={styles.page}>
+      <header data-tour="match-header" className={styles.header}>
+        <button type="button" onClick={onBack} className={styles.back}><ArrowLeft aria-hidden="true" />{t.back}</button>
+        <h1>{t.title}</h1>
+        <p>{t.desc}</p>
+      </header>
 
       {!job ? (
-        <div className="text-center p-12 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl">
-          <p className="text-xs font-bold text-slate-400">{t.noJob}</p>
-        </div>
+        <div className={styles.state}>{t.noJob}</div>
       ) : (
-      /* CORE GRID LAYOUT */
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className={styles.columns}>
+          <main data-tour="match-results" className={styles.main}>
+            <h2>{t.topMatches}</h2>
 
-        {/* Left Column (Project Info & AI Progress) */}
-        <div data-tour="match-brief" className="space-y-6 lg:col-span-1">
-          {/* Project Details Card */}
-          <div className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-[2rem] p-6 space-y-5 shadow-sm">
-            <div className="flex justify-between items-start">
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
-                {t.projectInfoCard}
-              </h3>
-              <span className="px-2.5 py-1 bg-blue-50 dark:bg-blue-900/15 text-blue-600 dark:text-blue-400 rounded-lg text-[10px] font-extrabold">
-                {category}
-              </span>
-            </div>
-
-            <div className="space-y-4">
-              <h4 className="text-base font-extrabold text-slate-800 dark:text-slate-100 leading-snug">
-                {job.title}
-              </h4>
-
-              <div className="space-y-2.5 pt-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-400">{t.budget}:</span>
-                  <span className="font-extrabold text-slate-800 dark:text-slate-200">{formatBudget(job)}</span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-400">{t.time}:</span>
-                  <span className="font-extrabold text-slate-800 dark:text-slate-200">{job.duration_days} {isVN ? 'ngày' : 'days'}</span>
-                </div>
+            {searchingNow && freelancers.length === 0 ? (
+              <div className={styles.state}>{t.searching}</div>
+            ) : notRun ? (
+              <div className={styles.state}><Users aria-hidden="true" />{t.openOnly}</div>
+            ) : status === 'failed' && freelancers.length === 0 ? (
+              <div role="alert" className={styles.alert}>{t.runFailed}</div>
+            ) : matches.isError ? (
+              <div role="alert" className={styles.alert} data-tone="error">
+                {unavailable ? t.unavailable : errorMessage(matches.error, lang)}
+                <button type="button" onClick={() => matches.refetch()}>{t.retry}</button>
               </div>
-
-              {/* Skills required list */}
-              <div className="space-y-2 pt-2">
-                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest block">
-                  {t.skillsReq}
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {job.skills.map((skill) => (
-                    <span
-                      key={skill}
-                      className="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-extrabold rounded-lg"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <button className="w-full py-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/60 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 text-xs font-extrabold transition-all cursor-pointer">
-              {t.viewDetails}
-            </button>
-          </div>
-
-          {/* AI Analysis Card */}
-          <div className="bg-gradient-to-br from-blue-50/40 to-indigo-50/20 dark:from-blue-950/20 dark:to-transparent border border-blue-100 dark:border-blue-900/30 rounded-[2rem] p-6 space-y-4 shadow-sm">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 bg-blue-600 text-white rounded-lg">
-                <Sparkles className="w-4 h-4" />
-              </div>
-              <span className="text-sm font-extrabold font-heading text-slate-950 dark:text-white uppercase tracking-wider">
-                {t.aiAnalysis}
-              </span>
-            </div>
-
-            <div className="space-y-3 pt-2 text-xs">
-              <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-                <span className="font-bold">{matches.isSuccess ? t.found(freelancers.length) : matches.isError ? '—' : t.searching}</span>
-              </div>
-            </div>
-
-            {matches.isSuccess && (
-              <div className="space-y-1.5 pt-4">
-                <div className="flex justify-between text-[10px] font-extrabold text-slate-400">
-                  <span>{t.completed}</span>
-                  <span className="text-blue-600 dark:text-blue-400 font-extrabold">100%</span>
-                </div>
-                <div className="w-full h-2 bg-slate-200/50 dark:bg-slate-800 rounded-full overflow-hidden">
-                  <div className="h-full w-full bg-gradient-to-r from-blue-600 to-indigo-500 rounded-full" />
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right Column: Top matched freelancers list */}
-        <div data-tour="match-results" className="lg:col-span-2 space-y-6">
-          <div className="flex justify-between items-center">
-            <h3 className="text-base font-extrabold font-heading text-slate-900 dark:text-white">
-              {t.topMatches}
-            </h3>
-          </div>
-
-          {matches.isLoading ? (
-            <p role="status" className="text-xs font-bold text-slate-400 text-center py-12">{t.searching}</p>
-          ) : matches.isError ? (
-            <div role="alert" className="bg-red-50 dark:bg-red-950/20 border border-red-200/60 dark:border-red-900/20 rounded-2xl p-4">
-              <p className="text-xs text-red-600 dark:text-red-400 font-bold">{unavailable ? t.unavailable : errorMessage(matches.error, lang)}</p>
-              <button type="button" onClick={() => matches.refetch()} className="mt-2 text-[11px] font-extrabold text-[#0052FF] dark:text-blue-400 hover:underline cursor-pointer">
-                {t.retry}
-              </button>
-            </div>
-          ) : freelancers.length === 0 ? (
-            <div className="text-center p-12 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl space-y-3">
-              <Users className="w-10 h-10 text-slate-300 mx-auto" />
-              <p className="text-xs font-bold text-slate-400">{t.empty}</p>
-            </div>
-          ) : (
-          <div className="space-y-4">
-            {freelancers.map((freelancer, index) => {
-              const isFav = favorites.includes(freelancer.id);
-              const name = freelancer.display_name || freelancer.username;
-              const isPicked = picked.includes(freelancer.id);
-              const wasInvited = invited.has(freelancer.id);
-              return (
-                <motion.div
-                  key={freelancer.id}
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.1 }}
-                  className="bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition-all relative overflow-hidden"
-                >
-                  {/* Subtle Badge ranking 1, 2, 3 */}
-                  <div className="absolute top-0 left-0 w-8 h-8 bg-slate-50 dark:bg-slate-800 flex items-center justify-center rounded-br-2xl text-[10px] font-extrabold text-slate-400 dark:text-slate-500">
-                    {index + 1}
-                  </div>
-
-                  <div className="flex items-start md:items-center gap-4 pt-2 md:pt-0">
-                    <input
-                      type="checkbox"
-                      aria-label={t.pick(name)}
-                      checked={isPicked}
-                      onChange={() => togglePick(freelancer.id)}
-                      disabled={!canInvite || wasInvited || (!isPicked && picked.length >= MAX_INVITES_PER_CALL)}
-                      className="mt-1 md:mt-0 w-4 h-4 shrink-0 accent-blue-600 cursor-pointer disabled:cursor-not-allowed"
-                    />
-                    <img
-                      src={avatarOrDefault(freelancer.avatar_url, freelancer.id)}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="w-14 h-14 rounded-full object-cover shadow-sm border border-white/10 shrink-0"
-                    />
-
-                    <div className="text-left space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-extrabold font-heading text-slate-900 dark:text-white">
-                          {freelancer.display_name || freelancer.username}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/15 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold">
-                          {Math.round(freelancer.final_score * 100)}% {t.matchScore}
-                        </span>
-                        {wasInvited && (
-                          <span className="px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-400 text-[10px] font-extrabold">{t.invited}</span>
+            ) : freelancers.length === 0 ? (
+              <div className={styles.state}><Users aria-hidden="true" />{t.empty}</div>
+            ) : (
+              <ol className={styles.results}>
+                {freelancers.map((freelancer, index) => {
+                  const isFav = favorites.includes(freelancer.id);
+                  const name = freelancer.display_name || freelancer.username;
+                  const isPicked = picked.includes(freelancer.id);
+                  const wasInvited = invited.has(freelancer.id);
+                  const pct = Math.round(freelancer.final_score * 100);
+                  return (
+                    <li key={freelancer.id} className={styles.row} data-selected={isPicked}>
+                      <span className={styles.number} aria-hidden="true">{index + 1}</span>
+                      <input
+                        type="checkbox"
+                        aria-label={t.pick(name)}
+                        checked={isPicked}
+                        onChange={() => togglePick(freelancer.id)}
+                        disabled={!canInvite || wasInvited || (!isPicked && picked.length >= MAX_INVITES_PER_CALL)}
+                        className={styles.check}
+                      />
+                      <img src={avatarOrDefault(freelancer.avatar_url, freelancer.id)} alt="" referrerPolicy="no-referrer" className={styles.avatar} />
+                      <div className={styles.identity}>
+                        <h3>{name}{wasInvited && <span className={styles.invited}>{t.invited}</span>}</h3>
+                        {freelancer.title && <p>{freelancer.title}</p>}
+                        <div className={styles.skills}>{freelancer.skills.map((skill) => <span key={skill}>{skill}</span>)}</div>
+                      </div>
+                      <div className={styles.fit}>
+                        <div className={styles.ring} style={{ '--fit': `${pct}%` } as React.CSSProperties}><span>{pct}%</span></div>
+                        <small>{t.matchScore}</small>
+                      </div>
+                      {freelancer.rating > 0 && (
+                        <div className={styles.rating}><Star aria-hidden="true" />{freelancer.rating.toFixed(1)}</div>
+                      )}
+                      <div className={styles.rowActions}>
+                        <button
+                          type="button"
+                          onClick={() => toggleFavorite(freelancer.id)}
+                          aria-pressed={isFav}
+                          aria-label={isVN ? `Lưu yêu thích ${name}` : `Favorite ${name}`}
+                          className={styles.iconButton}
+                        >
+                          <Heart aria-hidden="true" />
+                        </button>
+                        {freelancer.username && (
+                          <button type="button" onClick={() => openProfile(freelancer)} disabled={openingProfile !== null} className={styles.profileButton}>
+                            {openingProfile === freelancer.username ? t.loadingProfile : t.viewProfile}
+                          </button>
                         )}
                       </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
 
-                      {freelancer.title && (
-                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                          {freelancer.title}
-                        </p>
-                      )}
-
-                      {/* Tags */}
-                      <div className="flex flex-wrap gap-1.5 pt-1.5">
-                        {freelancer.skills.map((skill) => (
-                          <span
-                            key={skill}
-                            className="px-2 py-0.5 bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 text-[10px] font-bold rounded-lg border border-slate-100 dark:border-slate-800/40"
-                          >
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Rating & Actions */}
-                  <div className="flex flex-row md:flex-col items-end justify-between md:justify-center gap-4 shrink-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800/60 pt-4 md:pt-0">
-                    {freelancer.rating > 0 && (
-                      <div className="flex items-center md:justify-end gap-1 text-xs">
-                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                        <span className="font-extrabold text-slate-900 dark:text-white">{freelancer.rating.toFixed(1)}</span>
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => toggleFavorite(freelancer.id)}
-                        className={`p-2.5 rounded-xl border transition-all ${
-                          isFav
-                            ? 'bg-rose-50 border-rose-200 text-rose-500'
-                            : 'bg-white dark:bg-[#121824] border-slate-200 dark:border-slate-800 text-slate-400 hover:text-rose-500'
-                        }`}
-                        title={isVN ? 'Lưu yêu thích' : 'Favorite'}
-                      >
-                        <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500' : ''}`} />
-                      </button>
-
-                      {freelancer.username && (
-                        <button 
-                          onClick={() => openProfile(freelancer)}
-                          disabled={openingProfile !== null}
-                          className="px-4 py-2.5 bg-blue-50 dark:bg-blue-900/10 hover:bg-blue-100 dark:hover:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-xs font-extrabold rounded-xl transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
-                        >
-                          {openingProfile === freelancer.username ? t.loadingProfile : t.viewProfile}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-          )}
-
-          {/* Invite bar: the picked freelancers, once the job is open */}
-          {freelancers.length > 0 && (
-            <div className="sticky bottom-4 z-10 p-4 bg-white/95 dark:bg-[#121824]/95 backdrop-blur border border-slate-200/60 dark:border-slate-800 rounded-2xl shadow-lg flex flex-col sm:flex-row items-center justify-between gap-3">
-              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{canInvite ? t.pickedN(picked.length) : t.publishFirst}</span>
-              <button
-                type="button"
-                onClick={() => setInviting(true)}
-                disabled={!canInvite || picked.length === 0}
-                className="px-4 py-2 bg-brand-cobalt hover:opacity-90 text-white text-xs font-extrabold rounded-xl cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {t.inviteN(picked.length)}
-              </button>
-            </div>
-          )}
-
-          {/* Bottom actions */}
-          <div className="space-y-4 pt-2">
-            {/* Alert bar */}
-            <div className="p-4 bg-slate-50 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-800 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <Info className="w-5 h-5 text-blue-500 shrink-0" />
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 text-center sm:text-left leading-normal">
-                  {t.notSatisfied}
-                </span>
+            {freelancers.length > 0 && (
+              <div className={styles.inviteBar}>
+                <span>{canInvite ? t.pickedN(picked.length) : job.status === 'closed' ? t.closedJob : t.publishFirst}</span>
+                <button type="button" onClick={() => setInviting(true)} disabled={!canInvite || picked.length === 0} className={styles.primaryButton}>
+                  {t.inviteN(picked.length)}
+                </button>
               </div>
-              <button
-                onClick={onEditJob}
-                className="px-4 py-2 bg-white dark:bg-[#121824] hover:bg-slate-50 border border-slate-200 dark:border-slate-700/80 text-xs font-extrabold rounded-xl text-slate-800 dark:text-slate-200 cursor-pointer shadow-sm shrink-0 transition-transform active:scale-95"
-              >
-                {t.editJobBtn}
-              </button>
-            </div>
-          </div>
+            )}
+          </main>
+
+          <aside data-tour="match-brief" className={styles.side}>
+            <section>
+              <h2>{t.projectInfoCard}</h2>
+              {category && <span className={styles.pill}>{category}</span>}
+              <h3>{job.title}</h3>
+              <dl className={styles.facts}>
+                <div><dt>{t.budget}</dt><dd>{formatBudget(job)}</dd></div>
+                <div><dt>{t.time}</dt><dd>{job.duration_days} {isVN ? 'ngày' : 'days'}</dd></div>
+              </dl>
+              {job.skills.length > 0 && (
+                <div className={styles.skills} aria-label={t.skillsReq}>{job.skills.map((skill) => <span key={skill}>{skill}</span>)}</div>
+              )}
+            </section>
+
+            <section>
+              <h2><Sparkles aria-hidden="true" />{t.aiAnalysis}</h2>
+              <div role="status" className={styles.status}>
+                <span className={styles.dot} data-tone={status === 'failed' ? 'warn' : undefined} data-busy={searchingNow} />
+                <span>{matches.isError ? '—' : status === 'ready' ? t.found(freelancers.length) : status === 'failed' || notRun ? t.noResult : t.searching}</span>
+              </div>
+              {stored?.stale && status === 'pending' && <p className={styles.note}>{t.updating}</p>}
+              {status === 'ready' && savedAt && <p className={styles.note}>{t.savedAt(savedAt)}</p>}
+              {status === 'failed' && freelancers.length > 0 && <p className={styles.note}>{t.runFailed}</p>}
+              {/* Only a failed (or timed-out) run can be asked for again: a stored result is not rerun on demand (owner 20/11). */}
+              {job.status === 'open' && status === 'failed' && (
+                <button type="button" onClick={runAgain} disabled={running} className={styles.textButton}>
+                  <RefreshCw aria-hidden="true" />{t.retry}
+                </button>
+              )}
+            </section>
+
+            <section>
+              <p className={styles.hint}>{t.notSatisfied}</p>
+              <button type="button" onClick={onEditJob} className={styles.secondaryButton}>{t.editJobBtn}</button>
+            </section>
+          </aside>
         </div>
-      </div>
       )}
 
       {inviting && job && (

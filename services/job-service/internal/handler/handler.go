@@ -90,6 +90,8 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/jobs/:id/nda/versions/preview", requireIdentity, nda, h.previewNDAVersion)
 	api.Post("/jobs/:id/nda/versions", requireIdentity, nda, h.createNDAVersion)
 	api.Get("/jobs/:id/access-log", requireIdentity, read, h.accessLog)
+	api.Get("/jobs/:id/matches", requireIdentity, read, h.jobMatches) // ADR-058
+	api.Post("/jobs/:id/matches/refresh", requireIdentity, h.rateLimit("match", 30, time.Minute), h.refreshMatches)
 
 	api.Post("/jobs/:id/attachments", requireIdentity, upload, h.submitAttachment)
 	api.Post("/jobs/:id/attachments/:aid/complete", requireIdentity, upload, h.completeAttachment)
@@ -349,11 +351,12 @@ type jobRequest struct {
 // owner and moderators, publicJob for everyone else. Access is "full" or
 // "summary" (the details of an nda job were left out).
 type jobView struct {
-	Job             any                 `json:"job"`
-	Attachments     []entity.Attachment `json:"attachments"`
-	ApplicantsCount int                 `json:"applicants_count"`
-	Access          string              `json:"access"`
-	Logo            *entity.Attachment  `json:"logo,omitempty"` // the owner's, any moderation state
+	Job             any                  `json:"job"`
+	Attachments     []entity.Attachment  `json:"attachments"`
+	ApplicantsCount int                  `json:"applicants_count"`
+	Access          string               `json:"access"`
+	Logo            *entity.Attachment   `json:"logo,omitempty"`  // the owner's, any moderation state
+	Match           *entity.MatchSummary `json:"match,omitempty"` // the owner's stored AI matching result (ADR-058)
 }
 
 // publicJob is a job as strangers see it. The nil omitempty fields shadow the
@@ -372,7 +375,7 @@ func toView(v *usecase.Viewer, jv usecase.JobView) jobView {
 	if v == nil || (v.AccountID != jv.Job.ClientID && !v.IsModerator()) {
 		out.Job = publicJob{Job: *jv.Job}
 	} else if v.AccountID == jv.Job.ClientID {
-		out.Logo = jv.Logo
+		out.Logo, out.Match = jv.Logo, jv.Match
 	}
 	return out
 }

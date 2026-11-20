@@ -67,4 +67,15 @@ describe('EntityListView', () => {
     await waitFor(() => expect(lastSpecs().at(-1)).toMatchObject({ limit: 50, offset: 50 }));
     expect(screen.getByText(/Trang 2/)).toBeTruthy();
   });
+
+  // The search debounce must not reset the page when the search did not change (it fired 300 ms after mount).
+  it('TestEntityList_NextPageRightAfterLoad_StaysOnPage2', async () => {
+    serve();
+    renderList();
+    await screen.findByText('Chủ An');
+    fireEvent.click(screen.getByRole('button', { name: /Trang sau/ }));
+    await new Promise((r) => setTimeout(r, 400));
+    expect(screen.getByText(/Trang 2/)).toBeTruthy();
+    expect(lastSpecs().at(-1)).toMatchObject({ offset: 50 });
+  });
 });

@@ -23,6 +23,9 @@ const (
 	// Image moderation (ADR-035): requests to ai-service and its verdicts on job images.
 	TopicImageModerate     = "image.moderate"
 	TopicImageModeratedJob = "image.moderated.job"
+
+	// Persisted matching (ADR-058): requests to ai-service; best effort, like image.moderate.
+	TopicMatchRequested = "job.match_requested"
 )
 
 // ErrPermanent marks a message no retry can process (bad payload): it is acknowledged and dropped.
@@ -33,9 +36,10 @@ var ErrPermanent = errors.New("permanent failure")
 // effort: a stack without blockchain-service would otherwise hold every later job event behind it,
 // and a lost request costs only time, because the batch is requested again after ANCHOR_RETRY_AFTER.
 // An image moderation request is the same: the image stays pending and is asked about again after
-// MODERATION_RETRY_AFTER.
+// MODERATION_RETRY_AFTER. A matching request is the same: the job's result stays pending and the
+// page offers "Retry" (ADR-058).
 func Mandatory(routingKey string) bool {
-	return routingKey != TopicAnchorRequested && routingKey != TopicImageModerate
+	return routingKey != TopicAnchorRequested && routingKey != TopicImageModerate && routingKey != TopicMatchRequested
 }
 
 // Disposition is what the consumer does with a message after its handler ran.

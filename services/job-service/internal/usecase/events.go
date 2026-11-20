@@ -49,6 +49,9 @@ const (
 	TopicDeliveryRevisionRequested = "job.delivery_revision_requested"
 	TopicDeliveryAccepted          = "job.delivery_accepted"
 	TopicContractCompleted         = "job.contract_completed"
+	// Persisted matching (ADR-058): job.match_requested goes to ai-service, job.matched comes back.
+	TopicMatchRequested = queue.TopicMatchRequested
+	TopicMatched        = "job.matched"
 )
 
 // eventSchemaVersion is the schema_version of every payload below except the four delivery events, and of

@@ -37,12 +37,13 @@ vi.mock('../client/ClientPostJobView', async () => {
 });
 const listed = { job: { id: 'j5', title: 'Brief mật', status: 'open', visibility: 'nda' }, attachments: [], applicants_count: 2, access: 'full' } as unknown as JobView;
 vi.mock('../client/ClientManageJobs', () => ({
-  default: (p: { onEditJob: (v: { job: Job }) => void; onOpenApplicants: (v: JobView, tab?: string) => void; onNavigateToPostJob: () => void }) => (
+  default: (p: { onEditJob: (v: { job: Job }) => void; onOpenApplicants: (v: JobView, tab?: string) => void; onNavigateToPostJob: () => void; onOpenMatching: (v: JobView) => void }) => (
     <div data-testid="manage-jobs">
       <button onClick={p.onNavigateToPostJob}>stub-new-job</button>
       <button onClick={() => p.onEditJob({ job: { id: 'd1', title: 'Nháp logo', status: 'draft' } as Job })}>stub-edit-draft</button>
       <button onClick={() => p.onEditJob({ job: { id: 'o1', title: 'Logo đang tuyển', status: 'open' } as Job })}>stub-edit-open</button>
       <button onClick={() => p.onOpenApplicants(listed, 'viewers')}>stub-open-viewers</button>
+      <button onClick={() => p.onOpenMatching({ job: { id: 'j1', title: 'Logo quán cà phê', status: 'open' } as Job } as JobView)}>stub-open-matching</button>
     </div>
   ),
 }));
@@ -275,11 +276,13 @@ describe('DashboardView post-job wiring', () => {
     await wizardIs(/^new/);
     expect(s.mounts).toBe(before + 1);
 
-    // edit, leave via the mobile tabs, come back: still a new post
-    await tab('AI Match');
+    // edit, leave through Manage Jobs (the only way into AI Matching, ADR-058), come back: still a new post
+    await tab('Manage Jobs');
+    await tab('stub-open-matching');
     await tab('stub-edit');
     await wizardIs(/^edit:j1/);
-    await tab('AI Match');
+    await tab('Manage Jobs');
+    await tab('stub-open-matching');
     await tab('Manage Jobs');
     await tab('stub-new-job');
     await wizardIs(/^new/);
