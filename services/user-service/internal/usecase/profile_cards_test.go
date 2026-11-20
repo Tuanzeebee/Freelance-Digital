@@ -64,3 +64,35 @@ func TestGetCards_UnknownAndDuplicateIDs_Skipped(t *testing.T) {
 		t.Fatalf("cards = %+v, %v; want just a", cards, err)
 	}
 }
+
+// ADR-057: a page of proposals asks for up to 50 cards; they must come from one profile read,
+// not one query per card.
+func TestGetCards_ManyAccounts_LoadsProfilesInOneQuery(t *testing.T) {
+	fx := newProfileFixture(t)
+	ids := make([]uuid.UUID, 0, 5)
+	for _, name := range []string{"n1-a", "n1-b", "n1-c", "n1-d", "n1-e"} {
+		ids = append(ids, fx.seed(t, name, entity.VisibilityPublic).ID)
+	}
+	fx.profiles.reads = 0
+	cards, err := fx.uc.GetCards(context.Background(), ids, uuid.Nil)
+	if err != nil || len(cards) != 5 {
+		t.Fatalf("cards = %d, %v; want 5", len(cards), err)
+	}
+	if fx.profiles.reads != 1 {
+		t.Fatalf("profile reads = %d, want 1", fx.profiles.reads)
+	}
+}
+
+func TestGetPublicProfiles_ManyAccounts_LoadsProfilesInOneQuery(t *testing.T) {
+	fx := newProfileFixture(t)
+	a := fx.seed(t, "n1-ref-a", entity.VisibilityPublic)
+	b := fx.seed(t, "n1-ref-b", entity.VisibilityPublic)
+	fx.profiles.reads = 0
+	refs, err := fx.uc.GetPublicProfiles(context.Background(), []uuid.UUID{b.ID, a.ID})
+	if err != nil || len(refs) != 2 || refs[0].AccountID != b.ID || refs[1].AccountID != a.ID {
+		t.Fatalf("refs = %+v, %v; want b then a", refs, err)
+	}
+	if fx.profiles.reads != 1 {
+		t.Fatalf("profile reads = %d, want 1", fx.profiles.reads)
+	}
+}

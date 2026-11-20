@@ -121,3 +121,10 @@ Kết quả benchmark gần nhất (số đo thật, kèm bảng LaTeX/IEEE):
 [evaluation/results/benchmark_results.md](./evaluation/results/benchmark_results.md).
 SBERT fallback dùng FAISS **HNSW ANN** khi corpus > 10k docs — đo được ~1.2ms P50 @ 1M
 vectors (recall@10 97.5%), tổng pipeline dense ≈ 39.5ms < 50ms target.
+
+## Cache (ADR-057)
+
+`router.py` keeps two in-process caches (`services/result_cache.py`, stdlib only):
+`/match` responses for 10 minutes (keyed by job text, skills and `top_k`, emptied on every
+index write) and vi→en translations for a day (used by `/match` and `/score`). Translation
+errors are not cached. The cache is per process: one uvicorn process today.

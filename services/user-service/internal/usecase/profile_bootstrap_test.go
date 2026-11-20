@@ -18,6 +18,8 @@ import (
 type fakeProfileRepo struct {
 	mu   sync.Mutex
 	byID map[uuid.UUID]*entity.Profile
+	// reads counts GetByAccountID + ListByAccountIDs calls (N+1 checks, ADR-057).
+	reads int
 }
 
 func newFakeProfileRepo() *fakeProfileRepo {
@@ -40,9 +42,24 @@ func (f *fakeProfileRepo) Create(_ context.Context, p *entity.Profile) error {
 	return nil
 }
 
+func (f *fakeProfileRepo) ListByAccountIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]*entity.Profile, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.reads++
+	out := make(map[uuid.UUID]*entity.Profile, len(ids))
+	for _, id := range ids {
+		if p, ok := f.byID[id]; ok {
+			cp := *p
+			out[id] = &cp
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeProfileRepo) GetByAccountID(_ context.Context, id uuid.UUID) (*entity.Profile, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.reads++
 	if p, ok := f.byID[id]; ok {
 		cp := *p
 		return &cp, nil

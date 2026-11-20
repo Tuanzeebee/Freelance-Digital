@@ -8,6 +8,8 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
   reactStrictMode: true,
+  // No "X-Powered-By: Next.js" (ADR-057); Caddy strips it too.
+  poweredByHeader: false,
   // A second build next to a running `next dev` (e.g. a UAT build against the
   // e2e stack) writes elsewhere instead of clobbering .next.
   distDir: process.env.NEXT_DIST_DIR || ".next",

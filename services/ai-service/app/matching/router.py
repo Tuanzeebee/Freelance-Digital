@@ -31,6 +31,7 @@ from app.matching.schemas import (
 from app.matching.services.bm25_index import FreelancerBM25Index, shares_a_term
 from app.matching.services.language_router import detect_language
 from app.matching.services.reranker import MatchingReRanker
+from app.matching.services.result_cache import TTLCache
 from app.matching.services.sbert_fallback import SBERTFallbackIndex
 from app.matching.services.translator import TranslationError, Translator
 
@@ -70,6 +71,22 @@ _translator = Translator()
 _sbert_fallback = SBERTFallbackIndex()  # Vietnamese core; built from the BM25 profiles on first use
 _reranker = MatchingReRanker()
 
+# ADR-057: the same job text is matched again on every reload, and /score translates every
+# Vietnamese job. Matches are dropped whenever the index changes (apply_match_card,
+# register_freelancer); TTL is only a safety net. Translations do not depend on the index.
+# Keys hold job text: never log them (confidential jobs, ADR-012).
+_match_cache = TTLCache(maxsize=512, ttl=600)
+_translate_cache = TTLCache(maxsize=2048, ttl=86400)
+
+
+def _translate(text: str) -> str:
+    """vi->en through _translate_cache. TranslationError propagates and is not cached."""
+    cached = _translate_cache.get(text)
+    if cached is None:
+        cached = _translator.translate_vi_to_en(text)
+        _translate_cache.set(text, cached)
+    return cached
+
 
 def _rating(value) -> float:
     try:
@@ -105,6 +122,7 @@ def apply_match_card(card: dict) -> None:
     else:
         _bm25_index.remove(card["account_id"])
         _sbert_fallback.remove(card["account_id"])
+    _match_cache.clear()
     _bm25_index.save(_INDEX_PATH)
 
 
@@ -132,7 +150,16 @@ def match(req: MatchRequest) -> MatchResponse:
     job_text = " ".join(
         part for part in (req.title, req.description, " ".join(req.required_skills)) if part
     )
+    key = (job_text, tuple(req.required_skills), req.top_k)  # skills also rerank
+    cached = _match_cache.get(key)
+    if cached is not None:
+        return cached
+    resp = _match(job_text, req)
+    _match_cache.set(key, resp)
+    return resp
 
+
+def _match(job_text: str, req: MatchRequest) -> MatchResponse:
     candidates: list[dict] | None = None
     query, method = job_text, "bm25"
     if detect_language(job_text) == "vi":
@@ -141,7 +168,7 @@ def match(req: MatchRequest) -> MatchResponse:
             method, score_key = "sbert", "sbert_score"
         else:
             try:
-                query, method = _translator.translate_vi_to_en(job_text), "bm25_translated"
+                query, method = _translate(job_text), "bm25_translated"
             except TranslationError:
                 logging.getLogger(__name__).warning("SBERT and vi->en both unavailable; BM25 on the raw text")
 
@@ -193,7 +220,7 @@ def score(req: ScoreRequest) -> ScoreResponse:
         query, method = job_text, "bm25"
     else:
         try:
-            query, method = _translator.translate_vi_to_en(job_text), "bm25_translated"
+            query, method = _translate(job_text), "bm25_translated"
         except TranslationError:
             query, method = None, "skills_only"
 
@@ -232,6 +259,7 @@ def score(req: ScoreRequest) -> ScoreResponse:
 def register_freelancer(profile: FreelancerProfile) -> RegisterResponse:
     data = profile.model_dump()
     _bm25_index.add_one(data)  # full rebuild under lock (muc 5.3)
+    _match_cache.clear()
 
     # Only mirror into the SBERT index if it is already in memory — never load the
     # heavy fallback model just to register a freelancer.

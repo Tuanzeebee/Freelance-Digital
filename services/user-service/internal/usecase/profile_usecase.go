@@ -567,14 +567,15 @@ type PublicProfileRef struct {
 // Unknown ids are skipped; visibility is NOT applied — internal callers
 // render notifications for private profiles too.
 func (u *ProfileUsecase) GetPublicProfiles(ctx context.Context, ids []uuid.UUID) ([]PublicProfileRef, error) {
+	byID, err := u.profiles.ListByAccountIDs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("ProfileUsecase.GetPublicProfiles: %w", err)
+	}
 	out := make([]PublicProfileRef, 0, len(ids))
 	for _, id := range ids {
-		p, err := u.profiles.GetByAccountID(ctx, id)
-		if errors.Is(err, repository.ErrNotFound) {
+		p, ok := byID[id]
+		if !ok {
 			continue
-		}
-		if err != nil {
-			return nil, fmt.Errorf("ProfileUsecase.GetPublicProfiles: %w", err)
 		}
 		out = append(out, PublicProfileRef{
 			AccountID: p.ID, Username: p.Username, DisplayName: p.DisplayName,
@@ -604,8 +605,12 @@ const MaxProfileCards = 50
 // GetCards returns the cards of the given accounts in request order, under the visibility rule of
 // GetPublic: public and unlisted profiles are shown, a private one only to its owner (viewerID).
 // Unknown and repeated ids are dropped.
-// ponytail: one query per id (like GetPublicProfiles); a batched ANY($1) read if 50 cards get slow.
+// Profiles and skills are each one query (ADR-057: no query per card).
 func (u *ProfileUsecase) GetCards(ctx context.Context, ids []uuid.UUID, viewerID uuid.UUID) ([]ProfileCard, error) {
+	byID, err := u.profiles.ListByAccountIDs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("ProfileUsecase.GetCards: %w", err)
+	}
 	seen := make(map[uuid.UUID]bool, len(ids))
 	var shown []*entity.Profile
 	for _, id := range ids {
@@ -613,12 +618,9 @@ func (u *ProfileUsecase) GetCards(ctx context.Context, ids []uuid.UUID, viewerID
 			continue
 		}
 		seen[id] = true
-		p, err := u.profiles.GetByAccountID(ctx, id)
-		if errors.Is(err, repository.ErrNotFound) {
+		p, ok := byID[id]
+		if !ok {
 			continue
-		}
-		if err != nil {
-			return nil, fmt.Errorf("ProfileUsecase.GetCards: %w", err)
 		}
 		if p.Visibility == entity.VisibilityPrivate && p.ID != viewerID {
 			continue
