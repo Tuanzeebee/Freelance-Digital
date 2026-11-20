@@ -121,6 +121,13 @@ check("1c not stale, ranked by final_score",
       d.get("stale") is False and [m["final_score"] for m in d["matches"]] == sorted((m["final_score"] for m in d["matches"]), reverse=True))
 check("1d exactly one job.match_requested", requests_for(jid) == 1, requests_for(jid))
 first_at = d.get("matched_at")
+st, j = api("GET", "/me/jobs", None, client)
+card = next((it for it in (j.get("data") or {}).get("items", []) if it["job"]["id"] == jid), {})
+check("1e Manage Jobs card carries the stored summary", (card.get("match") or {}).get("status") == "ready"
+      and card["match"].get("count") == len(d.get("matches", [])) and card["match"].get("matched_at") == first_at, card.get("match"))
+st, j = api("GET", "/jobs?skills=figma", None, other)
+leaked = [it for it in (j.get("data") or {}).get("items", []) if it["job"]["id"] == jid and "match" in it]
+check("1f the public list never carries it", st == 200 and not leaked, leaked)
 
 # ---------------- 2. budget-only edit keeps the result ----------------
 body["budget_max_vnd"] = 9000000

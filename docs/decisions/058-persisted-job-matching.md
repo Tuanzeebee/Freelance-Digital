@@ -33,7 +33,9 @@ Bảng `job.job_matches(job_id PK, input_hash, result_hash, status, retrieval_me
 
 - `GET /jobs/:id/matches`: chỉ chủ job; người khác nhận 404. Đọc được cả khi job đã đóng. Trả `{status: none|pending|ready|failed, stale, retrieval_method, matches, requested_at, matched_at}`; `none` là job đăng từ trước ADR này, web sẽ tự gọi refresh một lần.
 - `POST /jobs/:id/matches/refresh`: chỉ chủ job, job phải `open` (nếu không thì 409). Trả 202 với `pending`. Giới hạn 30 lần/phút mỗi tài khoản, đặt ngay trong job-service.
-- Web: trang AI Matching Engine đọc route trên, poll mỗi 3 giây khi `pending`, có bộ chọn job đang mở và nút "Chạy lại". Hàm `matchFreelancers` của web bị xoá; route `/matching/match` của Gateway vẫn giữ.
+- `GET /me/jobs`: mỗi job mang thêm `match {status, count, matched_at}` khi đã có kết quả lưu. Chỉ chủ job thấy trường này; danh sách công khai `GET /jobs` không bao giờ có nó.
+- Web, lối vào duy nhất: card job ở Quản lý job có dòng **AI Matching** ("10 freelancer, lưu 20/11 14:32", "Đang tìm freelancer…", "Chưa có kết quả, xem lại", hoặc "Xem freelancer phù hợp" với job đang mở chưa chạy). Dòng này mở trang AI Matching của đúng job đó, kể cả job đã đóng; job nháp không có link. Mục "AI Matching Engine" trên sidebar, tab mobile "AI Match" và dropdown chọn job trên trang đều đã bị bỏ (owner 20/11). Ô tìm nhanh ở header dẫn về Quản lý job. Guided tour "Quản lý job" có thêm bước `jobs-match`.
+- Trang AI Matching đọc route trên, poll mỗi 3 giây khi `pending`, có nút "Chạy lại". Hàm `matchFreelancers` của web bị xoá; route `/matching/match` của Gateway vẫn giữ.
 
 ### D5. Job `nda` chỉ gửi `summary`
 
@@ -49,4 +51,4 @@ Văn bản của một job `nda` gửi cho ranker là `summary` (phần công kh
   - Go job-service toàn bộ xanh, usecase coverage 87,3%.
   - pytest matching 95/95.
   - Vitest 1986/1986; typecheck, lint (0 lỗi) và build xanh.
-  - E2E `e2e_matching.py` 16/16 trên stack `p3e2e`.
+  - E2E `e2e_matching.py` 18/18 trên stack `p3e2e`.

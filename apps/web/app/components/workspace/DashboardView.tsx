@@ -123,7 +123,6 @@ import {
   ShieldCheck,
   Zap,
   PlusCircle,
-  Brain,
   List,
   FileCheck,
   Star,
@@ -493,7 +492,6 @@ export default function DashboardView({
 
   const roleItems = (userRole === 'client' ? [
     { id: 'manage-jobs', label: lang === 'VN' ? "Quản lý Job" : "Manage Jobs", icon: List },
-    { id: 'ai-matching', label: lang === 'VN' ? "AI Matching Engine" : "AI Match Engine", icon: Brain },
     { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
     { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
     { id: 'spending', label: lang === 'VN' ? "Spending Dashboard" : "Spending Dashboard", icon: DollarSign },
@@ -535,12 +533,12 @@ export default function DashboardView({
     { id: 'asset-verify-ownership', label: lang === 'VN' ? "Xác minh sở hữu" : "Verify ownership", icon: ShieldCheck }
   ];
   const mobileTabs = (userRole === 'client'
-    ? [['manage-jobs', 'Manage Jobs'], ['ai-matching', 'AI Match'], ['contracts', 'Contracts'], ['wallet', 'Wallet'], ['transactions', 'Tx History']]
+    ? [['manage-jobs', 'Manage Jobs'], ['contracts', 'Contracts'], ['wallet', 'Wallet'], ['transactions', 'Tx History']]
     : [['job-list', 'Job Board'], ['contracts', 'Contracts'], ['wallet', 'Earnings'], ['transactions', 'Tx History']]
   ).filter(([id]) => id !== 'wallet' || sandbox).map(([id, label]) => ({ id, label, icon: List }));
   // A sub-page keeps its menu entry lit: applicants / edit / post / close under Manage Jobs, apply under the Job Board.
   const isActive = (id: string) => activeSidebar === id
-    || (id === 'manage-jobs' && ['job-applicants', 'edit-job', 'post-job', 'close-job'].includes(activeSidebar))
+    || (id === 'manage-jobs' && ['job-applicants', 'edit-job', 'post-job', 'close-job', 'ai-matching'].includes(activeSidebar))
     || (id === 'job-list' && activeSidebar === 'apply-job');
 
   // Class .dark chỉ nằm trên <html> (do ClientLayout + inline script quản lý).
@@ -633,6 +631,7 @@ export default function DashboardView({
                     setApplicantsTab(tab ?? 'applicants');
                     setActiveSidebar('job-applicants');
                   }}
+                  onOpenMatching={(v) => { setCreatedJob(v.job); setActiveSidebar('ai-matching'); }} // the only way into AI Matching (ADR-058)
                   onOpenContract={(id) => openContract(id, 'board')}
                 />
               </motion.div>
@@ -760,7 +759,6 @@ export default function DashboardView({
                   lang={lang} 
                   theme={theme} 
                   job={createdJob ?? undefined}
-                  onSelectJob={setCreatedJob}
                   onEditJob={() => {
                     setActiveSidebar('post-job');
                     setEditingJob(true);

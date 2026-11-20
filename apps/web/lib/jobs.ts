@@ -91,6 +91,8 @@ export interface JobView {
   access: 'full' | 'summary';
   /** The owner's newest logo file in any moderation state (GET /jobs/:id only). */
   logo?: Attachment;
+  /** The owner's stored AI matching result (GET /me/jobs only, ADR-058); absent = never run. */
+  match?: { status: 'pending' | 'ready' | 'failed'; count: number; matched_at: string | null };
 }
 
 /** URL of a job's approved logo; `?v=` changes with the logo, so the browser cache never shows an old one. */

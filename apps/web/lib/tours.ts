@@ -81,6 +81,10 @@ export const TOURS: Tour[] = [
         title: ['Tìm job của bạn', 'Find a job'],
         body: ['Tìm theo tiêu đề hoặc kỹ năng, lọc theo danh mục. Mở một job để xem người ứng tuyển.',
           'Search by title or skill and filter by category. Open a job to see its applicants.'] },
+      { target: 'jobs-match',
+        title: ['Xem lại AI Matching', 'Review AI Matching'],
+        body: ['Mỗi job lưu danh sách freelancer AI đã gợi ý. Bấm vào dòng AI Matching để xem lại bất cứ lúc nào, kể cả job đã đóng.',
+          'Each job keeps the freelancers AI suggested. Use its AI Matching line to see them again at any time, closed jobs included.'] },
     ],
   },
   {

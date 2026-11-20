@@ -18,7 +18,7 @@ import InviteDialog from './InviteDialog';
 import { api, ApiError, errorMessage } from '../../../lib/api';
 import {
   CATEGORY, formatBudget, jobKeys, matchTimedOut, MAX_INVITES_PER_CALL, refreshJobMatches, useJobInvitations, useJobMatches,
-  useMyJobs, type Job, type MatchedFreelancer,
+  type Job, type MatchedFreelancer,
 } from '../../../lib/jobs';
 import { toProfileData, type PublicProfile } from '../../../lib/profile';
 
@@ -27,12 +27,10 @@ interface ClientAIMatchingViewProps {
   /** The job to find freelancers for. */
   job?: Job;
   onEditJob: () => void;
-  /** Show another of the client's jobs (the picker, or the newest open job when none is selected). */
-  onSelectJob: (job: Job) => void;
   theme: 'light' | 'dark';
 }
 
-export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob, theme }: ClientAIMatchingViewProps) {
+export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: ClientAIMatchingViewProps) {
   const isVN = lang === 'VN';
 
   const cat = job?.category ? CATEGORY[job.category] : null;
@@ -57,7 +55,6 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
   const status = matchTimedOut(stored) ? 'failed' : stored?.status;
   const freelancers = stored?.matches ?? [];
   const [running, setRunning] = useState(false);
-  const openJobs = (useMyJobs('open').data?.pages ?? []).flatMap((p) => p.items.map((v) => v.job));
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const showToast = (msg: string) => {
@@ -87,11 +84,6 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
     }
   }); // every render: askedFor keeps it to one call per job
 
-  // Opened from the sidebar with no job: show the newest open one.
-  const firstOpen = openJobs[0];
-  useEffect(() => {
-    if (!job && firstOpen) onSelectJob(firstOpen);
-  }, [job, firstOpen, onSelectJob]);
 
   const openProfile = async (f: MatchedFreelancer) => {
     setOpeningProfile(f.username);
@@ -127,7 +119,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
       viewProfile: "Xem hồ sơ",
       loadingProfile: "Đang tải...",
 
-      noJob: "Bạn chưa có job đang mở. Đăng một job để AI tìm freelancer phù hợp.",
+      noJob: "Mở AI Matching từ nút trên mỗi job trong Quản lý job.",
       empty: "Chưa có freelancer phù hợp với job này. Hãy thử bổ sung hoặc đổi kỹ năng yêu cầu rồi chạy lại.",
       unavailable: "AI Matching tạm thời không khả dụng. Vui lòng thử lại sau ít phút.",
       retry: "Thử lại",
@@ -138,7 +130,6 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
       inviteN: (n: number) => `Mời ${n} người ứng tuyển`,
       pickedN: (n: number) => `Đã chọn ${n}/${MAX_INVITES_PER_CALL} người`,
       publishFirst: "Đăng job trước khi mời",
-      pickJob: "Chọn job",
       savedAt: (at: string) => `Kết quả lưu lúc ${at}, khớp với bản job hiện tại`,
       updating: "Đang cập nhật theo bản job mới",
       runFailed: "Lần chạy AI Matching gần nhất chưa xong. Chạy lại để lấy kết quả mới.",
@@ -165,7 +156,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
       viewProfile: "View Profile",
       loadingProfile: "Loading...",
 
-      noJob: "You have no open job yet. Post one and AI will find matching freelancers.",
+      noJob: "Open AI Matching from the button on each job in Manage Jobs.",
       empty: "No matching freelancer yet. Try adding or changing the required skills, then run it again.",
       unavailable: "AI Matching is temporarily unavailable. Please try again in a few minutes.",
       retry: "Try again",
@@ -176,7 +167,6 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
       inviteN: (n: number) => `Invite ${n} to apply`,
       pickedN: (n: number) => `${n}/${MAX_INVITES_PER_CALL} selected`,
       publishFirst: "Publish the job before inviting",
-      pickJob: "Pick a job",
       savedAt: (at: string) => `Saved at ${at}, matches the current job version`,
       updating: "Updating for the new job version",
       runFailed: "The last AI Matching run did not finish. Run it again to get new results.",
@@ -199,8 +189,6 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
     }
   };
 
-  // The open jobs, plus the shown one when it is not open (a draft or closed job opened from Manage Jobs).
-  const pickable = job && !openJobs.some((j) => j.id === job.id) ? [job, ...openJobs] : openJobs;
   const savedAt = stored?.matched_at
     ? new Date(stored.matched_at).toLocaleString(isVN ? 'vi-VN' : 'en-GB', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
     : '';
@@ -220,26 +208,6 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
             {t.desc}
           </p>
         </div>
-
-        {pickable.length > 0 && (
-          <label className="flex flex-col gap-1 md:w-72">
-            <span className="sr-only">{t.pickJob}</span>
-            <select
-              aria-label={t.pickJob}
-              value={job?.id ?? ''}
-              onChange={(e) => {
-                const next = pickable.find((j) => j.id === e.target.value);
-                if (next) onSelectJob(next);
-              }}
-              className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800 text-xs font-extrabold text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cobalt"
-            >
-              {!job && <option value="">{t.pickJob}</option>}
-              {pickable.map((j) => (
-                <option key={j.id} value={j.id}>{j.title}</option>
-              ))}
-            </select>
-          </label>
-        )}
       </div>
 
       {!job ? (

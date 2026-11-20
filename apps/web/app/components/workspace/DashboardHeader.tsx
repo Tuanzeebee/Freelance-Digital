@@ -153,7 +153,7 @@ export default function DashboardHeader({
       badge: 'Smart Match',
       badgeColor: 'bg-purple-500/10 text-purple-600 border-purple-500/20',
       action: () => {
-        if (setActiveSidebar) setActiveSidebar('ai-matching');
+        if (setActiveSidebar) setActiveSidebar('manage-jobs'); // AI Matching opens from each job there (ADR-058)
         setIsSearchFocused(false);
         setIsMobileSearchOpen(false);
       }

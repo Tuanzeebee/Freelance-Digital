@@ -47,14 +47,13 @@ function routeApi(path: string, opts?: { method?: string }) {
   return m.profile(path);
 }
 
-function renderView(j: Job | null = job, onSelectJob = vi.fn()) {
+function renderView(j: Job | null = job) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <ClientAIMatchingView lang="VN" theme="light" job={j ?? undefined} onEditJob={vi.fn()} onSelectJob={onSelectJob} />
+      <ClientAIMatchingView lang="VN" theme="light" job={j ?? undefined} onEditJob={vi.fn()} />
     </QueryClientProvider>,
   );
-  return onSelectJob;
 }
 
 describe('ClientAIMatchingView', () => {
@@ -284,21 +283,5 @@ describe('ClientAIMatchingView stored results (ADR-058)', () => {
     renderView();
     fireEvent.click(await screen.findByRole('button', { name: 'Chạy lại' }));
     await waitFor(() => expect(m.refresh).toHaveBeenCalledTimes(1));
-  });
-
-  it('with no job selected it picks the newest open job', async () => {
-    m.mine = [{ job: { ...job, id: 'j9', title: 'Job mới nhất' } }, { job }];
-    const onSelect = renderView(null);
-    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'j9' })));
-  });
-
-  it('the picker switches to another open job', async () => {
-    m.mine = [{ job }, { job: { ...job, id: 'j2', title: 'Job thứ hai' } }];
-    m.match.mockResolvedValue(ready([]));
-    const onSelect = renderView();
-    const picker = (await screen.findByRole('combobox', { name: 'Chọn job' })) as HTMLSelectElement;
-    await screen.findByRole('option', { name: 'Job thứ hai' });
-    fireEvent.change(picker, { target: { value: 'j2' } });
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'j2' }));
   });
 });
