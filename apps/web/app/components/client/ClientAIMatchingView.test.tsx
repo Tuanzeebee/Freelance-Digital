@@ -197,6 +197,14 @@ describe('ClientAIMatchingView invitations (spec 2026-10-20-dot1 D11)', () => {
     expect((screen.getByRole('checkbox', { name: 'Chọn Người 1' }) as HTMLInputElement).disabled).toBe(true);
   });
 
+  it('a closed job says it is closed, not "publish first"', async () => {
+    m.match.mockResolvedValue(ready(many(2)));
+    renderView({ ...job, status: 'closed' });
+    await screen.findByText('Người 1');
+    expect(screen.getByText('Job đã đóng, không mời thêm được')).toBeTruthy();
+    expect(screen.queryByText('Đăng job trước khi mời')).toBeNull();
+  });
+
   it('at most 20 can be picked at once', async () => {
     m.match.mockResolvedValue(ready(many(21)));
     renderView();

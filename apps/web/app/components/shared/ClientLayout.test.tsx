@@ -62,7 +62,7 @@ describe('homepage workspace journeys',()=>{
   m.complete.mockImplementation(async()=>{m.session=session(role);});
   fireEvent.click(await screen.findByRole('button',{name:/Hoàn tất thiết lập/}));
   expect((await screen.findByTestId('dashboard')).textContent).toBe(target);
- });
+ },15_000); // the whole onboarding flow renders: ~2.6 s alone, past 5 s under a parallel run
  it('forgets an abandoned Marketplace intent when signing out during onboarding',async()=>{
   m.session=fresh('FREELANCER');render(<ClientLayout/>);
   fireEvent.click(screen.getAllByRole('link',{name:'Khám phá Marketplace'})[0]);

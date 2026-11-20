@@ -233,12 +233,12 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
                   </div>
                   <div className={styles.actions}>
                     <div className={styles.ndaActions}>
-                      <div data-tour="jobs-match" className={styles.match}>
+                      <div className={styles.match}>
                         <Sparkles aria-hidden="true" />
                         <div>
                           <span>AI Matching</span>
                           {matchLabel(v)
-                            ? <button type="button" onClick={() => onOpenMatching(v)} className={LINK}>{matchLabel(v)}</button>
+                            ? <button type="button" data-tour="jobs-match" onClick={() => onOpenMatching(v)} className={LINK}>{matchLabel(v)}</button>
                             : <span aria-hidden="true">—</span>}
                         </div>
                       </div>

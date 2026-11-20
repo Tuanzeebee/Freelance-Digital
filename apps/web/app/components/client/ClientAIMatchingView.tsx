@@ -130,6 +130,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
       inviteN: (n: number) => `Mời ${n} người ứng tuyển`,
       pickedN: (n: number) => `Đã chọn ${n}/${MAX_INVITES_PER_CALL} người`,
       publishFirst: "Đăng job trước khi mời",
+      closedJob: "Job đã đóng, không mời thêm được",
       savedAt: (at: string) => `Kết quả lưu lúc ${at}, khớp với bản job hiện tại`,
       updating: "Đang cập nhật theo bản job mới",
       runFailed: "Lần chạy AI Matching gần nhất chưa xong. Chạy lại để lấy kết quả mới.",
@@ -167,6 +168,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
       inviteN: (n: number) => `Invite ${n} to apply`,
       pickedN: (n: number) => `${n}/${MAX_INVITES_PER_CALL} selected`,
       publishFirst: "Publish the job before inviting",
+      closedJob: "This job is closed, no more invitations",
       savedAt: (at: string) => `Saved at ${at}, matches the current job version`,
       updating: "Updating for the new job version",
       runFailed: "The last AI Matching run did not finish. Run it again to get new results.",
@@ -464,7 +466,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, theme }: Cl
           {/* Invite bar: the picked freelancers, once the job is open */}
           {freelancers.length > 0 && (
             <div className="sticky bottom-4 z-10 p-4 bg-white/95 dark:bg-[#121824]/95 backdrop-blur border border-slate-200/60 dark:border-slate-800 rounded-2xl shadow-lg flex flex-col sm:flex-row items-center justify-between gap-3">
-              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{canInvite ? t.pickedN(picked.length) : t.publishFirst}</span>
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{canInvite ? t.pickedN(picked.length) : job.status === 'closed' ? t.closedJob : t.publishFirst}</span>
               <button
                 type="button"
                 onClick={() => setInviting(true)}
