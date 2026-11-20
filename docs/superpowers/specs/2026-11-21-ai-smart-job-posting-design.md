@@ -41,6 +41,9 @@ Out of scope: mobile (the Play build has no job posting), `.xls` (owner chose st
 | D8 | Input over 8,000 characters is cut at 8,000 and the user is told it was cut (`truncated: true`) | Keeps the existing `max_input_chars` |
 | D9 | Suggestions are **unticked by default**. Applying one never overwrites a field the user has already filled unless they choose "Thay thế" | AI does not decide for the user |
 | D10 | Import fills the wizard but **does not save and does not publish**. The user goes through the steps and presses Publish/Save draft as usual | "Chỉ khi người dùng xác nhận mới được đăng" |
+| D11 | **Evidence-only fields** in Job Import: `budget_min_vnd`, `budget_max_vnd`, `level`, `project_type`. Only `found` (stated in the document) or `unclear` (the document mentions them but is contradictory or vague) are allowed; `inferred` is forbidden. Not mentioned → `value: null`, `status: "unclear"`, field name added to `missing`. Enforced twice: by the prompt **and** by ai-service post-processing (`enforce_evidence()`): any `inferred` value on these 4 fields is replaced by `null`/`unclear` and added to `missing`; the run does not fail. Smart Assist never suggests budget or project_type; it may suggest `level` as an unticked suggestion with a reason, because it reasons from what the user typed and labels it "AI suy đoán" | Owner: never invent budget, level or collaboration type without evidence |
+| D12 | **Pre-ticked ≠ applied.** In import mode `found` items start ticked, but ticking only selects them. The form is unchanged until the user presses "Áp dụng mục đã chọn". A field that already has a value is never overwritten without an explicit per-field "Thay thế" choice (default "Giữ nguyên"); closing the panel applies nothing | Owner: no silent apply, no silent overwrite |
+| D13 | **One charge, at most one refund, per generation**, see §6.1 | Owner: idempotent across retries, concurrency, timeouts and refunds |
 
 ## 4. Components
 
@@ -95,7 +98,7 @@ Out of scope: mobile (the Play build has no job posting), `.xls` (owner chose st
 
 **ai-service: `POST /ai/job-import/extract`** (multipart, field `file`)
 - New module `services/ai-service/app/jobimport/extract.py` + router in `main.py`.
-- Limits: file ≤ 5 MB, ≤ 2,000 zip entries, total uncompressed size ≤ 20 MB (checked through `ZipInfo.file_size` before reading and counted again while reading).
+- Limits: file ≤ 4 MB (the gateway already caps bodies at Fiber's default 4 MiB, `main.go:23`; no new gateway limit), ≤ 2,000 zip entries, total uncompressed size ≤ 20 MB (checked through `ZipInfo.file_size` before reading and counted again while reading).
 - Detect the type from the **real bytes**: `PK\x03\x04` + `[Content_Types].xml` containing `wordprocessingml` → docx, `spreadsheetml` → xlsx; `\xD0\xCF\x11\xE0` (OLE, .xls/.doc) → `415 UNSUPPORTED_FORMAT` with the "save as .xlsx/.docx" message; valid UTF-8 (BOM allowed) or decodable as cp1258 → txt/csv; anything else → 415. Do not trust `Content-Type` or the extension.
 - docx: `word/document.xml`, take `w:t` per `w:p`, rows of `w:tbl` joined with ` | `.
 - xlsx: `xl/sharedStrings.xml` + `xl/worksheets/sheet*.xml`, each row `A | B | C`, header `## <sheet name>` from `xl/workbook.xml`.
@@ -103,7 +106,7 @@ Out of scope: mobile (the Play build has no job posting), `.xls` (owner chose st
 - Response (standard envelope): `{text, chars, truncated, format}`, `text` ≤ 8,000 code points after normalising whitespace. Empty text → `422 EMPTY_DOCUMENT`.
 - Never logs the content or the file name.
 
-**api-gateway:** `api.Post("/ai/job-import/extract", cfg.RequireAuth, perAccountLimit(10/min), ai)` + a body-size limit of 5 MB for this route.
+**api-gateway:** `api.Post("/ai/job-import/extract", cfg.RequireAuth, perAccountLimit(10/min), ai)`
 
 **Web:**
 - "Tạo job từ tài liệu" button at the top of step 1 (new job only, not when editing), plus "Tải mẫu Word / Excel" links → `apps/web/public/templates/prova-job-template.docx` and `.xlsx` (static files, built once with a script in the scratchpad and committed; the script is not committed).
@@ -130,7 +133,7 @@ This is a warning only and does not block Publish.
 |---|---|
 | billing-service | Migration `0007_job_ai_actions` up/down: INSERT 2 actions (D3); down deletes them only when no generation references them |
 | ai-service | `assist/prompts.py`: 2 prompts (Vietnamese/English, with the schema rules, "không bịa số liệu không có trong tài liệu" (don't invent figures that aren't in the document) for import); `assist/generator.py`: JSON actions use `response_format` + validation (`assist/schema.py`, pydantic); `consumer.py` maps `invalid_output`; new `jobimport/extract.py` + router |
-| api-gateway | 1 route + body-size limit |
+| api-gateway | 1 route (Fiber default 4 MiB body limit already applies) |
 | web | `FieldHelp`, `jobFieldHelp.ts`, `JobAiSuggestions`, `JobImportDialog`, `jobDeadline.ts`, small change in `AiConfirmDialog`, `AiActionCode` gets 2 new codes, 2 template files |
 | docs | ADR-059, `services/job-service/HANDOVER.md` (map section), ADR-048 §8 references ADR-059, the CLAUDE.md line + copied to AGENTS.md |
 
@@ -146,11 +149,31 @@ job-service does not change: import does not save anything.
 | User closes the tab while running | Credit already held; result is kept on the server; if it fails, it is refunded. No resume after reload (YAGNI) |
 | Price changed between quote and confirm | `409 COST_CHANGED` → confirm again (already exists) |
 
+### 6.1 Credit idempotency (D13)
+
+The new actions reuse the ADR-048 mechanism unchanged. These are the guarantees and where each one lives:
+
+| Situation | Guarantee | Enforced by |
+|---|---|---|
+| Web retries a lost `POST /billing/ai/generations` | Same generation returned, no second hold | One `Idempotency-Key` per confirm click (`newIdempotencyKey()` in `AiConfirmDialog`, reused by `useGenerate` retries); `UNIQUE (account_id, idempotency_key)` + same `input_hash` → old generation |
+| Same key, different input | Rejected | `409 IDEMPOTENCY_CONFLICT` |
+| Two concurrent requests, same key | One generation, one hold | Unique constraint; the loser gets the existing row |
+| Two concurrent runs, different keys, balance for one | At most one succeeds | `UPDATE … SET balance = balance - cost WHERE balance >= cost` + `CHECK (balance >= 0)` → `402` for the other |
+| RabbitMQ redelivers `ai.generate.requested`, ai-service answers twice | Settled once | `UPDATE ai_generations … WHERE id = $1 AND status = 'pending'`, ledger only if 1 row changed (`repository/generations.go:82`) |
+| Timeout: sweep fails the run, a late result arrives | Refunded once, late result ignored | Sweep uses `FOR NO KEY UPDATE SKIP LOCKED` + the same `status = 'pending'` guard |
+| Any path writes a second `commit`/`release` | DB rejects it | `uq_credit_tx_generation (generation_id, kind)` |
+| `invalid_output` (D6) | Treated as `failed` → exactly one `release` | Same completion path as any failure |
+| Extract route | Free, never touches billing | No generation is created before the confirm click |
+
+The web polls the generation by id, so a reload or a second tab never starts a new charge. A new charge needs a new confirm click, which gets a new key.
+
 ## 7. Tests
 
 - **pytest** (`ai-service`): extract docx/xlsx/txt/csv (small fixtures built in the test with `zipfile`), OLE → 415, renamed fake extension → detected by bytes, zip bomb (large `file_size`) → 413, DOCTYPE → rejected, truncation 8,000; generator JSON mode with a fake OpenAI client: valid → ok, invalid JSON → `invalid_output`, wrong enum → `invalid_output`, no retry for invalid output.
+- **pytest (D11)**: `enforce_evidence()` turns `inferred` budget/level/project_type into `null`/`unclear` + `missing`; `found` passes through; Smart Assist output with budget/project_type → stripped.
+- **Go (D13)**, on `job_import` at cost 50: same key retried → one hold; same key in 10 goroutines → one generation, one `hold` row; duplicate `ai.generate.completed` → one `commit`; sweep failure then late success → one `release`, status stays `failed`; `invalid_output` → one `release`, balance back to the start.
 - **Go**: `migrate_integration_test` checks 2 new actions cost 50; billing quote test `job_import` = 50; gateway route test (no token → 401, rate limit).
-- **Vitest**: `deadlineWarnings`; `FieldHelp` (open/close/Escape/aria); `JobAiSuggestions` (nothing applied before ticking, "Thay thế/Giữ nguyên", deliverables merge ≤10, type guard rejects bad output); `JobImportDialog` (Cancel does not call generation, .xls error message).
+- **Vitest**: `deadlineWarnings`; `FieldHelp` (open/close/Escape/aria); `JobAiSuggestions` (nothing applied before ticking; D12: pre-ticked import items do not change the form until Apply, closing applies nothing, a filled field keeps its value unless "Thay thế" is chosen; D11 badges: null evidence fields show "Cần xác nhận", "Thay thế/Giữ nguyên", deliverables merge ≤10, type guard rejects bad output); `JobImportDialog` (Cancel does not call generation, .xls error message).
 - **Playwright**: import a .docx → confirm → review panel → apply → wizard filled, job still a draft (OpenAI faked through the e2e stack the way existing billing E2E does, or mocked at the generation endpoint if the stack has no fake).
 
 ## 8. Proposed phases (for the plan; owner approves after each phase)
