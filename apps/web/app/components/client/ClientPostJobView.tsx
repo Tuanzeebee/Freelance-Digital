@@ -47,11 +47,13 @@ import HelpTip from '../shared/HelpTip';
 import AiOptimizeButton from '../billing/AiConfirmDialog';
 import FieldHelp from './FieldHelp';
 import JobAiSuggestions from './JobAiSuggestions';
+import JobImportPanel from './JobImportPanel';
 import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
 import { useSession } from '../../../lib/session';
 import { deadlineWarnings } from '../../../lib/jobDeadline';
 import { assistInput, parseJobAiOutput, type JobAiOutput, type RowKey, type WizardPatch } from '../../../lib/jobAi';
 import { useBillingMe, usePlans } from '../../../lib/billing';
+import { firstStepToReview } from '../../../lib/jobImport';
 import type { HelpField } from '../../../lib/jobFieldHelp';
 import {
   ATTACH_ACCEPT,
@@ -716,6 +718,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       aiAssistBadOutput: "AI trả về kết quả không đọc được. Hãy thử lại.",
       aiApplied: "Đã điền các mục bạn chọn. Hãy kiểm tra lại trước khi đăng.",
       aiNdaYes: "Có, cần NDA",
+      aiImportBtn: "Tạo job từ tài liệu",
       aiLowConfidence: "Ít dữ liệu, chỉ nên xem để tham khảo.",
       aiBadge: "Gợi ý AI · đơn giá ngày công Việt Nam",
       step4DescAI: "Ba mức giá tính từ đơn giá ngày công tại Việt Nam nhân với khối lượng ở bước 3. Kéo thanh trượt để chỉnh theo ý bạn.",
@@ -914,6 +917,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       aiAssistBadOutput: "The AI returned something unreadable. Please try again.",
       aiApplied: "The items you picked are filled in. Check them before publishing.",
       aiNdaYes: "Yes, NDA needed",
+      aiImportBtn: "Create from a document",
       aiLowConfidence: "Little data: treat it as a rough reference.",
       aiBadge: "AI suggestion · Vietnamese day rates",
       step4DescAI: "Three price levels from Vietnamese day rates times the effort in step 3. Drag the slider to adjust.",
@@ -932,6 +936,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
 
   // ADR-059: Smart Assist / Job Import review. Nothing reaches the form until "Apply" (D9, D12).
   const [aiReview, setAiReview] = useState<{ mode: 'assist' | 'import'; output: JobAiOutput } | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const assistBtn = useRef<HTMLButtonElement>(null);
   const reviewRef = useRef<HTMLDivElement>(null);
   const aiPlans = usePlans();
@@ -1006,6 +1011,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
     if (patch.budgetMin) setBudgetMin(patch.budgetMin);
     if (patch.budgetMax) setBudgetMax(patch.budgetMax);
     if (patch.visibility) setVisibility(patch.visibility);
+    // Import: go where the user still has something to confirm or add (nothing is saved here).
+    if (aiReview?.mode === 'import' && !edit) setActiveStep(firstStepToReview(aiReview.output));
     setAiReview(null);
     triggerToast(t.aiApplied);
   };
@@ -1707,6 +1714,13 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-3 self-end md:self-auto">
+              {!edit && (
+                <button type="button" onClick={() => setImportOpen((o) => !o)} aria-expanded={importOpen}
+                  className="inline-flex items-center gap-1.5 min-h-8 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:underline underline-offset-[3px] cursor-pointer">
+                  <FileText className="w-3.5 h-3.5" aria-hidden />
+                  {t.aiImportBtn}
+                </button>
+              )}
               <AiOptimizeButton
                 lang={lang}
                 action="job_smart_assist"
@@ -1717,6 +1731,10 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               />
             </div>
           </div>
+          {importOpen && !edit && (
+            <JobImportPanel lang={lang} onClose={() => setImportOpen(false)}
+              onResult={(raw) => { setImportOpen(false); showReview('import', raw); }} />
+          )}
           {aiReview && (
             <JobAiSuggestions
               key={JSON.stringify(aiReview.output).length + aiReview.mode}
