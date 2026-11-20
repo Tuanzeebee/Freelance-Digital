@@ -256,6 +256,13 @@ describe('ClientAIMatchingView stored results (ADR-058)', () => {
     expect(m.refresh).not.toHaveBeenCalled();
   });
 
+  it('a job that is not open and has no stored result says matching runs for open jobs, not searching', async () => {
+    m.match.mockResolvedValue(ready([], { status: 'none', requested_at: null, matched_at: null }));
+    renderView({ ...job, status: 'closed' });
+    expect(await screen.findByText('AI Matching chỉ chạy cho job đang mở.')).toBeTruthy();
+    expect(screen.queryByText('Đang tìm freelancer phù hợp...')).toBeNull();
+  });
+
   it('a failed run offers Thử lại, which runs it again', async () => {
     m.match.mockResolvedValue(ready([], { status: 'failed' }));
     m.refresh.mockResolvedValue(ready([], { status: 'pending' }));

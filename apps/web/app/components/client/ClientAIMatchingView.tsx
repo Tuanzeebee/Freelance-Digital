@@ -144,6 +144,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
       runFailed: "Lần chạy AI Matching gần nhất chưa xong. Chạy lại để lấy kết quả mới.",
       runAgain: "Chạy lại",
       noResult: "Chưa có kết quả mới",
+      openOnly: "AI Matching chỉ chạy cho job đang mở.",
     },
     EN: {
       title: "AI Matching Engine",
@@ -181,6 +182,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
       runFailed: "The last AI Matching run did not finish. Run it again to get new results.",
       runAgain: "Run again",
       noResult: "No new result yet",
+      openOnly: "AI Matching runs for open jobs only.",
     }
   }[lang];
 
@@ -202,7 +204,9 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
   const savedAt = stored?.matched_at
     ? new Date(stored.matched_at).toLocaleString(isVN ? 'vi-VN' : 'en-GB', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
     : '';
-  const searchingNow = matches.isLoading || status === 'pending' || status === 'none';
+  // A job that is not open is never matched: no stored result there means "not run", not "searching".
+  const notRun = status === 'none' && job?.status !== 'open';
+  const searchingNow = matches.isLoading || status === 'pending' || (status === 'none' && !notRun);
 
   return (
     <div id="client-ai-matching-view" className="space-y-8">
@@ -313,7 +317,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
               <div role="status" className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300">
                 <span className={`w-1.5 h-1.5 rounded-full ${status === 'failed' ? 'bg-amber-500' : 'bg-blue-600'} ${searchingNow ? 'motion-safe:animate-pulse' : ''}`}></span>
                 <span className="font-bold">
-                  {matches.isError ? '—' : status === 'ready' ? t.found(freelancers.length) : status === 'failed' ? t.noResult : t.searching}
+                  {matches.isError ? '—' : status === 'ready' ? t.found(freelancers.length) : status === 'failed' || notRun ? t.noResult : t.searching}
                 </span>
               </div>
               {stored?.stale && status === 'pending' && (
@@ -360,6 +364,11 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onSelectJob
 
           {searchingNow && freelancers.length === 0 ? (
             <p className="text-xs font-bold text-slate-400 text-center py-12">{t.searching}</p>
+          ) : notRun ? (
+            <div className="text-center p-12 bg-white dark:bg-[#121824] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl space-y-3">
+              <Users className="w-10 h-10 text-slate-300 mx-auto" />
+              <p className="text-xs font-bold text-slate-400">{t.openOnly}</p>
+            </div>
           ) : status === 'failed' && freelancers.length === 0 ? (
             <div role="alert" className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/20 rounded-2xl p-4">
               <p className="text-xs text-amber-700 dark:text-amber-400 font-bold">{t.runFailed}</p>
