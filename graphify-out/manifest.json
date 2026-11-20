@@ -312,9 +312,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientAIMatchingView.tsx": {
-    "mtime": 1795188057.128954,
-    "seen": 1795189998.017334,
-    "ast_hash": "0a04068b17723c47d19fd8d89ac78d03",
+    "mtime": 1795191030.6159298,
+    "seen": 1795191954.4402614,
+    "ast_hash": "605b797c7c4262b5594db6774ab51d9b",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientAISuggest.tsx": {
@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientManageJobs.tsx": {
-    "mtime": 1795188211.458393,
-    "seen": 1795189998.018332,
-    "ast_hash": "563112a3497c338ea2de475f50a10175",
+    "mtime": 1795190820.6249216,
+    "seen": 1795191954.4412699,
+    "ast_hash": "a0a75e9f1aad43496d9518e02191a4ce",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientPostJobView.tsx": {
@@ -4806,9 +4806,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientAIMatchingView.test.tsx": {
-    "mtime": 1795188057.141068,
-    "seen": 1795189998.017334,
-    "ast_hash": "db6302c22c4d1ee60a602bd0375c108b",
+    "mtime": 1795191002.4939446,
+    "seen": 1795191954.4402614,
+    "ast_hash": "facbcc12a1773760cb5185b1fa36d0a3",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientAISuggest.test.tsx": {
@@ -7050,9 +7050,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/ClientLayout.test.tsx": {
-    "mtime": 1795112890.7010922,
-    "seen": 1795120164.863843,
-    "ast_hash": "e5d07e778001793863db6b7040386da7",
+    "mtime": 1795191420.277517,
+    "seen": 1795191954.4612806,
+    "ast_hash": "14d493834b87bb30fae22fb192902b01",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/Header.test.tsx": {
@@ -10626,15 +10626,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/EntityListView.test.tsx": {
-    "mtime": 1793814449.7463555,
-    "seen": 1795120164.863843,
-    "ast_hash": "3e45f1e12942f5338f8a211d07975308",
+    "mtime": 1795190069.155439,
+    "seen": 1795191954.4289656,
+    "ast_hash": "e7716d02ca285b40523c478ebb30a333",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/EntityListView.tsx": {
-    "mtime": 1793814449.7463555,
-    "seen": 1795120164.863843,
-    "ast_hash": "b86efb6af9de17e14113ad523d3cb0f9",
+    "mtime": 1795190122.903284,
+    "seen": 1795191954.4289656,
+    "ast_hash": "b1ddf3fdccb5ca3943d8dd697907f011",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/RowDrawer.test.tsx": {
