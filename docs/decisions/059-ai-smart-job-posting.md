@@ -1,0 +1,51 @@
+# ADR-059: AI Smart Job Posting: field help, Smart Assist and Job Import
+
+- **Status:** Proposed (21/11/2026, awaiting owner review)
+- **Context:** spec `docs/superpowers/specs/2026-11-21-ai-smart-job-posting-design.md`, plan `docs/superpowers/plans/2026-11-21-ai-smart-job-posting.md`, branch `feature/ai-job-assist`. Related: ADR-048 (AI Credits), ADR-013 (work days and budget), ADR-008 (job posting).
+
+## Context
+
+Clients with no hiring experience struggle with the job wizard: they don't know what deliverables, target audience, work days, duration or deadline mean, or how to fill them. Many already have a brief as a Word or Excel file. The owner wants AI to advise, not decide, and wants Credits taken only after the user confirms. The wizard already had every needed field. ADR-048 already had a full Credit flow (quote → confirm → hold → ai-service → commit/release), but its actions only rewrote text.
+
+## Decision
+
+### D1. A free "?" on every field
+
+`apps/web/lib/jobFieldHelp.ts` holds Vietnamese and English text for 13 fields (what it is / why it's needed / how to fill it / example). `FieldHelp.tsx` is a non-modal popover: Escape or a click outside closes it and focus returns to the button. The existing `HelpTip` is not reused because it is a CSS tooltip with `pointer-events-none` and can't hold the "Để AI gợi ý" link. Fields the AI can suggest (deliverables, audience, work days, duration, deadline, skills, level) have a link that opens Smart Assist, which still asks for confirmation.
+
+### D2. Two new JSON actions on the ADR-048 pipeline
+
+`job_smart_assist` and `job_import`, each a flat 50 Credits (migration `billing-service/0007`, editable on the existing admin screen). Billing doesn't change: the output is a JSON string in `ai_generations.output`. ai-service (`app/assist/schema.py`) sends OpenAI `response_format: json_schema` (strict). The schema sent drops length and range keywords, which strict mode doesn't fully support. pydantic then checks enums and `1 ≤ days ≤ 365`, and trims text and lists to job-service limits (title 120, description 5000, audience 300, skills 15×50, deliverables 10×200), so a paid run isn't rejected over an 11th item. JSON that doesn't fit → `invalid_output` → billing refunds, with no retry.
+
+### D3. Import never invents budget, level or project type
+
+`budget_min_vnd`, `budget_max_vnd`, `level` and `project_type` may only be `found` (stated in the document) or `unclear`. If OpenAI returns `inferred` or `null`, `enforce_evidence()` sets the value to `null` + `unclear` and adds it to `missing`. The run doesn't fail. The prompt says the same thing, but the code is what guarantees it. Smart Assist doesn't suggest a budget or project type (the keys are dropped), and every status is forced to `inferred`.
+
+### D4. Ticking only selects; the form changes on "Apply"
+
+`JobAiSuggestions` is an inline panel above the wizard, not a modal. Assist: everything starts unticked. Import: `found` items start ticked, but nothing reaches the form until "Áp dụng N mục đã chọn" is clicked, and closing the panel applies nothing. A field the user has already filled shows "Giữ nguyên / Thay thế", with Giữ nguyên selected by default. A suggestion equal to the current value shows neither. Deliverables and skills merge (no duplicates, capped at 10 and 15). Wizard defaults (level intermediate, one-time, 7 days) are not treated as the user's own values. All of this is in the pure `apps/web/lib/jobAi.ts` (`applyPicks`).
+
+### D5. Reading the file is free, stdlib only, nothing stored
+
+`POST /api/v1/ai/job-import/extract` (ai-service `app/jobimport/`; gateway requires a token, 10/min per account; Fiber's default 4 MiB body limit applies). It reads .docx/.xlsx with `zipfile` + `xml.etree` and .txt/.csv as UTF-8 (falling back to Windows-1258, normalised to NFC). The type is detected from the bytes, not the name or Content-Type. Limits: 4,000,000 bytes, 2,000 zip entries, 20 MB actually unzipped, XML with a DTD/ENTITY refused, text capped at 8,000 characters (`truncated`). `.xls`/`.doc` (OLE) → 415 with a "save as .xlsx/.docx" message, since the owner chose not to add `xlrd`. PDF is read in the browser with the `pdfjs-dist` already used for NDAs. No file names or content are logged. No new dependency: `python-multipart` is already a required dependency of the pinned fastapi 0.111.
+
+### D6. Import doesn't save or publish
+
+Apply only fills the wizard, then moves to the first step that has something to confirm (`firstStepToReview`). The client still goes through the steps and clicks Save draft / Publish as before. job-service doesn't change.
+
+### D7. One charge, at most one refund
+
+Nothing new to build: an idempotency key per confirm click, `UNIQUE (account_id, idempotency_key)`, `balance >= cost` in the same `UPDATE`, completion only `WHERE status = 'pending'`, and `uq_credit_tx_generation (generation_id, kind)`. Tests for the new actions cover: same-key retry, 10 concurrent requests with the same key, duplicate `completed` events, `invalid_output` delivered twice, and a sweep followed by a late result (`job_ai_actions_integration_test.go`, `e2e_billing.py` 4i–4k).
+
+## Consequences
+
+- The Free plan (50 Credits/month) can run one AI action per month. The owner accepted this; the price can be changed in admin.
+- The wizard shows a "Trợ lý AI đăng job" bar above steps 1–3 (and in edit mode); "Tạo job từ tài liệu" only appears for new jobs.
+- Each AI run sends the user's form or document text to OpenAI, without their name or contact details, as ADR-048 already does.
+- Templates `apps/web/public/templates/prova-job-template.{docx,xlsx}` contain guidance only, no sample values, so an unfilled template can't be read as real data.
+
+## Verification (21/11/2026)
+
+- pytest ai-service `app/assist` + `app/jobimport`: 42 passed. Go billing: all packages pass (usecase 81.2%), gateway passes. E2E `e2e_billing.py` 42/42. Web vitest 2,040+ passed, typecheck, lint, `next build` clean.
+- UAT in Chromium (`apps/web/e2e/uat_web_job_ai.cjs`, p3e2e stack): 24/24.
+- **Not yet verified against real OpenAI:** the OpenAI key in the dev `.env` has expired (OpenAI returns 401). The first real run failed and was refunded correctly; the UAT was finished with `FAKE_AI=1`. After rotating the key, rerun the UAT without `FAKE_AI` to confirm the strict schema is accepted by the model in `OPENAI_MODEL`.
