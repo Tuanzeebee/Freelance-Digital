@@ -32,7 +32,12 @@ class AppConfig {
   final bool storeBuild;
 
   bool get apiConfigured => apiOrigin.isNotEmpty;
-  bool get privyConfigured => privyAppId.isNotEmpty && privyClientId.isNotEmpty;
+  /// The Play build skips Privy: its SDK needs Android 9 and the Play build
+  /// runs on Android 7+, so login there is email OTP through the Gateway.
+  // ponytail: Play build has no Google login; drop `!storeBuild` and set
+  // minSdk back to 28 in android/app/build.gradle to bring Privy back.
+  bool get privyConfigured =>
+      !storeBuild && privyAppId.isNotEmpty && privyClientId.isNotEmpty;
   bool get walletsConfigured => reownProjectId.isNotEmpty;
 
   /// Deep-link scheme for the Privy OAuth return and the WalletConnect

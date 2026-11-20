@@ -22,7 +22,7 @@ Prova Admin (all staff views), asset analytics, financial report export, NDA tem
 
 - Before P1 the owner provides, via `--dart-define` and never in git: Privy App ID, a mobile App Client ID allowing package `com.freelancedigital.mobile`, an OAuth URL scheme, and a Reown Cloud project ID. "Return user data in an identity token" must stay on in the Privy dashboard.
 - The backend email OTP path (`/auth/email/*`) used by ADR-044 stays until P1 switches email sign-in to Privy, matching web.
-- Android only (`minSdk 28`, lowered from 31 on 2026-11-19 so Android 9–11 testers can install); there is no iOS runner.
+- Android only (`minSdk 24` since 2026-11-20; `privy_flutter` needs 28, so it is overridden and the Play build never starts Privy); there is no iOS runner.
 
 Sources: `apps/web/lib/api.ts`, `apps/web/lib/usePrivyLogin.ts`, `apps/web/lib/session.ts`, `services/user-service/internal/handler/privy_handler.go`, `services/api-gateway/internal/proxy/ws.go`; [privy_flutter](https://pub.dev/packages/privy_flutter), [Privy Flutter docs](https://docs.privy.io/basics/flutter/installation), [Reown AppKit Flutter](https://docs.reown.com/appkit/flutter/core/installation), [Riverpod changelog](https://pub.dev/packages/flutter_riverpod/changelog).
 
