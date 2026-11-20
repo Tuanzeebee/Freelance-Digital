@@ -312,9 +312,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientAIMatchingView.tsx": {
-    "mtime": 1795191030.6159298,
-    "seen": 1795191954.4402614,
-    "ast_hash": "605b797c7c4262b5594db6774ab51d9b",
+    "mtime": 1795194380.6611223,
+    "seen": 1795195074.0776117,
+    "ast_hash": "28a0b36bd7423133c8a58b1ee39f30e8",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientAISuggest.tsx": {
@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientManageJobs.tsx": {
-    "mtime": 1795190820.6249216,
-    "seen": 1795191954.4412699,
-    "ast_hash": "a0a75e9f1aad43496d9518e02191a4ce",
+    "mtime": 1795194380.6626267,
+    "seen": 1795195074.0776117,
+    "ast_hash": "d091db9c7b77b65fffae4c589398fc7a",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientPostJobView.tsx": {
@@ -576,9 +576,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.tsx": {
-    "mtime": 1795188072.7134738,
-    "seen": 1795189998.042538,
-    "ast_hash": "0683e90311423b62117c778df59de900",
+    "mtime": 1795192732.4846702,
+    "seen": 1795195074.1048124,
+    "ast_hash": "413980f404b6b462ff2523d213720db6",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/EscrowView.tsx": {
@@ -672,8 +672,8 @@
     "semantic_hash": ""
   },
   "apps/web/tsconfig.json": {
-    "mtime": 1795120182.8036733,
-    "seen": 1795185215.8083751,
+    "mtime": 1795194836.6582687,
+    "seen": 1795195074.1290064,
     "ast_hash": "35045b3da0843dfe2764a015150d2148",
     "semantic_hash": ""
   },
@@ -4806,9 +4806,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientAIMatchingView.test.tsx": {
-    "mtime": 1795191002.4939446,
-    "seen": 1795191954.4402614,
-    "ast_hash": "facbcc12a1773760cb5185b1fa36d0a3",
+    "mtime": 1795192710.7036831,
+    "seen": 1795195074.0776117,
+    "ast_hash": "664eb1c9ef40bee48f50879c8e72304e",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientAISuggest.test.tsx": {
@@ -4824,9 +4824,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientManageJobs.test.tsx": {
-    "mtime": 1795187952.4619875,
-    "seen": 1795189998.018332,
-    "ast_hash": "f82826bae3a0369facc9ef1f076084dc",
+    "mtime": 1795192537.5505052,
+    "seen": 1795195074.0776117,
+    "ast_hash": "91a863b393ca63e48a3fa899543b204d",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/ClientPostJobView.test.tsx": {
@@ -4860,15 +4860,15 @@
     "semantic_hash": ""
   },
   "apps/web/lib/jobs.test.ts": {
-    "mtime": 1795183813.3344326,
-    "seen": 1795185215.800309,
-    "ast_hash": "a9f87289909e5ae76800007935626bf1",
+    "mtime": 1795194380.6611223,
+    "seen": 1795195074.119982,
+    "ast_hash": "b0ae51c1674f13c5ded131e9fa438519",
     "semantic_hash": ""
   },
   "apps/web/lib/jobs.ts": {
-    "mtime": 1795187952.4619875,
-    "seen": 1795189998.0570588,
-    "ast_hash": "8be51f206c0dc8ee6d07575a57abd968",
+    "mtime": 1795194380.660125,
+    "seen": 1795195074.119982,
+    "ast_hash": "c59c5f4aeee5392a61928d0cf57b83f0",
     "semantic_hash": ""
   },
   "apps/web/lib/profile.ts": {
@@ -5178,9 +5178,9 @@
     "semantic_hash": ""
   },
   "services/job-service/HANDOVER.md": {
-    "mtime": 1795188274.8919413,
-    "seen": 1795189998.2550223,
-    "ast_hash": "d2d01667cad283a92cd8d622f384f9a7",
+    "mtime": 1795194823.8877373,
+    "seen": 1795195074.3669562,
+    "ast_hash": "89c68334ae83bb37e3b4342fd764325d",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/MoneyInput.test.tsx": {
@@ -26910,9 +26910,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/058-persisted-job-matching.md": {
-    "mtime": 1795188274.8809402,
-    "seen": 1795189998.2420323,
-    "ast_hash": "767dbc4881383a13cd38c3484b06faeb",
+    "mtime": 1795194823.873605,
+    "seen": 1795195074.3465033,
+    "ast_hash": "af80a63a5269f17b3f78bf1e91647094",
     "semantic_hash": ""
   },
   "docs/perf/2026-11-20-staging.md": {
