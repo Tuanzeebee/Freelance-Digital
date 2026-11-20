@@ -31,6 +31,7 @@ import {
   MAX_NDA_TERMS,
   MAX_SUMMARY,
   NDA_DISCLAIMER,
+  formatSavedAt,
   getJobMatches,
   matchTimedOut,
   refreshJobMatches,
@@ -501,6 +502,11 @@ describe('network helpers', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('/api/v1/jobs/j1/matches/refresh');
     expect(init.method).toBe('POST');
+  });
+
+  it('formats when a result was saved as day/month, time', () => {
+    const d = new Date(2026, 10, 5, 9, 7); // local time
+    expect(formatSavedAt(d.toISOString())).toBe('05/11, 09:07');
   });
 
   it('a run pending for more than a minute counts as timed out', () => {

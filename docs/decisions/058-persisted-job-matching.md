@@ -35,7 +35,7 @@ Bảng `job.job_matches(job_id PK, input_hash, result_hash, status, retrieval_me
 - `POST /jobs/:id/matches/refresh`: chỉ chủ job, job phải `open` (nếu không thì 409). Trả 202 với `pending`. Giới hạn 30 lần/phút mỗi tài khoản, đặt ngay trong job-service.
 - `GET /me/jobs`: mỗi job mang thêm `match {status, count, matched_at}` khi đã có kết quả lưu. Chỉ chủ job thấy trường này; danh sách công khai `GET /jobs` không bao giờ có nó.
 - Web, lối vào duy nhất: card job ở Quản lý job có dòng **AI Matching** ("10 freelancer, lưu 20/11 14:32", "Đang tìm freelancer…", "Chưa có kết quả, xem lại", hoặc "Xem freelancer phù hợp" với job đang mở chưa chạy). Dòng này mở trang AI Matching của đúng job đó, kể cả job đã đóng; job nháp không có link. Mục "AI Matching Engine" trên sidebar, tab mobile "AI Match" và dropdown chọn job trên trang đều đã bị bỏ (owner 20/11). Ô tìm nhanh ở header dẫn về Quản lý job. Guided tour "Quản lý job" có thêm bước `jobs-match`.
-- Trang AI Matching đọc route trên, poll mỗi 3 giây khi `pending`, có nút "Chạy lại". Hàm `matchFreelancers` của web bị xoá; route `/matching/match` của Gateway vẫn giữ.
+- Trang AI Matching đọc route trên và poll mỗi 3 giây khi `pending`. Nút "Thử lại" (gọi refresh) **chỉ hiện khi lần chạy lỗi hoặc quá 60 giây chưa xong** (owner 20/11): kết quả đã có không chạy lại theo yêu cầu, để người dùng không bấm liên tục. Trang dùng cùng hệ CSS module với trang Ứng viên (`ai-matching.module.css`), có nút "Quay lại Quản lý job". Trên card ở Quản lý job, lối vào là một nút "AI Matching" kèm dòng mô tả ("10 freelancer, lưu 20/11, 23:43"). Hàm `matchFreelancers` của web bị xoá; route `/matching/match` của Gateway vẫn giữ.
 
 ### D5. Job `nda` chỉ gửi `summary`
 
@@ -45,7 +45,7 @@ Văn bản của một job `nda` gửi cho ranker là `summary` (phần công kh
 
 - Mở lại trang không chạy matching nữa. Sửa budget hay deadline giữ nguyên kết quả; sửa title, mô tả (hoặc summary với job nda) hay skills thì chạy lại một lần.
 - Matching cho job `nda` yếu hơn: chỉ dựa trên title, summary và skills.
-- Kết quả không tự cập nhật khi có freelancer mới đăng ký. Muốn cập nhật, chủ job bấm "Chạy lại".
+- Kết quả không tự cập nhật khi có freelancer mới đăng ký, và cũng không có nút chạy lại cho kết quả đã có (owner 20/11). Kết quả mới chỉ có khi chủ job sửa title, mô tả hay skills, hoặc khi lần chạy trước lỗi.
 - Mobile (`job_recommendations_screen.dart`) chưa đổi; sau này dùng chung API này.
 - Kiểm chứng ngày 20/11/2026:
   - Go job-service toàn bộ xanh, usecase coverage 87,3%.

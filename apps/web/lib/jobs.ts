@@ -1118,6 +1118,14 @@ export function matchTimedOut(m: JobMatches | undefined, now = Date.now()): bool
   return m?.status === 'pending' && !!m.requested_at && now - Date.parse(m.requested_at) > MATCH_TIMEOUT_MS;
 }
 
+/** When a matching result was saved, as "20/11, 23:43" (day/month, 24-hour local time). Built by hand:
+ *  toLocaleString gives "20-11" for vi-VN in some ICU builds. The same in both languages. */
+export function formatSavedAt(iso: string): string {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}, ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 export const getJobMatches = (id: string) => api<JobMatches>(`/jobs/${id}/matches`);
 export const refreshJobMatches = (id: string) => api<JobMatches>(`/jobs/${id}/matches/refresh`, { method: 'POST' });
 

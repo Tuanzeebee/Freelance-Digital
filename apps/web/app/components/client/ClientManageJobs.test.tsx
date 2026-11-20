@@ -77,9 +77,9 @@ describe('ClientManageJobs AI Matching row (ADR-058)', () => {
     const closed = withMatch(job({ id: 'j3', status: 'closed', title: 'Job đã đóng' }), { status: 'ready', count: 7, matched_at: '2026-11-18T07:30:00Z' });
     m.items = [withMatch(job({ id: 'j1' }), { status: 'ready', count: 10, matched_at: '2026-11-20T07:32:00Z' }), closed];
     const nav = renderView();
-    fireEvent.click(screen.getByRole('button', { name: /^10 freelancer, lưu / }));
+    fireEvent.click(screen.getByRole('button', { name: /^AI Matching\s*10 freelancer, lưu / }));
     expect(nav.matching).toHaveBeenCalledWith(m.items[0]);
-    fireEvent.click(screen.getByRole('button', { name: /^7 freelancer, lưu / }));
+    fireEvent.click(screen.getByRole('button', { name: /^AI Matching\s*7 freelancer, lưu / }));
     expect(nav.matching).toHaveBeenCalledWith(closed);
   });
 
@@ -90,17 +90,16 @@ describe('ClientManageJobs AI Matching row (ADR-058)', () => {
       withMatch(job({ id: 'j4', title: 'C' })),
     ];
     const nav = renderView();
-    expect(screen.getByRole('button', { name: 'Đang tìm freelancer…' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Chưa có kết quả, xem lại' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Xem freelancer phù hợp' }));
+    expect(screen.getByRole('button', { name: /^AI Matching\s*Đang tìm freelancer…$/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^AI Matching\s*Chưa có kết quả, xem lại$/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^AI Matching\s*Xem freelancer phù hợp$/ }));
     expect(nav.matching).toHaveBeenCalledWith(m.items[2]);
   });
 
-  it('a draft has no AI Matching link', () => {
-    m.items = [withMatch(job({ id: 'j2', status: 'draft', published_at: null }))];
+  it('a draft, or a closed job never matched, has no AI Matching button', () => {
+    m.items = [withMatch(job({ id: 'j2', status: 'draft', published_at: null })), withMatch(job({ id: 'j5', status: 'closed', title: 'Cũ' }))];
     renderView();
-    expect(screen.getByText('AI Matching')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /freelancer/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /AI Matching/ })).toBeNull();
   });
 });
 

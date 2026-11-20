@@ -7,7 +7,7 @@ import { errorMessage } from '../../../lib/api';
 import { useMyContracts } from '../../../lib/contracts';
 import { formatDate } from '../../../lib/format';
 import { JobLogo } from '../shared/JobLogo';
-import { CATEGORY, formatBudget, formatDeadline, jobLogoUrl, useMyJobs, useMyJobStats, type JobView } from '../../../lib/jobs';
+import { CATEGORY, formatBudget, formatDeadline, formatSavedAt, jobLogoUrl, useMyJobs, useMyJobStats, type JobView } from '../../../lib/jobs';
 import InProgressView from '../contracts/InProgressView';
 import NdaVersionDialog from '../nda/NdaVersionDialog';
 import { FilterTabs, Pager, usePager } from '../project-ui';
@@ -44,7 +44,7 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
   // What the card says of the job's stored AI matching result; '' = no link (a draft, or a closed job never matched).
   const matchLabel = ({ job, match }: JobView) => {
     if (match?.status === 'ready' && match.matched_at) {
-      const at = new Date(match.matched_at).toLocaleString(isVN ? 'vi-VN' : 'en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const at = formatSavedAt(match.matched_at);
       return isVN ? `${match.count} freelancer, lưu ${at}` : `${match.count} freelancers, saved ${at}`;
     }
     if (match?.status === 'pending') return isVN ? 'Đang tìm freelancer…' : 'Finding freelancers…';
@@ -233,15 +233,12 @@ export default function ClientManageJobs({ lang, onNavigateToPostJob, onNavigate
                   </div>
                   <div className={styles.actions}>
                     <div className={styles.ndaActions}>
-                      <div className={styles.match}>
-                        <Sparkles aria-hidden="true" />
-                        <div>
-                          <span>AI Matching</span>
-                          {matchLabel(v)
-                            ? <button type="button" data-tour="jobs-match" onClick={() => onOpenMatching(v)} className={LINK}>{matchLabel(v)}</button>
-                            : <span aria-hidden="true">—</span>}
-                        </div>
-                      </div>
+                      {matchLabel(v) && (
+                        <button type="button" data-tour="jobs-match" onClick={() => onOpenMatching(v)} className={styles.match}>
+                          <Sparkles aria-hidden="true" />
+                          <span><b>AI Matching</b> <small>{matchLabel(v)}</small></span>
+                        </button>
+                      )}
                       {isNDA && <button type="button" onClick={() => onOpenApplicants(v, 'viewers')} className={LINK}><Eye aria-hidden="true" />{isVN ? 'Ai đã xem / tải' : 'Who viewed / downloaded'}</button>}
                       {isNDA && job.status === 'open' && <button type="button" onClick={e => setNdaVersionOf({ view: v, trigger: e.currentTarget })} className={LINK}><ShieldPlus aria-hidden="true" />{isVN ? `Tạo phiên bản NDA mới (đang v${job.nda_version})` : `New NDA version (now v${job.nda_version})`}</button>}
                     </div>

@@ -47,13 +47,14 @@ function routeApi(path: string, opts?: { method?: string }) {
   return m.profile(path);
 }
 
-function renderView(j: Job | null = job) {
+function renderView(j: Job | null = job, onBack = vi.fn()) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <ClientAIMatchingView lang="VN" theme="light" job={j ?? undefined} onEditJob={vi.fn()} />
+      <ClientAIMatchingView lang="VN" theme="light" job={j ?? undefined} onEditJob={vi.fn()} onBack={onBack} />
     </QueryClientProvider>,
   );
+  return onBack;
 }
 
 describe('ClientAIMatchingView', () => {
@@ -250,7 +251,7 @@ describe('ClientAIMatchingView stored results (ADR-058)', () => {
     m.refresh.mockResolvedValue(ready([], { status: 'pending', matched_at: null }));
     renderView();
     await waitFor(() => expect(m.refresh).toHaveBeenCalledTimes(1));
-    expect(await screen.findAllByText('Đang tìm freelancer phù hợp...')).toBeTruthy();
+    expect(await screen.findAllByText('Đang tìm freelancer phù hợp…')).toBeTruthy();
     await new Promise((r) => setTimeout(r, 50));
     expect(m.refresh).toHaveBeenCalledTimes(1);
   });
@@ -267,7 +268,7 @@ describe('ClientAIMatchingView stored results (ADR-058)', () => {
     m.match.mockResolvedValue(ready([], { status: 'none', requested_at: null, matched_at: null }));
     renderView({ ...job, status: 'closed' });
     expect(await screen.findByText('AI Matching chỉ chạy cho job đang mở.')).toBeTruthy();
-    expect(screen.queryByText('Đang tìm freelancer phù hợp...')).toBeNull();
+    expect(screen.queryByText('Đang tìm freelancer phù hợp…')).toBeNull();
   });
 
   it('a failed run offers Thử lại, which runs it again', async () => {
@@ -285,11 +286,17 @@ describe('ClientAIMatchingView stored results (ADR-058)', () => {
     expect(screen.getByRole('button', { name: 'Thử lại' })).toBeTruthy();
   });
 
-  it('Chạy lại runs matching again for an open job', async () => {
+  it('a ready result offers no way to run again, so it cannot be spammed (owner 20/11)', async () => {
     m.match.mockResolvedValue(ready([fl({})]));
-    m.refresh.mockResolvedValue(ready([fl({})], { status: 'pending' }));
     renderView();
-    fireEvent.click(await screen.findByRole('button', { name: 'Chạy lại' }));
-    await waitFor(() => expect(m.refresh).toHaveBeenCalledTimes(1));
+    await screen.findByText('Nguyễn Minh');
+    expect(screen.queryByRole('button', { name: /Chạy lại|Thử lại/ })).toBeNull();
+  });
+
+  it('Quay lại Quản lý job goes back', async () => {
+    m.match.mockResolvedValue(ready([fl({})]));
+    const onBack = renderView();
+    fireEvent.click(await screen.findByRole('button', { name: 'Quay lại Quản lý job' }));
+    expect(onBack).toHaveBeenCalled();
   });
 });

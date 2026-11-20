@@ -759,6 +759,7 @@ export default function DashboardView({
                   lang={lang} 
                   theme={theme} 
                   job={createdJob ?? undefined}
+                  onBack={() => setActiveSidebar('manage-jobs')}
                   onEditJob={() => {
                     setActiveSidebar('post-job');
                     setEditingJob(true);
