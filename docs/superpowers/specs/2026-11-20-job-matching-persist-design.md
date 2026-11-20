@@ -30,6 +30,7 @@ per job.
 | D2 | job-service stores the result; ai-service computes it; they talk through RabbitMQ (`job.match_requested` → `job.matched`). | Keeps "no direct service-to-service call"; runs even if the client closed the tab; one place (job-service) decides when to rerun. Same request/reply shape as `image.moderate` → `image.moderated` (ADR-035). |
 | D3 | One row per job holding the latest result; no history. | Only the current version of the job matters. |
 | D4 | Mobile is out of scope. | Same API can be wired into `job_recommendations_screen.dart` later. |
+| D5 | The ranker text of an `nda` job is its public `summary`, never its `description`; a public job sends its `description`. | HANDOVER rules 29/32: nda details never leave job-service in a message, and `job.outbox` keeps payloads after publishing. A public job's description is already public through `GET /jobs/:id`. Matching for nda jobs is somewhat weaker (title, summary, skills). |
 
 ## Data (job-service, migration `0023_job_matches`)
 
@@ -58,11 +59,14 @@ CREATE TABLE job_matches (
 `sha256` (hex) of the canonical JSON
 `{"title", "description", "skills", "top_k"}` where:
 
-- `title` and `description` are the job's stored values after `tidy()` (whitespace already trimmed);
+- `title` is the job's stored title; `description` is the job's `description` for a public job and its
+  `summary` for an `nda` job (D5), both as stored after `tidy()`;
 - `skills` are lower-cased, de-duplicated and sorted;
 - `top_k` is the constant `matchTopK = 10`.
 
-Changing budget, deadline, NDA, attachments, visibility, category or level leaves the hash unchanged.
+Changing budget, deadline, NDA terms, attachments, category or level leaves the hash unchanged.
+For an `nda` job, editing the confidential description leaves it unchanged too; editing `summary` changes it.
+Switching visibility changes which text is used, so it changes the hash when the two texts differ.
 The same function builds the queue payload, so payload and hash cannot drift.
 
 ## Flow
@@ -73,8 +77,11 @@ The same function builds the queue payload, so payload and hash cannot drift.
    - upsert `job_matches` to `status='pending', input_hash=<new>, requested_at=now()`
      (keep the old `matches` so the page can show them while the new run is pending);
    - enqueue through the outbox `job.match_requested`
-     `{schema_version:1, job_id, input_hash, title, description, required_skills, top_k}`.
-   Drafts never enqueue.
+     `{schema_version:1, job_id, input_hash, title, description, required_skills, top_k}`
+     (`description` per D5). Drafts never enqueue.
+   - `job.match_requested` is published best effort (`queue.Mandatory` returns false for it, like
+     `image.moderate`): a stack without ai-service must not hold the outbox behind it. A lost request
+     leaves the row `pending`; the page times out and offers "Retry".
 2. **Compute.** ai-service `app/matching/job_consumer.py`, queue `ai-service.job-match`,
    bound to `job.match_requested` on `fdasmart.events`. Runs the same ranking function that
    `POST /matching/match` uses, then publishes `job.matched`
