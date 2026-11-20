@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
+from app.jobimport.router import router as job_import_router
 from app.matching.router import router as matching_router
 from app.pricing.router import router as pricing_router
 from app.similarity.router import router as similarity_router
@@ -72,3 +73,4 @@ def health() -> dict[str, str]:
 app.include_router(matching_router, prefix="/api/v1/matching", tags=["matching"])
 app.include_router(similarity_router, prefix="/api/v1/similarity", tags=["similarity"])
 app.include_router(pricing_router, prefix="/api/v1/pricing", tags=["pricing"])
+app.include_router(job_import_router, prefix="/api/v1/ai/job-import", tags=["job-import"])  # ADR-059
