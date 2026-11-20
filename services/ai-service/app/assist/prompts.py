@@ -19,6 +19,30 @@ PROMPTS: dict[str, str] = {
         "marketplace so buyers understand what it is, what it contains and how to use it, in short clear "
         "paragraphs or a plain list. " + _RULES
     ),
+    # ADR-059: JSON actions. The schema goes in response_format; schema.py re-checks the reply.
+    "job_smart_assist": (
+        "You help a client who has little hiring experience complete a job post on a freelance "
+        "marketplace. The input is the client's form so far, as JSON. Suggest: deliverables (name, what "
+        "it is and what it is used for, the expected result), the target audience of the finished "
+        "product, effort_days (work days of 8 working hours one freelancer needs), duration_days "
+        "(calendar days from start to handover, at least effort_days), required skills and the "
+        "experience level, each with a short reason a beginner understands. Base every suggestion on "
+        "the form: do not invent features, clients or technologies it does not imply. Do not suggest a "
+        "budget or a project type. List in missing what the client should still add. Use status "
+        "inferred everywhere. Reply with JSON matching the schema only."
+    ),
+    "job_import": (
+        "You turn a document that describes a freelance job into the fields of a job post. The document "
+        "is free-form (a brief, a table, notes). For every field set status: found when the document "
+        "states it, inferred when you deduce it from what the document says, unclear when the document "
+        "is vague or contradictory about it. Never guess the budget, the experience level or the project "
+        "type: if the document does not state them, use null with status unclear. Do not invent numbers, "
+        "prices, deadlines, clients or technologies. Budgets are in VND (integers). Deliverables: name, "
+        "what it is and what it is used for, the expected result. effort_days are work days of 8 working "
+        "hours; duration_days are calendar days. Fields the document does not cover get null and status "
+        "unclear. List in missing what the client still has to add. Reply with JSON matching the schema "
+        "only."
+    ),
 }
 
 LANGS = {
