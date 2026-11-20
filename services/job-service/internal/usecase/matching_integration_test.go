@@ -287,3 +287,44 @@ func TestMatch_Refresh_SameHash_EnqueuesAgain(t *testing.T) {
 		t.Fatalf("view = %+v, %d requests", mv, len(reqs))
 	}
 }
+
+// Manage Jobs shows each job's stored result (count, time) so the client can reopen it (ADR-058).
+func TestMatch_ListMine_CarriesMatchSummary(t *testing.T) {
+	e := newEnv(t)
+	v := clientViewer()
+	open := e.open(v, validInput(tagOf()))
+	draft := e.draft(v, validInput(tagOf()))
+	if err := e.deliverMatched(open, e.matchRow(open).InputHash, twoMatches); err != nil {
+		t.Fatal(err)
+	}
+	p, err := e.jobs.ListMine(context.Background(), v, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[uuid.UUID]*entity.MatchSummary{}
+	for _, it := range p.Items {
+		got[it.Job.ID] = it.Match
+	}
+	if m := got[open]; m == nil || m.Status != "ready" || m.Count != 2 || m.MatchedAt == nil {
+		t.Fatalf("open job summary = %+v", m)
+	}
+	if m := got[draft]; m != nil {
+		t.Fatalf("draft has a summary: %+v", m)
+	}
+}
+
+// The public list never carries matching data.
+func TestMatch_ListOpen_NoMatchSummary(t *testing.T) {
+	e := newEnv(t)
+	tag := tagOf()
+	id := e.open(clientViewer(), validInput(tag))
+	p, err := e.jobs.ListOpen(context.Background(), OpenFilter{Skills: []string{tag}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range p.Items {
+		if it.Job.ID == id && it.Match != nil {
+			t.Fatalf("public list carries a match summary: %+v", it.Match)
+		}
+	}
+}

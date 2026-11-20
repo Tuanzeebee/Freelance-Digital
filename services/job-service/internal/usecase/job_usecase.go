@@ -49,6 +49,8 @@ type JobView struct {
 	Access          string              `json:"access"`
 	// Logo is the owner's newest logo file in any moderation state (Get only), for the wizard (ADR-035).
 	Logo *entity.Attachment `json:"logo,omitempty"`
+	// Match is the stored AI matching result summary (ListMine only, ADR-058): Manage Jobs links to it.
+	Match *entity.MatchSummary `json:"match,omitempty"`
 }
 
 // Page is one keyset page; NextCursor is empty on the last page.
@@ -511,6 +513,19 @@ func (u *JobUsecase) listMine(ctx context.Context, v Viewer, status, cursor stri
 	p, err := u.page(ctx, js, limit, false, func(j *entity.Job) time.Time { return j.CreatedAt })
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.ListMine: %w", err)
+	}
+	ids := make([]uuid.UUID, len(p.Items))
+	for i, it := range p.Items {
+		ids[i] = it.Job.ID
+	}
+	sums, err := u.store.MatchSummaries(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("JobUsecase.ListMine: %w", err)
+	}
+	for i := range p.Items {
+		if m, ok := sums[p.Items[i].Job.ID]; ok {
+			p.Items[i].Match = &m
+		}
 	}
 	return p, nil
 }

@@ -81,3 +81,26 @@ func (t *Tx) StoreMatches(ctx context.Context, jobID uuid.UUID, inputHash, metho
 	}
 	return tag.RowsAffected() == 1, nil
 }
+
+// MatchSummaries reads the stored result summary of each job that has one.
+func (s *Store) MatchSummaries(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]entity.MatchSummary, error) {
+	rows, err := s.pool.Query(ctx, `SELECT job_id, status, jsonb_array_length(matches), matched_at
+		FROM job.job_matches WHERE job_id = ANY($1)`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("Store.MatchSummaries: %w", err)
+	}
+	defer rows.Close()
+	out := map[uuid.UUID]entity.MatchSummary{}
+	for rows.Next() {
+		var id uuid.UUID
+		var m entity.MatchSummary
+		if err := rows.Scan(&id, &m.Status, &m.Count, &m.MatchedAt); err != nil {
+			return nil, fmt.Errorf("Store.MatchSummaries: %w", err)
+		}
+		out[id] = m
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("Store.MatchSummaries: %w", err)
+	}
+	return out, nil
+}

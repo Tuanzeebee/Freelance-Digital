@@ -20,3 +20,10 @@ type JobMatches struct {
 	RequestedAt     time.Time
 	MatchedAt       *time.Time
 }
+
+// MatchSummary is what Manage Jobs shows of a job's stored matching result (ADR-058).
+type MatchSummary struct {
+	Status    string     `json:"status"` // pending | ready | failed
+	Count     int        `json:"count"`
+	MatchedAt *time.Time `json:"matched_at"`
+}
