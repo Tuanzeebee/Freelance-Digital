@@ -115,6 +115,17 @@ void main() {
     expect(config('', 'client').privyConfigured, isFalse);
   });
 
+  test('store_build_never_uses_privy', () {
+    const config = AppConfig(
+      apiOrigin: 'https://x.app',
+      privyAppId: 'app',
+      privyClientId: 'client',
+      reownProjectId: '',
+      storeBuild: true,
+    );
+    expect(config.privyConfigured, isFalse);
+  });
+
   test('wallets_configured_needs_reown_id', () {
     AppConfig config(String reown) => AppConfig(
       apiOrigin: 'https://x.app',

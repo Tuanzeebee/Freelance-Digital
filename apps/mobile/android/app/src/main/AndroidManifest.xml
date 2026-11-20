@@ -1,5 +1,21 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- privy_flutter declares minSdk 28; it only runs when Privy is configured,
+         which the Play build never is (AppConfig.privyConfigured). -->
+    <uses-sdk tools:overrideLibrary="io.privy.privyflutter,
+            io.privy.sdkprivycore.sdk,
+            io.privy.core.di.component,
+            io.privy.di,
+            io.privy.di.component,
+            io.privy.analytics.impl,
+            io.privy.appconfig.impl,
+            io.privy.authentication.impl,
+            io.privy.breadcrumbs.impl,
+            io.privy.clientanalyticsid.impl,
+            io.privy.embeddedwallet.impl,
+            io.privy.encryption.impl,
+            io.privy.logging.impl,
+            io.privy.network.impl" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
