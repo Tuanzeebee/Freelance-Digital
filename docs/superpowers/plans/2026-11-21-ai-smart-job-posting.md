@@ -1,6 +1,6 @@
 # AI Smart Job Posting Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (owner chose native execution, no subagents, stop for approval after each phase). Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended; owner allowed subagents for this plan on 21/11) or superpowers:executing-plans. Either way, stop for owner approval after each phase. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Field help, a 50-Credit Smart Assist and a 50-Credit Job Import for the job wizard, where AI only suggests and the user applies.
 
