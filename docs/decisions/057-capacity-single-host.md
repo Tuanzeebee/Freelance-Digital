@@ -66,7 +66,9 @@ Máy dev (Docker Desktop, WSL 6 GB), luồng đọc public, k6 trong mạng comp
 | cũ, pool 20 | 1 000 | 561 | 0 | 2,85 / 2,45 / 3,96 ms | 30 |
 | mới, pool 10 | 1 000 | 562 | 0 | 2,66 / 2,34 / 3,75 ms | 30 |
 
-Luồng đọc đi qua cache Redis nên pool không đổi gì ở đây. D1 nhằm vào lúc ghi hoặc đọc không cache dồn dập. Chưa có số của staging: chạy lại cùng script trên VM theo runbook (cần owner chọn giờ vắng).
+Luồng đọc đi qua cache Redis nên pool không đổi gì ở đây. D1 nhằm vào lúc ghi hoặc đọc không cache dồn dập.
+
+Staging 20/11 (release `32a85c4e`, k6 chạy trên chính VM, `docs/perf/2026-11-20-staging.md`): 100 / 250 / 500 VU đều 0 lỗi, 0 5xx, 0 429. Ở 500 VU: 636 req/s, P99 list/detail 21 ms, search 47 ms, 46 connection Postgres, swap 0.
 
 ## Consequences
 
