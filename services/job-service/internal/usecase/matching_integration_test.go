@@ -2,12 +2,15 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
 )
 
@@ -108,5 +111,86 @@ func TestMatch_UpdateNDADescriptionOnly_NoRequest_NoDescriptionInOutbox(t *testi
 	}
 	if reqs[0].Fields["description"] != in.Summary {
 		t.Fatalf("nda request description = %v, want the summary", reqs[0].Fields["description"])
+	}
+}
+
+func (e *env) deliverMatched(jobID uuid.UUID, hash, body string) error {
+	e.t.Helper()
+	msg := `{"schema_version":1,"job_id":"` + jobID.String() + `","input_hash":"` + hash + `",` + body + `}`
+	return e.jobs.OnJobMatched(context.Background(), []byte(msg))
+}
+
+const twoMatches = `"retrieval_method":"bm25","matches":[{"id":"a","username":"alice","final_score":0.9},{"id":"b","username":"bob","final_score":0.5}]`
+
+func TestMatch_OnJobMatched_CurrentHash_Ready(t *testing.T) {
+	e := newEnv(t)
+	v := clientViewer()
+	id := e.open(v, validInput(tagOf()))
+	h := e.matchRow(id).InputHash
+	if err := e.deliverMatched(id, h, twoMatches); err != nil {
+		t.Fatal(err)
+	}
+	m := e.matchRow(id)
+	var got []map[string]any
+	if err := json.Unmarshal(m.Matches, &got); err != nil {
+		t.Fatal(err)
+	}
+	if m.Status != "ready" || m.ResultHash != h || len(got) != 2 || m.MatchedAt == nil || m.RetrievalMethod != "bm25" {
+		t.Fatalf("row = %+v", m)
+	}
+}
+
+func TestMatch_OnJobMatched_OlderHash_Ignored(t *testing.T) {
+	e := newEnv(t)
+	v := clientViewer()
+	in := validInput(tagOf())
+	id := e.open(v, in)
+	h1 := e.matchRow(id).InputHash
+	in.Skills = append(in.Skills, "React")
+	e.update(v, id, in)
+	h2 := e.matchRow(id).InputHash
+	if err := e.deliverMatched(id, h1, twoMatches); err != nil {
+		t.Fatal(err)
+	}
+	if m := e.matchRow(id); m.Status != "pending" || string(m.Matches) != "[]" {
+		t.Fatalf("an answer for the old input was stored: %+v", m)
+	}
+	if err := e.deliverMatched(id, h2, twoMatches); err != nil {
+		t.Fatal(err)
+	}
+	if m := e.matchRow(id); m.Status != "ready" || m.ResultHash != h2 {
+		t.Fatalf("current answer not stored: %+v", m)
+	}
+}
+
+func TestMatch_OnJobMatched_Error_FailedKeepsMatches(t *testing.T) {
+	e := newEnv(t)
+	v := clientViewer()
+	in := validInput(tagOf())
+	id := e.open(v, in)
+	h1 := e.matchRow(id).InputHash
+	if err := e.deliverMatched(id, h1, twoMatches); err != nil {
+		t.Fatal(err)
+	}
+	in.Skills = append(in.Skills, "React")
+	e.update(v, id, in)
+	h2 := e.matchRow(id).InputHash
+	if err := e.deliverMatched(id, h2, `"matches":[],"error":"RuntimeError"`); err != nil {
+		t.Fatal(err)
+	}
+	m := e.matchRow(id)
+	var got []map[string]any
+	_ = json.Unmarshal(m.Matches, &got)
+	if m.Status != "failed" || m.Error != "RuntimeError" || len(got) != 2 || m.ResultHash != h1 {
+		t.Fatalf("row = %+v", m)
+	}
+}
+
+func TestMatch_OnJobMatched_BadPayload_Permanent(t *testing.T) {
+	e := newEnv(t)
+	for _, body := range []string{`not json`, `{"job_id":"` + uuid.NewString() + `"}`, `{"input_hash":"x"}`} {
+		if err := e.jobs.OnJobMatched(context.Background(), []byte(body)); !errors.Is(err, queue.ErrPermanent) {
+			t.Fatalf("%s: err = %v, want ErrPermanent", body, err)
+		}
 	}
 }

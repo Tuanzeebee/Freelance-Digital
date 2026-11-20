@@ -96,3 +96,36 @@ func requestMatching(ctx context.Context, tx *repository.Tx, j *entity.Job, now 
 	}
 	return nil
 }
+
+// matchedEvent is the payload of job.matched from ai-service.
+type matchedEvent struct {
+	JobID           uuid.UUID       `json:"job_id"`
+	InputHash       string          `json:"input_hash"`
+	RetrievalMethod string          `json:"retrieval_method"`
+	Matches         json.RawMessage `json:"matches"`
+	Error           string          `json:"error"`
+}
+
+// OnJobMatched stores ai-service's answer when it is for the job's latest requested input. An
+// answer for an older input (the job was edited meanwhile) is acknowledged and dropped.
+func (u *JobUsecase) OnJobMatched(ctx context.Context, body []byte) error {
+	var ev matchedEvent
+	if err := json.Unmarshal(body, &ev); err != nil {
+		return fmt.Errorf("JobUsecase.OnJobMatched: %w: %v", queue.ErrPermanent, err)
+	}
+	if ev.JobID == uuid.Nil || ev.InputHash == "" {
+		return fmt.Errorf("JobUsecase.OnJobMatched: %w: job_id and input_hash are required", queue.ErrPermanent)
+	}
+	matches := ev.Matches
+	if len(matches) == 0 || string(matches) == "null" {
+		matches = json.RawMessage("[]")
+	}
+	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		_, err := tx.StoreMatches(ctx, ev.JobID, ev.InputHash, ev.RetrievalMethod, matches, ev.Error, u.now())
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("JobUsecase.OnJobMatched: %w", err)
+	}
+	return nil
+}
