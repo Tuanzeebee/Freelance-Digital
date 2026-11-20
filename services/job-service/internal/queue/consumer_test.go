@@ -27,6 +27,16 @@ func TestDecide_Outcomes(t *testing.T) {
 	}
 }
 
+// A stack without ai-service (make up) must still publish job events: matching is best effort (ADR-058).
+func TestMandatory_MatchRequested_BestEffort(t *testing.T) {
+	if Mandatory("job.match_requested") {
+		t.Fatal("job.match_requested is mandatory")
+	}
+	if !Mandatory("job.closed") {
+		t.Fatal("job events stay mandatory")
+	}
+}
+
 // An anchor request nobody consumes (a stack without blockchain-service) must not be mandatory: the
 // broker would return it, the relay would retry it forever and every job event behind it would wait.
 func TestMandatory_AnchorRequestedBestEffort_JobEventsMandatory(t *testing.T) {

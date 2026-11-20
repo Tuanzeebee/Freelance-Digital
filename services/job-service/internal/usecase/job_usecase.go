@@ -173,7 +173,10 @@ func (u *JobUsecase) Update(ctx context.Context, v Viewer, id uuid.UUID, in JobI
 		if err = tx.SaveJob(ctx, j); err != nil || j.Status != statusOpen {
 			return err
 		}
-		return recordRevision(ctx, tx, v.AccountID, &before, j, now)
+		if err = recordRevision(ctx, tx, v.AccountID, &before, j, now); err != nil {
+			return err
+		}
+		return requestMatching(ctx, tx, j, now, false) // only when the ranker input changed (ADR-058)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.Update: %w", err)
@@ -242,7 +245,10 @@ func (u *JobUsecase) Publish(ctx context.Context, v Viewer, id uuid.UUID, confir
 			}
 		}
 		out = j
-		return tx.SaveJob(ctx, j)
+		if err := tx.SaveJob(ctx, j); err != nil {
+			return err
+		}
+		return requestMatching(ctx, tx, j, now, false) // first AI matching run (ADR-058)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.Publish: %w", err)

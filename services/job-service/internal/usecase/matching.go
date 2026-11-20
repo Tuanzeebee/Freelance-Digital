@@ -1,13 +1,20 @@
 package usecase
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
+	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/queue"
+	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
 )
 
 // Persisted AI matching (ADR-058). job-service decides when a job needs matching again: the
@@ -45,4 +52,47 @@ func (m MatchInput) Hash() string {
 	b, _ := json.Marshal(m) // strings and an int: cannot fail
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
+}
+
+// matchRequest is the payload of job.match_requested. It is not a jobEvent: only ai-service reads
+// it, and Description follows matchInputOf (an nda job's summary, never its description).
+type matchRequest struct {
+	EventID        uuid.UUID `json:"event_id"`
+	SchemaVersion  int       `json:"schema_version"`
+	JobID          uuid.UUID `json:"job_id"`
+	InputHash      string    `json:"input_hash"`
+	Title          string    `json:"title"`
+	Description    string    `json:"description"`
+	RequiredSkills []string  `json:"required_skills"`
+	TopK           int       `json:"top_k"`
+	OccurredAt     time.Time `json:"occurred_at"`
+}
+
+// requestMatching asks ai-service to rank freelancers for j, in tx, when j's ranker input differs
+// from the latest requested one (or force, for "Run again"). Otherwise the stored result stands.
+func requestMatching(ctx context.Context, tx *repository.Tx, j *entity.Job, now time.Time, force bool) error {
+	in := matchInputOf(j)
+	hash := in.Hash()
+	if !force {
+		cur, err := tx.JobMatches(ctx, j.ID)
+		if err != nil {
+			return fmt.Errorf("requestMatching: %w", err)
+		}
+		if cur != nil && cur.InputHash == hash {
+			return nil
+		}
+	}
+	if err := tx.RequestMatches(ctx, j.ID, hash, now); err != nil {
+		return fmt.Errorf("requestMatching: %w", err)
+	}
+	payload, err := json.Marshal(matchRequest{EventID: uuid.New(), SchemaVersion: eventSchemaVersion, JobID: j.ID,
+		InputHash: hash, Title: in.Title, Description: in.Description, RequiredSkills: in.Skills, TopK: in.TopK,
+		OccurredAt: now.UTC()})
+	if err != nil {
+		return fmt.Errorf("requestMatching: %w", err)
+	}
+	if err = tx.Enqueue(ctx, queue.ExchangePlatformEvents, TopicMatchRequested, payload); err != nil {
+		return fmt.Errorf("requestMatching: %w", err)
+	}
+	return nil
 }
