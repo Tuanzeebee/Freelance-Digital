@@ -25,7 +25,7 @@ type SourceAsset struct {
 // DraftMeta is the listing metadata the seller confirms when the file-less draft gets its upload.
 type DraftMeta struct {
 	Title, Description, Category, AssetType, License, Wallet string
-	Tags                                             []string
+	Tags                                                     []string
 }
 
 // DraftRepository holds the ADR-060 draft paths: a DRAFT without a file, and its upload session
