@@ -37,7 +37,9 @@ func main() {
 	health.Register(app)
 
 	requireAuth, optionalAuth := middleware.Auth()
-	proxy.Register(app, proxy.Config{RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+	mcp := middleware.NewMCPGuard() // ADR-060
+	proxy.Register(app, proxy.Config{RequireAuth: requireAuth, OptionalAuth: optionalAuth,
+		MCP: mcp.Require, WebOrMCP: mcp.WebOr})
 
 	port := os.Getenv("PORT")
 	if port == "" {

@@ -31,6 +31,10 @@ const (
 	// verifying the identity MAC unchanged and simply ignore it.
 	HeaderUserAMR          = "X-User-AMR"
 	HeaderUserAMRSignature = "X-User-AMR-Signature"
+	// HeaderUserClient carries the OAuth client_id of an MCP access token (ADR-060) under
+	// its own MAC, like the amr list.
+	HeaderUserClient          = "X-User-Client"
+	HeaderUserClientSignature = "X-User-Client-Signature"
 )
 
 // LocalIdentity is the Locals key under which InternalAuth stashes the
@@ -51,6 +55,8 @@ type Identity struct {
 	// user-service puts "otp" only in the token issued by an MFA login (a
 	// refresh re-issues "pwd"), so it proves 2FA within the access-token TTL.
 	AMR []string
+	// ClientID is the OAuth client of an MCP access token; empty for web tokens.
+	ClientID string
 }
 
 // HasAMR reports whether the token was obtained with the given method.
@@ -88,6 +94,17 @@ func (s *HeaderSigner) Sign(accountID, username, rolesCSV, wallet string, ts tim
 // MACs from ever being interchangeable.
 func (s *HeaderSigner) SignAMR(accountID, amrCSV string, ts time.Time) string {
 	return base64.RawURLEncoding.EncodeToString(s.amrMAC(accountID, amrCSV, strconv.FormatInt(ts.Unix(), 10)))
+}
+
+// SignClient returns the base64url MAC binding an MCP client_id to the account.
+func (s *HeaderSigner) SignClient(accountID, clientID string, ts time.Time) string {
+	return base64.RawURLEncoding.EncodeToString(s.clientMAC(accountID, clientID, strconv.FormatInt(ts.Unix(), 10)))
+}
+
+func (s *HeaderSigner) clientMAC(accountID, clientID, unixTS string) []byte {
+	m := hmac.New(sha256.New, s.secret)
+	m.Write([]byte("client\n" + accountID + "\n" + clientID + "\n" + unixTS))
+	return m.Sum(nil)
 }
 
 func (s *HeaderSigner) amrMAC(accountID, amrCSV, unixTS string) []byte {
@@ -173,6 +190,13 @@ func InternalAuth(secret string, opts ...InternalAuthOptions) fiber.Handler {
 			}
 			ident.AMR = strings.Split(amr, ",")
 		}
+		if client := c.Get(HeaderUserClient); client != "" {
+			got, err := base64.RawURLEncoding.DecodeString(c.Get(HeaderUserClientSignature))
+			if err != nil || !hmac.Equal(got, signer.clientMAC(id, client, c.Get(HeaderInternalTimestamp))) {
+				return unauthorized(c, "invalid client signature")
+			}
+			ident.ClientID = client
+		}
 		c.Locals(LocalIdentity, ident)
 		c.Locals(LocalAccountID, accountID)
 		c.Locals(LocalRoles, ident.Roles)
@@ -211,7 +235,7 @@ func ServiceAuth(secret string) fiber.Handler {
 func StripIdentityHeaders() fiber.Handler {
 	headers := []string{
 		HeaderUserID, HeaderUsername, HeaderUserRoles, HeaderUserWallet, HeaderUserAMR, HeaderUserAMRSignature,
-		HeaderInternalTimestamp, HeaderInternalSignature, HeaderServiceToken,
+		HeaderUserClient, HeaderUserClientSignature, HeaderInternalTimestamp, HeaderInternalSignature, HeaderServiceToken,
 	}
 	return func(c *fiber.Ctx) error {
 		for _, h := range headers {

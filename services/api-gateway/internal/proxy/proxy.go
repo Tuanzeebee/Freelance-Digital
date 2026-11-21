@@ -23,8 +23,13 @@ type Config struct {
 	AIServiceURL           string
 	NotificationServiceURL string
 	BillingServiceURL      string
+	MCPServerURL           string
 	RequireAuth            fiber.Handler // 401 without a valid access token
 	OptionalAuth           fiber.Handler // guest allowed; invalid token still 401
+	// MCP admits an MCP access token (aud prova-mcp) carrying the scope; WebOrMCP picks it or
+	// the given web handler by the token's audience (ADR-060). Nil: MCP tokens are refused.
+	MCP      func(scope string) fiber.Handler
+	WebOrMCP func(web fiber.Handler, scope string) fiber.Handler
 }
 
 // Register wires the /api/v1 routing table. Identity headers are stripped
@@ -98,6 +103,17 @@ func Register(app *fiber.App, cfg Config) {
 	if cfg.BillingServiceURL == "" {
 		cfg.BillingServiceURL = envOr("BILLING_SERVICE_URL", "http://billing-service:8089")
 	}
+	if cfg.MCPServerURL == "" {
+		cfg.MCPServerURL = envOr("MCP_SERVER_URL", "http://mcp-server:8090")
+	}
+	if cfg.MCP == nil {
+		cfg.MCP = func(string) fiber.Handler {
+			return func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusUnauthorized) }
+		}
+	}
+	if cfg.WebOrMCP == nil {
+		cfg.WebOrMCP = func(web fiber.Handler, _ string) fiber.Handler { return web }
+	}
 	user := forward(cfg.UserServiceURL)
 	asset := forward(cfg.AssetServiceURL)
 	escrow := forward(cfg.EscrowServiceURL)
@@ -110,7 +126,27 @@ func Register(app *fiber.App, cfg Config) {
 	// public media (avatar variants)
 	app.Get("/media/*", user)
 
+	// -- MCP (ADR-060): the OAuth authorization server is user-service, the MCP endpoint is
+	// mcp-server. No account yet on these, so the limits are per IP.
+	mcpServer := cfg.MCPServerURL
+	discoveryLimit := perAccountLimit(120)
+	app.Get("/.well-known/oauth-authorization-server", discoveryLimit, user)
+	app.Get("/.well-known/openid-configuration", discoveryLimit, user)
+	authorizeLimit := perAccountLimit(30)
+	app.Get("/oauth/authorize", authorizeLimit, user)
+	app.Get("/oauth/authorize/callback", authorizeLimit, user)
+	tokenLimit := perAccountLimit(60)
+	app.Post("/oauth/token", tokenLimit, user)
+	app.Post("/oauth/revoke", tokenLimit, user)
+	app.Post("/oauth/register", perAccountLimit(10), user) // user-service also allows 10/hour per IP
+	mcpLimit := perAccountLimit(300)
+	app.Get("/.well-known/oauth-protected-resource", mcpLimit, forward(mcpServer))
+	app.Get("/.well-known/oauth-protected-resource/*", mcpLimit, forward(mcpServer))
+	app.All("/mcp", mcpLimit, streamProxy(mcpServer+"/mcp"))
+
 	api := app.Group("/api/v1")
+	// Per-account limits that apply to MCP tokens only, so web callers keep what they had.
+	mcpRead := mcpOnly(perAccountLimit(120))
 
 	// service-to-service surface is never reachable from outside
 	api.All("/internal/*", func(c *fiber.Ctx) error {
@@ -130,9 +166,10 @@ func Register(app *fiber.App, cfg Config) {
 	api.Post("/profiles/me/kyc", cfg.RequireAuth, perAccountLimit(10), user)
 	// ADR-049: a proposal may add a catalog row; user-service also caps 5 pending per account.
 	api.Post("/profiles/me/skills/proposals", cfg.RequireAuth, perAccountLimit(30), user)
+	api.Get("/profiles/me", cfg.WebOrMCP(cfg.RequireAuth, "search"), mcpRead, user) // MCP: own skills for job search
 	api.All("/profiles/me", cfg.RequireAuth, user)
 	api.All("/profiles/me/*", cfg.RequireAuth, user)
-	api.Get("/profiles/:username", cfg.OptionalAuth, user)
+	api.Get("/profiles/:username", cfg.WebOrMCP(cfg.OptionalAuth, "search"), mcpRead, user)
 	api.Get("/profiles/:username/portfolio", cfg.OptionalAuth, user)
 	api.Get("/profiles/:username/reviews", cfg.OptionalAuth, user)
 	// Wave 1 (D18): cards of up to 50 accounts for the applicants page; one page load can ask several times.
@@ -160,6 +197,7 @@ func Register(app *fiber.App, cfg Config) {
 	api.Post("/assets/:id/track", cfg.OptionalAuth, asset)
 	api.All("/assets", cfg.RequireAuth, asset)
 	api.All("/assets/*", cfg.RequireAuth, asset)
+	api.Post("/me/assets/drafts/from-generation", cfg.WebOrMCP(cfg.RequireAuth, "drafts.create"), perAccountLimit(20), asset)
 	api.All("/me/assets", cfg.RequireAuth, asset)
 	api.All("/me/assets/*", cfg.RequireAuth, asset)
 	api.All("/me/cart", cfg.RequireAuth, asset) // marketplace cart (ADR-047)
@@ -198,8 +236,9 @@ func Register(app *fiber.App, cfg Config) {
 	// -- job-service (ADR-008): open jobs are public; every other verb and path,
 	// downloading a clean file included (ruling 40), needs a token. Roles are
 	// checked in the service.
-	api.Get("/jobs", cfg.OptionalAuth, job)
-	api.Get("/jobs/:id", cfg.OptionalAuth, job)
+	api.Get("/jobs", cfg.WebOrMCP(cfg.OptionalAuth, "search"), mcpRead, job)
+	api.Get("/jobs/:id", cfg.WebOrMCP(cfg.OptionalAuth, "search"), mcpRead, job)
+	api.Post("/me/jobs/drafts/from-generation", cfg.WebOrMCP(cfg.RequireAuth, "drafts.create"), perAccountLimit(20), job)
 	api.Get("/jobs/:id/logo", cfg.OptionalAuth, job) // ADR-035: an <img> sends no token; public jobs only
 	api.Get("/contracts/:id/proof", job)             // anyone can verify a contract's anchored history (hashes only)
 	for _, p := range []string{"/jobs", "/jobs/*", "/me/jobs", "/me/jobs/*", "/me/proposals", "/me/proposals/*",
@@ -211,11 +250,11 @@ func Register(app *fiber.App, cfg Config) {
 	// -- ai-service: exactly these routes. ai-service has no auth of its own, so
 	// everything else under /matching and /pricing (freelancer/register, health,
 	// suggest-price) falls to the catch-all below and never reaches it.
-	api.Post("/matching/match", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai)
+	api.Post("/matching/match", cfg.WebOrMCP(cfg.RequireAuth, "search"), perAccountLimit(aiPerMinute), ai)
 	api.Post("/matching/score", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai)     // wave 1: fit score of given freelancers
 	api.Post("/pricing/job-budget", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai) // ADR-009
 	// ADR-059: free text extraction before a paid job_import; Fiber's default 4 MiB body limit applies.
-	api.Post("/ai/job-import/extract", cfg.RequireAuth, perAccountLimit(10), ai)
+	api.Post("/ai/job-import/extract", cfg.WebOrMCP(cfg.RequireAuth, "ai.generate"), perAccountLimit(10), ai)
 
 	// -- notification-service (Đợt 0): the bell's REST and its WebSocket. Browsers cannot set
 	// headers on a WebSocket, so wsBearer lifts the token out of the subprotocol for RequireAuth.
@@ -233,6 +272,17 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/billing/plans", billing)
 	api.Post("/billing/webhook/stripe", perAccountLimit(120), billing)
 	api.Post("/billing/ai/generations", cfg.RequireAuth, perAccountLimit(10), billing)
+	// MCP (ADR-060): credits read, quotes and their run, generations with receipts. Confirming a
+	// quote on the web (/quotes/:id/confirm, /cancel) stays web-only under the catch-all below.
+	creditsLimit := perAccountLimit(60)
+	api.Get("/billing/me", cfg.WebOrMCP(cfg.RequireAuth, "credits"), creditsLimit, billing)
+	api.Get("/billing/credits/transactions", cfg.WebOrMCP(cfg.RequireAuth, "credits"), creditsLimit, billing)
+	quoteLimit := perAccountLimit(30)
+	api.Post("/billing/ai/quotes", cfg.MCP("ai.generate"), quoteLimit, billing)
+	api.Get("/billing/ai/quotes/:id", cfg.WebOrMCP(cfg.RequireAuth, "ai.generate"), quoteLimit, billing)
+	api.Post("/billing/ai/quotes/:id/run", cfg.MCP("ai.generate"), quoteLimit, billing)
+	api.Post("/billing/ai/quotes/:id/confirm-elicited", cfg.MCP("ai.generate"), quoteLimit, billing)
+	api.Get("/billing/ai/generations/:id", cfg.WebOrMCP(cfg.RequireAuth, "ai.generate"), quoteLimit, billing)
 	billingLimit := perAccountLimit(60)
 	api.All("/billing", cfg.RequireAuth, billingLimit, billing)
 	api.All("/billing/*", cfg.RequireAuth, billingLimit, billing)
@@ -289,6 +339,16 @@ func forward(base string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		c.Request().Header.Set(fiber.HeaderXForwardedFor, c.IP())
 		return fiberproxy.Do(c, base+c.OriginalURL())
+	}
+}
+
+// mcpOnly applies h only to requests authenticated with an MCP token (claims carry a client_id).
+func mcpOnly(h fiber.Handler) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		if claims, ok := goauth.ClaimsFromContext(c); ok && claims.ClientID != "" {
+			return h(c)
+		}
+		return c.Next()
 	}
 }
 
