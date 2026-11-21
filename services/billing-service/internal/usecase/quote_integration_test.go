@@ -287,3 +287,11 @@ func TestQuoteUsecase_Run_CostChanged_ExpiresQuote(t *testing.T) {
 		t.Fatalf("status = %s", got.Status)
 	}
 }
+
+func TestQuoteUsecase_AssetDraftFill_50Credits(t *testing.T) {
+	u, _, _ := newQuotes(t)
+	q, _, err := u.Create(context.Background(), uuid.New(), QuoteInput{Action: "asset_draft_fill", Input: "Next.js SaaS starter"})
+	if err != nil || q.Cost != 50 {
+		t.Fatalf("q=%+v err=%v", q, err)
+	}
+}

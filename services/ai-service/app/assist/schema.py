@@ -12,9 +12,12 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
-JSON_ACTIONS = frozenset({"job_smart_assist", "job_import", "job_suggest_deliverables", "job_suggest_skills"})
+JSON_ACTIONS = frozenset({"job_smart_assist", "job_import", "job_suggest_deliverables", "job_suggest_skills",
+                          "asset_draft_fill"})
 # D11: only stated in the document (found) or flagged (unclear), never guessed (inferred).
 EVIDENCE_FIELDS = ("budget_min_vnd", "budget_max_vnd", "level", "project_type")
+# ADR-060 §9.4: an asset's price and license follow the same rule.
+ASSET_EVIDENCE_FIELDS = ("suggested_price_vnd", "license")
 
 
 class InvalidOutput(ValueError):
@@ -138,11 +141,56 @@ class SkillsOut(_M):
     level: LevelF
 
 
+# ADR-060 §9.4: asset_draft_fill (50 Credits). Enums and limits are asset-service's
+# (upload_usecase.go, migration 0003 categories); a reply outside them is InvalidOutput (refunded).
+class AssetTitleF(_M):
+    value: Annotated[str, _clamp(120)] | None
+    status: Status
+    reason: Reason
+
+
+class AssetCategoryF(_M):
+    value: Literal["web-app", "dashboard-admin", "landing-page", "ecommerce", "mobile-app", "api-backend",
+                   "smart-contract", "automation-workflow", "ui-kit", "other"] | None
+    status: Status
+    reason: Reason
+
+
+class AssetTypeF(_M):
+    value: Literal["source_code", "template_web", "mobile_app", "workflow"] | None
+    status: Status
+    reason: Reason
+
+
+class AssetLicenseF(_M):
+    value: Literal["personal", "commercial", "extended"] | None
+    status: Status
+    reason: Reason
+
+
+class TagsF(_M):
+    value: Annotated[list[Annotated[str, _clamp(32)]], _clamp(10)] | None
+    status: Status
+    reason: Reason
+
+
+class AssetDraftOut(_M):
+    title: AssetTitleF
+    description: DescriptionF
+    category: AssetCategoryF
+    asset_type: AssetTypeF
+    tags: TagsF
+    license: AssetLicenseF
+    suggested_price_vnd: MoneyF
+    missing: Missing
+
+
 MODELS: dict[str, type[_M]] = {
     "job_smart_assist": AssistOut,  # off since billing 0008, kept so a late reply still parses
     "job_import": ImportOut,
     "job_suggest_deliverables": DeliverablesOut,
     "job_suggest_skills": SkillsOut,
+    "asset_draft_fill": AssetDraftOut,
 }
 
 _DROP = {"title", "default", "maxLength", "minLength", "maxItems", "minItems", "minimum", "maximum",
@@ -168,9 +216,9 @@ def response_format(action: str) -> dict:
     return {"type": "json_schema", "json_schema": {"name": action, "strict": True, "schema": schema}}
 
 
-def enforce_evidence(data: dict) -> dict:
+def enforce_evidence(data: dict, fields: tuple[str, ...] = EVIDENCE_FIELDS) -> dict:
     missing = data["missing"]
-    for k in EVIDENCE_FIELDS:
+    for k in fields:
         f = data[k]
         if f["status"] == "inferred" or f["value"] is None:
             f["value"], f["status"] = None, "unclear"
@@ -194,5 +242,40 @@ def parse_output(action: str, raw: str) -> str:
         data = MODELS[action].model_validate_json(raw).model_dump()
     except ValidationError:
         raise InvalidOutput(action) from None  # from None: the error quotes the model's text
-    data = enforce_evidence(data) if action == "job_import" else strip_assist(data)
+    if action == "job_import":
+        data = enforce_evidence(data)
+    elif action == "asset_draft_fill":
+        data = enforce_evidence(data, ASSET_EVIDENCE_FIELDS)
+        data["tags"]["value"] = _tidy_tags(data["tags"]["value"])
+        if data["suggested_price_vnd"]["value"] is None:
+            data["reference_price_vnd"] = reference_price(data)
+    else:
+        data = strip_assist(data)
     return json.dumps(data, ensure_ascii=False)
+
+
+def _tidy_tags(tags: list[str] | None) -> list[str] | None:
+    """asset-service lowercases and trims tags and refuses empty ones."""
+    if tags is None:
+        return None
+    out: list[str] = []
+    for t in tags:
+        t = t.strip().lower()
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def reference_price(data: dict) -> dict | None:
+    """'Giá tham khảo' when the document states no price: the pricing baseline (median per
+    category, app/pricing), never stored as the asset's price. None when pricing is not loaded."""
+    try:
+        from app.pricing.schemas import SuggestPriceRequest
+        from app.pricing.service import get_service
+
+        res = get_service().suggest(SuggestPriceRequest(asset_type="SOURCE_CODE",
+                                                        description=data["description"]["value"] or ""))
+    except Exception:  # noqa: BLE001 — a missing artifact only drops the hint
+        return None
+    return {"value": res.suggested_price, "low": res.price_range.p25, "high": res.price_range.p75,
+            "source": res.pricing_source}
