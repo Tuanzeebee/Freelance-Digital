@@ -31,7 +31,9 @@ def handle_job_match(event: dict, rank=None) -> dict | None:
         from app.matching.schemas import MatchRequest
 
         if rank is None:
-            from app.matching.router import match as rank  # lazy: the router loads the index
+            from app.matching.router import (
+                match as rank,  # lazy: the router loads the index
+            )
         req = MatchRequest(
             title=event.get("title") or "",
             description=event.get("description") or "",
@@ -39,7 +41,7 @@ def handle_job_match(event: dict, rank=None) -> dict | None:
             top_k=event.get("top_k") or 10,
         )
         resp = rank(req)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — job-service must always get an answer
         # Class name only: the message (and a traceback) may quote the job text.
         log.error("job match failed for job %s: %s", event["job_id"], type(exc).__name__)
         return {**out, "retrieval_method": None, "matches": [], "error": type(exc).__name__}
