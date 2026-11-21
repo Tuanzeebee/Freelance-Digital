@@ -950,7 +950,6 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
   const aiPlans = usePlans();
   const billingMe = useBillingMe();
   const assistCost = aiPlans.data?.ai_actions.find((a) => a.code === 'job_smart_assist')?.short_cost;
-  const importCost = aiPlans.data?.ai_actions.find((a) => a.code === 'job_import')?.short_cost;
   const assistReady = charCount(jobTitle) > 0 && charCount(description) >= 30;
   const askAi = () => {
     const b = assistBtn.current;
@@ -1736,7 +1735,6 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 className="shrink-0 inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold shadow-[0_8px_18px_-8px_rgba(0,82,255,0.7)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">
                 <Upload className="w-4 h-4" aria-hidden />
                 {t.aiImportBtn}
-                {importCost != null && <span className="px-2 py-0.5 rounded-full bg-white/20 text-xs">{importCost} Credit</span>}
               </button>
             </div>
           )}

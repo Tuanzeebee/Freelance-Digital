@@ -379,7 +379,7 @@ describe('ClientPostJobView', { timeout: 20_000 }, () => {
     renderView();
     const bar = document.querySelector('[data-tour="postjob-ai-import"]') as HTMLElement;
     expect(within(bar).getByText('Đã có file mô tả công việc?')).toBeTruthy();
-    expect(within(bar).getByRole('button', { name: /Tạo job từ tài liệu/ })).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: 'Tạo job từ tài liệu' })).toBeTruthy(); // no price on upload
     expect(within(bar).queryByText(/Trợ lý AI/)).toBeNull();
     expect((bar.querySelector('input[type=file]') as HTMLInputElement).accept).toBe('.docx,.xlsx,.txt,.csv,.pdf');
   });

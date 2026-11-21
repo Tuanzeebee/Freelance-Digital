@@ -150,7 +150,7 @@ async function fakeAi(acct, action) {
   await skipTour();
   const bar = page.locator('[data-tour="postjob-ai-import"]');
   check('import row above the wizard', await bar.waitFor({ timeout: 20000 }).then(() => true, () => false));
-  check('import button shows its price', /Tạo job từ tài liệu\s*50 Credit/.test(await bar.getByRole('button').textContent()));
+  check('upload button shows no price', (await bar.getByRole('button').textContent()).trim() === 'Tạo job từ tài liệu');
   const assist = page.locator('[data-tour="postjob-ai-assist"]').getByRole('button', { name: /^Trợ lý AI/ });
 
   // 1. Field help.
@@ -225,7 +225,7 @@ async function fakeAi(acct, action) {
   await file.setInputFiles({ name: 'brief.txt', mimeType: 'text/plain', buffer: Buffer.from(brief, 'utf8') });
   await imp.getByText(/Đọc được [\d.]+ ký tự từ brief\.txt/).waitFor({ timeout: 20000 });
   await imp.screenshot({ path: path.join(OUT, '5-import-read.png') });
-  await imp.getByRole('button', { name: /^Phân tích bằng AI, 50 Credit$/ }).click();
+  await imp.getByRole('button', { name: /^Phân tích bằng AI\s*50 Credit$/ }).click();
   const confirm2 = page.getByRole('dialog', { name: 'Phân tích tài liệu bằng AI?' });
   await confirm2.getByText('250 còn 200').waitFor({ timeout: 15000 });
   await confirm2.getByRole('button', { name: 'Dùng 50 Credit' }).click();

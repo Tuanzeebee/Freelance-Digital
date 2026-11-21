@@ -35,7 +35,7 @@ describe('JobImportPanel', () => {
     choose('brief.docx');
     await screen.findByText('Đọc được 1.234 ký tự từ brief.docx.');
     screen.getByText('Cần logo cho quán cà phê');
-    fireEvent.click(await screen.findByRole('button', { name: 'Phân tích bằng AI, 50 Credit' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Phân tích bằng AI\s*50 Credit$/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Phân tích tài liệu bằng AI?' });
     await within(dialog).findByText('300 còn 250');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Huỷ' }));
@@ -47,7 +47,7 @@ describe('JobImportPanel', () => {
     const onResult = vi.fn();
     renderWithQuery(<JobImportPanel lang="VN" onResult={onResult} onClose={() => {}} />);
     choose('brief.docx');
-    fireEvent.click(await screen.findByRole('button', { name: 'Phân tích bằng AI, 50 Credit' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Phân tích bằng AI\s*50 Credit$/ }));
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByText('300 còn 250');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Dùng 50 Credit' }));

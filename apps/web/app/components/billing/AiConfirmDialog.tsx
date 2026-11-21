@@ -27,6 +27,8 @@ interface Props {
   labels?: AiLabels;
   /** Lets a "?" help box open this dialog by clicking the button. */
   buttonRef?: React.Ref<HTMLButtonElement>;
+  /** 'primary': a solid button with the cost as a chip (the step that spends Credits). Default: text link. */
+  variant?: 'link' | 'primary';
 }
 
 export interface AiLabels {
@@ -45,7 +47,7 @@ type Step =
   | { s: 'running'; id: string; cost: number }
   | { s: 'failed'; cost: number };
 
-export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, labels, buttonRef }: Props) {
+export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, labels, buttonRef, variant = 'link' }: Props) {
   const plans = usePlans();
   const a = plans.data?.ai_actions.find((x) => x.code === action);
   const [step, setStep] = useState<Step>({ s: 'idle' });
@@ -111,10 +113,19 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
         onClick={(e) => void open(e)}
         disabled={empty || tooLong || cost == null || running}
         title={empty ? t(lang, 'Viết nội dung trước, AI sẽ tối ưu giúp bạn', 'Write something first, then let AI polish it') : undefined}
-        className="inline-flex items-center gap-1.5 min-h-8 text-xs font-semibold text-brand-cobalt hover:underline underline-offset-[3px] cursor-pointer disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed"
+        className={variant === 'primary'
+          ? 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-cobalt hover:bg-[#0042D0] text-white text-sm font-extrabold shadow-sm shadow-blue-600/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-cobalt'
+          : 'inline-flex items-center gap-1.5 min-h-8 text-xs font-semibold text-brand-cobalt hover:underline underline-offset-[3px] cursor-pointer disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed'}
       >
         <Sparkles className={`w-3.5 h-3.5 ${running ? 'motion-safe:animate-pulse' : ''}`} strokeWidth={2} aria-hidden />
-        {labels
+        {variant === 'primary' && labels ? (
+          running ? labels.running : (
+            <>
+              {labels.idle}
+              {cost != null && <>{' '}<span className="px-2 py-0.5 rounded-full bg-white/20 text-xs">{cost} Credit</span></>}
+            </>
+          )
+        ) : labels
           ? running ? labels.running : cost == null ? labels.idle : t(lang, `${labels.idle}, ${cost} Credit`, `${labels.idle}, ${cost} Credits`)
           : running
             ? t(lang, 'AI đang tối ưu…', 'AI is polishing…')

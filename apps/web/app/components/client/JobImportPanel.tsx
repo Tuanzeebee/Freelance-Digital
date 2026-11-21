@@ -124,6 +124,7 @@ export default function JobImportPanel({ lang, onResult, onClose, initialFile }:
             <AiOptimizeButton
               lang={lang}
               action="job_import"
+              variant="primary"
               text={st.doc.text}
               onApply={onResult}
               labels={{
