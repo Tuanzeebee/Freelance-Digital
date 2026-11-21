@@ -33,7 +33,7 @@ describe('parseJobAiOutput', () => {
     ['effort 0', { ...sample, effort_days: F(0) }],
     ['11 deliverables', { ...sample, deliverables: Array(11).fill(sample.deliverables[0]) }],
     ['bad status', { ...sample, title: F('x', 'maybe') }],
-    ['no missing', { ...sample, missing: undefined }],
+    ['missing not a list', { ...sample, missing: 'level' }],
   ])('rejects %s', (_, bad) => {
     expect(parseJobAiOutput(JSON.stringify(bad))).toBeNull();
   });
@@ -106,5 +106,14 @@ describe('assistInput', () => {
       title: 'Logo', category: 'design', project_type: 'one_time', level: 'beginner', skills: ['Figma'],
       description: 'Mô tả', deliverables: ['Logo'], target_audience: '', effort_days: 5, duration_days: null,
     });
+  });
+});
+
+describe('per-field output', () => {
+  it('a skills-only reply parses with empty deliverables and missing', () => {
+    const o = parseJobAiOutput(JSON.stringify({ skills: F(['Figma'], 'inferred'), level: F('beginner', 'inferred') }));
+    expect(o?.deliverables).toEqual([]);
+    expect(o?.missing).toEqual([]);
+    expect(buildRows(o!).map((r) => r.key)).toEqual(['level', 'skills']);
   });
 });

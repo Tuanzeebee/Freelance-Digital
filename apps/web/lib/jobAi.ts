@@ -66,7 +66,11 @@ export function parseJobAiOutput(raw: string): JobAiOutput | null {
   } catch {
     return null;
   }
-  if (!isObj(data) || !strList(data.missing) || !Array.isArray(data.deliverables)) return null;
+  if (!isObj(data)) return null;
+  // Per-field actions (skills) send no deliverables / missing: treat them as empty.
+  data.deliverables ??= [];
+  data.missing ??= [];
+  if (!strList(data.missing) || !Array.isArray(data.deliverables)) return null;
   if (data.deliverables.length > MAX_DELIVERABLES) return null;
   for (const d of data.deliverables) {
     if (!isObj(d) || !str(d.name) || !str(d.explanation) || !str(d.expected_result) || !oneOf(STATUSES)(d.status)) return null;

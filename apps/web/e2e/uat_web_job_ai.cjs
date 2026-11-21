@@ -59,17 +59,12 @@ const psql = (sql) => execFileSync('docker', ['exec', '-i', 'p3e2e-postgres-1', 
 // already in the shape ai-service's schema.py returns (evidence rule applied for import).
 const F = (value, status, reason) => ({ value, status, reason });
 const FAKE = {
-  job_smart_assist: {
-    level: F('intermediate', 'inferred', 'Landing page một trang, không cần chuyên gia.'),
-    skills: F(['Figma', 'UI Design', 'Responsive Design'], 'inferred', 'Cần thiết kế giao diện xem tốt trên điện thoại.'),
+  job_suggest_deliverables: {
     deliverables: [
       { name: 'Wireframe trang chủ', explanation: 'Khung bố cục các khu vực trước khi lên màu.', expected_result: 'File Figma wireframe desktop và mobile', status: 'inferred' },
       { name: 'Thiết kế UI hoàn chỉnh', explanation: 'Giao diện cuối cùng theo tông xanh lá.', expected_result: 'File Figma có đủ màn hình desktop và mobile', status: 'inferred' },
       { name: 'Hướng dẫn style', explanation: 'Bảng màu, font, nút dùng lại khi lập trình.', expected_result: 'Trang style guide trong Figma', status: 'inferred' },
     ],
-    target_audience: F('Phụ nữ 25–45 tuổi ở Đà Nẵng tìm dịch vụ massage, chăm sóc da và đặt lịch qua điện thoại.', 'inferred', 'Mô tả nhắc tới spa và đặt lịch trên điện thoại.'),
-    effort_days: F(6, 'inferred', 'Một landing page có form và bảng giá.'),
-    duration_days: F(14, 'inferred', 'Cộng thời gian bạn duyệt 2 vòng.'),
     missing: ['Ảnh thật của spa', 'Bảng giá dịch vụ'],
   },
   job_import: {
@@ -151,7 +146,7 @@ async function fakeAi(acct, action) {
   const bar = page.locator('[data-tour="postjob-ai-import"]');
   check('import row above the wizard', await bar.waitFor({ timeout: 20000 }).then(() => true, () => false));
   check('upload button shows no price', (await bar.getByRole('button').textContent()).trim() === 'Tạo job từ tài liệu');
-  const assist = page.locator('[data-tour="postjob-ai-assist"]').getByRole('button', { name: /^Trợ lý AI/ });
+  const assist = page.locator('[data-tour="postjob-deliverables"]').getByRole('button', { name: /^AI gợi ý/ });
 
   // 1. Field help.
   await page.getByRole('button', { name: 'Giải thích: Tiêu đề công việc' }).click();
@@ -169,22 +164,23 @@ async function fakeAi(acct, action) {
   await page.locator('[data-tour="postjob-skills"] input').first().press('Escape');
   await page.getByRole('button', { name: /^Tiếp tục/ }).click();
   await skipTour();
-  check('Smart Assist (step 2) disabled before a description', await assist.isDisabled());
+  check('deliverables AI disabled before a description', await assist.isDisabled());
+  check('import row hidden after step 1', !(await bar.isVisible()));
   await page.locator('[data-tour="postjob-description"] textarea').fill(
     'Spa nhỏ ở Đà Nẵng cần landing page giới thiệu dịch vụ massage và chăm sóc da, có bảng giá, form đặt lịch hẹn và bản đồ. Giao diện nhẹ nhàng, tông xanh lá, xem tốt trên điện thoại.');
   await page.locator('[data-tour="postjob-deliverables"] input').first().fill('File thiết kế Figma');
   await page.locator('[data-tour="postjob-deliverables"] input').first().press('Enter');
   await page.locator('[data-tour="postjob-deliverables"] input').first().press('Escape');
-  check('Smart Assist enabled with 50 Credit price', await assist.isEnabled() && /50 Credit/.test(await assist.textContent()), await assist.textContent());
+  check('deliverables AI enabled with 15 Credit price', await assist.isEnabled() && /15 Credit/.test(await assist.textContent()), await assist.textContent());
   await assist.click();
-  const confirm = page.getByRole('dialog', { name: 'Dùng Trợ lý AI?' });
-  await confirm.getByText('300 còn 250').waitFor({ timeout: 15000 });
+  const confirm = page.getByRole('dialog', { name: 'AI gợi ý sản phẩm bàn giao?' });
+  await confirm.getByText('300 còn 285').waitFor({ timeout: 15000 });
   await shot('2-assist-confirm.png');
   await confirm.getByRole('button', { name: 'Dùng 50 Credit' }).click();
-  await fakeAi(acct, 'job_smart_assist');
-  const panel = page.getByRole('region', { name: 'Gợi ý của Trợ lý AI' });
+  await fakeAi(acct, 'job_suggest_deliverables');
+  const panel = page.getByRole('region', { name: 'Gợi ý của AI' });
   const gotPanel = await panel.waitFor({ timeout: 180000 }).then(() => true, () => false);
-  check('Smart Assist returns the suggestions panel', gotPanel, await page.locator('[role=status]').allTextContents().catch(() => ''));
+  check('deliverables AI returns the suggestions panel', gotPanel, await page.locator('[role=status]').allTextContents().catch(() => ''));
   if (gotPanel) {
     await sleep(500); await panel.screenshot({ path: path.join(OUT, '3-assist-panel.png') });
     const boxes = panel.locator('input[type=checkbox]');
@@ -203,7 +199,10 @@ async function fakeAi(acct, action) {
     await sleep(500); await shot('4-assist-applied.png');
   }
   const w1 = await until(async () => { const w = await wallet(); return w.held === 0 && w; }, 20000);
-  check('assist charged 50 once', w1 && w1.balance === 250, JSON.stringify(w1));
+  check('deliverables AI charged 15 once', w1 && w1.balance === 285, JSON.stringify(w1));
+  // Import lives on step 1 only.
+  await page.getByRole('button', { name: /Cơ bản/ }).first().click();
+  await bar.waitFor({ timeout: 10000 });
 
   // 3. Job Import: template .docx is read for free; a .txt brief is analysed for 50.
   // The row's button opens the file picker; the picked file goes straight to the import panel.
@@ -211,7 +210,7 @@ async function fakeAi(acct, action) {
   const imp = page.getByRole('region', { name: 'Tạo job từ tài liệu' });
   const file = imp.locator('input[type=file]');
   check('template .docx read for free', await imp.getByText(/Đọc được [\d.]+ ký tự từ prova-job-template\.docx/).waitFor({ timeout: 20000 }).then(() => true, () => false));
-  check('reading charged nothing', (await wallet()).balance === 250);
+  check('reading charged nothing', (await wallet()).balance === 285);
   await file.setInputFiles({ name: 'brief.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0, 0, 0, 0]) });
   check('.xls refused with the save-as hint', await imp.getByText(/Hãy lưu lại thành \.xlsx\/\.docx/).waitFor({ timeout: 5000 }).then(() => true, () => false));
   const brief = [
@@ -227,7 +226,7 @@ async function fakeAi(acct, action) {
   await imp.screenshot({ path: path.join(OUT, '5-import-read.png') });
   await imp.getByRole('button', { name: /^Phân tích bằng AI\s*50 Credit$/ }).click();
   const confirm2 = page.getByRole('dialog', { name: 'Phân tích tài liệu bằng AI?' });
-  await confirm2.getByText('250 còn 200').waitFor({ timeout: 15000 });
+  await confirm2.getByText('285 còn 235').waitFor({ timeout: 15000 });
   await confirm2.getByRole('button', { name: 'Dùng 50 Credit' }).click();
   await fakeAi(acct, 'job_import');
   const panel2 = page.getByRole('region', { name: 'Kết quả đọc tài liệu' });
@@ -246,7 +245,7 @@ async function fakeAi(acct, action) {
     await sleep(600); await shot('7-import-applied.png');
   }
   const w2 = await until(async () => { const w = await wallet(); return w.held === 0 && w; }, 20000);
-  check('import charged 50 once', w2 && w2.balance === 200, JSON.stringify(w2));
+  check('import charged 50 once', w2 && w2.balance === 235, JSON.stringify(w2));
   const open = psql(`SELECT count(*) FROM job.jobs WHERE client_id = '${acct}' AND status = 'open'`);
   check('nothing was published', open === '0', open);
 

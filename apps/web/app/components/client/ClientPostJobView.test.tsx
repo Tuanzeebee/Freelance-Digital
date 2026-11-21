@@ -384,27 +384,31 @@ describe('ClientPostJobView', { timeout: 20_000 }, () => {
     expect((bar.querySelector('input[type=file]') as HTMLInputElement).accept).toBe('.docx,.xlsx,.txt,.csv,.pdf');
   });
 
-  it('TestPostJob_SmartAssist_NothingChangesUntilApply', async () => {
-    const F = (value: unknown) => ({ value, status: 'inferred', reason: 'Vì mô tả nói vậy' });
+  it('TestPostJob_AiDeliverables_NothingChangesUntilApply', async () => {
     m.assistOut = JSON.stringify({
-      level: F('expert'), skills: F(['Figma']), target_audience: F('Startup AI'), effort_days: F(6), duration_days: F(12),
       deliverables: [{ name: 'Design system', explanation: 'Bộ quy chuẩn', expected_result: 'Thư viện Figma', status: 'inferred' }],
       missing: [],
     });
     renderView();
     await toStep2();
-    expect((screen.getByRole('button', { name: 'Trợ lý AI' }) as HTMLButtonElement).disabled).toBe(true);
+    const ai = () => within(document.querySelector('[data-tour="postjob-deliverables"]') as HTMLElement).getByRole('button', { name: 'AI gợi ý' }) as HTMLButtonElement;
+    expect(ai().disabled).toBe(true);
     fillStep2();
-    fireEvent.click(screen.getByRole('button', { name: 'Trợ lý AI' }));
-    const panel = await screen.findByRole('region', { name: 'Gợi ý của Trợ lý AI' });
-    // Nothing applied yet: the form still has only the deliverable typed by hand.
+    fireEvent.click(ai());
+    const panel = await screen.findByRole('region', { name: 'Gợi ý của AI' });
     expect(screen.queryByText('Design system', { selector: 'span' })).toBeNull();
     fireEvent.click(within(panel).getByLabelText('Design system', { selector: 'input[type=checkbox]' }));
-    fireEvent.click(within(panel).getByLabelText('Đối tượng người dùng mục tiêu', { selector: 'input[type=checkbox]' }));
-    fireEvent.click(within(panel).getByRole('button', { name: 'Áp dụng 2 mục đã chọn' }));
-    expect(screen.queryByRole('region', { name: 'Gợi ý của Trợ lý AI' })).toBeNull();
-    expect(screen.getByDisplayValue('Startup AI')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Áp dụng 1 mục đã chọn' }));
+    expect(screen.queryByRole('region', { name: 'Gợi ý của AI' })).toBeNull();
     expect(screen.getAllByText('Design system').length).toBeGreaterThan(0);
+  });
+
+  it('TestPostJob_ImportRow_OnlyOnStep1', async () => {
+    renderView();
+    expect(document.querySelector('[data-tour="postjob-ai-import"]')).not.toBeNull();
+    await toStep2();
+    expect(document.querySelector('[data-tour="postjob-ai-import"]')).toBeNull();
+    expect(screen.queryByText(/Trợ lý AI/)).toBeNull();
   });
 
   it('TestPostJob_Step3_DurationShorterThanWorkDays_Warns', async () => {

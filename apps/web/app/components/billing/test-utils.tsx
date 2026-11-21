@@ -14,7 +14,8 @@ export const catalog: Catalog = {
   ai_actions: [
     { code: 'asset_description_optimize', short_cost: 10, long_cost: 15, long_threshold_chars: 1000, max_input_chars: 8000 },
     { code: 'job_brief_optimize', short_cost: 10, long_cost: 15, long_threshold_chars: 1000, max_input_chars: 8000 },
-    { code: 'job_smart_assist', short_cost: 50, long_cost: 50, long_threshold_chars: 8000, max_input_chars: 8000 },
+    { code: 'job_suggest_deliverables', short_cost: 15, long_cost: 15, long_threshold_chars: 8000, max_input_chars: 8000 },
+    { code: 'job_suggest_skills', short_cost: 15, long_cost: 15, long_threshold_chars: 8000, max_input_chars: 8000 },
     { code: 'job_import', short_cost: 50, long_cost: 50, long_threshold_chars: 8000, max_input_chars: 8000 },
   ],
   rails: ['vietqr'],

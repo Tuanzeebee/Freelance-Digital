@@ -53,7 +53,7 @@ import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../..
 import { useSession } from '../../../lib/session';
 import { deadlineWarnings } from '../../../lib/jobDeadline';
 import { assistInput, parseJobAiOutput, type JobAiOutput, type RowKey, type WizardPatch } from '../../../lib/jobAi';
-import { useBillingMe, usePlans } from '../../../lib/billing';
+import { useBillingMe } from '../../../lib/billing';
 import { firstStepToReview, IMPORT_ACCEPT } from '../../../lib/jobImport';
 import type { HelpField } from '../../../lib/jobFieldHelp';
 import {
@@ -555,7 +555,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       noChanges: "Không có thay đổi",
       editSaved: "Đã lưu thay đổi",
       newNdaVersion: "Tạo phiên bản NDA mới",
-      btnPublish: "🚀 Xác nhận & Đăng Job ngay",
+      btnPublish: "Xác nhận & Đăng Job ngay",
       draftSuccess: "Đã lưu bản nháp công việc thành công!",
       appliedAISuccess: "Đã cập nhật ngân sách theo mức giá đã chọn!",
       termsRequired: "Vui lòng xác nhận điều khoản trước khi đăng job.",
@@ -708,12 +708,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       deadlinePast: "Hạn chót phải sau hôm nay.",
       deadlineTooFar: "Hạn chót phải trong vòng 365 ngày tới.",
       deadlineShort: (n: number) => `Hạn chót ngắn hơn ${n} ngày công: freelancer khó kịp bàn giao.`,
-      aiAssistTitle: "Trợ lý AI",
-      aiAssistDesc: "Gợi ý sản phẩm bàn giao, kỹ năng, đối tượng, ngày công và thời hạn từ những gì bạn đã nhập. Chọn mục nào mới điền mục đó.",
-      aiAssistNeeds: "Nhập tiêu đề và mô tả (ít nhất 30 ký tự) để Trợ lý AI có thông tin gợi ý.",
-      aiAssistBtn: "Trợ lý AI",
-      aiAssistRunning: "AI đang gợi ý…",
-      aiAssistConfirm: "Dùng Trợ lý AI?",
+      aiSuggestBtn: "AI gợi ý",
+      aiSuggestRunning: "AI đang gợi ý…",
+      aiSkillsConfirm: "AI gợi ý kỹ năng?",
+      aiDeliverablesConfirm: "AI gợi ý sản phẩm bàn giao?",
+      aiSkillsNeeds: "Nhập tiêu đề (ít nhất 10 ký tự) để AI gợi ý kỹ năng.",
+      aiDeliverablesNeeds: "Nhập tiêu đề và mô tả (ít nhất 30 ký tự) để AI gợi ý sản phẩm bàn giao.",
       aiAssistFailed: (n: number) => `AI chưa trả được kết quả. Đã hoàn ${n} Credit.`,
       aiAssistNote: "AI chỉ gợi ý: bạn xem, sửa và chọn từng mục trước khi điền vào form.",
       aiAssistBadOutput: "AI trả về kết quả không đọc được. Hãy thử lại.",
@@ -756,7 +756,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       noChanges: "No changes",
       editSaved: "Changes saved",
       newNdaVersion: "Create a new NDA version",
-      btnPublish: "🚀 Confirm & Publish Job",
+      btnPublish: "Confirm & Publish Job",
       draftSuccess: "Job draft saved successfully!",
       appliedAISuccess: "Budget updated to the selected price!",
       termsRequired: "Please agree to the terms before publishing.",
@@ -909,12 +909,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       deadlinePast: "The deadline must be after today.",
       deadlineTooFar: "The deadline must be within the next 365 days.",
       deadlineShort: (n: number) => `The deadline is closer than the ${n} work days: the freelancer will struggle to deliver in time.`,
-      aiAssistTitle: "AI Assistant",
-      aiAssistDesc: "AI reads what you have entered and suggests deliverables, audience, work days, duration and skills. Only what you pick goes into the form.",
-      aiAssistNeeds: "Enter a title and a description (at least 30 characters, Step 2) so the AI Assistant has something to work from.",
-      aiAssistBtn: "AI Assistant",
-      aiAssistRunning: "AI is suggesting…",
-      aiAssistConfirm: "Use the AI Assistant?",
+      aiSuggestBtn: "AI suggest",
+      aiSuggestRunning: "AI is suggesting…",
+      aiSkillsConfirm: "Let AI suggest skills?",
+      aiDeliverablesConfirm: "Let AI suggest deliverables?",
+      aiSkillsNeeds: "Enter a title (10+ characters) so AI can suggest skills.",
+      aiDeliverablesNeeds: "Enter a title and a description (30+ characters) so AI can suggest deliverables.",
       aiAssistFailed: (n: number) => `The AI did not return a result. ${n} Credits refunded.`,
       aiAssistNote: "AI only suggests: you review, edit and pick each item before it goes into the form.",
       aiAssistBadOutput: "The AI returned something unreadable. Please try again.",
@@ -945,21 +945,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
   // A file picked from the bar goes straight to the import panel (reading it is free).
   const [importFile, setImportFile] = useState<File | undefined>();
   const importInput = useRef<HTMLInputElement>(null);
-  const assistBtn = useRef<HTMLButtonElement>(null);
   const reviewRef = useRef<HTMLDivElement>(null);
-  const aiPlans = usePlans();
   const billingMe = useBillingMe();
-  const assistCost = aiPlans.data?.ai_actions.find((a) => a.code === 'job_smart_assist')?.short_cost;
-  const assistReady = charCount(jobTitle) > 0 && charCount(description) >= 30;
-  const askAi = () => {
-    const b = assistBtn.current;
-    if (!b || b.disabled) {
-      triggerToast(t.aiAssistNeeds, 'error');
-      return;
-    }
-    b.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-    b.click();
-  };
+  // ADR-059 (owner 21/11): AI suggests one field at a time, 15 Credits each.
+  const aiFormInput = () => assistInput({ title: jobTitle, category, projectType, level, skills, description, deliverables, targetAudience, effortDays, durationDays });
+  const skillsReady = charCount(jobTitle) >= 10;
+  const deliverablesReady = charCount(jobTitle) >= 10 && charCount(description) >= 30;
   const showReview = (mode: 'assist' | 'import', raw: string) => {
     const output = parseJobAiOutput(raw);
     if (!output) {
@@ -1031,12 +1022,16 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
     budget_min_vnd: t.budgetMinLabel, budget_max_vnd: t.budgetMaxLabel, nda: t.visibilityLabel, nda_required: t.visibilityLabel,
   };
 
-  // ADR-059: the "?" beside each label (free help; AI-suggestable fields also open Smart Assist).
-  // Only deliverables and skills show the AI link outside the "?": one run fills every field,
-  // so a price beside each field would read as 50 Credits per field.
-  const help = (field: HelpField, label: string) => (
-    <FieldHelp field={field} lang={lang} label={label} onAskAi={askAi} aiCost={assistCost}
-      inlineAi={field === 'deliverables' || field === 'skills'} aiReady={assistReady} />
+  // ADR-059: the "?" beside each label (free help).
+  const help = (field: HelpField, label: string) => <FieldHelp field={field} lang={lang} label={label} />;
+  const aiSuggest = (action: 'job_suggest_deliverables' | 'job_suggest_skills', ready: boolean, hint: string, title: string) => (
+    <AiOptimizeButton
+      lang={lang}
+      action={action}
+      text={ready ? aiFormInput() : ''}
+      onApply={(raw) => showReview('assist', raw)}
+      labels={{ idle: t.aiSuggestBtn, running: t.aiSuggestRunning, title, failed: t.aiAssistFailed, note: t.aiAssistNote, hint }}
+    />
   );
 
   const visText: Record<JobVisibility, [title: string, desc: string]> = {
@@ -1716,7 +1711,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       {/* DYNAMIC STEP CONTENT */}
       {(edit || activeStep <= 3) && (
         <div ref={reviewRef} className="space-y-3 scroll-mt-4">
-          {!edit && (
+          {!edit && activeStep === 1 && (
             <div data-tour="postjob-ai-import" className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 px-4 py-3.5 rounded-2xl bg-white dark:bg-[#121824] border border-blue-200/80 dark:border-blue-900/50 shadow-[0_8px_24px_-14px_rgba(0,82,255,0.35)] text-left">
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <span className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0"><FileUp className="w-5 h-5" aria-hidden /></span>
@@ -1725,7 +1720,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                   <p className="text-xs md:text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed">{t.aiImportDesc}</p>
                 </div>
               </div>
-              <input ref={importInput} type="file" data-job-import accept={IMPORT_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden
+              <input ref={importInput} type="file" data-job-import accept={IMPORT_ACCEPT} className="hidden" tabIndex={-1} aria-hidden
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   e.target.value = '';
@@ -1738,7 +1733,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               </button>
             </div>
           )}
-          {importOpen && !edit && (
+          {importOpen && !edit && activeStep === 1 && (
             <JobImportPanel key={importFile ? `${importFile.name}-${importFile.lastModified}` : 'none'} lang={lang} initialFile={importFile}
               onClose={() => { setImportOpen(false); setImportFile(undefined); }}
               onResult={(raw) => { setImportOpen(false); setImportFile(undefined); showReview('import', raw); }} />
@@ -1925,9 +1920,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 {/* ================= SKILLS COMBOBOX SECTION ================= */}
                 <div data-tour="postjob-skills" className="space-y-1.5 text-left relative" ref={skillsComboboxRef}>
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                      {t.skillsLabel} <span className="text-rose-500">*</span>{help('skills', t.skillsLabel)}
-                    </label>
+                    <div className="flex items-center gap-3">
+                      <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                        {t.skillsLabel} <span className="text-rose-500">*</span>{help('skills', t.skillsLabel)}
+                      </label>
+                      {aiSuggest('job_suggest_skills', skillsReady, t.aiSkillsNeeds, t.aiSkillsConfirm)}
+                    </div>
                     <span className="text-xs font-bold text-slate-400">
                       {t.selectedSkillsCount}: <strong className="text-blue-600 dark:text-blue-400 font-extrabold">{skills.length}</strong>
                     </span>
@@ -2483,9 +2481,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               {/* ================= DELIVERABLES COMBOBOX SECTION ================= */}
               <div data-tour="postjob-deliverables" className="space-y-1.5 relative" ref={deliverablesComboboxRef}>
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                    {t.deliverablesLabel} <span className="text-rose-500">*</span>{help('deliverables', t.deliverablesLabel)}
-                  </label>
+                  <div className="flex items-center gap-3">
+                    <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                      {t.deliverablesLabel} <span className="text-rose-500">*</span>{help('deliverables', t.deliverablesLabel)}
+                    </label>
+                    {aiSuggest('job_suggest_deliverables', deliverablesReady, t.aiDeliverablesNeeds, t.aiDeliverablesConfirm)}
+                  </div>
                   <span className="text-xs font-bold text-slate-400">
                     {t.deliverablesCount}: <strong className="text-indigo-600 dark:text-indigo-400 font-extrabold">{deliverables.length}</strong>
                   </span>
@@ -2896,23 +2897,6 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
 
             {/* Right Guide */}
             <div className="space-y-3.5 text-left">
-              <div data-tour="postjob-ai-assist" className="bg-white dark:bg-[#121824] border border-blue-200/70 dark:border-blue-900/40 rounded-2xl p-5 space-y-2.5 shadow-2xs">
-                <h4 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden />
-                  <span>{t.aiAssistTitle}</span>
-                </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{assistReady ? t.aiAssistDesc : t.aiAssistNeeds}</p>
-                <div className="flex justify-start">
-                  <AiOptimizeButton
-                    lang={lang}
-                    action="job_smart_assist"
-                    buttonRef={assistBtn}
-                    text={assistReady ? assistInput({ title: jobTitle, category, projectType, level, skills, description, deliverables, targetAudience, effortDays, durationDays }) : ''}
-                    onApply={(raw) => showReview('assist', raw)}
-                    labels={{ idle: t.aiAssistBtn, running: t.aiAssistRunning, title: t.aiAssistConfirm, failed: t.aiAssistFailed, note: t.aiAssistNote }}
-                  />
-                </div>
-              </div>
               <div className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-5 space-y-3 shadow-2xs">
                 <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
                   <Lightbulb className="w-4 h-4 text-amber-500" />

@@ -110,8 +110,8 @@ describe('AiOptimizeButton', () => {
   it('uses the labels of another action and opens from a ref', async () => {
     const ref = React.createRef<HTMLButtonElement>();
     const labels = { idle: 'Trợ lý AI', running: 'AI đang gợi ý…', title: 'Dùng Trợ lý AI?', failed: (c: number) => `Hoàn ${c}`, note: 'Ghi chú' };
-    renderWithQuery(<AiOptimizeButton lang="VN" action="job_smart_assist" text="{}" onApply={() => {}} labels={labels} buttonRef={ref} />);
-    await screen.findByRole('button', { name: 'Trợ lý AI, 50 Credit' });
+    renderWithQuery(<AiOptimizeButton lang="VN" action="job_suggest_skills" text="{}" onApply={() => {}} labels={labels} buttonRef={ref} />);
+    await screen.findByRole('button', { name: 'Trợ lý AI, 15 Credit' });
     ref.current?.click();
     const dialog = await screen.findByRole('dialog', { name: 'Dùng Trợ lý AI?' });
     within(dialog).getByText('Ghi chú');

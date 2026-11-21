@@ -1,5 +1,5 @@
 // What each job wizard field means, why it matters, how to fill it, with an example (ADR-059 §4.1).
-// Free and static: the "?" next to a label shows it. Fields in AI_SUGGESTABLE also offer Smart Assist.
+// Free and static: the "?" next to a label shows it.
 
 export type HelpField =
   | 'title' | 'category' | 'description' | 'level' | 'projectType' | 'skills' | 'nda'
@@ -11,10 +11,6 @@ export interface Help {
   how: string;
   example: string;
 }
-
-export const AI_SUGGESTABLE: ReadonlySet<HelpField> = new Set<HelpField>([
-  'deliverables', 'targetAudience', 'effortDays', 'durationDays', 'deadline', 'skills', 'level',
-]);
 
 export const JOB_FIELD_HELP: Record<HelpField, Record<'VN' | 'EN', Help>> = {
   title: {

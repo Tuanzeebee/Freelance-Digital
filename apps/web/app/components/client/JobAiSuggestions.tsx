@@ -145,7 +145,7 @@ export default function JobAiSuggestions({ lang, mode, output, labels, format, c
           <Sparkles className="w-4 h-4 mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden />
           <div>
             <h3 id={headingId} className="text-sm md:text-base font-extrabold text-slate-900 dark:text-white">
-              {mode === 'import' ? tr(lang, 'Kết quả đọc tài liệu', 'What AI read from the document') : tr(lang, 'Gợi ý của Trợ lý AI', 'AI Assistant suggestions')}
+              {mode === 'import' ? tr(lang, 'Kết quả đọc tài liệu', 'What AI read from the document') : tr(lang, 'Gợi ý của AI', 'AI suggestions')}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
               {tr(lang, 'Chọn mục muốn dùng, sửa nếu cần, rồi bấm Áp dụng. Form chưa thay đổi gì.',

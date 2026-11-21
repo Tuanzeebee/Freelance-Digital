@@ -38,6 +38,8 @@ export interface AiLabels {
   failed: (cost: number) => string;
   /** Shown under the cost in the confirm dialog. */
   note?: string;
+  /** Title of the button while there is nothing to send yet. */
+  hint?: string;
 }
 
 /**
@@ -123,7 +125,7 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
         type="button"
         onClick={(e) => void open(e)}
         disabled={empty || tooLong || cost == null || running}
-        title={empty ? t(lang, 'Viết nội dung trước, AI sẽ tối ưu giúp bạn', 'Write something first, then let AI polish it') : undefined}
+        title={empty ? labels?.hint ?? t(lang, 'Viết nội dung trước, AI sẽ tối ưu giúp bạn', 'Write something first, then let AI polish it') : undefined}
         className={variant === 'primary'
           ? 'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-cobalt hover:bg-[#0042D0] text-white text-sm font-extrabold shadow-sm shadow-blue-600/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-cobalt'
           : 'inline-flex items-center gap-1.5 min-h-8 text-xs font-semibold text-brand-cobalt hover:underline underline-offset-[3px] cursor-pointer disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed'}
