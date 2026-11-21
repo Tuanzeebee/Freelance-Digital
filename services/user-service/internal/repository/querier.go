@@ -21,41 +21,43 @@ type Querier interface {
 // Repos bundles transaction-scoped repository instances handed to WithinTx
 // callbacks (CLAUDE.md: multi-step operations MUST run in a transaction).
 type Repos struct {
-	Accounts AccountRepository
-	RBAC     RBACRepository
-	Refresh  RefreshTokenRepository
-	Outbox   OutboxRepository
-	Wallets  WalletRepository
-	TOTP     TOTPRepository
-	OAuth     OAuthRepository
-	Profiles  ProfileRepository
-	Skills    SkillRepository
-	Reviews   ReviewRepository
-	Portfolio PortfolioRepository
-	KYC       KYCRepository
-	Privy     PrivyRepository
-	Onboarding OnboardingRepository
-	Purge      AccountPurgeRepository
+	Accounts    AccountRepository
+	RBAC        RBACRepository
+	Refresh     RefreshTokenRepository
+	Outbox      OutboxRepository
+	Wallets     WalletRepository
+	TOTP        TOTPRepository
+	OAuth       OAuthRepository
+	Profiles    ProfileRepository
+	Skills      SkillRepository
+	Reviews     ReviewRepository
+	Portfolio   PortfolioRepository
+	KYC         KYCRepository
+	Privy       PrivyRepository
+	Onboarding  OnboardingRepository
+	Purge       AccountPurgeRepository
+	OAuthServer OAuthServerRepository
 }
 
 // NewRepos binds every repository to the given Querier.
 func NewRepos(q Querier) Repos {
 	return Repos{
-		Accounts: NewAccountRepository(q),
-		RBAC:     NewRBACRepository(q),
-		Refresh:  NewRefreshTokenRepository(q),
-		Outbox:   NewOutboxRepository(q),
-		Wallets:  NewWalletRepository(q),
-		TOTP:     NewTOTPRepository(q),
-		OAuth:     NewOAuthRepository(q),
-		Profiles:  NewProfileRepository(q),
-		Skills:    NewSkillRepository(q),
-		Reviews:   NewReviewRepository(q),
-		Portfolio: NewPortfolioRepository(q),
-		KYC:       NewKYCRepository(q),
-		Privy:     NewPrivyRepository(q),
-		Onboarding: NewOnboardingRepository(q),
-		Purge:      NewAccountPurgeRepository(q),
+		Accounts:    NewAccountRepository(q),
+		RBAC:        NewRBACRepository(q),
+		Refresh:     NewRefreshTokenRepository(q),
+		Outbox:      NewOutboxRepository(q),
+		Wallets:     NewWalletRepository(q),
+		TOTP:        NewTOTPRepository(q),
+		OAuth:       NewOAuthRepository(q),
+		Profiles:    NewProfileRepository(q),
+		Skills:      NewSkillRepository(q),
+		Reviews:     NewReviewRepository(q),
+		Portfolio:   NewPortfolioRepository(q),
+		KYC:         NewKYCRepository(q),
+		Privy:       NewPrivyRepository(q),
+		Onboarding:  NewOnboardingRepository(q),
+		Purge:       NewAccountPurgeRepository(q),
+		OAuthServer: NewOAuthServerRepository(q),
 	}
 }
 
