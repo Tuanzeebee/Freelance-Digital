@@ -218,3 +218,39 @@ func TestCreateJobDraftTool_NotDraftable_Refused(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateAssetDraftTool_ShowsSuggestedPriceNotStored(t *testing.T) {
+	e := newEnv(t)
+	e.gw.routes["GET /api/v1/billing/ai/generations/g2"] = ok(`{"id":"g2","action":"asset_draft_fill","status":"succeeded","receipt":"r",` +
+		`"output":"{\"title\":{\"value\":\"x\",\"status\":\"found\"},\"suggested_price_vnd\":{\"value\":null,\"status\":\"unclear\"},\"reference_price_vnd\":{\"value\":1200000,\"low\":800000,\"high\":2000000}}"}`)
+	var posted []byte
+	e.gw.routes["POST /api/v1/me/assets/drafts/from-generation"] = func(b []byte) (int, string) {
+		posted = b
+		return 201, `{"success":true,"data":{"draft_id":"a1","status":"DRAFT","url":"https://provaspace.app/?v=dashboard&role=freelancer&tab=asset-upload&draft=a1"}}`
+	}
+	s := e.session(t, nil)
+	res := callTool(t, s, "create_asset_draft", map[string]any{"generation_id": "g2"})
+	out := structured(t, res)
+	ref, _ := out["reference_price_vnd"].(map[string]any)
+	if res.IsError || out["draft_id"] != "a1" || ref["value"] != float64(1200000) || out["price_note"] == nil {
+		t.Fatalf("%s %v", text(res), out)
+	}
+	var body map[string]string
+	_ = json.Unmarshal(posted, &body)
+	if body["receipt"] != "r" || len(body) != 2 {
+		t.Fatalf("posted %v", body)
+	}
+}
+
+func TestCreateAssetDraftTool_NoWallet_ExplainsLink(t *testing.T) {
+	e := newEnv(t)
+	e.gw.routes["GET /api/v1/billing/ai/generations/g2"] = ok(`{"id":"g2","action":"asset_draft_fill","status":"succeeded","receipt":"r","output":"{}"}`)
+	e.gw.routes["POST /api/v1/me/assets/drafts/from-generation"] = func([]byte) (int, string) {
+		return 400, `{"success":false,"error":{"code":"WALLET_REQUIRED","message":"link a wallet"}}`
+	}
+	s := e.session(t, nil)
+	res := callTool(t, s, "create_asset_draft", map[string]any{"generation_id": "g2"})
+	if !res.IsError || !strings.Contains(text(res), "liên kết ví") {
+		t.Fatalf("%v %s", res.IsError, text(res))
+	}
+}
