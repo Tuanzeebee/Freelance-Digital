@@ -18,6 +18,7 @@ import LoadingOverlay from './LoadingOverlay';
 import type { OnboardingData } from '../auth/OnboardingPageView';
 import { toAuthUserData, type AuthUserData } from '../auth/authUserData';
 import { type Session, canUseRole, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession, useSession } from '@/lib/session';
+import { takeReturnTo } from '@/lib/oauthConsent';
 import { setApiLang } from '@/lib/api';
 import { PRIVY_ENABLED, walletBootHint } from '@/lib/privy';
 import { landingRedirect, loginHandoffUrl, readLoginHandoff, readNav, useOpenRequests, workspaceHint, workspaceRedirect, writeNav, type LoginHandoff } from '@/lib/nav';
@@ -178,6 +179,9 @@ export default function ClientLayout() {
   // Handles authentication callback - triggers mandatory onboarding ONLY for first-time login or new accounts
   const handleAuthSuccess = (userData: AuthUserData) => {
     setIsAuthModalOpen(false);
+    // Signed in from an MCP consent or cost-confirmation page (ADR-060): go back there.
+    const back = takeReturnTo();
+    if (back) { window.location.assign(back); return; }
     const userPayload = {
       email: userData.email,
       fullName: userData.fullName,
@@ -257,6 +261,9 @@ export default function ClientLayout() {
     const handoff = readLoginHandoff();
     void restoreSession().then((s) => {
       setIsLoading(false);
+      // A same-tab OAuth sign-in reloads the app: resume the MCP page that asked for it.
+      const back = s ? takeReturnTo() : null;
+      if (back) { window.location.assign(back); return; }
       if (s && landingIntent && (!view || ['dashboard', 'onboarding', 'login', 'register'].includes(view))) {
         const url = new URL(window.location.href);
         url.searchParams.delete('oauth');
