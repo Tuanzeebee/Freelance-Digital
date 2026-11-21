@@ -435,6 +435,8 @@ services:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
       MCP_CONFIRM_SECRET: ${MCP_CONFIRM_SECRET:-dev-mcp-confirm-secret}
+      # Generation receipts for MCP drafts (ADR-060): bash scripts/gen-receipt-key.sh writes it to .env.
+      GEN_RECEIPT_SIGNING_KEY: ${GEN_RECEIPT_SIGNING_KEY:-}
       APP_ENV: development
       # Stripe rail, test mode only (sk_test_…). Empty = VietQR only. Never commit the keys.
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}

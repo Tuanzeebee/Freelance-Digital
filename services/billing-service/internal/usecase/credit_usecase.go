@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"bytes"
+	"crypto/ed25519"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -50,8 +51,10 @@ const (
 
 // CreditUsecase quotes, holds, commits and refunds AI credits.
 type CreditUsecase struct {
-	store *repository.Store
-	now   func() time.Time
+	store      *repository.Store
+	now        func() time.Time
+	receiptKey ed25519.PrivateKey // nil = no receipts (ADR-060)
+	receiptKID string
 }
 
 // NewCreditUsecase returns a CreditUsecase.
@@ -209,6 +212,9 @@ func (u *CreditUsecase) generateTx(ctx context.Context, tx *repository.Tx, acct 
 func (u *CreditUsecase) Generation(ctx context.Context, acct, id uuid.UUID) (*entity.Generation, error) {
 	g, err := u.store.Generation(ctx, acct, id)
 	if err != nil {
+		return nil, fmt.Errorf("CreditUsecase.Generation: %w", err)
+	}
+	if g.Receipt, err = u.receipt(g); err != nil {
 		return nil, fmt.Errorf("CreditUsecase.Generation: %w", err)
 	}
 	return g, nil

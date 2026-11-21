@@ -175,6 +175,8 @@ type Generation struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	FinishedAt *time.Time `json:"finished_at"`
 	InputHash  []byte     `json:"-"`
+	// Receipt is billing's signed proof for a draft (ADR-060 §9); only on reads of draftable results.
+	Receipt string `json:"receipt,omitempty"`
 }
 
 // AuditEntry is one billing.admin_audit row: an admin write with its reason and before/after state.
