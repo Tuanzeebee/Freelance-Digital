@@ -45,6 +45,31 @@ zitadel/oidc's `op` provides the authorize, token and revocation endpoints, PKCE
 - A client that loses a refresh response must reconnect (strict reuse detection).
 - A user re-consents each connected app at least weekly.
 
+- Revoking a connected app ends its refresh token at once; an issued access token lives out its 15 minutes (no online revocation check, the same as web tokens). It cannot spend Credits without the human's confirmation.
+- Declining a cost is always safe, so an MCP client may cancel a quote; confirming stays web-only or signed by mcp-server after an elicitation.
+
 ## Verification
 
-Filled per phase on `feature/mcp-server`.
+Local, 21/11/2026, `feature/mcp-server` (details per task in the plan ledger):
+
+| Area | Evidence |
+|---|---|
+| OAuth AS (user-service) | `go-test.sh user-service ./...` ok: DCR rules, CIMD SSRF/cache/stale window, PKCE S256 only, code single use, refresh rotation, strict reuse → family revoked + audit, 10 concurrent refreshes → one success, revoke by grant |
+| Gateway | Guard test walks the whole route table with an all-scope MCP token: only the allowlist answers; SSE streams through `streamProxy` |
+| Quotes (billing) | `QuoteUsecase` 12 tests incl. 10 concurrent runs → one generation, one hold; expiry, cost change, insufficient Credits; forged/stale/replayed elicitation signatures refused |
+| Receipts | go-auth: alg none / HS256-with-public-key / RS256 / unknown kid / typ / aud / iss / sv / exp / iat / status / action / account / one byte or NFD change of output all refused; rotation with two kids |
+| Drafts | job-service 12 + asset-service 11 integration tests: one draft per generation (10 concurrent → 1), soft-deleted → 409 `deleted`, unclear budget/level/type and price/license never stored, file-less asset draft + upload session, abandon sweep unchanged |
+| MCP tools | mcp-server 22 tests with a real Streamable HTTP client: elicitation accept (signed confirm) / decline (cancel) / dismiss and no-support (web link), unknown `confirmed` argument rejected, receipt hidden from the model |
+| End to end | `services/mcp-server/test/e2e/run.sh` on an isolated stack: DCR → consent → token → search → quote confirmed on the web → run → receipt → job draft (+409 replay) → refresh rotation → reuse kills the family → reconnect with one scope → revoke. PASS |
+| Vulnerabilities | govulncheck: 0 reachable in user-service and mcp-server |
+
+Open (needs the owner): staging secrets and deploy; client UAT per spec §11 (Claude Code, Claude web/desktop, ChatGPT developer mode, MCP Inspector) with the observed registration path, callback and elicitation support recorded below; then Accepted.
+
+### Client compatibility (UAT, to fill)
+
+| Client | Registration seen | Callback seen | Elicitation | Result |
+|---|---|---|---|---|
+| Claude Code | | | | |
+| Claude web / desktop | | | | |
+| ChatGPT developer mode | | | | |
+| MCP Inspector | | | | |
