@@ -1,0 +1,29 @@
+# Isolated MCP E2E stack (project mcpe2e, ADR-060): no host ports, so it runs next to the
+# developer's own stack. The test runs in a container on this project's network (run.sh).
+x-oauth: &oauth
+  OAUTH_ISSUER: http://api-gateway:8080
+services:
+  postgres: { ports: !reset [] }
+  redis: { ports: !reset [] }
+  rabbitmq: { ports: !reset [] }
+  mailhog: { ports: !reset [] }
+  minio: { ports: !reset [] }
+  user-service:
+    ports: !reset []
+    environment: *oauth
+  api-gateway:
+    ports: !reset []
+    environment: *oauth
+  mcp-server:
+    environment:
+      <<: *oauth
+      WEB_BASE_URL: http://web.test
+  billing-service:
+    ports: !reset []
+    environment:
+      GEN_RECEIPT_SIGNING_KEY: ${GEN_RECEIPT_SIGNING_KEY:?run through run.sh}
+  job-service:
+    ports: !reset []
+    environment:
+      GEN_RECEIPT_PUBLIC_KEYS: ${GEN_RECEIPT_PUBLIC_KEYS:?run through run.sh}
+      WEB_BASE_URL: http://web.test

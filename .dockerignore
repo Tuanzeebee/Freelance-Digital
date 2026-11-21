@@ -13,5 +13,6 @@
 !services/job-service/
 !services/billing-service/
 !services/notification-service/
+!services/mcp-server/
 **/node_modules
 **/*.test.exe
