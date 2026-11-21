@@ -6,7 +6,7 @@ import { ArrowRight, Check, CheckCircle2, Clock, Box, FileArchive, FileLock2, Hi
 import { ApiError, api, request } from '@/lib/api';
 import { DraftBundle, assetDraftKey, clearAssetDraft, loadAssetDraft, sameBundle, saveAssetDraft } from '@/lib/assetDraft';
 import {
-  Asset, AssetType, isFull, isZipFile, sha256Hex, uploadParts, useAsset, useAssetMutations, useCategories,
+  Asset, AssetType, UploadPlan, isFull, isZipFile, sha256Hex, uploadParts, useAsset, useAssetMutations, useCategories,
 } from '@/lib/assets';
 import { formatBytes } from '@/lib/format';
 import {
@@ -33,6 +33,8 @@ interface UploadAssetViewProps {
   theme?: 'light' | 'dark';
   /** Set when publishing a new version of one of the seller's own assets. */
   parentAssetId?: string;
+  /** An asset draft an MCP app made from a Prova AI result, without a file (ADR-060). */
+  draftAssetId?: string;
   onNavigateToMarketplace: () => void;
   onOpenAsset?: (assetId: string) => void;
 }
@@ -416,9 +418,10 @@ export default function UploadAssetView(props: UploadAssetViewProps) {
 /** The "draft restored" notice hides itself after this long. */
 const RESTORED_NOTICE_MS = 10_000;
 
-function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsset, draftKey }: UploadAssetViewProps & { draftKey: string }) {
+function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketplace, onOpenAsset, draftKey }: UploadAssetViewProps & { draftKey: string }) {
   const categories = useCategories();
   const parent = useAsset(parentAssetId);
+  const aiDraft = useAsset(parentAssetId ? undefined : draftAssetId);
   const { create, completeUpload, remove, update } = useAssetMutations();
   // What the seller typed survives a reload (lib/assetDraft); an uploaded bundle
   // is reopened at its checks instead of being uploaded and scanned again.
@@ -509,6 +512,20 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
       ...f,
       title: p.title, description: p.description ?? '', category: p.category, asset_type: p.asset_type,
       licenses: draftsFromAsset(p), tags: p.tags,
+    }));
+  }
+
+  // ADR-060: an asset draft an MCP app filled from a Prova AI result. Its details fill the form
+  // once (unless a restored draft holds the seller's own edits); the bundle is uploaded into it.
+  const ad = aiDraft.data?.asset;
+  const openDraft = isFull(ad) && ad.status === 'DRAFT' ? ad : undefined;
+  const [aiPrefilled, setAiPrefilled] = useState<string | undefined>(restored ? draftAssetId : undefined);
+  if (openDraft && aiPrefilled !== openDraft.id) {
+    setAiPrefilled(openDraft.id);
+    setForm((f) => ({
+      ...f,
+      title: openDraft.title ?? '', description: openDraft.description ?? '', category: openDraft.category ?? '',
+      asset_type: TYPES.includes(openDraft.asset_type) ? openDraft.asset_type : f.asset_type, tags: openDraft.tags ?? [],
     }));
   }
 
@@ -703,7 +720,7 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
         setReviewing(false);
         replaced = true;
       }
-      const { asset, upload } = await create.mutateAsync({
+      const meta = {
         title: form.title.trim(),
         description: form.description.trim() || undefined,
         category: form.category,
@@ -713,8 +730,11 @@ function UploadWizard({ lang, parentAssetId, onNavigateToMarketplace, onOpenAsse
         file_name: file.name,
         file_size: file.size,
         sha256,
-        parent_asset_id: parentAssetId,
-      });
+      };
+      // The MCP draft gets its upload; anything else is a new asset as before.
+      const { asset, upload } = openDraft && !assetId
+        ? await api<{ asset: Asset; upload: UploadPlan }>(`/assets/${openDraft.id}/upload-session`, { body: meta })
+        : await create.mutateAsync({ ...meta, parent_asset_id: parentAssetId });
       draftRef.current = asset.id;
       // Licenses and prices are metadata (PATCH, needs the ETag); set them now so listing is one click later.
       const { headers } = await request(`/assets/${asset.id}`);

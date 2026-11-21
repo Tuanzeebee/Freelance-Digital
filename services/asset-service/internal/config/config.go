@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -54,6 +55,8 @@ type Config struct {
 	// InternalHMACSecret verifies the gateway-signed X-User-* identity
 	// headers (packages/go-auth). Must match the gateway's value.
 	InternalHMACSecret string
+	// ADR-060 drafts from Prova AI results: GEN_RECEIPT_PUBLIC_KEYS ({kid: base64 Ed25519}); empty = off.
+	ReceiptPublicKeys, WebBaseURL string
 	AppEnv             string
 }
 
@@ -83,6 +86,8 @@ func Load() (*Config, error) {
 		MaxFiles:            getEnvInt("MAX_FILES", 2000),
 
 		InternalHMACSecret: getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
+		ReceiptPublicKeys:  os.Getenv("GEN_RECEIPT_PUBLIC_KEYS"),
+		WebBaseURL:         strings.TrimRight(getEnv("WEB_BASE_URL", "http://localhost:3000"), "/"),
 		AppEnv:             getEnv("APP_ENV", "development"),
 	}
 	if cfg.InternalHMACSecret == "dev-internal-secret" && cfg.AppEnv == "production" {

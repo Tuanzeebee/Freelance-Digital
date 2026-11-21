@@ -13,6 +13,8 @@ import (
 
 	"github.com/google/uuid"
 
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/storage"
@@ -96,6 +98,10 @@ type UploadUsecase struct {
 	store   ObjectStore
 	buckets Buckets
 	maxSize int64
+	// ADR-060 drafts from Prova AI results: nil Drafts or Receipts = off.
+	Drafts     repository.DraftRepository
+	Receipts   *goauth.ReceiptVerifier
+	WebBaseURL string
 }
 
 // NewUploadUsecase constructs an UploadUsecase.
@@ -222,29 +228,40 @@ func (u *UploadUsecase) CreateDraft(ctx context.Context, in CreateInput) (*entit
 		a.ParentAssetID, a.ParentHash, a.Version = &parent.ID, parent.ContentHash, parent.Version+1
 	}
 
-	key := a.ID.String() + "/bundle.zip"
+	s, plan, err := u.startUpload(ctx, a.ID, in)
+	if err != nil {
+		return nil, nil, fmt.Errorf("UploadUsecase.CreateDraft: %w", err)
+	}
+	if err := u.assets.CreateDraft(ctx, a, s); err != nil {
+		u.abort(ctx, s)
+		return nil, nil, fmt.Errorf("UploadUsecase.CreateDraft: %w", err)
+	}
+	return a, plan, nil
+}
+
+// startUpload opens the presigned multipart upload of asset id's bundle (not yet stored).
+func (u *UploadUsecase) startUpload(ctx context.Context, id uuid.UUID, in CreateInput) (repository.UploadSession, *UploadPlan, error) {
+	key := id.String() + "/bundle.zip"
 	uploadID, err := u.store.StartMultipart(ctx, u.buckets.Staging, key)
 	if err != nil {
-		return nil, nil, fmt.Errorf("UploadUsecase.CreateDraft: %w", err)
+		return repository.UploadSession{}, nil, err
 	}
-	parts := int((in.FileSize + PartSize - 1) / PartSize)
-	urls, err := u.store.PresignParts(ctx, u.buckets.Staging, key, uploadID, parts, uploadURLTTL)
-	if err == nil {
-		err = u.assets.CreateDraft(ctx, a, repository.UploadSession{
-			S3UploadID: uploadID, ObjectKey: key, DeclaredSize: in.FileSize,
-			DeclaredSHA256: in.SHA256, ExpiresAt: time.Now().Add(uploadURLTTL),
-		})
-	}
+	s := repository.UploadSession{AssetID: id, S3UploadID: uploadID, ObjectKey: key, DeclaredSize: in.FileSize,
+		DeclaredSHA256: in.SHA256, ExpiresAt: time.Now().Add(uploadURLTTL)}
+	urls, err := u.store.PresignParts(ctx, u.buckets.Staging, key, uploadID, int((in.FileSize+PartSize-1)/PartSize), uploadURLTTL)
 	if err != nil {
-		_ = u.store.AbortMultipart(ctx, u.buckets.Staging, key, uploadID)
-		return nil, nil, fmt.Errorf("UploadUsecase.CreateDraft: %w", err)
+		u.abort(ctx, s)
+		return repository.UploadSession{}, nil, err
 	}
-
-	plan := &UploadPlan{PartSize: PartSize, ExpiresAt: time.Now().Add(uploadURLTTL).UTC()}
+	plan := &UploadPlan{PartSize: PartSize, ExpiresAt: s.ExpiresAt.UTC()}
 	for i, url := range urls {
 		plan.Parts = append(plan.Parts, UploadPart{N: i + 1, URL: url})
 	}
-	return a, plan, nil
+	return s, plan, nil
+}
+
+func (u *UploadUsecase) abort(ctx context.Context, s repository.UploadSession) {
+	_ = u.store.AbortMultipart(ctx, u.buckets.Staging, s.ObjectKey, s.S3UploadID)
 }
 
 // CompleteUpload stitches the parts and queues verification (DRAFT →
@@ -257,6 +274,10 @@ func (u *UploadUsecase) CompleteUpload(ctx context.Context, ownerID, id uuid.UUI
 		return nil, fmt.Errorf("UploadUsecase.CompleteUpload: %w", err)
 	}
 	s, err := u.assets.GetUploadSession(ctx, id)
+	if errors.Is(err, repository.ErrNotFound) && a.Status == entity.StatusDraft {
+		// A draft made without a file (ADR-060) has no upload until upload-session opens one.
+		return nil, fmt.Errorf("UploadUsecase.CompleteUpload: no upload session: %w", ErrInvalidState)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("UploadUsecase.CompleteUpload: %w", err)
 	}

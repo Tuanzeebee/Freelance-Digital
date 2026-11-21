@@ -22,6 +22,11 @@ services:
     ports: !reset []
     environment:
       GEN_RECEIPT_SIGNING_KEY: ${GEN_RECEIPT_SIGNING_KEY:?run through run.sh}
+  asset-service:
+    ports: !reset []
+    environment:
+      GEN_RECEIPT_PUBLIC_KEYS: ${GEN_RECEIPT_PUBLIC_KEYS:?run through run.sh}
+      WEB_BASE_URL: http://web.test
   job-service:
     ports: !reset []
     environment:

@@ -174,6 +174,8 @@ export default function DashboardView({
   // Asset Hub selection; declared before the open-request handler, which can set it.
   const [assetSearchQuery, setAssetSearchQuery] = useState<string>(() => (initialActiveSidebar === 'asset-search' ? readNav().q ?? '' : ''));
   const [selectedAssetId, setSelectedAssetId] = useState<string>(() => (initialActiveSidebar === 'asset-details' ? readNav().asset ?? '' : ''));
+  // An asset draft an MCP app made without a file (ADR-060): the upload screen finishes it.
+  const [uploadDraftId] = useState<string>(() => (initialActiveSidebar === 'asset-upload' ? readNav().draft ?? '' : ''));
   /** Cart item to preselect when the cart tab opens from one item's Buy button. */
   const [cartPreselect, setCartPreselect] = useState<string | undefined>();
   // true only after "Edit job" on the matching screen: the wizard re-opens createdJob instead of an empty form.
@@ -300,8 +302,8 @@ export default function DashboardView({
     const ctab = contract && contractTab !== 'doc' ? contractTab : '';
     const replace = tidyFirstWrite.current && !!readNav().tab;
     tidyFirstWrite.current = false;
-    writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '', contract, ctab, conversation: activeSidebar === 'messages' ? conversationId ?? '' : '', cctx: activeSidebar === 'messages' ? chatContext ?? '' : '', asset: activeSidebar === 'asset-details' ? selectedAssetId : '', q: activeSidebar === 'asset-search' ? assetSearchQuery : '' }, { replace });
-  }, [navReady, userRole, activeSidebar, navJobId, contractId, contractTab, conversationId, chatContext, selectedAssetId, assetSearchQuery]);
+    writeNav({ role: userRole, tab: activeSidebar, job: navJobId ?? '', contract, ctab, conversation: activeSidebar === 'messages' ? conversationId ?? '' : '', cctx: activeSidebar === 'messages' ? chatContext ?? '' : '', asset: activeSidebar === 'asset-details' ? selectedAssetId : '', q: activeSidebar === 'asset-search' ? assetSearchQuery : '', draft: activeSidebar === 'asset-upload' ? uploadDraftId : '' }, { replace });
+  }, [navReady, userRole, activeSidebar, navJobId, contractId, contractTab, conversationId, chatContext, selectedAssetId, assetSearchQuery, uploadDraftId]);
 
 
   // Asset Hub (asset-service): views load their own data; only the selection lives here.
@@ -1062,6 +1064,7 @@ export default function DashboardView({
                 <UploadAssetView
                   lang={lang}
                   theme={theme}
+                  draftAssetId={uploadDraftId || undefined}
                   onNavigateToMarketplace={() => setActiveSidebar('asset-marketplace')}
                   onOpenAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
                 />

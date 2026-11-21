@@ -112,6 +112,23 @@ describe('UploadAssetView', () => {
     expect((screen.getByLabelText(/Tiêu đề/) as HTMLInputElement).value).toBe('Workflow đã chỉnh sửa');
   });
 
+  it('finishes an MCP draft: details prefilled, the bundle goes to upload-session, no new asset (ADR-060)', async () => {
+    m.progress = { id: 'ai-draft', status: 'DRAFT', title: 'Next.js SaaS starter', description: 'Từ AI Prova', category: 'web',
+      asset_type: 'source_code', tags: ['nextjs'], images: [], licenses: [] };
+    m.api.mockImplementation(async (path: string) => (path === '/assets/ai-draft/upload-session'
+      ? { asset: { id: 'ai-draft' }, upload: { part_size: 1024, parts: [] } } : {}));
+    render(<UploadAssetView lang="VN" onNavigateToMarketplace={vi.fn()} draftAssetId="ai-draft" />);
+    expect((screen.getByLabelText(/Tiêu đề/) as HTMLInputElement).value).toBe('Next.js SaaS starter');
+    expect((screen.getByLabelText('Mô tả') as HTMLTextAreaElement).value).toBe('Từ AI Prova');
+    fill();
+    pickFile(new File(['zip'], 'starter.zip', { type: 'application/zip' }));
+    submit();
+    await waitFor(() => expect(m.complete).toHaveBeenCalledWith({ id: 'ai-draft', parts: [{ n: 1, etag: 'part' }] }));
+    expect(m.create).not.toHaveBeenCalled();
+    const call = m.api.mock.calls.find(([p]) => p === '/assets/ai-draft/upload-session');
+    expect(call?.[1].body).toMatchObject({ title: 'Bộ dashboard Next.js', file_name: 'starter.zip', sha256: 'abc123' });
+  });
+
   it('validates before hashing or creating any asset', async () => {
     renderView();
     submit();
