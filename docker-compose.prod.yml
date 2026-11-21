@@ -211,6 +211,8 @@ services:
       # Stripe test mode returns here; empty keys keep the Stripe rail off (VietQR only).
       STRIPE_SUCCESS_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}/?v=dashboard&tab=billing&stripe=success
       STRIPE_CANCEL_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}/?v=dashboard&tab=billing&stripe=cancel
+      # Same value as mcp-server's: verifies a cost the user accepted in an elicitation (ADR-060).
+      MCP_CONFIRM_SECRET: ${MCP_CONFIRM_SECRET:?set MCP_CONFIRM_SECRET}
     ports: !override ["127.0.0.1:8089:8089"]
 
   mcp-server:

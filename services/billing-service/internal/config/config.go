@@ -15,6 +15,7 @@ type Config struct {
 	DatabaseURL         string
 	RabbitURL           string
 	InternalHMACSecret  string
+	MCPConfirmSecret    string // MCP_CONFIRM_SECRET: mcp-server's elicitation signature (ADR-060); never logged
 	SweepInterval       time.Duration // lifecycle sweep (Part B)
 	StripeSecretKey     string        // empty = Stripe rail off (ADR-048 R1); test mode only; never logged
 	StripeWebhookSecret string        // whsec_…, required with StripeSecretKey
@@ -40,6 +41,7 @@ func Load() (*Config, error) {
 		DatabaseURL:         os.Getenv("DATABASE_URL"),
 		RabbitURL:           getEnv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
 		InternalHMACSecret:  getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
+		MCPConfirmSecret:    getEnv("MCP_CONFIRM_SECRET", "dev-mcp-confirm-secret"),
 		StripeSecretKey:     strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
 		StripeWebhookSecret: strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
 		StripeSuccessURL:    getEnv("STRIPE_SUCCESS_URL", "http://localhost:3000/?v=dashboard&tab=billing&stripe=success"),
@@ -67,6 +69,9 @@ func Load() (*Config, error) {
 	if cfg.AppEnv == "production" {
 		if cfg.InternalHMACSecret == "dev-internal-secret" {
 			return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")
+		}
+		if cfg.MCPConfirmSecret == "dev-mcp-confirm-secret" || len(cfg.MCPConfirmSecret) < 32 {
+			return nil, fmt.Errorf("config.Load: MCP_CONFIRM_SECRET must be set (32+ chars) in production")
 		}
 		if cfg.VietQRAccountNo == "0000000000" || cfg.VietQRAccountName == "FDASMART SANDBOX" {
 			return nil, fmt.Errorf("config.Load: VIETQR_ACCOUNT_NO and VIETQR_ACCOUNT_NAME must be the real receiving account in production")
