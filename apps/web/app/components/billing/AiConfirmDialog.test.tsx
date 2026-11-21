@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
 
 import { ApiError } from '@/lib/api';
 import AiOptimizeButton, { aiProgress } from './AiConfirmDialog';
@@ -155,5 +156,58 @@ describe('aiProgress', () => {
     expect(aiProgress(15)).toBeGreaterThan(aiProgress(5));
     expect(aiProgress(600)).toBeLessThanOrEqual(92);
     expect(aiProgress(-3)).toBe(0);
+  });
+
+  describe('a run survives a reload (ADR-059 D9)', () => {
+    beforeEach(() => localStorage.clear());
+    const Resumable = ({ onApply }: { onApply: (s: string) => void }) => (
+      <AiOptimizeButton lang="VN" action="asset_description_optimize" text={long} onApply={onApply} resumeKey="k1" />
+    );
+
+    it('TestAiRun_ReloadWhileRunning_ResumesAndApplies', async () => {
+      h.generation.mockResolvedValue({ id: 'g1', status: 'pending', cost: 15 });
+      const first = renderWithQuery(<Resumable onApply={vi.fn()} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Tối ưu bằng AI, 15 Credit' }));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Dùng 15 Credit' }));
+      await screen.findByRole('progressbar');
+      expect(JSON.parse(localStorage.getItem('prova.ai.run.a1.k1')!)).toMatchObject({ id: 'g1', cost: 15 });
+      first.unmount(); // the reload
+
+      h.generation.mockResolvedValue({ id: 'g1', status: 'succeeded', cost: 15, output: 'Kết quả' });
+      const onApply = vi.fn();
+      renderWithQuery(<Resumable onApply={onApply} />);
+      await screen.findByText(/vẫn đang chạy, kết quả sẽ hiện ở đây/);
+      await waitFor(() => expect(onApply).toHaveBeenCalledWith('Kết quả'));
+      expect(h.generate).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem('prova.ai.run.a1.k1')).toBeNull();
+    });
+
+    it('TestAiRun_ResumedRunFailed_SaysRefunded', async () => {
+      localStorage.setItem('prova.ai.run.a1.k1', JSON.stringify({ id: 'g1', cost: 15, at: Date.now() }));
+      h.generation.mockResolvedValue({ id: 'g1', status: 'failed', cost: 15 });
+      renderWithQuery(<Resumable onApply={vi.fn()} />);
+      await screen.findByText(/Đã hoàn 15 Credit/);
+      expect(localStorage.getItem('prova.ai.run.a1.k1')).toBeNull();
+    });
+
+    it('TestAiRun_OldOrOtherKey_NotResumed', async () => {
+      localStorage.setItem('prova.ai.run.a1.k1', JSON.stringify({ id: 'g1', cost: 15, at: Date.now() - 25 * 3600_000 }));
+      localStorage.setItem('prova.ai.run.a1.k2', JSON.stringify({ id: 'g1', cost: 15, at: Date.now() }));
+      renderWithQuery(<Resumable onApply={vi.fn()} />);
+      await screen.findByRole('button', { name: 'Tối ưu bằng AI, 15 Credit' });
+      expect(screen.queryByRole('progressbar')).toBeNull();
+      expect(h.generation).not.toHaveBeenCalled();
+    });
+
+    it('TestAiRun_Offline_ShowsNote', async () => {
+      localStorage.setItem('prova.ai.run.a1.k1', JSON.stringify({ id: 'g1', cost: 15, at: Date.now() }));
+      onlineManager.setOnline(false);
+      try {
+        renderWithQuery(<Resumable onApply={vi.fn()} />);
+        await screen.findByText(/Mất kết nối. AI vẫn chạy trên máy chủ/);
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    });
   });
 });

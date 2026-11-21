@@ -82,4 +82,15 @@ describe('JobImportPanel', () => {
     expect(h.api.mock.calls.some(([p]) => p === '/billing/ai/generations')).toBe(false);
     screen.getByText('Chọn file khác');
   });
+
+  it('TestJobImport_ReloadWhileRunning_ResumesWithoutTheFile', async () => {
+    localStorage.setItem('prova.ai.run.a1.job_import:new', JSON.stringify({ id: 'g1', cost: 50, at: Date.now() }));
+    const onResult = vi.fn();
+    const onBusy = vi.fn();
+    renderWithQuery(<JobImportPanel lang="VN" onResult={onResult} onClose={() => {}} resumeKey="job_import:new" onBusy={onBusy} />);
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith('{"deliverables":[],"missing":[]}'));
+    expect(onBusy).toHaveBeenCalledWith(true);
+    expect(h.generate).not.toHaveBeenCalled();
+    localStorage.clear();
+  });
 });

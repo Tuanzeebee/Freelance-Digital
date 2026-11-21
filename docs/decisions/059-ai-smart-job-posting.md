@@ -42,6 +42,10 @@ The whole-form Smart Assist (one 50-Credit run filling many fields) is turned of
 
 Both send the form as JSON, force every status to `inferred` and never suggest a budget or project type. The "Tạo job từ tài liệu" row shows on Step 1 of a new job only, so a later step can't overwrite filled fields by a stray upload. The upload button shows no price; the cost is on the "Phân tích bằng AI" confirm button, and a progress bar runs beside it while the run is pending.
 
+### D9. A confirmed run survives a reload or lost connection
+
+The run keeps going on the server, so the page must find it again instead of letting the user pay twice. On confirm, `AiOptimizeButton` (with `resumeKey`) stores `{generation id, cost, time}` in `localStorage` under `prova.ai.run.<account>.<key>`; keys are `job_import:new` and `job_suggest_*:<job id|new>`, so a result never lands in another job. On mount it polls that id: pending → the bar comes back with "Lượt bạn xác nhận lúc HH:MM vẫn đang chạy" and the upload is locked; succeeded → the review panel opens (no need to re-upload, the output has everything); failed or swept → "Đã hoàn N Credit". The entry is cleared when the run ends, on 404, or after 24 h. While offline, polling pauses (TanStack) and the bar says it will update once back online. Per browser only: another device does not see the run (a "my pending runs" endpoint would be needed).
+
 ### D7. One charge, at most one refund
 
 Nothing new to build: an idempotency key per confirm click, `UNIQUE (account_id, idempotency_key)`, `balance >= cost` in the same `UPDATE`, completion only `WHERE status = 'pending'`, and `uq_credit_tx_generation (generation_id, kind)`. Tests for the new actions cover: same-key retry, 10 concurrent requests with the same key, duplicate `completed` events, `invalid_output` delivered twice, and a sweep followed by a late result (`job_ai_actions_integration_test.go`, `e2e_billing.py` 4i–4k).

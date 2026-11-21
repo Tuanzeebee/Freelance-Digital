@@ -53,7 +53,7 @@ import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../..
 import { useSession } from '../../../lib/session';
 import { deadlineWarnings } from '../../../lib/jobDeadline';
 import { assistInput, parseJobAiOutput, type JobAiOutput, type RowKey, type WizardPatch } from '../../../lib/jobAi';
-import { useBillingMe } from '../../../lib/billing';
+import { loadRun, useBillingMe } from '../../../lib/billing';
 import { firstStepToReview, IMPORT_ACCEPT } from '../../../lib/jobImport';
 import type { HelpField } from '../../../lib/jobFieldHelp';
 import {
@@ -129,6 +129,8 @@ const VISIBILITIES: JobVisibility[] = ['public', 'anonymous', 'nda'];
 /** nda_articles[3].body → nda_articles: the step and label of a server field. */
 const baseField = (k: string) => k.replace(/\[.*$/, '');
 const DEFAULT_NDA_TEMPLATE = 'general-v2';
+/** Where a confirmed Job Import run is remembered (new jobs only). */
+const IMPORT_RUN = 'job_import:new';
 /** Characters as the server counts them: after trimming, one per code point. */
 const charCount = (s: string) => [...s.trim()].length;
 const TEXTAREA =
@@ -331,7 +333,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
   const { create, update, publish, removeAttachment } = useJobMutations();
   // What the client typed survives a reload or a dropped connection (lib/jobDraft);
   // a job saved on the server after that local copy wins over it.
-  const draftKey = jobDraftKey(useSession()?.accountId, initialJob?.id);
+  const accountId = useSession()?.accountId;
+  const draftKey = jobDraftKey(accountId, initialJob?.id);
   const [{ init, restored }] = useState(() => {
     const blank = initialWizard(initialJob, new Date());
     const d = edit ? null : loadJobDraft(draftKey, blank);
@@ -945,6 +948,11 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
   // A file picked from the bar goes straight to the import panel (reading it is free).
   const [importFile, setImportFile] = useState<File | undefined>();
   const importInput = useRef<HTMLInputElement>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  // A Job Import run confirmed before a reload: reopen the panel so it shows the run (D9).
+  useEffect(() => {
+    if (!edit && loadRun(accountId, IMPORT_RUN)) setImportOpen(true);
+  }, [edit, accountId]);
   const reviewRef = useRef<HTMLDivElement>(null);
   const billingMe = useBillingMe();
   // ADR-059 (owner 21/11): AI suggests one field at a time, 15 Credits each.
@@ -1030,6 +1038,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       action={action}
       text={ready ? aiFormInput() : ''}
       onApply={(raw) => showReview('assist', raw)}
+      resumeKey={`${action}:${initialJob?.id ?? 'new'}`}
       labels={{ idle: t.aiSuggestBtn, running: t.aiSuggestRunning, title, failed: t.aiAssistFailed, note: t.aiAssistNote, hint }}
     />
   );
@@ -1726,8 +1735,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                   e.target.value = '';
                   if (f) { setImportFile(f); setImportOpen(true); }
                 }} />
-              <button type="button" onClick={() => importInput.current?.click()}
-                className="shrink-0 inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold shadow-[0_8px_18px_-8px_rgba(0,82,255,0.7)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">
+              <button type="button" onClick={() => importInput.current?.click()} disabled={importBusy}
+                className="shrink-0 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold shadow-[0_8px_18px_-8px_rgba(0,82,255,0.7)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">
                 <Upload className="w-4 h-4" aria-hidden />
                 {t.aiImportBtn}
               </button>
@@ -1735,8 +1744,9 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
           )}
           {importOpen && !edit && activeStep === 1 && (
             <JobImportPanel key={importFile ? `${importFile.name}-${importFile.lastModified}` : 'none'} lang={lang} initialFile={importFile}
+              resumeKey={IMPORT_RUN} onBusy={setImportBusy}
               onClose={() => { setImportOpen(false); setImportFile(undefined); }}
-              onResult={(raw) => { setImportOpen(false); setImportFile(undefined); showReview('import', raw); }} />
+              onResult={(raw) => { setImportBusy(false); setImportOpen(false); setImportFile(undefined); showReview('import', raw); }} />
           )}
           {aiReview && (
             <JobAiSuggestions

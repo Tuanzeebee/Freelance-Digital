@@ -7,9 +7,10 @@ import { Sparkles } from 'lucide-react';
 
 import { api, ApiError } from '@/lib/api';
 import {
-  type AiActionCode, charCount, creditCostFor, newIdempotencyKey, useGenerate, useGenerationPoll, usePlans,
+  type AiActionCode, charCount, creditCostFor, loadRun, newIdempotencyKey, saveRun, useGenerate, useGenerationPoll, usePlans,
 } from '@/lib/billing';
 import { requestOpen } from '@/lib/nav';
+import { useSession } from '@/lib/session';
 
 import { ErrorBox, Lang, t } from '../marketplace/ui';
 import { Dialog, DIALOG_BTN, ProgressBar } from '../project-ui';
@@ -29,6 +30,8 @@ interface Props {
   buttonRef?: React.Ref<HTMLButtonElement>;
   /** 'primary': a solid button with the cost as a chip (the step that spends Credits). Default: text link. */
   variant?: 'link' | 'primary';
+  /** Remember a confirmed run under this key, so it resumes after a reload (scope it to the job). */
+  resumeKey?: string;
 }
 
 export interface AiLabels {
@@ -54,13 +57,19 @@ type Step =
   | { s: 'idle' }
   | { s: 'confirm'; cost: number; balance: number | null; changed?: boolean; err?: unknown }
   | { s: 'short'; cost: number; balance: number }
-  | { s: 'running'; id: string; cost: number; at: number }
+  | { s: 'running'; id: string; cost: number; at: number; resumed?: boolean }
   | { s: 'failed'; cost: number };
 
-export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, labels, buttonRef, variant = 'link' }: Props) {
+export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, labels, buttonRef, variant = 'link', resumeKey }: Props) {
   const plans = usePlans();
   const a = plans.data?.ai_actions.find((x) => x.code === action);
+  const accountId = useSession()?.accountId;
   const [step, setStep] = useState<Step>({ s: 'idle' });
+  // A run confirmed before a reload: pick it up and ask the server how it went.
+  useEffect(() => {
+    const r = loadRun(accountId, resumeKey);
+    if (r) setStep((st) => (st.s === 'idle' ? { s: 'running', ...r, resumed: true } : st));
+  }, [accountId, resumeKey]);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const generate = useGenerate();
   const poll = useGenerationPoll(step.s === 'running' ? step.id : undefined);
@@ -72,15 +81,24 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
   useEffect(() => onBusy?.(step.s === 'running'), [step.s, onBusy]);
   const g = poll.data;
   useEffect(() => {
-    if (step.s !== 'running' || !g || g.status === 'pending') return;
+    if (step.s !== 'running' || !g || g.id !== step.id || g.status === 'pending') return;
     // The run ended: hand the text over once and leave the running state.
+    saveRun(accountId, resumeKey, null);
     if (g.status === 'succeeded' && g.output) {
       onApply(g.output);
       setStep({ s: 'idle' });
     } else {
       setStep({ s: 'failed', cost: g.cost });
     }
-  }, [g, step.s, onApply]);
+  }, [g, step, onApply, accountId, resumeKey]);
+  // The run is gone (another account, purged): forget it.
+  const lost = poll.error instanceof ApiError && poll.error.status === 404;
+  useEffect(() => {
+    if (step.s === 'running' && lost) {
+      saveRun(accountId, resumeKey, null);
+      setStep({ s: 'idle' });
+    }
+  }, [lost, step.s, accountId, resumeKey]);
 
   const open = async (e?: React.MouseEvent<HTMLElement>) => {
     if (e) setOpener(e.currentTarget);
@@ -98,7 +116,11 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
     // A new key for this click; useGenerate retries a lost connection with the same one.
     const key = newIdempotencyKey();
     generate.mutate({ action, input: text, lang: lang === 'VN' ? 'vi' : 'en', expected_cost: c, key }, {
-      onSuccess: (r) => setStep({ s: 'running', id: r.generation_id, cost: r.cost, at: Date.now() }),
+      onSuccess: (r) => {
+        const run = { id: r.generation_id, cost: r.cost, at: Date.now() };
+        saveRun(accountId, resumeKey, run);
+        setStep({ s: 'running', ...run });
+      },
       onError: (err) => {
         const d = err instanceof ApiError ? (err.details as { cost?: number; balance?: number } | undefined) : undefined;
         if (err instanceof ApiError && err.code === 'COST_CHANGED' && d?.cost != null) {
@@ -149,13 +171,14 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
         <span className="text-xs text-text-muted">{t(lang, `Dài hơn ${a.max_input_chars.toLocaleString('vi-VN')} ký tự, hãy rút gọn để dùng AI.`, `Over ${a.max_input_chars.toLocaleString('en-US')} characters; shorten it to use AI.`)}</span>
       )}
       {step.s === 'running' && (
-        <RunProgress lang={lang} at={step.at} inline={variant === 'primary'}
+        <RunProgress lang={lang} at={step.at} inline={variant === 'primary'} resumed={step.resumed}
+          offline={poll.fetchStatus === 'paused'}
           label={labels?.running ?? t(lang, 'AI đang tối ưu…', 'AI is polishing…')} />
       )}
       {step.s === 'failed' && (
         <span role="status" className="text-xs text-rose-700 dark:text-rose-300">
           {labels ? labels.failed(step.cost) : t(lang, `Chưa tối ưu được. Đã hoàn ${step.cost} Credit.`, `Could not polish it. ${step.cost} Credits refunded.`)}{' '}
-          <button type="button" className="font-semibold underline underline-offset-[3px] cursor-pointer" onClick={(e) => void open(e)}>{t(lang, 'Thử lại', 'Try again')}</button>
+          {!empty && <button type="button" className="font-semibold underline underline-offset-[3px] cursor-pointer" onClick={(e) => void open(e)}>{t(lang, 'Thử lại', 'Try again')}</button>}
         </span>
       )}
 
@@ -221,7 +244,9 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
 }
 
 /** The bar under the button while the AI works; ticks twice a second. */
-function RunProgress({ lang, at, label, inline }: { lang: Lang; at: number; label: string; inline?: boolean }) {
+function RunProgress({ lang, at, label, inline, resumed, offline }: {
+  lang: Lang; at: number; label: string; inline?: boolean; resumed?: boolean; offline?: boolean;
+}) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 500);
@@ -237,6 +262,20 @@ function RunProgress({ lang, at, label, inline }: { lang: Lang; at: number; labe
           : t(lang, `${label} ${sec} giây. Thường mất 10–40 giây, hãy giữ trang này mở.`,
             `${label} ${sec}s. Usually 10–40 seconds; keep this page open.`)}
       </p>
+      {resumed && (
+        <p className="text-xs text-text-muted">
+          {t(lang, `Lượt bạn xác nhận lúc ${clock(at, 'vi-VN')} vẫn đang chạy, kết quả sẽ hiện ở đây.`,
+            `The run you confirmed at ${clock(at, 'en-US')} is still going; the result will show here.`)}
+        </p>
+      )}
+      {offline && (
+        <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+          {t(lang, 'Mất kết nối. AI vẫn chạy trên máy chủ, trang sẽ tự cập nhật khi có mạng lại.',
+            'Offline. The AI keeps running on the server; this page updates when you are back online.')}
+        </p>
+      )}
     </div>
   );
 }
+
+const clock = (at: number, locale: string) => new Date(at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });

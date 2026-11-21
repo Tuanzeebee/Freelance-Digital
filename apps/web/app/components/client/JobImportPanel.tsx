@@ -6,8 +6,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Download, FileUp, Loader2, X } from 'lucide-react';
 
 import { ApiError, errorMessage } from '@/lib/api';
+import { loadRun } from '@/lib/billing';
 import { extractJobFile, IMPORT_ACCEPT, type ExtractedText } from '@/lib/jobImport';
-import AiOptimizeButton from '../billing/AiConfirmDialog';
+import { useSession } from '@/lib/session';
+import AiOptimizeButton, { type AiLabels } from '../billing/AiConfirmDialog';
 
 type Lang = 'VN' | 'EN';
 const tr = (lang: Lang, vn: string, en: string) => (lang === 'VN' ? vn : en);
@@ -19,10 +21,15 @@ interface Props {
   onClose: () => void;
   /** A file already picked (from the wizard's import button): read at once. */
   initialFile?: File;
+  /** Where the confirmed run is remembered, so a reload resumes it instead of asking for the file again. */
+  resumeKey?: string;
+  /** True while the AI run is pending. */
+  onBusy?: (busy: boolean) => void;
 }
 
 type State =
   | { s: 'pick' }
+  | { s: 'resume' }
   | { s: 'reading'; name: string }
   | { s: 'ready'; name: string; doc: ExtractedText }
   | { s: 'error'; message: string };
@@ -39,8 +46,19 @@ function message(lang: Lang, err: unknown): string {
   return errorMessage(err, lang);
 }
 
-export default function JobImportPanel({ lang, onResult, onClose, initialFile }: Props) {
-  const [st, setSt] = useState<State>({ s: 'pick' });
+export default function JobImportPanel({ lang, onResult, onClose, initialFile, resumeKey, onBusy }: Props) {
+  const accountId = useSession()?.accountId;
+  const [st, setSt] = useState<State>(() => (!initialFile && loadRun(accountId, resumeKey) ? { s: 'resume' } : { s: 'pick' }));
+  const [busy, setBusy] = useState(false);
+  const busyChanged = React.useCallback((b: boolean) => { setBusy(b); onBusy?.(b); }, [onBusy]);
+  const labels: AiLabels = {
+    idle: tr(lang, 'Phân tích bằng AI', 'Analyse with AI'),
+    running: tr(lang, 'AI đang đọc tài liệu…', 'AI is reading the document…'),
+    title: tr(lang, 'Phân tích tài liệu bằng AI?', 'Analyse the document with AI?'),
+    failed: (n) => tr(lang, `AI chưa phân tích được. Đã hoàn ${n} Credit.`, `The AI could not analyse it. ${n} Credits refunded.`),
+    note: tr(lang, 'AI điền các trường từ tài liệu và đánh dấu chỗ chưa rõ. Bạn xem và chọn từng mục trước khi điền.',
+      'The AI maps the document to fields and flags what is unclear. You review and pick each item before it is filled in.'),
+  };
   const input = useRef<HTMLInputElement>(null);
   const fmt = (n: number) => n.toLocaleString(lang === 'VN' ? 'vi-VN' : 'en-US');
   const started = useRef(false);
@@ -88,7 +106,7 @@ export default function JobImportPanel({ lang, onResult, onClose, initialFile }:
         <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-600/20 cursor-pointer focus-within:outline-2 focus-within:outline-blue-500 focus-within:outline-offset-2">
           <FileUp className="w-4 h-4" aria-hidden />
           {st.s === 'pick' ? tr(lang, 'Chọn tài liệu', 'Choose a document') : tr(lang, 'Chọn file khác', 'Choose another file')}
-          <input ref={input} type="file" accept={IMPORT_ACCEPT} className="sr-only" disabled={st.s === 'reading'}
+          <input ref={input} type="file" accept={IMPORT_ACCEPT} className="sr-only" disabled={st.s === 'reading' || busy}
             onChange={(e) => void pick(e.target.files?.[0])} />
         </label>
         <span className="text-xs text-slate-500 dark:text-slate-400">{tr(lang, 'Chưa có tài liệu? Tải mẫu:', 'No document yet? Templates:')}</span>
@@ -105,6 +123,10 @@ export default function JobImportPanel({ lang, onResult, onClose, initialFile }:
           <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" aria-hidden />
           {tr(lang, `Đang đọc ${st.name}…`, `Reading ${st.name}…`)}
         </p>
+      )}
+      {st.s === 'resume' && (
+        <AiOptimizeButton lang={lang} action="job_import" variant="primary" text="" onApply={onResult}
+          onBusy={busyChanged} resumeKey={resumeKey} labels={labels} />
       )}
       {st.s === 'error' && <p role="alert" className="text-xs font-bold text-rose-600 dark:text-rose-400">{st.message}</p>}
       {st.s === 'ready' && (
@@ -127,14 +149,9 @@ export default function JobImportPanel({ lang, onResult, onClose, initialFile }:
               variant="primary"
               text={st.doc.text}
               onApply={onResult}
-              labels={{
-                idle: tr(lang, 'Phân tích bằng AI', 'Analyse with AI'),
-                running: tr(lang, 'AI đang đọc tài liệu…', 'AI is reading the document…'),
-                title: tr(lang, 'Phân tích tài liệu bằng AI?', 'Analyse the document with AI?'),
-                failed: (n) => tr(lang, `AI chưa phân tích được. Đã hoàn ${n} Credit.`, `The AI could not analyse it. ${n} Credits refunded.`),
-                note: tr(lang, 'AI điền các trường từ tài liệu và đánh dấu chỗ chưa rõ. Bạn xem và chọn từng mục trước khi điền.',
-                  'The AI maps the document to fields and flags what is unclear. You review and pick each item before it is filled in.'),
-              }}
+              onBusy={busyChanged}
+              resumeKey={resumeKey}
+              labels={labels}
             />
           </div>
         </div>

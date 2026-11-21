@@ -39,7 +39,7 @@ vi.mock('../billing/AiConfirmDialog', () => ({
   ),
 }));
 // ADR-059: the wizard reads the Smart Assist price and the balance; no QueryClient in these tests.
-vi.mock('../../../lib/billing', () => ({ usePlans: () => ({ data: undefined }), useBillingMe: () => ({ data: undefined }) }));
+vi.mock('../../../lib/billing', () => ({ usePlans: () => ({ data: undefined }), useBillingMe: () => ({ data: undefined }), loadRun: () => null }));
 vi.mock('../../../lib/jobs', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../lib/jobs')>();
   const mut = (fn: unknown) => ({ mutateAsync: fn, isPending: false });

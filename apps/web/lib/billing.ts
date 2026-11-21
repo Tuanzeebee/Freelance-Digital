@@ -261,6 +261,34 @@ export function newIdempotencyKey(): string {
   return crypto.randomUUID();
 }
 
+/** A confirmed AI run, remembered so a reload or a closed tab finds it again (ADR-059 D9). */
+export interface SavedRun {
+  id: string;
+  cost: number;
+  at: number;
+}
+
+const RUN_TTL_MS = 24 * 60 * 60 * 1000;
+const runKey = (accountId: string, key: string) => `prova.ai.run.${accountId}.${key}`;
+
+// Per browser only (ponytail: another device does not see the run; add a "my pending runs" API if needed).
+export function loadRun(accountId: string | undefined, key: string | undefined): SavedRun | null {
+  if (!accountId || !key) return null;
+  try {
+    const r = JSON.parse(localStorage.getItem(runKey(accountId, key)) ?? 'null') as SavedRun | null;
+    if (r && typeof r.id === 'string' && Date.now() - r.at < RUN_TTL_MS) return r;
+  } catch { /* storage off or bad JSON: nothing to resume */ }
+  return null;
+}
+
+export function saveRun(accountId: string | undefined, key: string | undefined, run: SavedRun | null) {
+  if (!accountId || !key) return;
+  try {
+    if (run) localStorage.setItem(runKey(accountId, key), JSON.stringify(run));
+    else localStorage.removeItem(runKey(accountId, key));
+  } catch { /* storage off: the run still works, it just is not resumable */ }
+}
+
 export function useCheckout() {
   return useMutation({
     mutationFn: ({ key, ...body }: CheckoutInput) =>
