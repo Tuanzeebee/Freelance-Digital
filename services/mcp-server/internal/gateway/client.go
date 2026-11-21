@@ -18,7 +18,7 @@ type Error struct {
 	Status  int
 	Code    string
 	Message string
-	Data    json.RawMessage // the envelope's data on errors that carry some (e.g. 409 with an existing draft)
+	Data    json.RawMessage // error.details (or data) on errors that carry some, e.g. 409 with an existing draft
 }
 
 func (e *Error) Error() string { return fmt.Sprintf("gateway %d %s: %s", e.Status, e.Code, e.Message) }
@@ -38,13 +38,19 @@ type envelope struct {
 	Success bool            `json:"success"`
 	Data    json.RawMessage `json:"data"`
 	Error   *struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
+		Code    string          `json:"code"`
+		Message string          `json:"message"`
+		Details json.RawMessage `json:"details"`
 	} `json:"error"`
 }
 
 // Do sends method path (under /api/v1) with body as JSON and decodes the envelope's data into out.
 func (c *Client) Do(ctx context.Context, token, method, path string, body, out any) error {
+	return c.DoWith(ctx, token, method, path, body, out, nil)
+}
+
+// DoWith is Do with extra request headers.
+func (c *Client) DoWith(ctx context.Context, token, method, path string, body, out any, hdr http.Header) error {
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -59,6 +65,9 @@ func (c *Client) Do(ctx context.Context, token, method, path string, body, out a
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	for k, v := range hdr {
+		req.Header[k] = v
 	}
 	return c.send(req, token, out)
 }
@@ -103,6 +112,9 @@ func (c *Client) send(req *http.Request, token string, out any) error {
 		e := &Error{Status: resp.StatusCode, Code: http.StatusText(resp.StatusCode), Data: env.Data}
 		if env.Error != nil {
 			e.Code, e.Message = env.Error.Code, env.Error.Message
+			if len(env.Error.Details) > 0 && string(env.Error.Details) != "null" {
+				e.Data = env.Error.Details
+			}
 		}
 		return e
 	}

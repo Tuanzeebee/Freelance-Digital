@@ -90,6 +90,21 @@ func asOut(v any) Out {
 	return Out{"items": v}
 }
 
+// toolError is a sentence for the user that keeps the gateway error for code checks.
+type toolError struct {
+	msg string
+	ge  *gateway.Error
+}
+
+func (e *toolError) Error() string { return e.msg }
+func (e *toolError) Unwrap() error { return e.ge }
+
+// isCode reports whether err came from a gateway answer with this envelope code.
+func isCode(err error, code string) bool {
+	var ge *gateway.Error
+	return errors.As(err, &ge) && ge.Code == code
+}
+
 // readable maps a gateway error to a one-sentence next step (Vietnamese, then English).
 func readable(err error, web string) error {
 	if err == nil {
@@ -100,22 +115,25 @@ func readable(err error, web string) error {
 		return errors.New("Không kết nối được Prova, thử lại sau. / Could not reach Prova, try again later.")
 	}
 	msg := ge.Message
+	var out string
 	switch {
 	case ge.Status == 401:
-		return errors.New("Phiên kết nối Prova đã hết hạn hoặc bị ngắt: hãy kết nối lại ứng dụng. / The Prova connection expired or was revoked: reconnect the app.")
+		out = "Phiên kết nối Prova đã hết hạn hoặc bị ngắt: hãy kết nối lại ứng dụng. / The Prova connection expired or was revoked: reconnect the app."
 	case ge.Code == "INSUFFICIENT_SCOPE":
-		return fmt.Errorf("Kết nối này chưa được cấp quyền cần thiết (%s). Ngắt kết nối rồi kết nối lại và chọn quyền đó. / %s", msg, msg)
+		out = fmt.Sprintf("Kết nối này chưa được cấp quyền cần thiết (%s). Ngắt kết nối rồi kết nối lại và chọn quyền đó. / %s", msg, msg)
 	case ge.Status == 402:
-		return fmt.Errorf("Không đủ Credit: %s. Mua thêm tại %s/billing. / Not enough Credits: %s.", msg, web, msg)
+		out = fmt.Sprintf("Không đủ Credit: %s. Mua thêm tại %s/?v=dashboard&tab=billing. / Not enough Credits: %s.", msg, web, msg)
 	case ge.Status == 429:
-		return errors.New("Bạn đang gửi quá nhanh, chờ một phút rồi thử lại. / Too many requests, wait a minute and retry.")
+		out = "Bạn đang gửi quá nhanh, chờ một phút rồi thử lại. / Too many requests, wait a minute and retry."
 	case ge.Status >= 500:
-		return errors.New("Prova đang gặp lỗi, thử lại sau. / Prova had an error, try again later.")
+		out = "Prova đang gặp lỗi, thử lại sau. / Prova had an error, try again later."
+	default:
+		if msg == "" {
+			msg = ge.Code
+		}
+		out = fmt.Sprintf("%s (%s)", msg, ge.Code)
 	}
-	if msg == "" {
-		msg = ge.Code
-	}
-	return fmt.Errorf("%s (%s)", msg, ge.Code)
+	return &toolError{msg: out, ge: ge}
 }
 
 func pathEscape(s string) string { return url.PathEscape(s) }

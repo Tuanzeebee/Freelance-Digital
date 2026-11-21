@@ -273,7 +273,7 @@ func Register(app *fiber.App, cfg Config) {
 	api.Post("/billing/webhook/stripe", perAccountLimit(120), billing)
 	api.Post("/billing/ai/generations", cfg.RequireAuth, perAccountLimit(10), billing)
 	// MCP (ADR-060): credits read, quotes and their run, generations with receipts. Confirming a
-	// quote on the web (/quotes/:id/confirm, /cancel) stays web-only under the catch-all below.
+	// quote on the web (/quotes/:id/confirm) stays web-only under the catch-all below.
 	creditsLimit := perAccountLimit(60)
 	api.Get("/billing/me", cfg.WebOrMCP(cfg.RequireAuth, "credits"), creditsLimit, billing)
 	api.Get("/billing/credits/transactions", cfg.WebOrMCP(cfg.RequireAuth, "credits"), creditsLimit, billing)
@@ -282,6 +282,8 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/billing/ai/quotes/:id", cfg.WebOrMCP(cfg.RequireAuth, "ai.generate"), quoteLimit, billing)
 	api.Post("/billing/ai/quotes/:id/run", cfg.MCP("ai.generate"), quoteLimit, billing)
 	api.Post("/billing/ai/quotes/:id/confirm-elicited", cfg.MCP("ai.generate"), quoteLimit, billing)
+	// Saying no is always safe, so an MCP client may cancel (the user declined the elicitation).
+	api.Post("/billing/ai/quotes/:id/cancel", cfg.WebOrMCP(cfg.RequireAuth, "ai.generate"), quoteLimit, billing)
 	api.Get("/billing/ai/generations/:id", cfg.WebOrMCP(cfg.RequireAuth, "ai.generate"), quoteLimit, billing)
 	billingLimit := perAccountLimit(60)
 	api.All("/billing", cfg.RequireAuth, billingLimit, billing)

@@ -36,9 +36,6 @@ func TestQuoteRoutes_MCPCreates_WebConfirms_MCPRuns(t *testing.T) {
 	if st, env := send(t, app, "POST", "/api/v1/billing/ai/quotes/"+id+"/confirm", "", mcpSigned(acct)); st != 403 || errCode(env) != "WEB_ONLY" {
 		t.Fatalf("MCP confirm %d %v", st, env)
 	}
-	if st, env := send(t, app, "POST", "/api/v1/billing/ai/quotes/"+id+"/cancel", "", mcpSigned(acct)); st != 403 {
-		t.Fatalf("MCP cancel %d %v", st, env)
-	}
 	if st, env := send(t, app, "POST", "/api/v1/billing/ai/quotes/"+id+"/confirm", "", signed(acct)); st != 200 || data(env)["status"] != "confirmed" {
 		t.Fatalf("web confirm %d %v", st, env)
 	}
@@ -67,6 +64,16 @@ func TestQuoteRoutes_ConfirmElicited_SignatureRequired(t *testing.T) {
 	h[goauth.HeaderMCPConfirmation] = goauth.SignConfirmation(testConfirmSecret, uuid.MustParse(id), uuid.MustParse(acct), time.Now())
 	if st, env := send(t, app, "POST", "/api/v1/billing/ai/quotes/"+id+"/confirm-elicited", "", h); st != 200 || data(env)["status"] != "confirmed" {
 		t.Fatalf("signed %d %v", st, env)
+	}
+}
+
+func TestQuoteRoutes_MCPCancel_Allowed(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	acct := uuid.NewString()
+	_, env := send(t, app, "POST", "/api/v1/billing/ai/quotes", `{"action":"job_import","input":"Need a landing page"}`, mcpSigned(acct))
+	id := data(env)["quote_id"].(string)
+	if st, env := send(t, app, "POST", "/api/v1/billing/ai/quotes/"+id+"/cancel", "", mcpSigned(acct)); st != 200 || data(env)["status"] != "cancelled" {
+		t.Fatalf("MCP cancel %d %v", st, env)
 	}
 }
 

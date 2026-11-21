@@ -13,12 +13,13 @@ import (
 )
 
 // registerQuotes attaches the MCP quote flow (ADR-060). The gateway decides which token kind may
-// reach each route; confirm and cancel also refuse an MCP identity here.
+// reach each route; confirm also refuses an MCP identity here. Cancel is open to both: saying
+// no never spends anything.
 func (h *Handler) registerQuotes(me fiber.Router) {
 	me.Post("/ai/quotes", h.createQuote)
 	me.Get("/ai/quotes/:id", h.getQuote)
 	me.Post("/ai/quotes/:id/confirm", webOnly, h.confirmQuote)
-	me.Post("/ai/quotes/:id/cancel", webOnly, h.cancelQuote)
+	me.Post("/ai/quotes/:id/cancel", h.cancelQuote)
 	me.Post("/ai/quotes/:id/confirm-elicited", h.confirmElicited)
 	me.Post("/ai/quotes/:id/run", h.runQuote)
 }

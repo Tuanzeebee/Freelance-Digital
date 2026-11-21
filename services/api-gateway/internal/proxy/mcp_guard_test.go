@@ -60,6 +60,7 @@ var mcpAllowlist = map[string]bool{
 	"GET /api/v1/billing/ai/quotes/:id":                   true,
 	"POST /api/v1/billing/ai/quotes/:id/run":              true,
 	"POST /api/v1/billing/ai/quotes/:id/confirm-elicited": true,
+	"POST /api/v1/billing/ai/quotes/:id/cancel":           true,
 	"GET /api/v1/billing/ai/generations/:id":              true,
 	"POST /api/v1/ai/job-import/extract":                  true,
 	"POST /api/v1/me/jobs/drafts/from-generation":         true,

@@ -44,12 +44,13 @@ type fakeGateway struct {
 type recorded struct {
 	Method, Path, Auth string
 	Body               []byte
+	Header             http.Header
 }
 
 func (g *fakeGateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	b, _ := io.ReadAll(r.Body)
 	g.mu.Lock()
-	g.calls = append(g.calls, recorded{r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), b})
+	g.calls = append(g.calls, recorded{r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), b, r.Header.Clone()})
 	h := g.routes[r.Method+" "+r.URL.Path]
 	g.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
