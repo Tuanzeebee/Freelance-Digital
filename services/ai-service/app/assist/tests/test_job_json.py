@@ -163,3 +163,29 @@ def test_prompts_exist_for_json_actions():
     for a in schema.JSON_ACTIONS:
         assert a in PROMPTS and "JSON" in PROMPTS[a]
     assert "null" in PROMPTS["job_import"] and "unclear" in PROMPTS["job_import"]
+
+
+def test_suggest_deliverables_only_deliverables():
+    data = {"deliverables": ASSIST["deliverables"], "missing": ["Số trang"], "skills": F(["X"])}
+    out = parsed("job_suggest_deliverables", data)
+    assert set(out) == {"deliverables", "missing"} and out["deliverables"][0]["status"] == "inferred"
+
+
+def test_suggest_skills_skills_and_level():
+    out = parsed("job_suggest_skills", {"skills": F(["Figma", "UI Design"], "found"), "level": F("beginner", "found")})
+    assert set(out) == {"skills", "level"}
+    assert out["skills"]["value"] == ["Figma", "UI Design"] and out["skills"]["status"] == "inferred"
+
+
+def test_suggest_skills_bad_level_is_invalid():
+    with pytest.raises(schema.InvalidOutput):
+        schema.parse_output("job_suggest_skills", json.dumps({"skills": F(["A"]), "level": F("guru")}))
+
+
+def test_field_actions_have_strict_schemas_and_prompts():
+    from app.assist.prompts import PROMPTS
+
+    for a in ("job_suggest_deliverables", "job_suggest_skills"):
+        assert a in schema.JSON_ACTIONS and a in PROMPTS and "JSON" in PROMPTS[a]
+        root = schema.response_format(a)["json_schema"]["schema"]
+        assert root["additionalProperties"] is False and set(root["required"]) == set(root["properties"])

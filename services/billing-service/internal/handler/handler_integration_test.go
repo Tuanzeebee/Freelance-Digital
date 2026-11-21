@@ -90,7 +90,7 @@ func TestPlans_NoToken_ThreePlansAndActions(t *testing.T) {
 	plans, _ := data(env)["plans"].([]any)
 	actions, _ := data(env)["ai_actions"].([]any)
 	rails, _ := data(env)["rails"].([]any)
-	if len(plans) != 3 || len(actions) != 4 || len(rails) != 1 || rails[0] != "vietqr" {
+	if len(plans) != 3 || len(actions) != 5 || len(rails) != 1 || rails[0] != "vietqr" {
 		t.Fatalf("plans=%d actions=%d rails=%v", len(plans), len(actions), rails)
 	}
 	plus := plans[1].(map[string]any)

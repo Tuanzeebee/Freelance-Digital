@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
-JSON_ACTIONS = frozenset({"job_smart_assist", "job_import"})
+JSON_ACTIONS = frozenset({"job_smart_assist", "job_import", "job_suggest_deliverables", "job_suggest_skills"})
 # D11: only stated in the document (found) or flagged (unclear), never guessed (inferred).
 EVIDENCE_FIELDS = ("budget_min_vnd", "budget_max_vnd", "level", "project_type")
 
@@ -126,7 +126,24 @@ class ImportOut(AssistOut):
     nda_required: BoolF
 
 
-MODELS: dict[str, type[_M]] = {"job_smart_assist": AssistOut, "job_import": ImportOut}
+class DeliverablesOut(_M):
+    """job_suggest_deliverables (15 Credits): only the deliverables list."""
+    deliverables: Deliverables
+    missing: Missing
+
+
+class SkillsOut(_M):
+    """job_suggest_skills (15 Credits): skills and the level they imply."""
+    skills: SkillsF
+    level: LevelF
+
+
+MODELS: dict[str, type[_M]] = {
+    "job_smart_assist": AssistOut,  # off since billing 0008, kept so a late reply still parses
+    "job_import": ImportOut,
+    "job_suggest_deliverables": DeliverablesOut,
+    "job_suggest_skills": SkillsOut,
+}
 
 _DROP = {"title", "default", "maxLength", "minLength", "maxItems", "minItems", "minimum", "maximum",
          "exclusiveMinimum", "exclusiveMaximum", "format", "pattern"}
@@ -167,7 +184,7 @@ def strip_assist(data: dict) -> dict:
     for v in data.values():
         if isinstance(v, dict) and "status" in v:
             v["status"] = "inferred"
-    for d in data["deliverables"]:
+    for d in data.get("deliverables", []):
         d["status"] = "inferred"
     return data
 

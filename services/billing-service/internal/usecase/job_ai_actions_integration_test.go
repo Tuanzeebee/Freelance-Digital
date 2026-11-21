@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR-059: job_smart_assist and job_import cost a flat 50 Credits and keep every ADR-048 guarantee
+// ADR-059: job_import (50) and the per-field job_suggest_* actions (15) keep every ADR-048 guarantee
 // (one hold per key, one commit or one release per generation).
 
 func jobImportIn(cost int) GenerateInput {
@@ -28,18 +28,22 @@ func ledgerCount(t *testing.T, pool *pgxpool.Pool, gen uuid.UUID, kind string) i
 	return n
 }
 
-func TestCreditUsecase_JobImportQuote_Costs50(t *testing.T) {
+func TestCreditUsecase_JobActionQuotes_Import50Fields15(t *testing.T) {
 	c, _ := newCredits(t, t0)
 	acct := uuid.New()
-	for _, code := range []string{"job_import", "job_smart_assist"} {
+	for code, want := range map[string]int{"job_import": 50, "job_suggest_deliverables": 15, "job_suggest_skills": 15} {
 		for _, chars := range []int{1, 8000} {
-			if cost, _, err := c.Quote(context.Background(), acct, code, chars); err != nil || cost != 50 {
+			if cost, _, err := c.Quote(context.Background(), acct, code, chars); err != nil || cost != want {
 				t.Fatalf("%s %d chars: cost=%d err=%v", code, chars, cost, err)
 			}
 		}
 		if _, _, err := c.Quote(context.Background(), acct, code, 8001); !errors.Is(err, ErrInputTooLong) {
 			t.Fatalf("%s 8001 chars err=%v", code, err)
 		}
+	}
+	// Replaced by the per-field actions (migration 0008): off, so nothing can be charged for it.
+	if _, _, err := c.Quote(context.Background(), acct, "job_smart_assist", 10); !errors.Is(err, ErrActionDisabled) {
+		t.Fatalf("job_smart_assist err=%v", err)
 	}
 }
 

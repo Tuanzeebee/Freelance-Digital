@@ -31,6 +31,23 @@ PROMPTS: dict[str, str] = {
         "budget or a project type. List in missing what the client should still add. Use status "
         "inferred everywhere. Reply with JSON matching the schema only."
     ),
+    "job_suggest_deliverables": (
+        "You help a client with little hiring experience list the deliverables of a freelance job. The "
+        "input is the client's form so far, as JSON (title, category, description, deliverables already "
+        "listed). Suggest up to 10 concrete deliverables the client has not listed yet: name (one countable "
+        "thing, with its file format when it matters), what it is and what it is used for, and the expected "
+        "result, in words a beginner understands. Base them on the description; do not invent features it "
+        "does not imply. List in missing what the client should clarify to make the deliverables precise. "
+        "Use status inferred everywhere. Reply with JSON matching the schema only."
+    ),
+    "job_suggest_skills": (
+        "You help a client with little hiring experience pick the skills a freelancer needs for a job. The "
+        "input is the client's form so far, as JSON (title, category, description, skills already chosen). "
+        "Suggest up to 6 skills or tools that matter most and are not chosen yet, short names as freelancers "
+        "write them (for example Figma, React, Copywriting), plus the experience level the work needs, each "
+        "with a short reason. Do not suggest a budget. Use status inferred everywhere. Reply with JSON "
+        "matching the schema only."
+    ),
     "job_import": (
         "You turn a document that describes a freelance job into the fields of a job post. The document "
         "is free-form (a brief, a table, notes). For every field set status: found when the document "

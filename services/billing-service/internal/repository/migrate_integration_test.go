@@ -79,16 +79,20 @@ func TestMigration_Seed_PlansAndActionsPresent(t *testing.T) {
 		}
 	}
 
-	// ADR-059: flat 50 Credits for the two JSON job actions.
-	for _, code := range []string{"job_smart_assist", "job_import"} {
+	// ADR-059: flat prices for the JSON job actions; job_smart_assist is kept but off (0008).
+	for code, want := range map[string]int{"job_import": 50, "job_suggest_deliverables": 15, "job_suggest_skills": 15} {
 		var short, long, threshold, max int
 		if err := pool.QueryRow(ctx, `SELECT short_cost, long_cost, long_threshold_chars, max_input_chars
 			FROM billing.ai_actions WHERE code = $1 AND enabled`, code).Scan(&short, &long, &threshold, &max); err != nil {
 			t.Fatalf("%s: %v", code, err)
 		}
-		if short != 50 || long != 50 || threshold != 8000 || max != 8000 {
+		if short != want || long != want || threshold != 8000 || max != 8000 {
 			t.Errorf("%s = %d %d %d %d", code, short, long, threshold, max)
 		}
+	}
+	var assistOn bool
+	if err := pool.QueryRow(ctx, `SELECT enabled FROM billing.ai_actions WHERE code = 'job_smart_assist'`).Scan(&assistOn); err != nil || assistOn {
+		t.Errorf("job_smart_assist enabled=%v err=%v", assistOn, err)
 	}
 
 	for _, code := range []string{"job_brief_optimize", "asset_description_optimize"} {
