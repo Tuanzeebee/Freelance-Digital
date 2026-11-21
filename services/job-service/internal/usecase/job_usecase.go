@@ -13,6 +13,8 @@ import (
 
 	"github.com/google/uuid"
 
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
 )
@@ -73,6 +75,10 @@ type JobUsecase struct {
 	now   func() time.Time
 	// Limits enforces the plan limit on publish and reopen (ADR-048 §7); nil = no limit.
 	Limits *LimitUsecase
+	// Receipts verifies billing's generation receipts for MCP drafts (ADR-060); nil = drafts off.
+	Receipts *goauth.ReceiptVerifier
+	// WebBaseURL is where a draft's edit link points (https://provaspace.app).
+	WebBaseURL string
 }
 
 // NewJobUsecase returns a JobUsecase. Timestamps are UTC at Postgres precision.
@@ -87,6 +93,12 @@ func ptr[T any](v T) *T { return &v }
 
 // CreateDraft stores a new draft for a client, subject to the posting lock and the daily quota.
 func (u *JobUsecase) CreateDraft(ctx context.Context, v Viewer, in JobInput) (*entity.Job, error) {
+	return u.createDraft(ctx, v, in, uuid.Nil)
+}
+
+// createDraft is CreateDraft; a non-nil gen records the AI generation the draft came from, one
+// draft per generation (ADR-060), checked under the same posting lock before the quota.
+func (u *JobUsecase) createDraft(ctx context.Context, v Viewer, in JobInput, gen uuid.UUID) (*entity.Job, error) {
 	if !v.isClient() {
 		return nil, ErrForbidden
 	}
@@ -104,6 +116,11 @@ func (u *JobUsecase) CreateDraft(ctx context.Context, v Viewer, in JobInput) (*e
 		if err := tx.LockPosting(ctx, v.AccountID); err != nil {
 			return err
 		}
+		if gen != uuid.Nil {
+			if err := draftExists(ctx, tx, gen, u.WebBaseURL); err != nil {
+				return err
+			}
+		}
 		if err := checkNotBlocked(ctx, tx, v.AccountID, now, u.cfg.StrikeLimit, u.cfg.StrikeWindow, u.cfg.RescanAfter); err != nil {
 			return err
 		}
@@ -114,7 +131,10 @@ func (u *JobUsecase) CreateDraft(ctx context.Context, v Viewer, in JobInput) (*e
 		if n >= u.cfg.JobsPerDay {
 			return ErrRateLimited
 		}
-		return tx.InsertJob(ctx, j)
+		if err := tx.InsertJob(ctx, j); err != nil || gen == uuid.Nil {
+			return err
+		}
+		return tx.SetSourceGeneration(ctx, j.ID, gen)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("JobUsecase.CreateDraft: %w", err)

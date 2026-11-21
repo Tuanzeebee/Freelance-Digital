@@ -76,6 +76,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Get("/jobs/nda-templates", requireIdentity, read, h.ndaTemplates)
 	api.Get("/jobs/:id", optionalIdentity, read, h.getJob)
 	api.Post("/jobs", requireIdentity, write, h.createJob)
+	api.Post("/me/jobs/drafts/from-generation", requireIdentity, write, h.draftFromGeneration)
 	api.Put("/jobs/:id", requireIdentity, write, h.updateJob)
 	api.Post("/jobs/:id/publish", requireIdentity, write, h.publishJob)
 	api.Post("/jobs/:id/close", requireIdentity, write, h.closeJob)

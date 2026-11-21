@@ -16,7 +16,7 @@ func clearEnv(t *testing.T) {
 		"ATTACH_MAX_FILES", "ATTACH_UPLOAD_TTL", "RESCAN_AFTER", "STRIKE_LIMIT", "STRIKE_WINDOW", "JOBS_PER_DAY", "RABBITMQ_URL",
 		"ANCHOR_INTERVAL", "ANCHOR_RETRY_AFTER", "EXPLORER_URL", "REMINDER_INTERVAL", "REMINDER_PLAN_AFTER",
 		"REMINDER_OVERDUE_AFTER", "REMINDER_FINAL_AFTER", "REMINDER_MILESTONE_BEFORE", "REVIEW_REMINDER_BEFORE", "MODERATION_RETRY_AFTER",
-		"RETENTION_DRY_RUN", "RETENTION_INTERVAL", "PENDING_FILE_RETENTION", "DELIVERY_RETENTION"} {
+		"RETENTION_DRY_RUN", "RETENTION_INTERVAL", "PENDING_FILE_RETENTION", "DELIVERY_RETENTION", "GEN_RECEIPT_PUBLIC_KEYS", "WEB_BASE_URL"} {
 		t.Setenv(k, "")
 	}
 }
@@ -169,6 +169,8 @@ func TestConfig_ProductionGuestRabbitURL_Refused(t *testing.T) {
 	}
 
 	t.Setenv("RABBITMQ_URL", "amqp://job:s3cret@rabbitmq:5672/")
+	t.Setenv("GEN_RECEIPT_PUBLIC_KEYS", `{"k":"x"}`)
+	t.Setenv("WEB_BASE_URL", "https://provaspace.app")
 	cfg, err := Load()
 	if err != nil || cfg.RabbitURL != "amqp://job:s3cret@rabbitmq:5672/" {
 		t.Fatalf("Load with a real broker login: %v", err)
@@ -207,5 +209,23 @@ func TestConfig_AnchorDurations_MustBePositive(t *testing.T) {
 		if _, err := Load(); err == nil {
 			t.Fatalf("%s=0s accepted", key)
 		}
+	}
+}
+
+func TestConfig_ProductionWithoutReceiptKeys_Refused(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("INTERNAL_HMAC_SECRET", "a-real-secret")
+	t.Setenv("MINIO_SECRET_KEY", "a-real-minio-secret")
+	t.Setenv("JOB_DATA_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
+	t.Setenv("RABBITMQ_URL", "amqp://prova:pw@rabbitmq:5672/")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "GEN_RECEIPT_PUBLIC_KEYS") {
+		t.Fatalf("err = %v, want GEN_RECEIPT_PUBLIC_KEYS error", err)
+	}
+	t.Setenv("GEN_RECEIPT_PUBLIC_KEYS", `{"k":"x"}`)
+	t.Setenv("WEB_BASE_URL", "https://provaspace.app/")
+	cfg, err := Load()
+	if err != nil || cfg.WebBaseURL != "https://provaspace.app" {
+		t.Fatalf("cfg=%v err=%v", cfg, err)
 	}
 }

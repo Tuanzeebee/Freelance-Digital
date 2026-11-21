@@ -53,6 +53,14 @@ func main() {
 	store := repository.NewStore(pool)
 	jobs := usecase.NewJobUsecase(store, usecase.JobSettings{JobsPerDay: cfg.JobsPerDay, StrikeLimit: cfg.StrikeLimit,
 		StrikeWindow: cfg.StrikeWindow, RescanAfter: cfg.RescanAfter})
+	jobs.WebBaseURL = cfg.WebBaseURL
+	if cfg.ReceiptPublicKeys != "" {
+		keys, err := goauth.ParseReceiptPublicKeys(cfg.ReceiptPublicKeys)
+		if err != nil {
+			log.Fatalf("job-service: GEN_RECEIPT_PUBLIC_KEYS: %v", err)
+		}
+		jobs.Receipts = &goauth.ReceiptVerifier{Keys: keys, Audience: "job-service"}
+	}
 	files := usecase.NewAttachmentUsecase(store, blob, &filescan.Clamd{Addr: cfg.ClamdAddr, Timeout: 2 * time.Minute},
 		usecase.AttachmentSettings{StagingBucket: cfg.StagingBucket, AttachBucket: cfg.AttachBucket,
 			MaxBytes: cfg.AttachMaxBytes, MaxFiles: cfg.AttachMaxFiles, UploadTTL: cfg.UploadTTL,
