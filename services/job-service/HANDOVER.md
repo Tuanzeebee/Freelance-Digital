@@ -350,7 +350,7 @@
 | ADR-059: Trợ lý AI / import: parse kết quả, hàng gợi ý, `applyPicks` (chỉ mục đã tick, Giữ nguyên/Thay thế, gộp deliverables/skills) | `apps/web/lib/jobAi.ts`, `apps/web/app/components/client/JobAiSuggestions.tsx`; nối vào wizard ở `ClientPostJobView.tsx` (`aiReview`, `applyAi`) |
 | ADR-059: đọc file import (web: PDF bằng pdfjs, .xls/.doc từ chối) | `apps/web/lib/jobImport.ts`, `apps/web/app/components/client/JobImportPanel.tsx`, mẫu `apps/web/public/templates/` |
 | ADR-059: schema JSON, luật bằng chứng (`enforce_evidence`), prompt; đọc .docx/.xlsx bằng stdlib | `services/ai-service/app/assist/{schema,prompts,generator}.py`, `services/ai-service/app/jobimport/{extract,router}.py` |
-| ADR-059: giá 50 Credit; UAT trình duyệt | `services/billing-service/migrations/0007_job_ai_actions.*`; `apps/web/e2e/uat_web_job_ai.cjs` |
+| ADR-059: giá import 50, gợi ý từng trường 15 (`job_suggest_skills`, `job_suggest_deliverables`), Smart Assist tắt; UAT trình duyệt | `services/billing-service/migrations/{0007_job_ai_actions,0008_job_field_actions}.*`; `apps/web/e2e/uat_web_job_ai.cjs` |
 
 ## 4. API & cấu hình
 

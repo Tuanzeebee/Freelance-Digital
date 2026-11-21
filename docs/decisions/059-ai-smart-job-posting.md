@@ -1,4 +1,4 @@
-# ADR-059: AI Smart Job Posting: field help, Smart Assist and Job Import
+# ADR-059: AI Smart Job Posting: field help, per-field AI suggestions and Job Import
 
 - **Status:** Proposed (21/11/2026, awaiting owner review)
 - **Context:** spec `docs/superpowers/specs/2026-11-21-ai-smart-job-posting-design.md`, plan `docs/superpowers/plans/2026-11-21-ai-smart-job-posting.md`, branch `feature/ai-job-assist`. Related: ADR-048 (AI Credits), ADR-013 (work days and budget), ADR-008 (job posting).
@@ -11,7 +11,7 @@ Clients with no hiring experience struggle with the job wizard: they don't know 
 
 ### D1. A free "?" on every field
 
-`apps/web/lib/jobFieldHelp.ts` holds Vietnamese and English text for 13 fields (what it is / why it's needed / how to fill it / example). `FieldHelp.tsx` is a non-modal popover: Escape or a click outside closes it and focus returns to the button. The existing `HelpTip` is not reused because it is a CSS tooltip with `pointer-events-none` and can't hold the "Để AI gợi ý" link. Fields the AI can suggest (deliverables, audience, work days, duration, deadline, skills, level) have a link that opens Smart Assist, which still asks for confirmation.
+`apps/web/lib/jobFieldHelp.ts` holds Vietnamese and English text for 13 fields (what it is / why it's needed / how to fill it / example). `FieldHelp.tsx` is a non-modal popover: Escape or a click outside closes it and focus returns to the button. The existing `HelpTip` is not reused because it is a CSS tooltip with `pointer-events-none` and can't hold rich content. The "?" is help only; AI lives in the buttons of D8.
 
 ### D2. Two new JSON actions on the ADR-048 pipeline
 
@@ -33,19 +33,29 @@ Clients with no hiring experience struggle with the job wizard: they don't know 
 
 Apply only fills the wizard, then moves to the first step that has something to confirm (`firstStepToReview`). The client still goes through the steps and clicks Save draft / Publish as before. job-service doesn't change.
 
+### D8. AI suggests one field at a time (owner, 21/11/2026)
+
+The whole-form Smart Assist (one 50-Credit run filling many fields) is turned off (`enabled = FALSE`, migration `billing-service/0008`; the code stays). Instead, an "AI gợi ý" button beside the label of two fields, each its own action at 15 Credits, with the usual confirm dialog and the same review panel (D4):
+
+- `job_suggest_skills` → `skills` + `level` (needs a title of 10+ characters).
+- `job_suggest_deliverables` → `deliverables` + `missing` (needs a title and a 30+ character description).
+
+Both send the form as JSON, force every status to `inferred` and never suggest a budget or project type. The "Tạo job từ tài liệu" row shows on Step 1 of a new job only, so a later step can't overwrite filled fields by a stray upload. The upload button shows no price; the cost is on the "Phân tích bằng AI" confirm button, and a progress bar runs beside it while the run is pending.
+
 ### D7. One charge, at most one refund
 
 Nothing new to build: an idempotency key per confirm click, `UNIQUE (account_id, idempotency_key)`, `balance >= cost` in the same `UPDATE`, completion only `WHERE status = 'pending'`, and `uq_credit_tx_generation (generation_id, kind)`. Tests for the new actions cover: same-key retry, 10 concurrent requests with the same key, duplicate `completed` events, `invalid_output` delivered twice, and a sweep followed by a late result (`job_ai_actions_integration_test.go`, `e2e_billing.py` 4i–4k).
 
 ## Consequences
 
-- The Free plan (50 Credits/month) can run one AI action per month. The owner accepted this; the price can be changed in admin.
-- The wizard shows a "Trợ lý AI đăng job" bar above steps 1–3 (and in edit mode); "Tạo job từ tài liệu" only appears for new jobs.
+- The Free plan (50 Credits/month) covers one import, or three per-field suggestions, per month. Prices can be changed in admin.
+- "Tạo job từ tài liệu" only appears on Step 1 of a new job; the per-field buttons also work in edit mode.
 - Each AI run sends the user's form or document text to OpenAI, without their name or contact details, as ADR-048 already does.
 - Templates `apps/web/public/templates/prova-job-template.{docx,xlsx}` contain guidance only, no sample values, so an unfilled template can't be read as real data.
 
 ## Verification (21/11/2026)
 
 - pytest ai-service `app/assist` + `app/jobimport`: 42 passed. Go billing: all packages pass (usecase 81.2%), gateway passes. E2E `e2e_billing.py` 42/42. Web vitest 2,040+ passed, typecheck, lint, `next build` clean.
+- Per-field actions (D8): pytest 46 passed, billing migrate/quote tests pass, web vitest 2,045 passed.
 - UAT in Chromium (`apps/web/e2e/uat_web_job_ai.cjs`, p3e2e stack): 24/24.
 - Real OpenAI (21/11/2026, `gpt-5-mini`, new key): both actions return JSON that passes the strict schema. Import of a free-text brief: title, deliverables, audience and duration filled; budget, level and project type `null` + `unclear` with a reason (D3 held without `enforce_evidence` having to correct anything). The first dev key had expired (401) and the run was refunded correctly.

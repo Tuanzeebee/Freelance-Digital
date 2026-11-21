@@ -16,7 +16,7 @@ File này là bản sao của `CLAUDE.md` cho Codex: sửa `CLAUDE.md` trước 
   - Similarity: tree-sitter + winnowing
   - Pricing: baseline median theo subcategory (XGBoost đã benchmark, thua baseline nên không serve)
   - Moderation: model NSFW local qua RabbitMQ (ADR-035)
-  - Trợ lý đăng job + tạo job từ tài liệu: kết quả JSON qua pipeline Credit ADR-048 (50 Credit/lần), đọc .docx/.xlsx bằng stdlib, không lưu file; import không tự đoán ngân sách/cấp độ/hình thức (ADR-059)
+  - AI gợi ý kỹ năng / sản phẩm bàn giao (15 Credit/lần) + tạo job từ tài liệu (50 Credit): kết quả JSON qua pipeline Credit ADR-048, đọc .docx/.xlsx bằng stdlib, không lưu file; import không tự đoán ngân sách/cấp độ/hình thức (ADR-059)
 - **Queue:** RabbitMQ (publish/consume)
 - **Data:** PostgreSQL 16 (ACID) · Redis 7 (TTL cache, pub/sub) · MongoDB (metadata linh hoạt) · IPFS qua Pinata SDK
 - **Blockchain:** Solidity ^0.8.20, Hardhat + OpenZeppelin, Slither (audit), Foundry (advanced testing). Avalanche Fuji Testnet → Mainnet
