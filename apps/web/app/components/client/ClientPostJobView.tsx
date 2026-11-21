@@ -31,6 +31,7 @@ import {
   FileCode2,
   History,
   Trash2
+, FileUp, Upload
 } from 'lucide-react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
@@ -45,8 +46,16 @@ import JobLogoField from './JobLogoField';
 import { AttachmentThumb } from '../shared/AttachmentImages';
 import HelpTip from '../shared/HelpTip';
 import AiOptimizeButton from '../billing/AiConfirmDialog';
+import FieldHelp from './FieldHelp';
+import JobAiSuggestions from './JobAiSuggestions';
+import JobImportPanel from './JobImportPanel';
 import { clearJobDraft, jobDraftKey, loadJobDraft, saveJobDraft } from '../../../lib/jobDraft';
 import { useSession } from '../../../lib/session';
+import { deadlineWarnings } from '../../../lib/jobDeadline';
+import { assistInput, parseJobAiOutput, type JobAiOutput, type RowKey, type WizardPatch } from '../../../lib/jobAi';
+import { loadRun, useBillingMe } from '../../../lib/billing';
+import { firstStepToReview, IMPORT_ACCEPT } from '../../../lib/jobImport';
+import type { HelpField } from '../../../lib/jobFieldHelp';
 import {
   ATTACH_ACCEPT,
   MAX_NDA_TERMS,
@@ -120,6 +129,8 @@ const VISIBILITIES: JobVisibility[] = ['public', 'anonymous', 'nda'];
 /** nda_articles[3].body → nda_articles: the step and label of a server field. */
 const baseField = (k: string) => k.replace(/\[.*$/, '');
 const DEFAULT_NDA_TEMPLATE = 'general-v2';
+/** Where a confirmed Job Import run is remembered (new jobs only). */
+const IMPORT_RUN = 'job_import:new';
 /** Characters as the server counts them: after trimming, one per code point. */
 const charCount = (s: string) => [...s.trim()].length;
 const TEXTAREA =
@@ -322,7 +333,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
   const { create, update, publish, removeAttachment } = useJobMutations();
   // What the client typed survives a reload or a dropped connection (lib/jobDraft);
   // a job saved on the server after that local copy wins over it.
-  const draftKey = jobDraftKey(useSession()?.accountId, initialJob?.id);
+  const accountId = useSession()?.accountId;
+  const draftKey = jobDraftKey(accountId, initialJob?.id);
   const [{ init, restored }] = useState(() => {
     const blank = initialWizard(initialJob, new Date());
     const d = edit ? null : loadJobDraft(draftKey, blank);
@@ -546,7 +558,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       noChanges: "Không có thay đổi",
       editSaved: "Đã lưu thay đổi",
       newNdaVersion: "Tạo phiên bản NDA mới",
-      btnPublish: "🚀 Xác nhận & Đăng Job ngay",
+      btnPublish: "Xác nhận & Đăng Job ngay",
       draftSuccess: "Đã lưu bản nháp công việc thành công!",
       appliedAISuccess: "Đã cập nhật ngân sách theo mức giá đã chọn!",
       termsRequired: "Vui lòng xác nhận điều khoản trước khi đăng job.",
@@ -696,6 +708,23 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       effortHint: "1 ngày công = 8 giờ làm việc. Ngân sách AI tính theo số này.",
       effortTime: (n: number) => `Làm toàn thời gian thì cần khoảng ${n} ngày làm việc.`,
       effortTooShort: (n: number) => `Thời hạn ngắn hơn khối lượng ${n} ngày công: freelancer sẽ phải làm quá 8 giờ mỗi ngày.`,
+      deadlinePast: "Hạn chót phải sau hôm nay.",
+      deadlineTooFar: "Hạn chót phải trong vòng 365 ngày tới.",
+      deadlineShort: (n: number) => `Hạn chót ngắn hơn ${n} ngày công: freelancer khó kịp bàn giao.`,
+      aiSuggestBtn: "AI gợi ý",
+      aiSuggestRunning: "AI đang gợi ý…",
+      aiSkillsConfirm: "AI gợi ý kỹ năng?",
+      aiDeliverablesConfirm: "AI gợi ý sản phẩm bàn giao?",
+      aiSkillsNeeds: "Nhập tiêu đề (ít nhất 10 ký tự) để AI gợi ý kỹ năng.",
+      aiDeliverablesNeeds: "Nhập tiêu đề và mô tả (ít nhất 30 ký tự) để AI gợi ý sản phẩm bàn giao.",
+      aiAssistFailed: (n: number) => `AI chưa trả được kết quả. Đã hoàn ${n} Credit.`,
+      aiAssistNote: "AI chỉ gợi ý: bạn xem, sửa và chọn từng mục trước khi điền vào form.",
+      aiAssistBadOutput: "AI trả về kết quả không đọc được. Hãy thử lại.",
+      aiApplied: "Đã điền các mục bạn chọn. Hãy kiểm tra lại trước khi đăng.",
+      aiNdaYes: "Có, cần NDA",
+      aiImportBtn: "Tạo job từ tài liệu",
+      aiImportTitle: "Đã có file mô tả công việc?",
+      aiImportDesc: "Tải lên Word, Excel hoặc PDF, AI điền sẵn job để bạn kiểm tra rồi đăng.",
       aiLowConfidence: "Ít dữ liệu, chỉ nên xem để tham khảo.",
       aiBadge: "Gợi ý AI · đơn giá ngày công Việt Nam",
       step4DescAI: "Ba mức giá tính từ đơn giá ngày công tại Việt Nam nhân với khối lượng ở bước 3. Kéo thanh trượt để chỉnh theo ý bạn.",
@@ -730,7 +759,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       noChanges: "No changes",
       editSaved: "Changes saved",
       newNdaVersion: "Create a new NDA version",
-      btnPublish: "🚀 Confirm & Publish Job",
+      btnPublish: "Confirm & Publish Job",
       draftSuccess: "Job draft saved successfully!",
       appliedAISuccess: "Budget updated to the selected price!",
       termsRequired: "Please agree to the terms before publishing.",
@@ -880,6 +909,23 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       effortHint: "1 work day = 8 working hours. The AI budget is computed from this.",
       effortTime: (n: number) => `Full-time, this takes about ${n} working days.`,
       effortTooShort: (n: number) => `The duration is shorter than the ${n} work days: the freelancer would have to work over 8 hours a day.`,
+      deadlinePast: "The deadline must be after today.",
+      deadlineTooFar: "The deadline must be within the next 365 days.",
+      deadlineShort: (n: number) => `The deadline is closer than the ${n} work days: the freelancer will struggle to deliver in time.`,
+      aiSuggestBtn: "AI suggest",
+      aiSuggestRunning: "AI is suggesting…",
+      aiSkillsConfirm: "Let AI suggest skills?",
+      aiDeliverablesConfirm: "Let AI suggest deliverables?",
+      aiSkillsNeeds: "Enter a title (10+ characters) so AI can suggest skills.",
+      aiDeliverablesNeeds: "Enter a title and a description (30+ characters) so AI can suggest deliverables.",
+      aiAssistFailed: (n: number) => `The AI did not return a result. ${n} Credits refunded.`,
+      aiAssistNote: "AI only suggests: you review, edit and pick each item before it goes into the form.",
+      aiAssistBadOutput: "The AI returned something unreadable. Please try again.",
+      aiApplied: "The items you picked are filled in. Check them before publishing.",
+      aiNdaYes: "Yes, NDA needed",
+      aiImportBtn: "Create from a document",
+      aiImportTitle: "Already have a job brief?",
+      aiImportDesc: "Upload Word, Excel or PDF; AI fills in the job for you to check and publish.",
       aiLowConfidence: "Little data: treat it as a rough reference.",
       aiBadge: "AI suggestion · Vietnamese day rates",
       step4DescAI: "Three price levels from Vietnamese day rates times the effort in step 3. Drag the slider to adjust.",
@@ -895,6 +941,107 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       readyToMatch: "AI Matching Engine is primed to identify top matching candidates immediately."
     }
   }[lang];
+
+  // ADR-059: Smart Assist / Job Import review. Nothing reaches the form until "Apply" (D9, D12).
+  const [aiReview, setAiReview] = useState<{ mode: 'assist' | 'import'; output: JobAiOutput } | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  // A file picked from the bar goes straight to the import panel (reading it is free).
+  const [importFile, setImportFile] = useState<File | undefined>();
+  const importInput = useRef<HTMLInputElement>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  // A Job Import run confirmed before a reload: reopen the panel so it shows the run (D9).
+  useEffect(() => {
+    if (!edit && loadRun(accountId, IMPORT_RUN)) setImportOpen(true);
+  }, [edit, accountId]);
+  const reviewRef = useRef<HTMLDivElement>(null);
+  const billingMe = useBillingMe();
+  // ADR-059 (owner 21/11): AI suggests one field at a time, 15 Credits each.
+  const aiFormInput = () => assistInput({ title: jobTitle, category, projectType, level, skills, description, deliverables, targetAudience, effortDays, durationDays });
+  const skillsReady = charCount(jobTitle) >= 10;
+  const deliverablesReady = charCount(jobTitle) >= 10 && charCount(description) >= 30;
+  const showReview = (mode: 'assist' | 'import', raw: string) => {
+    const output = parseJobAiOutput(raw);
+    if (!output) {
+      triggerToast(t.aiAssistBadOutput, 'error');
+      return;
+    }
+    setAiReview({ mode, output });
+    requestAnimationFrame(() => reviewRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }));
+  };
+  // A wizard default is not the user's own value: only a changed one needs "Replace".
+  const assistFilled: Partial<Record<RowKey, boolean>> = {
+    title: !!jobTitle.trim(),
+    category: !!category,
+    project_type: !!initialJob || projectType !== 'one_time',
+    level: !!initialJob || level !== 'intermediate',
+    description: !!description.trim(),
+    target_audience: !!targetAudience.trim(),
+    effort_days: !!effortDays.trim(),
+    duration_days: !!initialJob || durationDays !== DEFAULT_DAYS,
+    budget: !!(budgetMin || budgetMax || fixedBudget),
+    nda: visibility === 'nda',
+  };
+  const days = (n: unknown) => (isVN ? `${n} ngày` : `${n} days`);
+  const aiCurrent = (): Partial<Record<RowKey, string>> => ({
+    title: jobTitle, category: optionLabel(CATEGORY_OPTIONS, category), level: optionLabel(LEVEL_OPTIONS, level),
+    project_type: projectType === 'one_time' ? t.typeOnce : t.typeLong,
+    description: description.length > 80 ? `${description.slice(0, 80)}…` : description,
+    target_audience: targetAudience, effort_days: effortDays && days(effortDays), duration_days: days(durationDays),
+    budget: pricingType === 'fixed' ? fixedBudget && `${groupVND(Number(fixedBudget))} VND`
+      : [budgetMin, budgetMax].filter(Boolean).map((v) => groupVND(Number(v))).join(' – '),
+  });
+  const aiFormat = (key: RowKey, v: unknown): string => {
+    if (key === 'category') return optionLabel(CATEGORY_OPTIONS, String(v));
+    if (key === 'level') return optionLabel(LEVEL_OPTIONS, String(v));
+    if (key === 'project_type') return v === 'one_time' ? t.typeOnce : t.typeLong;
+    if (key === 'effort_days' || key === 'duration_days') return days(v);
+    if (key === 'nda') return t.aiNdaYes;
+    if (key === 'budget') {
+      const [lo, hi] = v as [number | null, number | null];
+      return [lo, hi].map((x) => (x == null ? '?' : groupVND(x))).join(' – ') + ' VND';
+    }
+    return Array.isArray(v) ? v.join(', ') : String(v ?? '');
+  };
+  const applyAi = (patch: WizardPatch) => {
+    if (patch.title !== undefined) setJobTitle(patch.title);
+    if (patch.category) setCategory(patch.category);
+    if (patch.projectType) setProjectType(patch.projectType);
+    if (patch.level) setLevel(patch.level);
+    if (patch.skills) setSkills(patch.skills);
+    if (patch.description !== undefined) setDescription(patch.description);
+    if (patch.deliverables) setDeliverables(patch.deliverables);
+    if (patch.targetAudience !== undefined) setTargetAudience(patch.targetAudience);
+    if (patch.effortDays) setEffortDays(patch.effortDays);
+    if (patch.durationDays) setDurationDays(patch.durationDays);
+    if (patch.deadline) setDeadlineDate(patch.deadline);
+    if (patch.budgetType) setPricingType(patch.budgetType);
+    if (patch.budgetMin) setBudgetMin(patch.budgetMin);
+    if (patch.budgetMax) setBudgetMax(patch.budgetMax);
+    if (patch.visibility) setVisibility(patch.visibility);
+    // Import: go where the user still has something to confirm or add (nothing is saved here).
+    if (aiReview?.mode === 'import' && !edit) setActiveStep(firstStepToReview(aiReview.output));
+    setAiReview(null);
+    triggerToast(t.aiApplied);
+  };
+  const aiLabels = {
+    title: t.jobTitleLabel, category: t.categoryLabel, project_type: t.projectTypeLabel, level: t.levelLabel,
+    skills: t.skillsLabel, description: t.descLabel, deliverables: t.deliverablesLabel, target_audience: t.targetAudienceLabel,
+    effort_days: t.effortLabel, duration_days: t.durationLabel, deadline: t.deadlineLabel, budget: isVN ? 'Ngân sách' : 'Budget',
+    budget_min_vnd: t.budgetMinLabel, budget_max_vnd: t.budgetMaxLabel, nda: t.visibilityLabel, nda_required: t.visibilityLabel,
+  };
+
+  // ADR-059: the "?" beside each label (free help).
+  const help = (field: HelpField, label: string) => <FieldHelp field={field} lang={lang} label={label} />;
+  const aiSuggest = (action: 'job_suggest_deliverables' | 'job_suggest_skills', ready: boolean, hint: string, title: string) => (
+    <AiOptimizeButton
+      lang={lang}
+      action={action}
+      text={ready ? aiFormInput() : ''}
+      onApply={(raw) => showReview('assist', raw)}
+      resumeKey={`${action}:${initialJob?.id ?? 'new'}`}
+      labels={{ idle: t.aiSuggestBtn, running: t.aiSuggestRunning, title, failed: t.aiAssistFailed, note: t.aiAssistNote, hint }}
+    />
+  );
 
   const visText: Record<JobVisibility, [title: string, desc: string]> = {
     public: [t.visPublic, t.visPublicDesc],
@@ -1571,6 +1718,54 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       )}
 
       {/* DYNAMIC STEP CONTENT */}
+      {(edit || activeStep <= 3) && (
+        <div ref={reviewRef} className="space-y-3 scroll-mt-4">
+          {!edit && activeStep === 1 && (
+            <div data-tour="postjob-ai-import" className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 px-4 py-3.5 rounded-2xl bg-white dark:bg-[#121824] border border-blue-200/80 dark:border-blue-900/50 shadow-[0_8px_24px_-14px_rgba(0,82,255,0.35)] text-left">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <span className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0"><FileUp className="w-5 h-5" aria-hidden /></span>
+                <div className="min-w-0">
+                  <p className="text-sm md:text-[15px] font-extrabold text-slate-900 dark:text-white">{t.aiImportTitle}</p>
+                  <p className="text-xs md:text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed">{t.aiImportDesc}</p>
+                </div>
+              </div>
+              <input ref={importInput} type="file" data-job-import accept={IMPORT_ACCEPT} className="hidden" tabIndex={-1} aria-hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) { setImportFile(f); setImportOpen(true); }
+                }} />
+              <button type="button" onClick={() => importInput.current?.click()} disabled={importBusy}
+                className="shrink-0 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold shadow-[0_8px_18px_-8px_rgba(0,82,255,0.7)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">
+                <Upload className="w-4 h-4" aria-hidden />
+                {t.aiImportBtn}
+              </button>
+            </div>
+          )}
+          {importOpen && !edit && activeStep === 1 && (
+            <JobImportPanel key={importFile ? `${importFile.name}-${importFile.lastModified}` : 'none'} lang={lang} initialFile={importFile}
+              resumeKey={IMPORT_RUN} onBusy={setImportBusy}
+              onClose={() => { setImportOpen(false); setImportFile(undefined); }}
+              onResult={(raw) => { setImportBusy(false); setImportOpen(false); setImportFile(undefined); showReview('import', raw); }} />
+          )}
+          {aiReview && (
+            <JobAiSuggestions
+              key={JSON.stringify(aiReview.output).length + aiReview.mode}
+              lang={lang}
+              mode={aiReview.mode}
+              output={aiReview.output}
+              labels={aiLabels}
+              format={aiFormat}
+              current={aiCurrent()}
+              ctx={{ filled: assistFilled, deliverables, skills, today: vnToday(new Date()), deadlineTouched }}
+              balance={billingMe.data?.wallet.balance}
+              onApply={applyAi}
+              onClose={() => setAiReview(null)}
+            />
+          )}
+        </div>
+      )}
+
       <StepFrame
         edit={edit}
         title={initialJob?.title || t.editTitle}
@@ -1622,7 +1817,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 {/* Job Title */}
                 <div className="space-y-1.5 text-left">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                    {t.jobTitleLabel} <span className="text-rose-500">*</span>
+                    {t.jobTitleLabel} <span className="text-rose-500">*</span>{help('title', t.jobTitleLabel)}
                   </label>
                   <input 
                     type="text"
@@ -1646,7 +1841,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-left">
                   <div className="space-y-1.5">
                     <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                      {t.categoryLabel}
+                      {t.categoryLabel}{help('category', t.categoryLabel)}
                     </label>
                     <div className="relative">
                       <select 
@@ -1665,7 +1860,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                      {t.levelLabel}
+                      {t.levelLabel}{help('level', t.levelLabel)}
                     </label>
                     <div className="relative">
                       <select 
@@ -1685,7 +1880,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 {/* Project Type */}
                 <div className="space-y-1.5 text-left">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                    {t.projectTypeLabel}
+                    {t.projectTypeLabel}{help('projectType', t.projectTypeLabel)}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div 
@@ -1735,9 +1930,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 {/* ================= SKILLS COMBOBOX SECTION ================= */}
                 <div data-tour="postjob-skills" className="space-y-1.5 text-left relative" ref={skillsComboboxRef}>
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                      {t.skillsLabel} <span className="text-rose-500">*</span>
-                    </label>
+                    <div className="flex items-center gap-3">
+                      <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                        {t.skillsLabel} <span className="text-rose-500">*</span>{help('skills', t.skillsLabel)}
+                      </label>
+                      {aiSuggest('job_suggest_skills', skillsReady, t.aiSkillsNeeds, t.aiSkillsConfirm)}
+                    </div>
                     <span className="text-xs font-bold text-slate-400">
                       {t.selectedSkillsCount}: <strong className="text-blue-600 dark:text-blue-400 font-extrabold">{skills.length}</strong>
                     </span>
@@ -1940,7 +2138,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                 {/* ================= VISIBILITY & NDA ================= */}
                 <fieldset data-tour="postjob-visibility" className="space-y-1.5 text-left min-w-0">
                   <legend className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-1.5">
-                    {t.visibilityLabel}
+                    {t.visibilityLabel}{help('nda', t.visibilityLabel)}
                   </legend>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {VISIBILITIES.map((v) => (
@@ -2274,7 +2472,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               <div data-tour="postjob-description" className="space-y-1.5">
                 <div className="flex justify-between items-center">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                    {t.descLabel} <span className="text-rose-500">*</span>
+                    {t.descLabel} <span className="text-rose-500">*</span>{help('description', t.descLabel)}
                   </label>
                   <AiOptimizeButton lang={lang} action="job_brief_optimize" text={description} onBusy={setAiBusy}
                     onApply={(out) => { setDescription(out); triggerToast(t.aiDraftDone); }} />
@@ -2293,9 +2491,12 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               {/* ================= DELIVERABLES COMBOBOX SECTION ================= */}
               <div data-tour="postjob-deliverables" className="space-y-1.5 relative" ref={deliverablesComboboxRef}>
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                    {t.deliverablesLabel} <span className="text-rose-500">*</span>
-                  </label>
+                  <div className="flex items-center gap-3">
+                    <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                      {t.deliverablesLabel} <span className="text-rose-500">*</span>{help('deliverables', t.deliverablesLabel)}
+                    </label>
+                    {aiSuggest('job_suggest_deliverables', deliverablesReady, t.aiDeliverablesNeeds, t.aiDeliverablesConfirm)}
+                  </div>
                   <span className="text-xs font-bold text-slate-400">
                     {t.deliverablesCount}: <strong className="text-indigo-600 dark:text-indigo-400 font-extrabold">{deliverables.length}</strong>
                   </span>
@@ -2496,7 +2697,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               {/* Target Audience */}
               <div className="space-y-1.5">
                 <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                  {t.targetAudienceLabel}
+                  {t.targetAudienceLabel}{help('targetAudience', t.targetAudienceLabel)}
                 </label>
                 <input 
                   type="text"
@@ -2749,7 +2950,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               <div data-tour="postjob-budget" className="space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                    {t.pricingTypeLabel}
+                    {t.pricingTypeLabel}{help('budget', t.pricingTypeLabel)}
                   </label>
                   <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800" title={t.currencyLabel}>
                     <span className="px-3 py-1 rounded-lg text-xs font-extrabold bg-blue-600 text-white shadow-2xs">VND</span>
@@ -2784,7 +2985,10 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
 
                 {/* Effort: the AI budget is day rate x these work days (ADR-013) */}
                 <div className="space-y-1.5 pt-1">
-                  <label htmlFor="effort-days" className="text-xs font-bold text-slate-500">{t.effortLabel}</label>
+                  <div className="flex items-center">
+                    <label htmlFor="effort-days" className="text-xs font-bold text-slate-500">{t.effortLabel}</label>
+                    {help('effortDays', t.effortLabel)}
+                  </div>
                   <div className="relative">
                     <input
                       id="effort-days"
@@ -2854,7 +3058,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
               <div data-tour="postjob-timeline" className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
                 <div className="space-y-1.5">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                    {t.durationLabel}
+                    {t.durationLabel}{help('durationDays', t.durationLabel)}
                   </label>
                   <div className="relative">
                     <input 
@@ -2875,7 +3079,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                    {t.deadlineLabel}
+                    {t.deadlineLabel}{help('deadline', t.deadlineLabel)}
                   </label>
                   <div className="relative">
                     <input 
@@ -2890,13 +3094,23 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
                   </div>
                 </div>
               </div>
-              {effort !== undefined && (
-                (daysOrUndefined(durationDays) ?? Infinity) < effort ? (
-                  <p className="text-xs font-bold text-amber-600 dark:text-amber-400">{t.effortTooShort(effort)}</p>
-                ) : (
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.effortTime(effort)}</p>
-                )
-              )}
+              {(() => {
+                const warns = deadlineWarnings({ effortDays: effort, durationDays: daysOrUndefined(durationDays), deadline: deadlineDate, today: vnToday(new Date()) });
+                if (warns.length === 0) {
+                  return effort !== undefined && <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.effortTime(effort)}</p>;
+                }
+                const text = {
+                  past_or_today: t.deadlinePast,
+                  too_far: t.deadlineTooFar,
+                  shorter_than_effort: t.deadlineShort(effort ?? 0),
+                  duration_below_effort: t.effortTooShort(effort ?? 0),
+                };
+                return (
+                  <ul role="status" className="space-y-1">
+                    {warns.map((w) => <li key={w} className="text-xs font-bold text-amber-600 dark:text-amber-400">{text[w]}</li>)}
+                  </ul>
+                );
+              })()}
 
               {/* Escrow Guarantee Card */}
               <div data-tour="postjob-escrow" className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/30 flex items-start gap-2.5">

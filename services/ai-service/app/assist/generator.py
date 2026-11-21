@@ -7,6 +7,7 @@ import time
 import openai
 
 from app.assist.prompts import system_prompt
+from app.assist.schema import JSON_ACTIONS, InvalidOutput, parse_output, response_format
 
 BACKOFF = (1, 2, 4)  # seconds before retry 1, 2, 3
 MAX_COMPLETION_TOKENS = 4000  # ~1,200 words plus reasoning headroom
@@ -49,10 +50,11 @@ def generate(action: str, text: str, lang: str, client, model: str, sleep=time.s
         {"role": "system", "content": system_prompt(action, lang)},
         {"role": "user", "content": text},
     ]
+    extra = {"response_format": response_format(action)} if action in JSON_ACTIONS else {}
     for attempt in range(len(BACKOFF) + 1):
         try:
             resp = client.chat.completions.create(
-                model=model, messages=messages, max_completion_tokens=MAX_COMPLETION_TOKENS
+                model=model, messages=messages, max_completion_tokens=MAX_COMPLETION_TOKENS, **extra
             )
         except Exception as exc:  # noqa: BLE001 — every failure maps onto an error_code
             code, transient = _code(exc)
@@ -63,5 +65,10 @@ def generate(action: str, text: str, lang: str, client, model: str, sleep=time.s
         out = (resp.choices[0].message.content or "").strip() if resp.choices else ""
         if not out:
             raise GenerateError("empty_output")
+        if action in JSON_ACTIONS:
+            try:
+                return parse_output(action, out)
+            except InvalidOutput:
+                raise GenerateError("invalid_output") from None  # not transient: billing refunds
         return out
     raise GenerateError("provider_error")  # unreachable

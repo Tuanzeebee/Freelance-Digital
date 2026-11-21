@@ -209,6 +209,25 @@ time.sleep(2)
 r = generation(client, g["generation_id"])
 check("4h a late result for a failed run changes nothing", r.get("status") == "failed" and me(client)["wallet"]["balance"] == 290, r)
 
+# 4i-4n. ADR-059 job_import: flat 50, one hold per key, invalid_output refunded exactly once
+st, q = call("GET", BILLING, f"/billing/ai/quote?action=job_import&chars={len(text)}", client)
+check("4i job_import quote is 50", st == 200 and q.get("cost") == 50 and q.get("balance") == 290, (st, q))
+ibody = {"action": "job_import", "input": text, "lang": "vi", "expected_cost": 50}
+ikey = str(uuid.uuid4())
+st, g = call("POST", BILLING, "/billing/ai/generations", client, ibody, extra={"Idempotency-Key": ikey})
+st2, g2 = call("POST", BILLING, "/billing/ai/generations", client, ibody, extra={"Idempotency-Key": ikey})
+w = me(client)["wallet"]
+check("4j job_import retried with one key: one run, 50 held once", st == 202 and g2.get("generation_id") == g.get("generation_id")
+      and w["balance"] == 240 and w["held"] == 50, (st, g, g2, w))
+for _ in range(2):
+    publish("ai.generate.completed", {"generation_id": g["generation_id"], "ok": False, "output": "", "error_code": "invalid_output"})
+r = wait(lambda: (lambda x: x if x.get("status") != "pending" else None)(generation(client, g["generation_id"])))
+time.sleep(2)
+releases = psql(f"SELECT count(*) FROM billing.credit_transactions WHERE generation_id='{g['generation_id']}' AND kind='release'")
+w = me(client)["wallet"]
+check("4k invalid_output twice: failed, one release, 290 back", r and r["status"] == "failed" and releases == "1"
+      and w["balance"] == 290 and w["held"] == 0, (r, releases, w))
+
 # 5. on Plus, 7 open jobs
 ids = []
 for n in range(7):

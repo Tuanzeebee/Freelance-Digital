@@ -16,6 +16,7 @@ Cập nhật file này khi có quyết định kiến trúc mới. Chi tiết t�
   - Similarity: tree-sitter + winnowing
   - Pricing: baseline median theo subcategory (XGBoost đã benchmark, thua baseline nên không serve)
   - Moderation: model NSFW local qua RabbitMQ (ADR-035)
+  - AI gợi ý kỹ năng / sản phẩm bàn giao (15 Credit/lần) + tạo job từ tài liệu (50 Credit): kết quả JSON qua pipeline Credit ADR-048, đọc .docx/.xlsx bằng stdlib, không lưu file; import không tự đoán ngân sách/cấp độ/hình thức (ADR-059)
 - **Queue:** RabbitMQ (publish/consume)
 - **Data:** PostgreSQL 16 (ACID) · Redis 7 (TTL cache, pub/sub) · MongoDB (metadata linh hoạt) · IPFS qua Pinata SDK
 - **Blockchain:** Solidity ^0.8.20, Hardhat + OpenZeppelin, Slither (audit), Foundry (advanced testing). Avalanche Fuji Testnet → Mainnet
@@ -152,7 +153,7 @@ HTTP status theo chuẩn REST (200, 201, 400, 401, 403, 404, 500). Quy ước ri
 | 03 Asset Management | `services/asset-service/HANDOVER.md` | `docs/decisions/003-asset-management-v2.md`, `050-asset-license-tiers.md` |
 | 05 Escrow & Transactions (VietQR thật, ví crypto demo; provider SePay chỉ Test mode, chưa cho phép tiền thật) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md`, `011-payment-vietqr-primary-crypto-demo.md`, `037-sepay-bank-transfer-provider.md`, `050-asset-license-tiers.md`, `053-order-problem-reports-post-release-claims.md`, `054-crypto-wallet-sandbox.md` |
 | 06 Dispute & Violation (tranh chấp, báo cáo vi phạm, appeal) | `services/dispute-service/HANDOVER.md` (+ `RUNBOOK.md`) | `docs/decisions/006-dispute-violation.md`, `053-order-problem-reports-post-release-claims.md` |
-| Job Posting & quy trình job (đăng job, NDA, đề xuất, mời ứng tuyển, sửa job, thông báo, hợp đồng, bảng task) | `services/job-service/HANDOVER.md` | `docs/decisions/008-job-posting.md`, `012-job-confidentiality.md`, `014-nda-templates-versions.md`, `015-notifications-outbox-websocket-auth.md`, `016-job-workflow-dot1.md`, `017-contracts-nda-lock-chain.md`, `018-task-board.md`, `058-persisted-job-matching.md` |
+| Job Posting & quy trình job (đăng job, NDA, đề xuất, mời ứng tuyển, sửa job, thông báo, hợp đồng, bảng task) | `services/job-service/HANDOVER.md` | `docs/decisions/008-job-posting.md`, `012-job-confidentiality.md`, `014-nda-templates-versions.md`, `015-notifications-outbox-websocket-auth.md`, `016-job-workflow-dot1.md`, `017-contracts-nda-lock-chain.md`, `018-task-board.md`, `058-persisted-job-matching.md`, `059-ai-smart-job-posting.md` |
 
 Mỗi HANDOVER có: nguyên tắc không được phá, bản đồ "sửa gì mở file nào", bẫy đã gặp, việc còn mở.
 

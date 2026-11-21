@@ -345,6 +345,12 @@
 | ADR-041: web, tab "Bàn giao & nghiệm thu", dải "Hoàn tất", chip O1, link tiến độ | `apps/web/app/components/contracts/{DeliveriesTab,ContractDetail,ProgressPanel}.tsx` |
 | ADR-041 Phase 6: retention (schema, SQL, vòng, 410) | `migrations/0021_retention.{up,down}.sql`; `internal/repository/retention.go` (`RetentionDue`, `LockUnsubmittedDue`, `LockDeliveredDue`, `MarkObjectPurged`); `internal/usecase/retention.go` (`Retention`, `removeObjects`); `delivery_files.go` (`ErrFileExpired`); `main.go`; `internal/config/config.go`; test: `retention_integration_test.go` |
 | ADR-041: E2E 26a–26k | `services/asset-service/test/e2e/{e2e_job.py,compose.e2e.yml}` |
+| ADR-059: "?" giải thích trường (nội dung VN/EN) | `apps/web/lib/jobFieldHelp.ts`, `apps/web/app/components/client/FieldHelp.tsx` |
+| ADR-059: cảnh báo thời hạn (hạn chót ≤ hôm nay, > 365 ngày, ngắn hơn ngày công) | `apps/web/lib/jobDeadline.ts` |
+| ADR-059: Trợ lý AI / import: parse kết quả, hàng gợi ý, `applyPicks` (chỉ mục đã tick, Giữ nguyên/Thay thế, gộp deliverables/skills) | `apps/web/lib/jobAi.ts`, `apps/web/app/components/client/JobAiSuggestions.tsx`; nối vào wizard ở `ClientPostJobView.tsx` (`aiReview`, `applyAi`) |
+| ADR-059: đọc file import (web: PDF bằng pdfjs, .xls/.doc từ chối) | `apps/web/lib/jobImport.ts`, `apps/web/app/components/client/JobImportPanel.tsx`, mẫu `apps/web/public/templates/` |
+| ADR-059: schema JSON, luật bằng chứng (`enforce_evidence`), prompt; đọc .docx/.xlsx bằng stdlib | `services/ai-service/app/assist/{schema,prompts,generator}.py`, `services/ai-service/app/jobimport/{extract,router}.py` |
+| ADR-059: giá import 50, gợi ý từng trường 15 (`job_suggest_skills`, `job_suggest_deliverables`), Smart Assist tắt; UAT trình duyệt | `services/billing-service/migrations/{0007_job_ai_actions,0008_job_field_actions}.*`; `apps/web/e2e/uat_web_job_ai.cjs` |
 
 ## 4. API & cấu hình
 

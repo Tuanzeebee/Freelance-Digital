@@ -375,6 +375,9 @@ func TestRegister_MatchingOnlyMatchRoute(t *testing.T) {
 		{"POST", "/api/v1/pricing/job-budget", true, 200, "ai"},
 		{"POST", "/api/v1/pricing/job-budget", false, 401, ""},
 		{"POST", "/api/v1/pricing/suggest-price", true, 200, "user"},
+		{"POST", "/api/v1/ai/job-import/extract", true, 200, "ai"}, // ADR-059
+		{"POST", "/api/v1/ai/job-import/extract", false, 401, ""},
+		{"GET", "/api/v1/ai/job-import/extract", true, 200, "user"},
 	} {
 		req := httptest.NewRequest(tc.method, tc.path, nil)
 		if tc.authed {

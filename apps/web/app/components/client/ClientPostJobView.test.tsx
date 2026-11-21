@@ -16,6 +16,8 @@ const m = vi.hoisted(() => ({
   jobView: undefined as unknown,
   proposals: undefined as unknown,
   budgetAI: {} as { data?: unknown; isFetching: boolean; isError: boolean },
+  // What a succeeded Smart Assist run returns when its (faked) button is clicked (ADR-059).
+  assistOut: '' as string,
   nda: {} as { data?: unknown; isFetching: boolean; error: unknown },
   // GET /jobs/nda-templates (ADR-014), cut down to one editable and one locked article
   templates: [
@@ -31,7 +33,13 @@ const m = vi.hoisted(() => ({
 }));
 
 // Pure helpers (validateStep, demoPriceTiers, …) stay real; only network-facing hooks are faked.
-vi.mock('../billing/AiConfirmDialog', () => ({ default: () => <button type="button">Tối ưu bằng AI</button> }));
+vi.mock('../billing/AiConfirmDialog', () => ({
+  default: ({ labels, text, onApply }: { labels?: { idle: string }; text: string; onApply: (out: string) => void }) => (
+    <button type="button" disabled={!text} onClick={() => onApply(m.assistOut)}>{labels?.idle ?? 'Tối ưu bằng AI'}</button>
+  ),
+}));
+// ADR-059: the wizard reads the Smart Assist price and the balance; no QueryClient in these tests.
+vi.mock('../../../lib/billing', () => ({ usePlans: () => ({ data: undefined }), useBillingMe: () => ({ data: undefined }), loadRun: () => null }));
 vi.mock('../../../lib/jobs', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../lib/jobs')>();
   const mut = (fn: unknown) => ({ mutateAsync: fn, isPending: false });
@@ -70,7 +78,7 @@ const job = (over: Partial<Job> = {}): Job => ({
 
 const type = (el: Element, value: string) => fireEvent.change(el, { target: { value } });
 const next = () => fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ }));
-const fileInput = () => document.querySelector('input[type=file]') as HTMLInputElement;
+const fileInput = () => document.querySelector('input[type=file]:not([data-job-import])') as HTMLInputElement;
 
 function renderView() {
   const onContinue = vi.fn();
@@ -365,6 +373,42 @@ describe('ClientPostJobView', { timeout: 20_000 }, () => {
     next();
     await screen.findByText('Thiết lập Ngân sách & Thời hạn');
     expect(field(EFFORT)).toBe('5'); // not the AI's 8
+  });
+
+  it('TestPostJob_ImportBar_ProminentButtonOnlyForNewJobs', () => {
+    renderView();
+    const bar = document.querySelector('[data-tour="postjob-ai-import"]') as HTMLElement;
+    expect(within(bar).getByText('Đã có file mô tả công việc?')).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: 'Tạo job từ tài liệu' })).toBeTruthy(); // no price on upload
+    expect(within(bar).queryByText(/Trợ lý AI/)).toBeNull();
+    expect((bar.querySelector('input[type=file]') as HTMLInputElement).accept).toBe('.docx,.xlsx,.txt,.csv,.pdf');
+  });
+
+  it('TestPostJob_AiDeliverables_NothingChangesUntilApply', async () => {
+    m.assistOut = JSON.stringify({
+      deliverables: [{ name: 'Design system', explanation: 'Bộ quy chuẩn', expected_result: 'Thư viện Figma', status: 'inferred' }],
+      missing: [],
+    });
+    renderView();
+    await toStep2();
+    const ai = () => within(document.querySelector('[data-tour="postjob-deliverables"]') as HTMLElement).getByRole('button', { name: 'AI gợi ý' }) as HTMLButtonElement;
+    expect(ai().disabled).toBe(true);
+    fillStep2();
+    fireEvent.click(ai());
+    const panel = await screen.findByRole('region', { name: 'Gợi ý của AI' });
+    expect(screen.queryByText('Design system', { selector: 'span' })).toBeNull();
+    fireEvent.click(within(panel).getByLabelText('Design system', { selector: 'input[type=checkbox]' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Áp dụng 1 mục đã chọn' }));
+    expect(screen.queryByRole('region', { name: 'Gợi ý của AI' })).toBeNull();
+    expect(screen.getAllByText('Design system').length).toBeGreaterThan(0);
+  });
+
+  it('TestPostJob_ImportRow_OnlyOnStep1', async () => {
+    renderView();
+    expect(document.querySelector('[data-tour="postjob-ai-import"]')).not.toBeNull();
+    await toStep2();
+    expect(document.querySelector('[data-tour="postjob-ai-import"]')).toBeNull();
+    expect(screen.queryByText(/Trợ lý AI/)).toBeNull();
   });
 
   it('TestPostJob_Step3_DurationShorterThanWorkDays_Warns', async () => {

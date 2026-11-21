@@ -320,7 +320,7 @@ Gói hết hạn hoặc hạ cấp làm số dự án đang mở lớn hơn gi�
 | **asset-service** | Migration `plan_limits`, consumer `billing.entitlement.changed`, kiểm ở `MarketUsecase.List`, `GET /assets/me/limit`. |
 | **job-service** | Như asset-service, kiểm ở `Publish`/`Reopen`, `GET /jobs/me/limit`. |
 | **user-service** | Outbox `profile.completeness {account_id, complete}` khi bio/headline/skills thay đổi làm đổi trạng thái (D8). Billing tiêu thụ hai event có sẵn, không sửa: `profile.kyc_reviewed` (cộng slot KYC) và `auth.account.registered` (tạo ví Free). |
-| **ai-service** | Consumer `ai.generate.requested` → OpenAI qua SDK `openai` (D17) (model trong env `OPENAI_MODEL`, key `OPENAI_API_KEY`, timeout 60 giây, retry 3 lần backoff) → publish `ai.generate.completed`. Prompt tiếng Việt/Anh cho 2 thao tác, giới hạn độ dài đầu ra. pytest với OpenAI giả. |
+| **ai-service** | Consumer `ai.generate.requested` → OpenAI qua SDK `openai` (D17) (model trong env `OPENAI_MODEL`, key `OPENAI_API_KEY`, timeout 60 giây, retry 3 lần backoff) → publish `ai.generate.completed`. Prompt tiếng Việt/Anh cho 2 thao tác, giới hạn độ dài đầu ra. pytest với OpenAI giả. Thao tác trả JSON `job_smart_assist`, `job_import` (50 Credit): ADR-059. |
 | **notification-service** | Thêm loại thông báo cho `billing.renewal_due`, `billing.subscription.activated/expired`, `billing.payment_mismatch` vào `usecase/build.go`. |
 | **api-gateway** | Proxy `/billing/*` (cần đăng nhập, trừ webhook Stripe). `POST /billing/ai/generations` giới hạn 10/phút mỗi tài khoản. Webhook Stripe public, kiểm chữ ký ở billing, rate limit theo IP. |
 | **web** | Bỏ tự sinh trong `AssetAssist.tsx`, thay mock bằng API thật + hộp xác nhận Credit. Thêm 6 màn ở Phase 3. |

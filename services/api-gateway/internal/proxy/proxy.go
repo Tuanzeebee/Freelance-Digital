@@ -57,6 +57,7 @@ type Config struct {
 //   - POST /matching/match,            ai-service, require access token, 30/min per
 //     POST /matching/score,            account each (only these routes; ai-service has
 //     POST /pricing/job-budget
+//     POST /ai/job-import/extract       (10/min, ADR-059)
 //     no auth, so /matching/freelancer/register and
 //     /pricing/suggest-price stay closed)
 //   - /me/notifications,               notification-service, require access token,
@@ -213,6 +214,8 @@ func Register(app *fiber.App, cfg Config) {
 	api.Post("/matching/match", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai)
 	api.Post("/matching/score", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai)     // wave 1: fit score of given freelancers
 	api.Post("/pricing/job-budget", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai) // ADR-009
+	// ADR-059: free text extraction before a paid job_import; Fiber's default 4 MiB body limit applies.
+	api.Post("/ai/job-import/extract", cfg.RequireAuth, perAccountLimit(10), ai)
 
 	// -- notification-service (Đợt 0): the bell's REST and its WebSocket. Browsers cannot set
 	// headers on a WebSocket, so wsBearer lifts the token out of the subprotocol for RequireAuth.
