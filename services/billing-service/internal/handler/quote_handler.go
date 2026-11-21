@@ -12,9 +12,6 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/billing-service/internal/usecase"
 )
 
-// previewRunes is how much of the quoted text the confirm page shows.
-const previewRunes = 600
-
 // registerQuotes attaches the MCP quote flow (ADR-060). The gateway decides which token kind may
 // reach each route; confirm and cancel also refuse an MCP identity here.
 func (h *Handler) registerQuotes(me fiber.Router) {
@@ -40,15 +37,13 @@ type quoteBody struct {
 	Lang   string `json:"lang"`
 }
 
+// quoteView is the quote for its owner. The text goes back whole: the confirm page shows the
+// user exactly what will run (the MCP client sent it, so it learns nothing new).
 func quoteView(q *entity.Quote, balance int) fiber.Map {
-	preview := []rune(q.Input)
-	if len(preview) > previewRunes {
-		preview = append(preview[:previewRunes], '…')
-	}
 	return fiber.Map{"quote_id": q.ID, "action": q.Action, "lang": q.Lang, "cost": q.Cost, "balance": balance,
 		"client_id": q.ClientID, "status": q.Status, "confirm_channel": q.ConfirmChannel, "created_at": q.CreatedAt,
 		"expires_at": q.ExpiresAt, "confirmed_at": q.ConfirmedAt, "generation_id": q.GenerationID,
-		"input_chars": len([]rune(q.Input)), "preview": string(preview)}
+		"input": q.Input}
 }
 
 func (h *Handler) createQuote(c *fiber.Ctx) error {

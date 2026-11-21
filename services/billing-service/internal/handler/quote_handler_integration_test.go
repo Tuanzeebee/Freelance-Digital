@@ -26,7 +26,7 @@ func TestQuoteRoutes_MCPCreates_WebConfirms_MCPRuns(t *testing.T) {
 	app, _ := newTestApp(t, nil)
 	acct := uuid.NewString()
 	st, env := send(t, app, "POST", "/api/v1/billing/ai/quotes", `{"action":"job_suggest_skills","input":"Logo quán cà phê","lang":"vi"}`, mcpSigned(acct))
-	if st != 201 || data(env)["cost"] != float64(15) || data(env)["client_id"] != "dcr_test" || data(env)["preview"] != "Logo quán cà phê" {
+	if st != 201 || data(env)["cost"] != float64(15) || data(env)["client_id"] != "dcr_test" || data(env)["input"] != "Logo quán cà phê" {
 		t.Fatalf("create %d %v", st, env)
 	}
 	id := data(env)["quote_id"].(string)

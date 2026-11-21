@@ -52,6 +52,7 @@ export function onSessionExpired(fn: (() => void) | null) {
 
 export interface TokenClaims {
   sub: string;
+  username?: string;
   roles: string[];
   wallet?: string;
   exp: number;
@@ -64,7 +65,7 @@ export function tokenClaims(token = accessToken): TokenClaims | null {
   try {
     const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const json = JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, '=')));
-    return { sub: json.sub, roles: json.roles ?? [], wallet: json.wallet || undefined, exp: json.exp };
+    return { sub: json.sub, username: json.username || undefined, roles: json.roles ?? [], wallet: json.wallet || undefined, exp: json.exp };
   } catch {
     return null;
   }
