@@ -1024,8 +1024,11 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
   };
 
   // ADR-059: the "?" beside each label (free help; AI-suggestable fields also open Smart Assist).
+  // Only deliverables and skills show the AI link outside the "?": one run fills every field,
+  // so a price beside each field would read as 50 Credits per field.
   const help = (field: HelpField, label: string) => (
-    <FieldHelp field={field} lang={lang} label={label} onAskAi={askAi} aiCost={assistCost} />
+    <FieldHelp field={field} lang={lang} label={label} onAskAi={askAi} aiCost={assistCost}
+      inlineAi={field === 'deliverables' || field === 'skills'} aiReady={assistReady} />
   );
 
   const visText: Record<JobVisibility, [title: string, desc: string]> = {

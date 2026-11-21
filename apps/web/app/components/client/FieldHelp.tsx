@@ -16,9 +16,13 @@ interface Props {
   onAskAi?: () => void;
   /** Credit cost of Smart Assist, from the plans catalog. */
   aiCost?: number;
+  /** Also show the Smart Assist link beside the "?" (key fields only: one run fills every field). */
+  inlineAi?: boolean;
+  /** Smart Assist has what it needs (title + description); otherwise the inline link is muted. */
+  aiReady?: boolean;
 }
 
-export default function FieldHelp({ field, lang, label, onAskAi, aiCost }: Props) {
+export default function FieldHelp({ field, lang, label, onAskAi, aiCost, inlineAi, aiReady = true }: Props) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const btn = useRef<HTMLButtonElement>(null);
@@ -53,6 +57,22 @@ export default function FieldHelp({ field, lang, label, onAskAi, aiCost }: Props
       >
         <HelpCircle className="w-3.5 h-3.5" aria-hidden />
       </button>
+      {inlineAi && onAskAi && AI_SUGGESTABLE.has(field) && (
+        <button
+          type="button"
+          onClick={(e) => { e.preventDefault(); onAskAi(); }}
+          title={aiReady
+            ? (vn ? 'Một lần chạy gợi ý tất cả: sản phẩm bàn giao, kỹ năng, đối tượng, ngày công, thời hạn. Hỏi lại trước khi trừ Credit.'
+              : 'One run suggests everything: deliverables, skills, audience, work days, duration. Asks before spending Credits.')
+            : (vn ? 'Cần tiêu đề và mô tả (ít nhất 30 ký tự, Bước 2) trước.' : 'Needs a title and a description (30+ characters, Step 2) first.')}
+          className={`ml-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold cursor-pointer transition-colors ${aiReady
+            ? 'text-blue-700 dark:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20'
+            : 'text-slate-400 dark:text-slate-500 bg-slate-500/10 hover:text-slate-600 dark:hover:text-slate-300'}`}
+        >
+          <Sparkles className="w-3 h-3" aria-hidden />
+          {vn ? 'AI gợi ý' : 'AI suggest'}{aiCost ? ` · ${aiCost} Credit${vn ? '' : 's'}` : ''}
+        </button>
+      )}
       {open && (
         <span
           id={id}

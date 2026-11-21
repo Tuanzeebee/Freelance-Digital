@@ -58,4 +58,17 @@ describe('FieldHelp', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Giải thích: Tiêu đề' }));
     expect(document.activeElement).not.toBe(screen.getByLabelText('t'));
   });
+
+  it('shows the AI link beside the "?" when asked, muted until Smart Assist has its input', () => {
+    const ask = vi.fn();
+    const { rerender } = render(<FieldHelp field="skills" lang="VN" label="Kỹ năng" onAskAi={ask} aiCost={50} inlineAi aiReady={false} />);
+    const link = screen.getByRole('button', { name: 'AI gợi ý · 50 Credit' });
+    expect(link.getAttribute('title')).toMatch(/Cần tiêu đề và mô tả/);
+    fireEvent.click(link);
+    expect(ask).toHaveBeenCalledTimes(1);
+    rerender(<FieldHelp field="skills" lang="VN" label="Kỹ năng" onAskAi={ask} aiCost={50} inlineAi />);
+    expect(screen.getByRole('button', { name: 'AI gợi ý · 50 Credit' }).getAttribute('title')).toMatch(/Một lần chạy gợi ý tất cả/);
+    rerender(<FieldHelp field="title" lang="VN" label="Tiêu đề" onAskAi={ask} aiCost={50} inlineAi />);
+    expect(screen.queryByRole('button', { name: /AI gợi ý/ })).toBeNull();
+  });
 });
