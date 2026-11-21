@@ -175,6 +175,8 @@ type Generation struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	FinishedAt *time.Time `json:"finished_at"`
 	InputHash  []byte     `json:"-"`
+	// Receipt is billing's signed proof for a draft (ADR-060 §9); only on reads of draftable results.
+	Receipt string `json:"receipt,omitempty"`
 }
 
 // AuditEntry is one billing.admin_audit row: an admin write with its reason and before/after state.
@@ -188,4 +190,32 @@ type AuditEntry struct {
 	After     json.RawMessage `json:"after"`
 	Reason    string          `json:"reason"`
 	CreatedAt time.Time       `json:"created_at"`
+}
+
+// Quote statuses (ADR-060).
+const (
+	QuotePending   = "pending"
+	QuoteConfirmed = "confirmed"
+	QuoteConsumed  = "consumed"
+	QuoteExpired   = "expired"
+	QuoteCancelled = "cancelled"
+)
+
+// Quote is a priced AI run an MCP client asked for, waiting for a human's confirmation.
+type Quote struct {
+	ID             uuid.UUID  `json:"quote_id"`
+	AccountID      uuid.UUID  `json:"-"`
+	Action         string     `json:"action"`
+	Input          string     `json:"-"`
+	Lang           string     `json:"lang"`
+	InputHash      []byte     `json:"-"`
+	Cost           int        `json:"cost"`
+	ClientID       string     `json:"client_id"`
+	Status         string     `json:"status"`
+	ConfirmChannel *string    `json:"confirm_channel"`
+	CreatedAt      time.Time  `json:"created_at"`
+	ExpiresAt      time.Time  `json:"expires_at"`
+	ConfirmedAt    *time.Time `json:"confirmed_at"`
+	ConsumedAt     *time.Time `json:"consumed_at"`
+	GenerationID   *uuid.UUID `json:"generation_id"`
 }

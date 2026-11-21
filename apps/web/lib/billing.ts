@@ -13,7 +13,7 @@ export type Rail = 'vietqr' | 'stripe';
 /** How a plan is paid: a rail, or 'manual' when an admin granted it (no invoice). */
 export type SubRail = Rail | 'manual';
 export type AiActionCode =
-  | 'asset_description_optimize' | 'job_brief_optimize' | 'job_import' | 'job_suggest_deliverables' | 'job_suggest_skills';
+  | 'asset_description_optimize' | 'job_brief_optimize' | 'job_import' | 'job_suggest_deliverables' | 'job_suggest_skills' | 'asset_draft_fill';
 
 export interface Plan {
   code: PlanCode;

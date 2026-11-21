@@ -22,6 +22,11 @@ type Config struct {
 	// headers (packages/go-auth). Must match the gateway's value.
 	InternalHMACSecret string
 
+	// ReceiptPublicKeys is GEN_RECEIPT_PUBLIC_KEYS ({kid: base64 Ed25519}): billing's generation
+	// receipts for MCP drafts (ADR-060). Empty = drafts from AI results off. WebBaseURL is where a
+	// draft's edit link points.
+	ReceiptPublicKeys, WebBaseURL string
+
 	// RabbitURL is where the outbox relay publishes events. job-service starts without a reachable
 	// broker; events wait in the outbox.
 	RabbitURL string
@@ -114,6 +119,8 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	cfg.ExplorerURL = getEnv("EXPLORER_URL", "https://testnet.snowtrace.io")
+	cfg.ReceiptPublicKeys = os.Getenv("GEN_RECEIPT_PUBLIC_KEYS")
+	cfg.WebBaseURL = strings.TrimRight(getEnv("WEB_BASE_URL", "http://localhost:3000"), "/")
 	for _, d := range []struct {
 		to            *time.Duration
 		key, fallback string
@@ -169,6 +176,9 @@ func Load() (*Config, error) {
 	if prod && strings.Contains(cfg.RabbitURL, "guest:guest@") {
 		// the message never repeats the URL: it carries the broker password
 		return nil, fmt.Errorf("config.Load: RABBITMQ_URL must not use the default guest login in production")
+	}
+	if prod && (cfg.ReceiptPublicKeys == "" || !strings.HasPrefix(cfg.WebBaseURL, "https://")) {
+		return nil, fmt.Errorf("config.Load: GEN_RECEIPT_PUBLIC_KEYS and an https WEB_BASE_URL must be set in production")
 	}
 	return cfg, nil
 }

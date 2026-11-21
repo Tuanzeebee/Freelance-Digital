@@ -53,6 +53,14 @@ type Config struct {
 	// INTERNAL_HMAC_SECRET.
 	InternalHMACSecret string
 
+	// MCP authorization server (ADR-060). OAuthIssuer is the public origin clients see
+	// (https://provaspace.app); MCPResourceURL is the protected MCP endpoint. OAuthCodeKey
+	// (32+ chars) encrypts authorization codes; empty = random per start, which only drops
+	// codes still in flight across a restart.
+	OAuthIssuer    string
+	MCPResourceURL string
+	OAuthCodeKey   string
+
 	// Media storage (02 spec §6.3). Disk-backed for dev; served under /media.
 	MediaDir     string
 	MediaBaseURL string
@@ -142,6 +150,10 @@ func Load() (*Config, error) {
 		TOTPEncKey: os.Getenv("TOTP_ENC_KEY"),
 
 		InternalHMACSecret: getEnv("INTERNAL_HMAC_SECRET", "dev-internal-secret"),
+
+		OAuthIssuer:    getEnv("OAUTH_ISSUER", "http://localhost:8080"),
+		MCPResourceURL: os.Getenv("MCP_RESOURCE_URL"),
+		OAuthCodeKey:   os.Getenv("OAUTH_CODE_KEY"),
 
 		MediaDir:     getEnv("MEDIA_DIR", "./data/media"),
 		MediaBaseURL: getEnv("MEDIA_BASE_URL", "http://localhost:8081/media"),

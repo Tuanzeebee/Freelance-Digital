@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"bytes"
+	"crypto/ed25519"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -50,8 +51,10 @@ const (
 
 // CreditUsecase quotes, holds, commits and refunds AI credits.
 type CreditUsecase struct {
-	store *repository.Store
-	now   func() time.Time
+	store      *repository.Store
+	now        func() time.Time
+	receiptKey ed25519.PrivateKey // nil = no receipts (ADR-060)
+	receiptKID string
 }
 
 // NewCreditUsecase returns a CreditUsecase.
@@ -127,6 +130,21 @@ func (u *CreditUsecase) Generate(ctx context.Context, acct uuid.UUID, in Generat
 	}
 	var gen *entity.Generation
 	err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+		var err error
+		gen, err = u.generateTx(ctx, tx, acct, in, hash)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("CreditUsecase.Generate: %w", err)
+	}
+	return gen, nil
+}
+
+// generateTx holds the cost and queues the request inside tx: the body of Generate. A quote run
+// (ADR-060) calls it in the transaction that locks the quote, so both commit together.
+func (u *CreditUsecase) generateTx(ctx context.Context, tx *repository.Tx, acct uuid.UUID, in GenerateInput, hash []byte) (*entity.Generation, error) {
+	var gen *entity.Generation
+	err := func() error {
 		replay := func() error {
 			old, err := tx.GenerationByKey(ctx, acct, in.IdempotencyKey)
 			if err != nil {
@@ -186,17 +204,17 @@ func (u *CreditUsecase) Generate(ctx context.Context, acct uuid.UUID, in Generat
 		}
 		gen = &g
 		return tx.Enqueue(ctx, queue.ExchangePlatformEvents, TopicAIRequested, payload)
-	})
-	if err != nil {
-		return nil, fmt.Errorf("CreditUsecase.Generate: %w", err)
-	}
-	return gen, nil
+	}()
+	return gen, err
 }
 
 // Generation reads one of the caller's generations (another account's is ErrNotFound).
 func (u *CreditUsecase) Generation(ctx context.Context, acct, id uuid.UUID) (*entity.Generation, error) {
 	g, err := u.store.Generation(ctx, acct, id)
 	if err != nil {
+		return nil, fmt.Errorf("CreditUsecase.Generation: %w", err)
+	}
+	if g.Receipt, err = u.receipt(g); err != nil {
 		return nil, fmt.Errorf("CreditUsecase.Generation: %w", err)
 	}
 	return g, nil

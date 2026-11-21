@@ -2,13 +2,14 @@
 
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Sun, Moon, Palette, CheckCircle2, ShieldCheck, Bell, ExternalLink, Compass, Play } from 'lucide-react';
+import { Sun, Moon, Palette, CheckCircle2, ShieldCheck, Bell, ExternalLink, Compass, Play, Plug } from 'lucide-react';
 import { PRIVY_ENABLED } from '@/lib/privy';
 import LoginMethodsSection from './LoginMethodsSection';
 import DeleteAccountPanel from './DeleteAccountPanel';
 import { useSession } from '@/lib/session';
 import { toursForRole, type TourRole } from '@/lib/tours';
 import { useTour } from '../tour/TourProvider';
+import ConnectedAppsPanel from './ConnectedAppsPanel';
 
 interface SettingsViewProps {
   lang: 'VN' | 'EN';
@@ -21,7 +22,7 @@ interface SettingsViewProps {
   onOpenScreen?: (screen: string) => void;
 }
 
-type SettingsTab = 'appearance' | 'notifications' | 'preferences' | 'guide';
+type SettingsTab = 'appearance' | 'notifications' | 'preferences' | 'guide' | 'apps';
 
 export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, onNavigateToProfile, role, onOpenScreen }: SettingsViewProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
@@ -184,6 +185,18 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
             <span>{lang === 'VN' ? 'Hướng dẫn sử dụng' : 'Product tours'}</span>
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => setActiveTab('apps')}
+          className={`flex-1 min-w-[130px] py-2.5 px-3.5 rounded-xl text-xs font-extrabold tracking-tight whitespace-nowrap flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer ${
+            activeTab === 'apps'
+              ? 'bg-brand-cobalt text-white shadow-sm shadow-[#0052FF]/10'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/40'
+          }`}
+        >
+          <Plug className="w-4 h-4" />
+          <span>{lang === 'VN' ? 'Ứng dụng đã kết nối' : 'Connected apps'}</span>
+        </button>
       </div>
 
       {/* ---------------- RENDER TAB CONTAINER WITH ANIMATION ---------------- */}
@@ -300,6 +313,7 @@ export default function SettingsView({ lang = 'VN', theme = 'light', setTheme, o
         )}
 
         {activeTab === 'guide' && role && <ToursPanel lang={lang} role={role} onOpenScreen={onOpenScreen} />}
+        {activeTab === 'apps' && <ConnectedAppsPanel lang={lang} />}
 
         {/* TAB 2: NOTIFICATIONS */}
         {activeTab === 'notifications' && (

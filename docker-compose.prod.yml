@@ -80,6 +80,7 @@ services:
       # Requests arrive from caddy: the client IP is its X-Forwarded-For, trusted only from
       # the docker networks (a host-port caller is the bridge gateway, i.e. this VPS).
       TRUSTED_PROXIES: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
+      OAUTH_ISSUER: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
     ports: !override ["127.0.0.1:8080:8080"]
 
   # TLS + routing for the public domains (ADR-039, infrastructure/docker/caddy/Caddyfile).
@@ -111,6 +112,9 @@ services:
       SIWE_URI: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
       SIWE_DOMAIN: ${PUBLIC_WEB_HOST:?set PUBLIC_WEB_HOST}
       MEDIA_BASE_URL: ${PUBLIC_API_URL:?set PUBLIC_API_URL}/media
+      # ADR-060: MCP OAuth issuer = the public origin; OAUTH_CODE_KEY keeps codes valid across restarts.
+      OAUTH_ISSUER: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+      OAUTH_CODE_KEY: ${OAUTH_CODE_KEY:-}
     ports: !override ["127.0.0.1:8081:8081"]
     depends_on:
       mailhog: { condition: service_started, required: false }
@@ -123,6 +127,8 @@ services:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
       MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
+      GEN_RECEIPT_PUBLIC_KEYS: ${GEN_RECEIPT_PUBLIC_KEYS:?set GEN_RECEIPT_PUBLIC_KEYS}
+      WEB_BASE_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
     ports: !override ["127.0.0.1:8082:8082"]
 
   asset-worker:
@@ -174,6 +180,8 @@ services:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       RABBITMQ_URL: ${RABBITMQ_URL:?set RABBITMQ_URL}
       MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
+      GEN_RECEIPT_PUBLIC_KEYS: ${GEN_RECEIPT_PUBLIC_KEYS:?set GEN_RECEIPT_PUBLIC_KEYS}
+      WEB_BASE_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
     ports: !override ["127.0.0.1:8088:8088"]
 
   notification-service:
@@ -207,7 +215,19 @@ services:
       # Stripe test mode returns here; empty keys keep the Stripe rail off (VietQR only).
       STRIPE_SUCCESS_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}/?v=dashboard&tab=billing&stripe=success
       STRIPE_CANCEL_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}/?v=dashboard&tab=billing&stripe=cancel
+      # Same value as mcp-server's: verifies a cost the user accepted in an elicitation (ADR-060).
+      MCP_CONFIRM_SECRET: ${MCP_CONFIRM_SECRET:?set MCP_CONFIRM_SECRET}
+      GEN_RECEIPT_SIGNING_KEY: ${GEN_RECEIPT_SIGNING_KEY:?set GEN_RECEIPT_SIGNING_KEY}
     ports: !override ["127.0.0.1:8089:8089"]
+
+  mcp-server:
+    <<: *run
+    mem_limit: 64m
+    environment:
+      APP_ENV: production
+      OAUTH_ISSUER: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+      WEB_BASE_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+      MCP_CONFIRM_SECRET: ${MCP_CONFIRM_SECRET:?set MCP_CONFIRM_SECRET}
 
   ai-service:
     <<: *run

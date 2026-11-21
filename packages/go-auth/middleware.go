@@ -58,34 +58,48 @@ func Middleware(v *Verifier, opts ...MiddlewareOptions) fiber.Handler {
 			// Never echo parse errors verbatim — they can leak token contents.
 			return unauthorized(c, "invalid or expired token")
 		}
-		c.Locals(LocalClaims, claims)
-		c.Locals(LocalAccountID, claims.AccountID)
-		c.Locals(LocalRoles, claims.Roles)
-		c.Locals(LocalPermissions, claims.Permissions)
-		if opt.ForwardHeaders {
-			id := claims.AccountID.String()
-			rolesCSV := strings.Join(claims.Roles, ",")
-			c.Request().Header.Set(HeaderUserID, id)
-			c.Request().Header.Set(HeaderUsername, claims.Username)
-			if rolesCSV != "" {
-				c.Request().Header.Set(HeaderUserRoles, rolesCSV)
+		ForwardIdentity(c, claims, opt)
+		return c.Next()
+	}
+}
+
+// ForwardIdentity stashes verified claims on c.Locals and, with ForwardHeaders, sets the
+// HMAC-signed X-User-* headers for the upstream service. Middleware uses it; so does the
+// gateway's MCP token guard (ADR-060), so both paths forward identity the same way.
+func ForwardIdentity(c *fiber.Ctx, claims *AccessClaims, opt MiddlewareOptions) {
+	if opt.Now == nil {
+		opt.Now = time.Now
+	}
+	c.Locals(LocalClaims, claims)
+	c.Locals(LocalAccountID, claims.AccountID)
+	c.Locals(LocalRoles, claims.Roles)
+	c.Locals(LocalPermissions, claims.Permissions)
+	if opt.ForwardHeaders {
+		id := claims.AccountID.String()
+		rolesCSV := strings.Join(claims.Roles, ",")
+		c.Request().Header.Set(HeaderUserID, id)
+		c.Request().Header.Set(HeaderUsername, claims.Username)
+		if rolesCSV != "" {
+			c.Request().Header.Set(HeaderUserRoles, rolesCSV)
+		}
+		if claims.Wallet != "" {
+			c.Request().Header.Set(HeaderUserWallet, claims.Wallet)
+		}
+		if opt.Signer != nil {
+			ts := opt.Now()
+			c.Request().Header.Set(HeaderInternalTimestamp, strconv.FormatInt(ts.Unix(), 10))
+			c.Request().Header.Set(HeaderInternalSignature,
+				opt.Signer.Sign(id, claims.Username, rolesCSV, claims.Wallet, ts))
+			if len(claims.AMR) > 0 { // step-up checks downstream (e.g. payout accounts)
+				amr := strings.Join(claims.AMR, ",")
+				c.Request().Header.Set(HeaderUserAMR, amr)
+				c.Request().Header.Set(HeaderUserAMRSignature, opt.Signer.SignAMR(id, amr, ts))
 			}
-			if claims.Wallet != "" {
-				c.Request().Header.Set(HeaderUserWallet, claims.Wallet)
-			}
-			if opt.Signer != nil {
-				ts := opt.Now()
-				c.Request().Header.Set(HeaderInternalTimestamp, strconv.FormatInt(ts.Unix(), 10))
-				c.Request().Header.Set(HeaderInternalSignature,
-					opt.Signer.Sign(id, claims.Username, rolesCSV, claims.Wallet, ts))
-				if len(claims.AMR) > 0 { // step-up checks downstream (e.g. payout accounts)
-					amr := strings.Join(claims.AMR, ",")
-					c.Request().Header.Set(HeaderUserAMR, amr)
-					c.Request().Header.Set(HeaderUserAMRSignature, opt.Signer.SignAMR(id, amr, ts))
-				}
+			if claims.ClientID != "" { // MCP tokens only (ADR-060)
+				c.Request().Header.Set(HeaderUserClient, claims.ClientID)
+				c.Request().Header.Set(HeaderUserClientSignature, opt.Signer.SignClient(id, claims.ClientID, ts))
 			}
 		}
-		return c.Next()
 	}
 }
 

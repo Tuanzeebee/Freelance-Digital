@@ -35,7 +35,8 @@ services/escrow-service/        Go + Fiber — Module 05 (xem HANDOVER)
 services/dispute-service/       Go + Fiber — Module 06 (xem HANDOVER)
 services/job-service/           Go + Fiber — đăng job (ADR-008, xem HANDOVER); kết quả AI Matching lưu theo job (ADR-058)
 services/notification-service/  Go + Fiber — WebSocket real-time, thông báo lưu Postgres + WS qua gateway (ADR-015); chat theo dự án, đính kèm, gọi thoại/video WebRTC + coturn (ADR-034)
-services/billing-service/       Go + Fiber — gói Free/Plus/Pro, hoá đơn gói (VietQR qua escrow, Stripe test), ví AI Credit (ADR-048, xem HANDOVER)
+services/billing-service/       Go + Fiber — gói Free/Plus/Pro, hoá đơn gói (VietQR qua escrow, Stripe test), ví AI Credit (ADR-048, xem HANDOVER); báo giá AI cho MCP + biên nhận Ed25519 (ADR-060)
+services/mcp-server/            Go — MCP server không trạng thái cho Claude/ChatGPT, mọi lệnh đi qua Gateway bằng token của user (ADR-060, runbook docs/runbooks/mcp-connect.md)
 services/ai-service/            Python + FastAPI
 contracts/                      Solidity
 infrastructure/{k8s,helm,docker,terraform}/
@@ -60,6 +61,7 @@ Danh sách đầy đủ: `make help`.
 ### Giao tiếp giữa service
 - Sync: HTTP/REST qua API Gateway · Async: RabbitMQ (event liên service, blockchain tx) · Real-time: WebSocket trong notification-service
 - **KHÔNG** gọi trực tiếp service → service; luôn đi qua Gateway hoặc Queue
+- **MCP (ADR-060):** OAuth AS trong user-service (zitadel/oidc), token MCP `aud=prova-mcp` chỉ qua được allowlist route của Gateway (guard test đi hết bảng route). Lượt AI tốn Credit phải có người dùng xác nhận (trang web hoặc elicitation do mcp-server ký), không tin lời model; bản nháp job/asset chỉ tạo từ biên nhận billing ký, không có tool sửa/đăng
 
 ### Layer trong mỗi Go service
 `handler/ → usecase/ → repository/ → entity/`, usecase publish event qua `queue/`.

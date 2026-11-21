@@ -56,6 +56,15 @@ func main() {
 	assetRepo := repository.NewAssetRepository(pool)
 	uploadUC := usecase.NewUploadUsecase(assetRepo, store,
 		usecase.Buckets{Staging: cfg.BucketStaging, Originals: cfg.BucketOriginals}, cfg.MaxUploadBytes)
+	if cfg.ReceiptPublicKeys != "" {
+		keys, err := goauth.ParseReceiptPublicKeys(cfg.ReceiptPublicKeys)
+		if err != nil {
+			log.Fatalf("asset-service: GEN_RECEIPT_PUBLIC_KEYS: %v", err)
+		}
+		uploadUC.Drafts = repository.NewDraftRepository(assetRepo)
+		uploadUC.Receipts = &goauth.ReceiptVerifier{Keys: keys, Audience: "asset-service"}
+		uploadUC.WebBaseURL = cfg.WebBaseURL
+	}
 	statusUC := usecase.NewStatusUsecase(assetRepo)
 	registrationUC := usecase.NewRegistrationUsecase(assetRepo, cfg.ExplorerBase)
 

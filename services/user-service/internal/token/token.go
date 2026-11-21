@@ -128,6 +128,10 @@ func NewService(cfg Config) (svc *Service, generated bool, err error) {
 	}, generated, nil
 }
 
+// SigningKey returns the active RSA key and its kid, so the MCP authorization server
+// (ADR-060) signs its access tokens with the same keys this service publishes in its JWKS.
+func (s *Service) SigningKey() (*rsa.PrivateKey, string) { return s.signKey, s.signKid }
+
 // AccessTTL returns the configured access-token lifetime.
 func (s *Service) AccessTTL() time.Duration { return s.accessTTL }
 

@@ -27,6 +27,8 @@ jobs:
           - services/job-service
           - services/blockchain-service
           - services/notification-service
+          - services/billing-service
+          - services/mcp-server
           - packages/go-auth
           - packages/go-filescan
           - packages/go-imaging

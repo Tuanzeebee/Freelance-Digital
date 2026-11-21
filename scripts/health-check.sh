@@ -29,6 +29,7 @@ SERVICES=(
   "dispute-service:8087"
   "job-service:8088"
   "billing-service:8089"
+  "mcp-server:8090"
 )
 
 fail=0

@@ -65,6 +65,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | Giấy phép theo gói (ADR-050): kiểm 3 gói khi PATCH, "giá từ", payload event | `internal/usecase/licenses.go`, `market_usecase.go` (`validatePatch`, `listedPayload`), `entity/asset.go` (`AssetLicense`, `EffectiveLicenses`) |
 | Mã giấy phép, cấp/thu hồi, `/licenses/:code`, `/me/licenses` | `internal/usecase/issued_licenses.go` (`NewLicenseCode`, `grantLicense`, `VerifyLicense`, `checkSoldLicenses`), `commerce_repository.go` (`issueLicense`, `RevokeEntitlement`), `queries/licenses.sql`, `entity/license.go` |
 | Bảng cạnh trạng thái | `internal/usecase/state.go` |
+| Bản nháp tài sản từ kết quả AI Prova qua MCP (ADR-060): tạo DRAFT không file, mở upload sau | `internal/usecase/draft_from_generation.go` (`CreateDraftFromGeneration`, `OpenUploadSession`), `upload_usecase.go` (`startUpload` dùng chung với `CreateDraft`), `internal/repository/draft_repository.go` (`DraftRepository`, SQL tay, tách khỏi `AssetRepository` để fake không đổi), `internal/handler/draft_handler.go`, migration `0017` (`source_generation_id` + unique một phần); web `UploadAssetView.tsx` (`draftAssetId`, gọi `upload-session` thay `POST /assets`), `DashboardView.tsx` + `lib/nav.ts` (khoá `draft`) |
 | SQL (sqlc) | `internal/repository/queries/*.sql` → regen `internal/repository/sqlcdb` (xem README "Code generation") |
 | Repository | `internal/repository/{asset,market,commerce,outbox}_repository.go` |
 | RabbitMQ (publisher, consumer, DLQ, reconnect, relay) | `internal/queue/{rabbitmq,consumer,publisher,relay}.go` |
@@ -173,6 +174,7 @@ Sau khi sửa code: `graphify update .`; cập nhật `openapi.yaml` nếu đổ
 | Migration asset bị bỏ qua | Các service dùng chung DB: mỗi service phải có bảng version riêng `x-migrations-table=<svc>_schema_migrations` (Makefile đã làm) |
 | `42P08 inconsistent types deduced for parameter` | Trong sqlc query cần ép kiểu tường minh (`@to_status::text`) |
 | Image `minio/minio`, `minio/mc` không pull được | Dùng `pgsty/minio`, `pgsty/mc` (đã pin) |
+| Bản nháp từ MCP (ADR-060) không có `upload_sessions` | Đúng thiết kế: `upload-complete` trả 409 `INVALID_STATE` (không phải 404) tới khi `POST /assets/:id/upload-session` mở phiên; gọi lại khi phiên cũ chưa xong thì thay phiên và abort multipart cũ. Sweep DRAFT > 24h → ABANDONED áp như cũ (đã có test), nên bản nháp chưa tải gói sẽ bị bỏ sau 24h, bằng thời hạn biên nhận. Giá AI gợi ý không bao giờ lưu: tài sản chỉ có giá sau REGISTERED. Thiếu `GEN_RECEIPT_PUBLIC_KEYS` = hai route trả 503 |
 | ClamAV báo lỗi với bundle > 100MB | Tăng `StreamMaxLength/MaxScanSize/MaxFileSize` = 600M (`clamd.conf`, ConfigMap `clamd-config`) |
 | Browser upload lỗi "Storage did not expose ETag" | MinIO phải cho phép origin web (`MINIO_API_CORS_ALLOW_ORIGIN`) — MinIO mặc định đã expose `Etag` (đã kiểm) |
 | asset-service chết khi RabbitMQ restart | Đã sửa: redial trong `channel()` + `ConsumeForever` (asset-service, asset-worker, blockchain-service) |

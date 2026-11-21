@@ -30,6 +30,15 @@ func Auth() (require fiber.Handler, optional fiber.Handler) {
 		Audience: os.Getenv("JWT_AUDIENCE"), // default in goauth
 	})
 
+	signer := goauth.NewHeaderSigner(internalSecret())
+
+	require = goauth.Middleware(verifier, goauth.MiddlewareOptions{ForwardHeaders: true, Signer: signer})
+	optional = goauth.Middleware(verifier, goauth.MiddlewareOptions{ForwardHeaders: true, Signer: signer, Optional: true})
+	return require, optional
+}
+
+// internalSecret is the HMAC secret shared with every service.
+func internalSecret() string {
 	secret := os.Getenv("INTERNAL_HMAC_SECRET")
 	if secret == "" {
 		// Services verify with the same secret; a guessable default in
@@ -40,11 +49,7 @@ func Auth() (require fiber.Handler, optional fiber.Handler) {
 		secret = "dev-internal-secret" // #nosec G101 -- dev-only fallback, refused in production
 		log.Println("WARNING: INTERNAL_HMAC_SECRET not set — using the dev default (never in production)")
 	}
-	signer := goauth.NewHeaderSigner(secret)
-
-	require = goauth.Middleware(verifier, goauth.MiddlewareOptions{ForwardHeaders: true, Signer: signer})
-	optional = goauth.Middleware(verifier, goauth.MiddlewareOptions{ForwardHeaders: true, Signer: signer, Optional: true})
-	return require, optional
+	return secret
 }
 
 // ErrUnauthenticated is exported for downstream callers needing a sentinel.

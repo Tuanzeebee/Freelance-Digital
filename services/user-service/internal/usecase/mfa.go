@@ -143,6 +143,12 @@ func (u *AuthUsecase) countMFAAttempt(ctx context.Context, accountID uuid.UUID, 
 
 // stepUp asks a signed-in user for a second factor before a sensitive change:
 // a stolen access token alone must not be able to guess its way past it.
+// StepUp checks a second factor for a sensitive action outside login (ADR-060 consent):
+// the attempt counter, TOTP replay protection, recovery codes and the mfa.failed audit apply.
+func (u *AuthUsecase) StepUp(ctx context.Context, accountID uuid.UUID, code string, meta SessionMeta) error {
+	return u.stepUp(ctx, accountID, code, meta)
+}
+
 func (u *AuthUsecase) stepUp(ctx context.Context, accountID uuid.UUID, code string, meta SessionMeta) error {
 	if err := u.countMFAAttempt(ctx, accountID, meta); err != nil {
 		return err

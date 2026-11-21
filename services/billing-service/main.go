@@ -54,6 +54,15 @@ func main() {
 	subs.Stripe = provider.NewStripe(provider.StripeConfig{SecretKey: cfg.StripeSecretKey,
 		WebhookSecret: cfg.StripeWebhookSecret, SuccessURL: cfg.StripeSuccessURL, CancelURL: cfg.StripeCancelURL})
 	credits := usecase.NewCreditUsecase(store, time.Now)
+	if cfg.ReceiptSigningKey != "" {
+		priv, kid, err := usecase.ParseReceiptKey(cfg.ReceiptSigningKey)
+		if err != nil {
+			log.Fatalf("billing-service: GEN_RECEIPT_SIGNING_KEY: %v", err)
+		}
+		credits.SetReceiptKey(priv, kid)
+		log.Printf("billing-service: generation receipts on, kid %s", kid)
+	}
+	quotes := usecase.NewQuoteUsecase(store, credits, []byte(cfg.MCPConfirmSecret), time.Now)
 	go queue.RunConsumer(ctx, cfg.RabbitURL, map[string]queue.Handler{
 		queue.TopicPaymentReceived:     subs.HandlePaymentReceived,
 		usecase.TopicAICompleted:       credits.HandleCompleted,
@@ -75,6 +84,11 @@ func main() {
 			} else if n > 0 {
 				log.Printf("ai generation sweep: refunded %d", n)
 			}
+			if n, err := quotes.ExpireAndPurge(ctx); err != nil {
+				log.Printf("ai quote sweep: %v", err)
+			} else if n > 0 {
+				log.Printf("ai quote sweep: expired %d", n)
+			}
 			if n, err := wallets.Rollover(ctx, time.Now().UTC()); err != nil {
 				log.Printf("credit rollover: %v", err)
 			} else if n > 0 {
@@ -93,7 +107,7 @@ func main() {
 		return c.JSON(fiber.Map{"status": "ok", "service": "billing-service"})
 	})
 	h := handler.New(accounts, cfg.Rails())
-	h.Subs, h.Credits = subs, credits
+	h.Subs, h.Credits, h.Quotes = subs, credits, quotes
 	h.Admin = usecase.NewAdminUsecase(store, time.Now, subs, accounts)
 	h.Register(app, goauth.InternalAuth(cfg.InternalHMACSecret))
 

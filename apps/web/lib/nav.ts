@@ -28,11 +28,13 @@ export interface NavState {
   asset?: string;
   /** Query searched on the asset-search tab. */
   q?: string;
+  /** Asset draft an MCP app made without a file, opened on the asset-upload tab (ADR-060). */
+  draft?: string;
 }
 
-const KEYS = ['v', 'role', 'tab', 'job', 'contract', 'ctab', 'conversation', 'cctx', 'user', 'asset', 'q'] as const;
+const KEYS = ['v', 'role', 'tab', 'job', 'contract', 'ctab', 'conversation', 'cctx', 'user', 'asset', 'q', 'draft'] as const;
 /** Keys that name a different screen; the rest (cctx) only refine the open one. */
-const SCREEN_KEYS: readonly string[] = ['v', 'role', 'tab', 'job', 'contract', 'ctab', 'conversation', 'user', 'asset', 'q'];
+const SCREEN_KEYS: readonly string[] = ['v', 'role', 'tab', 'job', 'contract', 'ctab', 'conversation', 'user', 'asset', 'q', 'draft'];
 
 // Writes from one navigation (the dashboard's role/tab, then ClientLayout's v) land in the
 // same task; only the first of them pushes, so one click is one Back.

@@ -60,6 +60,18 @@ PROMPTS: dict[str, str] = {
         "unclear. List in missing what the client still has to add. Reply with JSON matching the schema "
         "only."
     ),
+    # ADR-060 §9.4: a digital asset listing from the seller's notes or README.
+    "asset_draft_fill": (
+        "You turn a seller's notes or README about a digital asset (source code, web template, mobile app "
+        "or automation workflow) into the fields of a marketplace listing: a clear title, a description "
+        "buyers understand (what it is, what it contains, the tech stack and versions, how to use it), the "
+        "category, the asset type and up to 10 short lowercase tags (tech stack, framework, version notes). "
+        "For every field set status: found when the text states it, inferred when you deduce it, unclear "
+        "when the text is vague. Never guess the price or the license: if the text does not state them, use "
+        "null with status unclear. Prices are in VND (integers). Do not invent features, numbers or "
+        "technologies. List in missing what the seller still has to add. Reply with JSON matching the "
+        "schema only."
+    ),
 }
 
 LANGS = {

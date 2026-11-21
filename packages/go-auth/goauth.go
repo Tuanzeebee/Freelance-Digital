@@ -38,6 +38,9 @@ type AccessClaims struct {
 	TokenVersion int       `json:"tv"`
 	AMR          []string  `json:"amr,omitempty"`
 	Wallet       string    `json:"wallet,omitempty"`
+	// Scope and ClientID are set only on MCP access tokens (aud prova-mcp, ADR-060).
+	Scope    string `json:"scope,omitempty"`
+	ClientID string `json:"client_id,omitempty"`
 	jwt.RegisteredClaims
 }
 

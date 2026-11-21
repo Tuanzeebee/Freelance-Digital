@@ -341,15 +341,18 @@ func (r *pgAssetRepository) CreateDraft(ctx context.Context, a *entity.Asset, s 
 		if err := createIn(ctx, q, a, "user", nil); err != nil {
 			return err
 		}
-		return q.InsertUploadSession(ctx, sqlcdb.InsertUploadSessionParams{
-			AssetID: a.ID, S3UploadID: s.S3UploadID, ObjectKey: s.ObjectKey,
-			DeclaredSize: s.DeclaredSize, DeclaredSha256: nz(s.DeclaredSHA256), ExpiresAt: s.ExpiresAt,
-		})
+		s.AssetID = a.ID
+		return q.InsertUploadSession(ctx, insertSessionParams(s))
 	})
 	if err != nil {
 		return fmt.Errorf("pgAssetRepository.CreateDraft: %w", err)
 	}
 	return nil
+}
+
+func insertSessionParams(s UploadSession) sqlcdb.InsertUploadSessionParams {
+	return sqlcdb.InsertUploadSessionParams{AssetID: s.AssetID, S3UploadID: s.S3UploadID, ObjectKey: s.ObjectKey,
+		DeclaredSize: s.DeclaredSize, DeclaredSha256: nz(s.DeclaredSHA256), ExpiresAt: s.ExpiresAt}
 }
 
 func (r *pgAssetRepository) GetUploadSession(ctx context.Context, assetID uuid.UUID) (*UploadSession, error) {

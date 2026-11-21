@@ -41,6 +41,7 @@ func newTestApp(t *testing.T, rails []string) (*fiber.App, *pgxpool.Pool) {
 	h := New(usecase.NewAccountUsecase(store, time.Now), rails)
 	h.Subs = usecase.NewSubscriptionUsecase(store, time.Now, usecase.QRConfig{BankBIN: "970422", AccountNo: "0000000000", AccountName: "FDASMART SANDBOX"})
 	h.Credits = usecase.NewCreditUsecase(store, time.Now)
+	h.Quotes = usecase.NewQuoteUsecase(store, h.Credits, testConfirmSecret, time.Now)
 	h.Admin = usecase.NewAdminUsecase(store, time.Now, h.Subs, h.accounts)
 	app := fiber.New()
 	h.Register(app, goauth.InternalAuth(testSecret))
@@ -90,7 +91,7 @@ func TestPlans_NoToken_ThreePlansAndActions(t *testing.T) {
 	plans, _ := data(env)["plans"].([]any)
 	actions, _ := data(env)["ai_actions"].([]any)
 	rails, _ := data(env)["rails"].([]any)
-	if len(plans) != 3 || len(actions) != 5 || len(rails) != 1 || rails[0] != "vietqr" {
+	if len(plans) != 3 || len(actions) != 6 || len(rails) != 1 || rails[0] != "vietqr" {
 		t.Fatalf("plans=%d actions=%d rails=%v", len(plans), len(actions), rails)
 	}
 	plus := plans[1].(map[string]any)

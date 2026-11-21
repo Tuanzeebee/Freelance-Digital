@@ -53,6 +53,7 @@ func (h *AssetHandler) Register(app *fiber.App, requireIdentity, optionalIdentit
 	app.Get("/api/v1/me/assets", requireIdentity, read, h.mine)
 	app.Get("/api/v1/me/assets/analytics", requireIdentity, read, h.analytics)
 	app.Get("/api/v1/me/assets/limit", requireIdentity, read, h.limit)
+	app.Post("/api/v1/me/assets/drafts/from-generation", requireIdentity, write, h.draftFromGeneration) // ADR-060
 	cartWrite := h.rateLimit("cart", 60, time.Minute)
 	app.Get("/api/v1/me/cart", requireIdentity, read, h.cartList)
 	app.Post("/api/v1/me/cart", requireIdentity, cartWrite, h.cartAdd)
@@ -74,6 +75,7 @@ func (h *AssetHandler) Register(app *fiber.App, requireIdentity, optionalIdentit
 	api.Patch("/:id", requireIdentity, write, h.update)
 	api.Delete("/:id", requireIdentity, write, h.delete)
 	api.Post("/:id/upload-complete", requireIdentity, write, h.uploadComplete)
+	api.Post("/:id/upload-session", requireIdentity, write, h.uploadSession) // ADR-060: draft made without a file
 	api.Get("/:id/register-params", requireIdentity, h.rateLimit("register-params", 30, time.Minute), h.registerParams)
 	api.Post("/:id/register-tx", requireIdentity, write, h.registerTx)
 	api.Post("/:id/list", requireIdentity, write, h.saleStatus(true))
