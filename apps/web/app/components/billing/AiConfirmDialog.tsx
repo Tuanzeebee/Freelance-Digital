@@ -114,7 +114,10 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
   const running = step.s === 'running';
 
   return (
-    <div className={`flex flex-col items-end gap-1 ${variant === 'primary' ? 'w-full' : ''}`}>
+    // primary: the run's progress sits on the button's row, to its left (button stays right).
+    <div className={variant === 'primary'
+      ? 'w-full flex flex-col sm:flex-row-reverse sm:items-center items-end gap-2 sm:gap-4'
+      : 'flex flex-col items-end gap-1'}>
       <button
         ref={buttonRef}
         type="button"
@@ -143,7 +146,10 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
       {tooLong && a && (
         <span className="text-xs text-text-muted">{t(lang, `Dài hơn ${a.max_input_chars.toLocaleString('vi-VN')} ký tự, hãy rút gọn để dùng AI.`, `Over ${a.max_input_chars.toLocaleString('en-US')} characters; shorten it to use AI.`)}</span>
       )}
-      {step.s === 'running' && <RunProgress lang={lang} at={step.at} label={labels?.running ?? t(lang, 'AI đang tối ưu…', 'AI is polishing…')} />}
+      {step.s === 'running' && (
+        <RunProgress lang={lang} at={step.at} inline={variant === 'primary'}
+          label={labels?.running ?? t(lang, 'AI đang tối ưu…', 'AI is polishing…')} />
+      )}
       {step.s === 'failed' && (
         <span role="status" className="text-xs text-rose-700 dark:text-rose-300">
           {labels ? labels.failed(step.cost) : t(lang, `Chưa tối ưu được. Đã hoàn ${step.cost} Credit.`, `Could not polish it. ${step.cost} Credits refunded.`)}{' '}
@@ -213,7 +219,7 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
 }
 
 /** The bar under the button while the AI works; ticks twice a second. */
-function RunProgress({ lang, at, label }: { lang: Lang; at: number; label: string }) {
+function RunProgress({ lang, at, label, inline }: { lang: Lang; at: number; label: string; inline?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 500);
@@ -221,11 +227,13 @@ function RunProgress({ lang, at, label }: { lang: Lang; at: number; label: strin
   }, []);
   const sec = Math.max(0, Math.floor((now - at) / 1000));
   return (
-    <div role="status" className="w-full max-w-sm min-w-[14rem] space-y-1.5 pt-1">
+    <div role="status" className={inline ? 'w-full sm:flex-1 min-w-0 space-y-1.5' : 'w-full max-w-sm min-w-[14rem] space-y-1.5 pt-1'}>
       <ProgressBar value={aiProgress((now - at) / 1000)} label={label} />
       <p className="text-xs text-text-muted tabular-nums">
-        {t(lang, `${label} ${sec} giây. Thường mất 10–40 giây, hãy giữ trang này mở.`,
-          `${label} ${sec}s. Usually 10–40 seconds; keep this page open.`)}
+        {inline
+          ? t(lang, `${sec} giây. Thường mất 10–40 giây, hãy giữ trang này mở.`, `${sec}s. Usually 10–40 seconds; keep this page open.`)
+          : t(lang, `${label} ${sec} giây. Thường mất 10–40 giây, hãy giữ trang này mở.`,
+            `${label} ${sec}s. Usually 10–40 seconds; keep this page open.`)}
       </p>
     </div>
   );
