@@ -48,4 +48,4 @@ Nothing new to build: an idempotency key per confirm click, `UNIQUE (account_id,
 
 - pytest ai-service `app/assist` + `app/jobimport`: 42 passed. Go billing: all packages pass (usecase 81.2%), gateway passes. E2E `e2e_billing.py` 42/42. Web vitest 2,040+ passed, typecheck, lint, `next build` clean.
 - UAT in Chromium (`apps/web/e2e/uat_web_job_ai.cjs`, p3e2e stack): 24/24.
-- **Not yet verified against real OpenAI:** the OpenAI key in the dev `.env` has expired (OpenAI returns 401). The first real run failed and was refunded correctly; the UAT was finished with `FAKE_AI=1`. After rotating the key, rerun the UAT without `FAKE_AI` to confirm the strict schema is accepted by the model in `OPENAI_MODEL`.
+- Real OpenAI (21/11/2026, `gpt-5-mini`, new key): both actions return JSON that passes the strict schema. Import of a free-text brief: title, deliverables, audience and duration filled; budget, level and project type `null` + `unclear` with a reason (D3 held without `enforce_evidence` having to correct anything). The first dev key had expired (401) and the run was refunded correctly.
