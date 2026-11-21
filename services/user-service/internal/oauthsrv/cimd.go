@@ -11,10 +11,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/zitadel/oidc/v3/pkg/oidc"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/repository"
@@ -64,6 +67,8 @@ type cimdDoc struct {
 	ResponseTypes           []string `json:"response_types"`
 	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
 	ClientURI               string   `json:"client_uri"`
+	// Not in the CIMD draft; ChatGPT lists every method it can use here.
+	TokenEndpointAuthMethodsSupported []string `json:"token_endpoint_auth_methods_supported"`
 }
 
 type cimdCall struct {
@@ -225,7 +230,7 @@ func (r *CIMDResolver) fetch(ctx context.Context, clientID string) (*entity.OAut
 	if err != nil {
 		return nil, fmt.Errorf("cimd: %v: %w", err, ErrCIMDFetch)
 	}
-	for _, check := range []error{validateRedirectURIs(doc.RedirectURIs), validateAuthMethod(doc.TokenEndpointAuthMethod),
+	for _, check := range []error{validateRedirectURIs(doc.RedirectURIs), validateAuthMethod(publicAuthMethod(doc)),
 		validateGrantTypes(doc.GrantTypes), validateResponseTypes(doc.ResponseTypes)} {
 		if check != nil {
 			return nil, fmt.Errorf("cimd: %v: %w", check, ErrCIMDFetch)
@@ -240,6 +245,15 @@ func (r *CIMDResolver) fetch(ctx context.Context, clientID string) (*entity.OAut
 		return nil, fmt.Errorf("cimd store: %w", err)
 	}
 	return c, nil
+}
+
+// publicAuthMethod is the method Prova uses for the client: Prova offers only none, so a
+// document naming another method is still accepted when it lists none as supported (ChatGPT).
+func publicAuthMethod(d cimdDoc) string {
+	if slices.Contains(d.TokenEndpointAuthMethodsSupported, string(oidc.AuthMethodNone)) {
+		return string(oidc.AuthMethodNone)
+	}
+	return d.TokenEndpointAuthMethod
 }
 
 // cacheTTL reads max-age and clamps it to [5 min, 24 h]; no max-age means 1 h.
