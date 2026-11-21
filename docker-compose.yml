@@ -415,6 +415,7 @@ services:
     build:
       context: .
       dockerfile: services/mcp-server/Dockerfile
+    ports: ["8090:8090"]
     environment:
       GATEWAY_URL: http://api-gateway:8080
       JWKS_URL: http://user-service:8081/.well-known/jwks.json
