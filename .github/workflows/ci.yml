@@ -33,6 +33,7 @@ jobs:
       blockchain-service: ${{ steps.filter.outputs.blockchain-service }}
       notification-service: ${{ steps.filter.outputs.notification-service }}
       billing-service: ${{ steps.filter.outputs.billing-service }}
+      mcp-server: ${{ steps.filter.outputs.mcp-server }}
       ai-service: ${{ steps.filter.outputs.ai-service }}
       contracts: ${{ steps.filter.outputs.contracts }}
       integration: ${{ steps.integration.outputs.changes }}
@@ -58,6 +59,7 @@ jobs:
               - 'services/blockchain-service/**'
               - 'services/notification-service/**'
               - 'services/billing-service/**'
+              - 'services/mcp-server/**'
               - 'packages/**'
               - '.github/workflows/ci.yml'
             api-gateway:
@@ -76,6 +78,9 @@ jobs:
               - 'services/notification-service/**'
             billing-service:
               - 'services/billing-service/**'
+            mcp-server:
+              - 'services/mcp-server/**'
+              - 'packages/**'
             ai-service:
               - 'services/ai-service/**'
               - 'scripts/ai-artifacts.sh'
@@ -176,6 +181,8 @@ jobs:
             changed: notification-service
           - service: billing-service
             changed: billing-service
+          - service: mcp-server
+            changed: mcp-server
           # Shared packages (stdlib-only go-filescan: no go.sum) live outside services/.
           - service: go-filescan
             changed: go-filescan

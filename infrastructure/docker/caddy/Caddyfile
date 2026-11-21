@@ -9,7 +9,9 @@
 # One domain (ADR-039 addendum): the landing at /, the workspace at /?v=dashboard.
 # /api and /media go straight to the gateway (websockets included), the rest to Next.js.
 {$PUBLIC_WEB_HOST} {
-	encode zstd gzip
+	# /mcp streams Server-Sent Events: never compress or buffer it.
+	@compressible not path /mcp
+	encode @compressible zstd gzip
 	# Security headers (ADR-057). Camera/mic: KYC selfie and chat calls. CSP is report-only
 	# until the violations from Privy, wagmi, Turnstile and WebRTC are listed; no HSTS preload.
 	header {
@@ -27,6 +29,17 @@
 	}
 	handle /media/* {
 		reverse_proxy api-gateway:8080
+	}
+	# MCP (ADR-060): the OAuth authorization server and the MCP endpoint, both behind the gateway.
+	# The consent (/connect/*) and cost confirmation (/ai/confirm/*) pages are Next.js routes.
+	@oauth path /oauth/* /.well-known/oauth-authorization-server /.well-known/openid-configuration /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+	handle @oauth {
+		reverse_proxy api-gateway:8080
+	}
+	handle /mcp {
+		reverse_proxy api-gateway:8080 {
+			flush_interval -1
+		}
 	}
 	handle {
 		reverse_proxy web:3000

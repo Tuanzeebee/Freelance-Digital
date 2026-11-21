@@ -34,6 +34,8 @@ services:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-notification-service:${IMAGE_TAG:?set IMAGE_TAG}
   billing-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-billing-service:${IMAGE_TAG:?set IMAGE_TAG}
+  mcp-server:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-mcp-server:${IMAGE_TAG:?set IMAGE_TAG}
   blockchain-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-blockchain-service:${IMAGE_TAG:?set IMAGE_TAG}
   # Runtime artifacts: `make ai-artifacts` (CI: scripts/ai-artifacts.sh fetch) first;

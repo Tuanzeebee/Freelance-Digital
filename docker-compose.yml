@@ -103,6 +103,9 @@ services:
       AI_SERVICE_URL: http://ai-service:8084
       NOTIFICATION_SERVICE_URL: http://notification-service:8085
       BILLING_SERVICE_URL: http://billing-service:8089
+      # ADR-060: MCP endpoint and the MCP tokens' issuer (OAuth server on user-service).
+      MCP_SERVER_URL: http://mcp-server:8090
+      OAUTH_ISSUER: ${OAUTH_ISSUER:-http://localhost:8080}
       # D6: gateway signs forwarded X-User-* identity headers with this secret.
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
     # Proxies user-, asset-, escrow-, dispute-, job-, notification- and billing-service (internal/proxy/proxy.go).
@@ -129,6 +132,8 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       APP_URL: http://localhost:3000
+      # ADR-060: OAuth authorization server for MCP clients (public origin seen by clients).
+      OAUTH_ISSUER: ${OAUTH_ISSUER:-http://localhost:8080}
       DEFAULT_ROLE: CLIENT
       SIWE_DOMAIN: localhost:3000
       SIWE_URI: http://localhost:3000
@@ -397,6 +402,22 @@ services:
         condition: service_completed_successfully
       migrate:
         condition: service_completed_successfully
+
+  # ADR-060: MCP server for Claude / ChatGPT. Stateless, no database; calls the gateway with
+  # the user's own OAuth token. ~20 MB RSS.
+  mcp-server:
+    build:
+      context: .
+      dockerfile: services/mcp-server/Dockerfile
+    environment:
+      GATEWAY_URL: http://api-gateway:8080
+      JWKS_URL: http://user-service:8081/.well-known/jwks.json
+      OAUTH_ISSUER: ${OAUTH_ISSUER:-http://localhost:8080}
+      WEB_BASE_URL: ${APP_URL:-http://localhost:3000}
+      MCP_CONFIRM_SECRET: ${MCP_CONFIRM_SECRET:-dev-mcp-confirm-secret}
+      APP_ENV: development
+    mem_limit: 64m
+    depends_on: [user-service]
 
   billing-service:
     build:

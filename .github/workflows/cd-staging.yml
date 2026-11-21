@@ -42,6 +42,7 @@ jobs:
           - job-service
           - notification-service
           - billing-service
+          - mcp-server
           - blockchain-service
           - ai-service
 
