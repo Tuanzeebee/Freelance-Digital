@@ -31,6 +31,7 @@ import {
   FileCode2,
   History,
   Trash2
+, FileUp, Upload
 } from 'lucide-react';
 
 import { ApiError, errorMessage } from '../../../lib/api';
@@ -53,7 +54,7 @@ import { useSession } from '../../../lib/session';
 import { deadlineWarnings } from '../../../lib/jobDeadline';
 import { assistInput, parseJobAiOutput, type JobAiOutput, type RowKey, type WizardPatch } from '../../../lib/jobAi';
 import { useBillingMe, usePlans } from '../../../lib/billing';
-import { firstStepToReview } from '../../../lib/jobImport';
+import { firstStepToReview, IMPORT_ACCEPT } from '../../../lib/jobImport';
 import type { HelpField } from '../../../lib/jobFieldHelp';
 import {
   ATTACH_ACCEPT,
@@ -707,9 +708,9 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       deadlinePast: "Hạn chót phải sau hôm nay.",
       deadlineTooFar: "Hạn chót phải trong vòng 365 ngày tới.",
       deadlineShort: (n: number) => `Hạn chót ngắn hơn ${n} ngày công: freelancer khó kịp bàn giao.`,
-      aiAssistTitle: "Trợ lý AI đăng job",
-      aiAssistDesc: "AI đọc những gì bạn đã nhập và gợi ý sản phẩm bàn giao, đối tượng, ngày công, thời hạn, kỹ năng. Bạn chọn mục nào thì mới điền mục đó.",
-      aiAssistNeeds: "Nhập tiêu đề và mô tả (ít nhất 30 ký tự, ở Bước 2) để Trợ lý AI có thông tin gợi ý.",
+      aiAssistTitle: "Trợ lý AI",
+      aiAssistDesc: "Gợi ý sản phẩm bàn giao, kỹ năng, đối tượng, ngày công và thời hạn từ những gì bạn đã nhập. Chọn mục nào mới điền mục đó.",
+      aiAssistNeeds: "Nhập tiêu đề và mô tả (ít nhất 30 ký tự) để Trợ lý AI có thông tin gợi ý.",
       aiAssistBtn: "Trợ lý AI",
       aiAssistRunning: "AI đang gợi ý…",
       aiAssistConfirm: "Dùng Trợ lý AI?",
@@ -719,6 +720,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       aiApplied: "Đã điền các mục bạn chọn. Hãy kiểm tra lại trước khi đăng.",
       aiNdaYes: "Có, cần NDA",
       aiImportBtn: "Tạo job từ tài liệu",
+      aiImportTitle: "Đã có file mô tả công việc?",
+      aiImportDesc: "Tải lên Word, Excel hoặc PDF, AI điền sẵn job để bạn kiểm tra rồi đăng.",
       aiLowConfidence: "Ít dữ liệu, chỉ nên xem để tham khảo.",
       aiBadge: "Gợi ý AI · đơn giá ngày công Việt Nam",
       step4DescAI: "Ba mức giá tính từ đơn giá ngày công tại Việt Nam nhân với khối lượng ở bước 3. Kéo thanh trượt để chỉnh theo ý bạn.",
@@ -906,7 +909,7 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       deadlinePast: "The deadline must be after today.",
       deadlineTooFar: "The deadline must be within the next 365 days.",
       deadlineShort: (n: number) => `The deadline is closer than the ${n} work days: the freelancer will struggle to deliver in time.`,
-      aiAssistTitle: "AI job posting assistant",
+      aiAssistTitle: "AI Assistant",
       aiAssistDesc: "AI reads what you have entered and suggests deliverables, audience, work days, duration and skills. Only what you pick goes into the form.",
       aiAssistNeeds: "Enter a title and a description (at least 30 characters, Step 2) so the AI Assistant has something to work from.",
       aiAssistBtn: "AI Assistant",
@@ -918,6 +921,8 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       aiApplied: "The items you picked are filled in. Check them before publishing.",
       aiNdaYes: "Yes, NDA needed",
       aiImportBtn: "Create from a document",
+      aiImportTitle: "Already have a job brief?",
+      aiImportDesc: "Upload Word, Excel or PDF; AI fills in the job for you to check and publish.",
       aiLowConfidence: "Little data: treat it as a rough reference.",
       aiBadge: "AI suggestion · Vietnamese day rates",
       step4DescAI: "Three price levels from Vietnamese day rates times the effort in step 3. Drag the slider to adjust.",
@@ -937,11 +942,15 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
   // ADR-059: Smart Assist / Job Import review. Nothing reaches the form until "Apply" (D9, D12).
   const [aiReview, setAiReview] = useState<{ mode: 'assist' | 'import'; output: JobAiOutput } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  // A file picked from the bar goes straight to the import panel (reading it is free).
+  const [importFile, setImportFile] = useState<File | undefined>();
+  const importInput = useRef<HTMLInputElement>(null);
   const assistBtn = useRef<HTMLButtonElement>(null);
   const reviewRef = useRef<HTMLDivElement>(null);
   const aiPlans = usePlans();
   const billingMe = useBillingMe();
   const assistCost = aiPlans.data?.ai_actions.find((a) => a.code === 'job_smart_assist')?.short_cost;
+  const importCost = aiPlans.data?.ai_actions.find((a) => a.code === 'job_import')?.short_cost;
   const assistReady = charCount(jobTitle) > 0 && charCount(description) >= 30;
   const askAi = () => {
     const b = assistBtn.current;
@@ -1708,35 +1717,33 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
       {/* DYNAMIC STEP CONTENT */}
       {(edit || activeStep <= 3) && (
         <div ref={reviewRef} className="space-y-3 scroll-mt-4">
-          <div data-tour="postjob-ai-assist" className="flex flex-col md:flex-row md:items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 shadow-2xs text-left">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0"><Sparkles className="w-4 h-4" aria-hidden /></span>
-              <div className="min-w-0">
-                <p className="text-sm font-extrabold text-slate-900 dark:text-white">{t.aiAssistTitle}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{assistReady ? t.aiAssistDesc : t.aiAssistNeeds}</p>
+          {!edit && (
+            <div data-tour="postjob-ai-import" className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 px-4 py-3.5 rounded-2xl bg-white dark:bg-[#121824] border border-blue-200/80 dark:border-blue-900/50 shadow-[0_8px_24px_-14px_rgba(0,82,255,0.35)] text-left">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <span className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0"><FileUp className="w-5 h-5" aria-hidden /></span>
+                <div className="min-w-0">
+                  <p className="text-sm md:text-[15px] font-extrabold text-slate-900 dark:text-white">{t.aiImportTitle}</p>
+                  <p className="text-xs md:text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed">{t.aiImportDesc}</p>
+                </div>
               </div>
+              <input ref={importInput} type="file" data-job-import accept={IMPORT_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) { setImportFile(f); setImportOpen(true); }
+                }} />
+              <button type="button" onClick={() => importInput.current?.click()}
+                className="shrink-0 inline-flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold shadow-[0_8px_18px_-8px_rgba(0,82,255,0.7)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">
+                <Upload className="w-4 h-4" aria-hidden />
+                {t.aiImportBtn}
+                {importCost != null && <span className="px-2 py-0.5 rounded-full bg-white/20 text-xs">{importCost} Credit</span>}
+              </button>
             </div>
-            <div className="flex flex-wrap items-center gap-3 self-end md:self-auto">
-              {!edit && (
-                <button type="button" onClick={() => setImportOpen((o) => !o)} aria-expanded={importOpen}
-                  className="inline-flex items-center gap-1.5 min-h-8 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:underline underline-offset-[3px] cursor-pointer">
-                  <FileText className="w-3.5 h-3.5" aria-hidden />
-                  {t.aiImportBtn}
-                </button>
-              )}
-              <AiOptimizeButton
-                lang={lang}
-                action="job_smart_assist"
-                buttonRef={assistBtn}
-                text={assistReady ? assistInput({ title: jobTitle, category, projectType, level, skills, description, deliverables, targetAudience, effortDays, durationDays }) : ''}
-                onApply={(raw) => showReview('assist', raw)}
-                labels={{ idle: t.aiAssistBtn, running: t.aiAssistRunning, title: t.aiAssistConfirm, failed: t.aiAssistFailed, note: t.aiAssistNote }}
-              />
-            </div>
-          </div>
+          )}
           {importOpen && !edit && (
-            <JobImportPanel lang={lang} onClose={() => setImportOpen(false)}
-              onResult={(raw) => { setImportOpen(false); showReview('import', raw); }} />
+            <JobImportPanel key={importFile ? `${importFile.name}-${importFile.lastModified}` : 'none'} lang={lang} initialFile={importFile}
+              onClose={() => { setImportOpen(false); setImportFile(undefined); }}
+              onResult={(raw) => { setImportOpen(false); setImportFile(undefined); showReview('import', raw); }} />
           )}
           {aiReview && (
             <JobAiSuggestions
@@ -2891,6 +2898,23 @@ function PostJobWizard({ lang, initialJob, onContinueToMatching, onStartOver, la
 
             {/* Right Guide */}
             <div className="space-y-3.5 text-left">
+              <div data-tour="postjob-ai-assist" className="bg-white dark:bg-[#121824] border border-blue-200/70 dark:border-blue-900/40 rounded-2xl p-5 space-y-2.5 shadow-2xs">
+                <h4 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden />
+                  <span>{t.aiAssistTitle}</span>
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{assistReady ? t.aiAssistDesc : t.aiAssistNeeds}</p>
+                <div className="flex justify-start">
+                  <AiOptimizeButton
+                    lang={lang}
+                    action="job_smart_assist"
+                    buttonRef={assistBtn}
+                    text={assistReady ? assistInput({ title: jobTitle, category, projectType, level, skills, description, deliverables, targetAudience, effortDays, durationDays }) : ''}
+                    onApply={(raw) => showReview('assist', raw)}
+                    labels={{ idle: t.aiAssistBtn, running: t.aiAssistRunning, title: t.aiAssistConfirm, failed: t.aiAssistFailed, note: t.aiAssistNote }}
+                  />
+                </div>
+              </div>
               <div className="bg-white dark:bg-[#121824] border border-slate-200/70 dark:border-slate-800/80 rounded-2xl p-5 space-y-3 shadow-2xs">
                 <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
                   <Lightbulb className="w-4 h-4 text-amber-500" />

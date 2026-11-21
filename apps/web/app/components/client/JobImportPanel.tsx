@@ -2,7 +2,7 @@
 // "Create a job from a document" (ADR-059 §4.4). Inline under the AI bar, not a modal, so the
 // Credit confirm dialog is the only dialog. Reading the file is free; the AI run costs Credits
 // only after the usual confirm, and its result goes to the review panel, never straight into the form.
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Download, FileUp, Loader2, X } from 'lucide-react';
 
 import { ApiError, errorMessage } from '@/lib/api';
@@ -17,6 +17,8 @@ interface Props {
   /** The raw JSON of a succeeded job_import run. */
   onResult: (raw: string) => void;
   onClose: () => void;
+  /** A file already picked (from the wizard's import button): read at once. */
+  initialFile?: File;
 }
 
 type State =
@@ -37,10 +39,11 @@ function message(lang: Lang, err: unknown): string {
   return errorMessage(err, lang);
 }
 
-export default function JobImportPanel({ lang, onResult, onClose }: Props) {
+export default function JobImportPanel({ lang, onResult, onClose, initialFile }: Props) {
   const [st, setSt] = useState<State>({ s: 'pick' });
   const input = useRef<HTMLInputElement>(null);
   const fmt = (n: number) => n.toLocaleString(lang === 'VN' ? 'vi-VN' : 'en-US');
+  const started = useRef(false);
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -53,6 +56,15 @@ export default function JobImportPanel({ lang, onResult, onClose }: Props) {
       if (input.current) input.current.value = '';
     }
   };
+
+  // The panel is keyed by the file, so this reads each picked file once.
+  useEffect(() => {
+    if (initialFile && !started.current) {
+      started.current = true;
+      void pick(initialFile);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFile]);
 
   return (
     <section aria-label={tr(lang, 'Tạo job từ tài liệu', 'Create a job from a document')}
@@ -75,7 +87,7 @@ export default function JobImportPanel({ lang, onResult, onClose }: Props) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-600/20 cursor-pointer focus-within:outline-2 focus-within:outline-blue-500 focus-within:outline-offset-2">
           <FileUp className="w-4 h-4" aria-hidden />
-          {tr(lang, 'Chọn tài liệu', 'Choose a document')}
+          {st.s === 'pick' ? tr(lang, 'Chọn tài liệu', 'Choose a document') : tr(lang, 'Chọn file khác', 'Choose another file')}
           <input ref={input} type="file" accept={IMPORT_ACCEPT} className="sr-only" disabled={st.s === 'reading'}
             onChange={(e) => void pick(e.target.files?.[0])} />
         </label>

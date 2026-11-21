@@ -73,4 +73,13 @@ describe('JobImportPanel', () => {
     expect(screen.getByRole('link', { name: 'Word' }).getAttribute('href')).toBe('/templates/prova-job-template.docx');
     expect(screen.getByRole('link', { name: 'Excel' }).getAttribute('href')).toBe('/templates/prova-job-template.xlsx');
   });
+
+  it('reads a file picked from the wizard button at once, for free', async () => {
+    h.extracted = { text: 'Cần logo', chars: 8, truncated: false, format: 'docx' };
+    renderWithQuery(<JobImportPanel lang="VN" initialFile={new File(['x'], 'brief.docx')} onResult={() => {}} onClose={() => {}} />);
+    await screen.findByText('Đọc được 8 ký tự từ brief.docx.');
+    expect(h.api.mock.calls.filter(([p]) => p === '/ai/job-import/extract')).toHaveLength(1);
+    expect(h.api.mock.calls.some(([p]) => p === '/billing/ai/generations')).toBe(false);
+    screen.getByText('Chọn file khác');
+  });
 });

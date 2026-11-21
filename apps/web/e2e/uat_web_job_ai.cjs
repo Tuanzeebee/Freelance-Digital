@@ -148,10 +148,10 @@ async function fakeAi(acct, action) {
   await skipTour();
   await page.locator('[data-tour="jobs-post"]').click();
   await skipTour();
-  const bar = page.locator('[data-tour="postjob-ai-assist"]');
-  check('AI bar above the wizard', await bar.waitFor({ timeout: 20000 }).then(() => true, () => false));
-  const assist = bar.getByRole('button', { name: /^Trợ lý AI/ });
-  check('Smart Assist disabled before a description', await assist.isDisabled());
+  const bar = page.locator('[data-tour="postjob-ai-import"]');
+  check('import row above the wizard', await bar.waitFor({ timeout: 20000 }).then(() => true, () => false));
+  check('import button shows its price', /Tạo job từ tài liệu\s*50 Credit/.test(await bar.getByRole('button').textContent()));
+  const assist = page.locator('[data-tour="postjob-ai-assist"]').getByRole('button', { name: /^Trợ lý AI/ });
 
   // 1. Field help.
   await page.getByRole('button', { name: 'Giải thích: Tiêu đề công việc' }).click();
@@ -169,6 +169,7 @@ async function fakeAi(acct, action) {
   await page.locator('[data-tour="postjob-skills"] input').first().press('Escape');
   await page.getByRole('button', { name: /^Tiếp tục/ }).click();
   await skipTour();
+  check('Smart Assist (step 2) disabled before a description', await assist.isDisabled());
   await page.locator('[data-tour="postjob-description"] textarea').fill(
     'Spa nhỏ ở Đà Nẵng cần landing page giới thiệu dịch vụ massage và chăm sóc da, có bảng giá, form đặt lịch hẹn và bản đồ. Giao diện nhẹ nhàng, tông xanh lá, xem tốt trên điện thoại.');
   await page.locator('[data-tour="postjob-deliverables"] input').first().fill('File thiết kế Figma');
@@ -205,10 +206,10 @@ async function fakeAi(acct, action) {
   check('assist charged 50 once', w1 && w1.balance === 250, JSON.stringify(w1));
 
   // 3. Job Import: template .docx is read for free; a .txt brief is analysed for 50.
-  await bar.getByRole('button', { name: 'Tạo job từ tài liệu' }).click();
+  // The row's button opens the file picker; the picked file goes straight to the import panel.
+  await bar.locator('input[type=file]').setInputFiles(path.join(__dirname, '..', 'public', 'templates', 'prova-job-template.docx'));
   const imp = page.getByRole('region', { name: 'Tạo job từ tài liệu' });
   const file = imp.locator('input[type=file]');
-  await file.setInputFiles(path.join(__dirname, '..', 'public', 'templates', 'prova-job-template.docx'));
   check('template .docx read for free', await imp.getByText(/Đọc được [\d.]+ ký tự từ prova-job-template\.docx/).waitFor({ timeout: 20000 }).then(() => true, () => false));
   check('reading charged nothing', (await wallet()).balance === 250);
   await file.setInputFiles({ name: 'brief.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0, 0, 0, 0]) });

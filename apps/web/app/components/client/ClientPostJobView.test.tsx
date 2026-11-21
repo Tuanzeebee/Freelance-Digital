@@ -78,7 +78,7 @@ const job = (over: Partial<Job> = {}): Job => ({
 
 const type = (el: Element, value: string) => fireEvent.change(el, { target: { value } });
 const next = () => fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ }));
-const fileInput = () => document.querySelector('input[type=file]') as HTMLInputElement;
+const fileInput = () => document.querySelector('input[type=file]:not([data-job-import])') as HTMLInputElement;
 
 function renderView() {
   const onContinue = vi.fn();
@@ -373,6 +373,15 @@ describe('ClientPostJobView', { timeout: 20_000 }, () => {
     next();
     await screen.findByText('Thiết lập Ngân sách & Thời hạn');
     expect(field(EFFORT)).toBe('5'); // not the AI's 8
+  });
+
+  it('TestPostJob_ImportBar_ProminentButtonOnlyForNewJobs', () => {
+    renderView();
+    const bar = document.querySelector('[data-tour="postjob-ai-import"]') as HTMLElement;
+    expect(within(bar).getByText('Đã có file mô tả công việc?')).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: /Tạo job từ tài liệu/ })).toBeTruthy();
+    expect(within(bar).queryByText(/Trợ lý AI/)).toBeNull();
+    expect((bar.querySelector('input[type=file]') as HTMLInputElement).accept).toBe('.docx,.xlsx,.txt,.csv,.pdf');
   });
 
   it('TestPostJob_SmartAssist_NothingChangesUntilApply', async () => {
