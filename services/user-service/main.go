@@ -358,6 +358,10 @@ func main() {
 	}
 	go kycUC.RunSweep(ctx)
 	go deletionUC.RunSweep(ctx)
+
+	// MCP authorization server (ADR-060): /oauth/* and the discovery documents.
+	oauthConsent := mountOAuthServer(ctx, app, api, cfg, pool, txRunner, accountRepo, rbacRepo, auditWriter, tokens, authUC, requireAuth, rl)
+	go oauthConsent.RunSweep(ctx)
 	app.Static("/media", cfg.MediaDir) // public media (avatars); KYC docs never land here
 
 	// --- Run with graceful shutdown
