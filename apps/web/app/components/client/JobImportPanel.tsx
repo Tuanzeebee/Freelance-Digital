@@ -120,7 +120,7 @@ export default function JobImportPanel({ lang, onResult, onClose, initialFile }:
           <pre className="max-h-32 overflow-auto whitespace-pre-wrap p-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 font-sans leading-relaxed">
             {st.doc.text.slice(0, 500)}{st.doc.text.length > 500 ? '…' : ''}
           </pre>
-          <div className="flex justify-end">
+          <div>
             <AiOptimizeButton
               lang={lang}
               action="job_import"

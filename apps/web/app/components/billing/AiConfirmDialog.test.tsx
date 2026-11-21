@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { ApiError } from '@/lib/api';
-import AiOptimizeButton from './AiConfirmDialog';
+import AiOptimizeButton, { aiProgress } from './AiConfirmDialog';
 import { catalog, renderWithQuery } from './test-utils';
 
 const h = vi.hoisted(() => ({ api: vi.fn(), generate: vi.fn(), generation: vi.fn(), open: vi.fn() }));
@@ -130,5 +130,30 @@ describe('AiOptimizeButton', () => {
     fireEvent.click(use);
     expect(h.generate).toHaveBeenCalledTimes(1);
     release({ generation_id: 'g1', status: 'pending', cost: 15 });
+  });
+
+  it('shows a progress bar under the button while the AI runs, gone when it ends', async () => {
+    let done: (v: unknown) => void = () => {};
+    h.generation.mockImplementation(() => new Promise((r) => { done = r; }));
+    renderWithQuery(<Field initial={long} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tối ưu bằng AI, 15 Credit' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('210 còn 195');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dùng 15 Credit' }));
+    const bar = await screen.findByRole('progressbar');
+    expect(Number(bar.getAttribute('aria-valuenow'))).toBeLessThan(100);
+    screen.getByText(/giữ trang này mở/);
+    done({ id: 'g1', status: 'succeeded', cost: 15, output: 'xong' });
+    await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
+  });
+});
+
+describe('aiProgress', () => {
+  it('rises fast, slows down and never claims to be done', () => {
+    expect(aiProgress(0)).toBe(0);
+    expect(aiProgress(5)).toBeGreaterThan(20);
+    expect(aiProgress(15)).toBeGreaterThan(aiProgress(5));
+    expect(aiProgress(600)).toBeLessThanOrEqual(92);
+    expect(aiProgress(-3)).toBe(0);
   });
 });

@@ -12,7 +12,7 @@ import {
 import { requestOpen } from '@/lib/nav';
 
 import { ErrorBox, Lang, t } from '../marketplace/ui';
-import { Dialog, DIALOG_BTN } from '../project-ui';
+import { Dialog, DIALOG_BTN, ProgressBar } from '../project-ui';
 
 interface Props {
   lang: Lang;
@@ -40,11 +40,19 @@ export interface AiLabels {
   note?: string;
 }
 
+/**
+ * Progress shown while a run is pending. The server reports no progress, so this is time-based:
+ * quick at first, slowing down, and never past 92% until the result really arrives.
+ */
+export function aiProgress(elapsedSec: number): number {
+  return 92 * (1 - Math.exp(-Math.max(0, elapsedSec) / 15));
+}
+
 type Step =
   | { s: 'idle' }
   | { s: 'confirm'; cost: number; balance: number | null; changed?: boolean; err?: unknown }
   | { s: 'short'; cost: number; balance: number }
-  | { s: 'running'; id: string; cost: number }
+  | { s: 'running'; id: string; cost: number; at: number }
   | { s: 'failed'; cost: number };
 
 export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, labels, buttonRef, variant = 'link' }: Props) {
@@ -88,7 +96,7 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
     // A new key for this click; useGenerate retries a lost connection with the same one.
     const key = newIdempotencyKey();
     generate.mutate({ action, input: text, lang: lang === 'VN' ? 'vi' : 'en', expected_cost: c, key }, {
-      onSuccess: (r) => setStep({ s: 'running', id: r.generation_id, cost: r.cost }),
+      onSuccess: (r) => setStep({ s: 'running', id: r.generation_id, cost: r.cost, at: Date.now() }),
       onError: (err) => {
         const d = err instanceof ApiError ? (err.details as { cost?: number; balance?: number } | undefined) : undefined;
         if (err instanceof ApiError && err.code === 'COST_CHANGED' && d?.cost != null) {
@@ -106,7 +114,7 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
   const running = step.s === 'running';
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className={`flex flex-col items-end gap-1 ${variant === 'primary' ? 'w-full' : ''}`}>
       <button
         ref={buttonRef}
         type="button"
@@ -135,6 +143,7 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
       {tooLong && a && (
         <span className="text-xs text-text-muted">{t(lang, `Dài hơn ${a.max_input_chars.toLocaleString('vi-VN')} ký tự, hãy rút gọn để dùng AI.`, `Over ${a.max_input_chars.toLocaleString('en-US')} characters; shorten it to use AI.`)}</span>
       )}
+      {step.s === 'running' && <RunProgress lang={lang} at={step.at} label={labels?.running ?? t(lang, 'AI đang tối ưu…', 'AI is polishing…')} />}
       {step.s === 'failed' && (
         <span role="status" className="text-xs text-rose-700 dark:text-rose-300">
           {labels ? labels.failed(step.cost) : t(lang, `Chưa tối ưu được. Đã hoàn ${step.cost} Credit.`, `Could not polish it. ${step.cost} Credits refunded.`)}{' '}
@@ -199,6 +208,25 @@ export default function AiOptimizeButton({ lang, action, text, onApply, onBusy, 
           </p>
         </Dialog>
       )}
+    </div>
+  );
+}
+
+/** The bar under the button while the AI works; ticks twice a second. */
+function RunProgress({ lang, at, label }: { lang: Lang; at: number; label: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, []);
+  const sec = Math.max(0, Math.floor((now - at) / 1000));
+  return (
+    <div role="status" className="w-full max-w-sm min-w-[14rem] space-y-1.5 pt-1">
+      <ProgressBar value={aiProgress((now - at) / 1000)} label={label} />
+      <p className="text-xs text-text-muted tabular-nums">
+        {t(lang, `${label} ${sec} giây. Thường mất 10–40 giây, hãy giữ trang này mở.`,
+          `${label} ${sec}s. Usually 10–40 seconds; keep this page open.`)}
+      </p>
     </div>
   );
 }
