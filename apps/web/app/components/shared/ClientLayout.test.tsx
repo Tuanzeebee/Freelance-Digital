@@ -161,6 +161,16 @@ describe('homepage workspace journeys',()=>{
   expect(await screen.findByTestId('wallet-providers')).toBeTruthy();
   expect(await screen.findByRole('dialog',{name:'Đăng nhập'})).toBeTruthy();
  });
+ it('TestClientLayout_SignInButtonHover_PreloadsWalletProviders',async()=>{
+  render(<ClientLayout/>);
+  await waitFor(()=>expect(m.restore).toHaveBeenCalled());
+  const button=document.createElement('button');button.setAttribute('data-auth-intent','');document.body.appendChild(button);
+  expect(screen.queryByTestId('wallet-providers')).toBeNull();
+  fireEvent.pointerOver(button); // Privy, and so its captcha, starts before the click
+  expect(await screen.findByTestId('wallet-providers')).toBeTruthy();
+  expect(screen.queryByRole('dialog',{name:'Đăng nhập'})).toBeNull();
+  button.remove();
+ });
  it('TestClientLayout_WorkspaceUrl_LoadsWalletProvidersAtBoot',async()=>{
   m.session=session('CLIENT');resumeWorkspaceEntry();
   expect(await screen.findByTestId('wallet-providers')).toBeTruthy();

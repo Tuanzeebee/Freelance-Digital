@@ -418,6 +418,7 @@ export default function Header({
             <div className="hidden sm:flex items-center gap-2 sm:gap-3 shrink-0">
               <button
                 id="btn-nav-login"
+                data-auth-intent
                 onClick={() => { if (onAuthClick) onAuthClick('login'); }}
                 className="text-sm sm:text-[15px] font-bold px-5 py-2 rounded-full transition-all shadow-xs cursor-pointer active:scale-95 tracking-[-0.01em] bg-brand-cobalt hover:bg-[#0042D0] text-white shadow-brand-cobalt/20"
               >
@@ -622,6 +623,7 @@ export default function Header({
                   <>
                     <button
                       id="btn-mobile-login"
+                      data-auth-intent
                       onClick={() => { setIsMobileMenuOpen(false); if (onAuthClick) onAuthClick('login'); }}
                       className="w-full flex items-center justify-center bg-brand-cobalt hover:bg-[#0042D0] py-3.5 text-white font-bold text-base rounded-xl transition-all shadow-md shadow-[#0052FF]/15 cursor-pointer"
                     >
