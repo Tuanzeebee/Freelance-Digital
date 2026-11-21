@@ -26,6 +26,7 @@ type OAuthServerRepository interface {
 	AuthRequestByCodeHash(ctx context.Context, codeHash []byte) (*entity.OAuthAuthRequest, error)
 	ApproveAuthRequest(ctx context.Context, id, account, grantID uuid.UUID, scopes []string, at time.Time) error
 	DeleteAuthRequest(ctx context.Context, id uuid.UUID) error
+	ConsumeAuthRequest(ctx context.Context, id uuid.UUID) (bool, error)
 	DeleteExpiredAuthRequests(ctx context.Context, before time.Time) (int64, error)
 
 	UpsertGrant(ctx context.Context, account uuid.UUID, clientID string, scopes []string, at time.Time) (uuid.UUID, error)
@@ -37,6 +38,7 @@ type OAuthServerRepository interface {
 	InsertRefresh(ctx context.Context, t *entity.OAuthRefreshToken) error
 	RefreshByHash(ctx context.Context, hash []byte) (*entity.OAuthRefreshToken, error)
 	RefreshByHashForUpdate(ctx context.Context, hash []byte) (*entity.OAuthRefreshToken, error)
+	RefreshByID(ctx context.Context, id uuid.UUID) (*entity.OAuthRefreshToken, error)
 	MarkRotated(ctx context.Context, id uuid.UUID, at time.Time) error
 	RevokeFamily(ctx context.Context, familyID uuid.UUID) (int64, error)
 	RevokeFamiliesOfGrant(ctx context.Context, grantID uuid.UUID) (int64, error)
@@ -186,6 +188,15 @@ func (r *pgOAuthServerRepository) DeleteAuthRequest(ctx context.Context, id uuid
 	return nil
 }
 
+// ConsumeAuthRequest deletes an approved request once; false means it was already used.
+func (r *pgOAuthServerRepository) ConsumeAuthRequest(ctx context.Context, id uuid.UUID) (bool, error) {
+	tag, err := r.db.Exec(ctx, `DELETE FROM oauth_auth_requests WHERE id = $1 AND done`, id)
+	if err != nil {
+		return false, fmt.Errorf("pgOAuthServerRepository.ConsumeAuthRequest: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
 func (r *pgOAuthServerRepository) DeleteExpiredAuthRequests(ctx context.Context, before time.Time) (int64, error) {
 	tag, err := r.db.Exec(ctx, `DELETE FROM oauth_auth_requests WHERE expires_at < $1`, before)
 	if err != nil {
@@ -288,9 +299,13 @@ func (r *pgOAuthServerRepository) InsertRefresh(ctx context.Context, t *entity.O
 
 const refreshCols = `id, family_id, grant_id, token_hash, parent_id, status, scopes, auth_time, family_expires_at, created_at, used_at`
 
-func (r *pgOAuthServerRepository) refreshBy(ctx context.Context, q string, hash []byte) (*entity.OAuthRefreshToken, error) {
+func (r *pgOAuthServerRepository) RefreshByID(ctx context.Context, id uuid.UUID) (*entity.OAuthRefreshToken, error) {
+	return r.refreshBy(ctx, `SELECT `+refreshCols+` FROM oauth_refresh_tokens WHERE id = $1`, id)
+}
+
+func (r *pgOAuthServerRepository) refreshBy(ctx context.Context, q string, arg any) (*entity.OAuthRefreshToken, error) {
 	var t entity.OAuthRefreshToken
-	err := r.db.QueryRow(ctx, q, hash).Scan(&t.ID, &t.FamilyID, &t.GrantID, &t.TokenHash, &t.ParentID, &t.Status,
+	err := r.db.QueryRow(ctx, q, arg).Scan(&t.ID, &t.FamilyID, &t.GrantID, &t.TokenHash, &t.ParentID, &t.Status,
 		&t.Scopes, &t.AuthTime, &t.FamilyExpiresAt, &t.CreatedAt, &t.UsedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
