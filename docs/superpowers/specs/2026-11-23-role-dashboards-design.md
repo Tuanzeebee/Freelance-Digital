@@ -62,7 +62,7 @@ Report tab uses the same data and exports a CSV.
 | Proposals | sent (in range), accepted (a contract was signed with this freelancer for that job), rate | job |
 | Active contracts | count `signed` | job |
 | Plan cost | plan invoices `paid` (so net earnings can be read) | billing |
-| Recent activity | last 10 sales and payouts | escrow |
+| Recent activity | last 10 sales (payout state shows in the tiles) | escrow |
 
 **Counted nowhere**: orders in `AWAITING_PAYMENT`, `EXPIRED`, `CANCELLED`; invoices `open`, `expired`, `void`.
 
@@ -112,8 +112,11 @@ when the account has such orders; the web shows them only for SANDBOX accounts. 
 ```
 
 Both sides are always returned; an account can be both. Soft-deleted jobs are excluded.
+Range: `contract_value_vnd` by contract `signed_at`; `accepted_value_vnd` and `monthly` by review `at`;
+`proposals_sent` by proposal `created_at`, and `proposals_accepted` counts those of them that got a
+contract. Job counts, `contracts_active` and `open_value_vnd` are the current state.
 
-### `GET /api/v1/me/billing-stats` (billing-service)
+### `GET /api/v1/billing/stats` (billing-service; `/billing/*` already reaches billing through the Gateway)
 
 ```json
 {
@@ -127,7 +130,7 @@ Both sides are always returned; an account can be both. Soft-deleted jobs are ex
 
 ### Gateway
 
-Add `/me/escrow-stats`, `/me/job-stats`, `/me/billing-stats` to the existing prefix lists in
+Add `/me/escrow-stats` and `/me/job-stats` to the existing prefix lists in
 `services/api-gateway/internal/proxy/proxy.go`. They are not added to the MCP allowlist; the existing
 route-table guard test must stay green.
 
@@ -141,8 +144,8 @@ a sequential scan on a user-sized table, stop and propose the index before addin
 ## Web
 
 - `apps/web/lib/dashboardStats.ts`: typed fetchers for the three endpoints and a
-  `useDashboardStats(range)` hook that runs them with `Promise.allSettled`; each result is
-  `{ data } | { error }` so one failure does not hide the others.
+  `useDashboardStats(range)` hook: one react-query `useQuery` per endpoint (key includes the account
+  id and the range), so each result is independent and one failure does not hide the others.
 - `SpendingDashboardView.tsx`: rewritten on real data (KPI row → monthly chart → job contracts block
   with the D2 label → recent activity). Sidebar label "Tổng quan chi tiêu" / "Spending overview".
 - `EarningsDashboardView.tsx` (new): freelancer layout from the metrics table. New sidebar entry
@@ -151,7 +154,7 @@ a sequential scan on a user-sized table, stop and propose the index before addin
 - Range picker: 30 days / 90 days / 12 months / all time. The choice is kept per viewer in
   `localStorage` (wrapped in try/catch).
 - `FinancialReportExportView.tsx`: shows the same totals for the chosen range and a "Download CSV"
-  button. CSV columns: `date, type (asset_purchase|asset_sale|payout|plan_invoice), reference, amount, currency, status`.
+  button. CSV columns: `date, type (asset_purchase|asset_sale|plan_invoice), reference, amount, currency, status`.
   Rows come from the `recent` lists fetched with a larger limit: the three endpoints accept
   `limit` (default 10, max 500) for this.
 - Money formatted with `Intl.NumberFormat('vi-VN')` + "₫". Bilingual strings like the rest of the
@@ -180,7 +183,7 @@ Test names follow `TestUsecaseName_Scenario_ExpectedResult`.
 ## Phases (owner approves after each)
 
 1. escrow `/me/escrow-stats` + gateway route
-2. job `/me/job-stats` + billing `/me/billing-stats` + gateway routes
+2. job `/me/job-stats` + gateway route, billing `/billing/stats`
 3. Web: client Spending overview
 4. Web: freelancer Earnings overview + Financial Report CSV
 5. ADR-061, CLAUDE.md/AGENTS.md line, `graphify update .`
