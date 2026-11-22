@@ -128,6 +128,17 @@ func TestQuoteTool_ClientWithoutElicitation_PendingWithConfirmURL(t *testing.T) 
 	}
 }
 
+// On 2026-07-28 the server cannot ask the app mid-call: the quote stays pending for the web link.
+func TestQuoteTool_Protocol20260728_PendingWithConfirmURL(t *testing.T) {
+	e := newEnv(t)
+	quoteRoute(e)
+	s := e.sessionAt(t, elicitWith("accept", map[string]any{"confirm": true}, nil), "2026-07-28")
+	res := callTool(t, s, "quote_ai_generation", map[string]any{"action": "job_import", "input": "x"})
+	if structured(t, res)["status"] != "pending" || e.called("POST", "/api/v1/billing/ai/quotes/"+testQuoteID+"/") != nil {
+		t.Fatalf("%v", res.StructuredContent)
+	}
+}
+
 func TestQuoteTool_ArgumentConfirmedTrue_Rejected(t *testing.T) {
 	e := newEnv(t)
 	quoteRoute(e)

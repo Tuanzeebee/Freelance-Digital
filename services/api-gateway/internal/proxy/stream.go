@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -16,12 +17,15 @@ import (
 // stays well inside it.
 const streamTimeout = 10 * time.Minute
 
-// Request and response headers MCP Streamable HTTP needs (ADR-060). Identity headers never
-// pass: StripIdentityHeaders runs first, and mcp-server reads only the bearer token.
+// Request and response headers MCP Streamable HTTP needs (ADR-060), plus every Mcp-* header
+// (2026-07-28 routes on Mcp-Method, Mcp-Name, Mcp-Param-*). Identity headers never pass:
+// StripIdentityHeaders runs first, and mcp-server reads only the bearer token.
 var (
-	streamReqHeaders  = []string{"Authorization", "Content-Type", "Accept", "Mcp-Session-Id", "Mcp-Protocol-Version", "Last-Event-ID"}
-	streamRespHeaders = []string{"Content-Type", "Cache-Control", "WWW-Authenticate", "Mcp-Session-Id", "Mcp-Protocol-Version"}
+	streamReqHeaders  = []string{"Authorization", "Content-Type", "Accept", "Last-Event-ID", "User-Agent"}
+	streamRespHeaders = []string{"Content-Type", "Cache-Control", "WWW-Authenticate"}
 )
+
+func isMcpHeader(k string) bool { return len(k) > 4 && strings.EqualFold(k[:4], "Mcp-") }
 
 var streamClient = &http.Client{Transport: &http.Transport{
 	MaxIdleConnsPerHost:   32,
@@ -49,6 +53,11 @@ func streamProxy(target string) fiber.Handler {
 				req.Header.Set(h, v)
 			}
 		}
+		c.Request().Header.VisitAll(func(k, v []byte) {
+			if isMcpHeader(string(k)) {
+				req.Header.Add(string(k), string(v))
+			}
+		})
 		req.Header.Set(fiber.HeaderXForwardedFor, c.IP())
 		resp, err := streamClient.Do(req)
 		if err != nil {
@@ -59,6 +68,11 @@ func streamProxy(target string) fiber.Handler {
 		for _, h := range streamRespHeaders {
 			if v := resp.Header.Get(h); v != "" {
 				c.Set(h, v)
+			}
+		}
+		for k, vs := range resp.Header {
+			if isMcpHeader(k) && len(vs) > 0 {
+				c.Set(k, vs[0])
 			}
 		}
 		if mt, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); mt != "text/event-stream" {

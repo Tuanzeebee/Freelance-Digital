@@ -228,6 +228,7 @@ services:
       OAUTH_ISSUER: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
       WEB_BASE_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
       MCP_CONFIRM_SECRET: ${MCP_CONFIRM_SECRET:?set MCP_CONFIRM_SECRET}
+    ports: !override ["127.0.0.1:8090:8090"]
 
   ai-service:
     <<: *run

@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/zitadel/oidc/v3/pkg/oidc"
 )
 
 // The httptest certificate is valid for example.com, so documents live there.
@@ -179,6 +181,50 @@ func TestCIMD_BadDocuments_Refused(t *testing.T) {
 			}
 			if len(f.store.clients) != 0 {
 				t.Fatal("cached an invalid document")
+			}
+		})
+	}
+}
+
+// ChatGPT's document names private_key_jwt but also lists none, which Prova's metadata offers:
+// accepted as a public client (PKCE, exact redirect URI), never as a confidential one.
+func TestCIMD_PrivateKeyJWTWithNoneSupported_AcceptedAsPublic(t *testing.T) {
+	f := newCIMD(t)
+	f.set(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_, _ = w.Write([]byte(`{"client_id":"` + cimdID + `","client_name":"ChatGPT","redirect_uris":["https://chatgpt.com/connector/oauth/x"],` +
+			`"token_endpoint_auth_method":"private_key_jwt","token_endpoint_auth_methods_supported":["none","private_key_jwt"],` +
+			`"grant_types":["authorization_code","refresh_token"],"response_types":["code"],"jwks_uri":"https://chatgpt.com/oauth/jwks.json"}`))
+	})
+	c, err := f.res.Resolve(context.Background(), cimdID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Name != "ChatGPT" || (&Client{c: c}).AuthMethod() != oidc.AuthMethodNone {
+		t.Fatalf("client %+v", c)
+	}
+}
+
+// Claude's document also lists the jwt-bearer grant, which Prova never grants: the client is
+// accepted for the code flow only. A document without authorization_code is refused.
+func TestCIMD_ExtraGrantTypes_AcceptedForCodeFlowOnly(t *testing.T) {
+	for name, tc := range map[string]struct {
+		grants string
+		ok     bool
+	}{
+		"claude":       {`["authorization_code","refresh_token","urn:ietf:params:oauth:grant-type:jwt-bearer"]`, true},
+		"no auth code": {`["urn:ietf:params:oauth:grant-type:jwt-bearer"]`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newCIMD(t)
+			f.set(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"client_id":"` + cimdID + `","client_name":"Claude","redirect_uris":["https://claude.ai/api/mcp/auth_callback"],` +
+					`"grant_types":` + tc.grants + `,"response_types":["code"],"token_endpoint_auth_method":"none"}`))
+			})
+			_, err := f.res.Resolve(context.Background(), cimdID)
+			if tc.ok != (err == nil) {
+				t.Fatalf("ok %v, err %v", tc.ok, err)
 			}
 		})
 	}
