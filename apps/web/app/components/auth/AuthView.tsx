@@ -244,7 +244,17 @@ export default function AuthView({ lang, onBack, onAuthSuccess, isModal = true, 
       : tr('Đăng nhập Prova', 'Sign in to Prova');
 
   const shownError = error ?? privy?.error;
-  const errorAlert = shownError && <p role="alert" className="text-xs font-semibold text-rose-600">{shownError}</p>;
+  const errorAlert = shownError && (
+    <>
+      <p role="alert" className="text-xs font-semibold text-rose-600">{shownError}</p>
+      {/* Privy's captcha stays failed until the page reloads; the automatic reloads are used up (captchaRetry.ts). */}
+      {privy?.captchaStuck && (
+        <button type="button" onClick={privy.reloadCaptcha} className={`${rowBtn} justify-center`}>
+          {tr('Tải lại xác minh', 'Reload verification')}
+        </button>
+      )}
+    </>
+  );
 
   const card = (
     <motion.div

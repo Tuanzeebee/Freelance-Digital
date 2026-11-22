@@ -310,6 +310,38 @@ trị `PRIVY_APP_ID`, `PRIVY_VERIFICATION_KEY`, `NEXT_PUBLIC_PRIVY_APP_ID`.
 - Cùng bẫy `accounts.email` UNIQUE như mục 3.2.
 - Chuyển từ A sang B khi đã có người dùng nhiều khả năng sinh ra ví khác (xem 2.1).
 
+## Phụ lục 2026-11-21: CAPTCHA của Privy
+
+Lỗi "Không xác minh được bạn là người thật" (`captcha_failure`, `captcha_timeout`, `invalid_captcha`).
+Audit mã `@privy-io/react-auth` 3.49.1 và 3.52.0. CAPTCHA của Privy là Cloudflare Turnstile với sitekey
+của Privy; Privy tự Siteverify khi gửi mã email và khi bắt đầu Google/GitHub, backend Prova kiểm token
+Privy ở `privyExchange`. Không thêm Turnstile hay Siteverify riêng cho đăng nhập: người dùng sẽ bị xác minh
+hai lần và hai widget không dùng chung kết quả.
+
+Nguyên nhân:
+- **R1:** Google/GitHub bấm khi Turnstile chưa có token (vừa mở đăng nhập, vừa Logout) thì lỗi ngay.
+  Privy sửa ở 3.51.0, nên **nâng lên 3.52.0** (pin chính xác).
+- **R2:** Turnstile lỗi một lần thì Privy giữ lỗi tới khi tải lại trang.
+- **R3:** token dùng một lần bị gửi lại ("Gửi lại mã", hoặc gửi mã rồi bấm Google). R2 và R3 vẫn còn ở 3.52.0.
+- `useCaptcha` (có `reset()`) không được export ở 3.52.0.
+
+Quyết định (owner chọn phương án B1):
+- `lib/captchaRetry.ts` + `usePrivyLogin`: lỗi CAPTCHA từ gửi mã email, Google hoặc GitHub thì tải lại trang
+  vào đúng phương thức đó, qua handoff `?login=<method>#email=` có sẵn (email nằm trong fragment, không
+  tới server). Không lưu OTP hay token.
+- Tối đa 2 lần tự tải lại trong 5 phút, đếm ở `sessionStorage`. Không đọc được storage thì không tự tải lại.
+  Thành công thì xoá bộ đếm. Hết lượt thì hiện lỗi kèm nút "Tải lại xác minh".
+- Lỗi khác và bước nhập OTP không bao giờ tải lại.
+- Rê chuột, focus hoặc chạm nút Đăng nhập (`data-auth-intent`) thì tải Privy sớm, để Turnstile chạy trước lúc bấm.
+- Log `[auth] login failed` chỉ có mã lỗi, phương thức, lượt, ms từ lúc Privy ready, có iframe Turnstile hay không.
+
+Không làm:
+- Không dùng `config.headless`, `@privy-io/react-auth/internal` hay `window.turnstile`.
+- Khi Privy export `useCaptcha`, thay việc tải lại trang bằng `reset()`.
+
+Bật proxy, WAF, Managed Challenge và rate limit của Cloudflare (MinIO, TURN giữ DNS only; không bật
+Bot Fight Mode toàn domain) sẽ có ADR riêng sau khi phần này qua UAT. Plan: `docs/superpowers/plans/2026-11-21-privy-captcha.md`.
+
 ## 8. Nguồn (truy cập 2026-10-16)
 
 - Privy: [OAuth theo nền tảng](https://docs.privy.io/authentication/user-authentication/login-methods/oauth.md), [access token](https://docs.privy.io/authentication/user-authentication/access-tokens.md), [chuyển tài khoản trên mobile](https://docs.privy.io/recipes/mobile-account-transfer.md), [JWT-based auth setup](https://docs.privy.io/authentication/user-authentication/jwt-based-auth/setup.md), [usage theo nền tảng](https://docs.privy.io/authentication/user-authentication/jwt-based-auth/usage.md), [kiến trúc bảo mật ví](https://docs.privy.io/security/wallet-infrastructure/architecture.md), [Security FAQ](https://docs.privy.io/security/security-faqs.md), [export key trên mobile](https://docs.privy.io/recipes/mobile-key-export.md), [Flutter quickstart](https://docs.privy.io/basics/flutter/quickstart.md), [`privy_flutter`](https://pub.dev/packages/privy_flutter), [bảng giá](https://www.privy.io/pricing)

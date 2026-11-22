@@ -20,6 +20,7 @@ import { toAuthUserData, type AuthUserData } from '../auth/authUserData';
 import { type Session, canUseRole, completeOnboarding, getSession, isAdmin, legacyProfile, logout, needsOnboarding, restoreSession, useSession } from '@/lib/session';
 import { takeReturnTo } from '@/lib/oauthConsent';
 import { setApiLang } from '@/lib/api';
+import { useAuthIntent } from '@/lib/authIntent';
 import { PRIVY_ENABLED, walletBootHint } from '@/lib/privy';
 import { landingRedirect, loginHandoffUrl, readLoginHandoff, readNav, useOpenRequests, workspaceHint, workspaceRedirect, writeNav, type LoginHandoff } from '@/lib/nav';
 import { dropWalletParam, LOGIN_WALLET_PARAM, walletFromUrl } from '@/lib/wallets';
@@ -113,6 +114,9 @@ export default function ClientLayout() {
   const [walletAtBoot, setWalletAtBoot] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the URL after hydration on purpose
   useEffect(() => setWalletAtBoot(walletBootHint()), []);
+  // Reaching for a sign-in button loads Privy early, so its captcha is done before the click.
+  const [authIntent, setAuthIntent] = useState(false);
+  useAuthIntent(() => setAuthIntent(true));
   // Workspace domain: the sign-in method the landing domain handed over (ADR-039).
   const [loginHandoff, setLoginHandoff] = useState<LoginHandoff | null>(null);
 
@@ -517,7 +521,7 @@ export default function ClientLayout() {
   }, [theme]);
 
   const signInOpen = isAuthModalOpen || currentView === 'login' || currentView === 'register';
-  const needWallet = walletAtBoot || !!session || signInOpen || WALLET_VIEWS.includes(currentView);
+  const needWallet = walletAtBoot || !!session || signInOpen || authIntent || WALLET_VIEWS.includes(currentView);
   useEffect(() => {
     if (!needWallet || wallet) return;
     let live = true;

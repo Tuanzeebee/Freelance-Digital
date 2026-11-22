@@ -8,6 +8,16 @@ import { useEffect, useRef, useState } from 'react';
 import { useIdentityToken, useLoginWithEmail, useLoginWithOAuth, usePrivy } from '@privy-io/react-auth';
 
 import { errorMessage } from './api';
+import {
+  captchaRetryUrl,
+  claimCaptchaReload,
+  clearCaptchaReloads,
+  isCaptchaError,
+  logLoginFailure,
+  privyErrorCode,
+  reloadForCaptcha,
+  type CaptchaHandoff,
+} from './captchaRetry';
 import { FRESH_LOGIN_KEY, setPrivyLogout } from './privy';
 import { isRestrictedError, privyExchange, restoreSession, type Session } from './session';
 
@@ -75,6 +85,14 @@ export function usePrivyLogin(onSession: (s: Session) => void, lang: 'VN' | 'EN'
   const { initOAuth } = useLoginWithOAuth(events);
   const { sendCode, loginWithCode } = useLoginWithEmail();
   const exchanged = useRef(false);
+  // Captcha recovery (captchaRetry.ts): when Privy became ready, the last method started, and
+  // whether the automatic reloads are used up.
+  const readyAt = useRef<number | null>(null);
+  const lastHandoff = useRef<CaptchaHandoff | null>(null);
+  const [captchaStuck, setCaptchaStuck] = useState(false);
+  useEffect(() => {
+    if (ready && readyAt.current === null) readyAt.current = Date.now();
+  }, [ready]);
   const onSessionRef = useRef(onSession);
   useEffect(() => {
     onSessionRef.current = onSession;
@@ -133,6 +151,33 @@ export function usePrivyLogin(onSession: (s: Session) => void, lang: 'VN' | 'EN'
     return () => clearTimeout(id);
   }, [ready, authenticated, identityToken, logout]);
 
+  // Every call that spends a Privy captcha token goes through here. A captcha error reloads
+  // the page into the same method (at most twice); any other error is thrown as before.
+  async function guard(h: CaptchaHandoff, start: () => Promise<unknown>): Promise<void> {
+    lastHandoff.current = h;
+    try {
+      await start();
+      clearCaptchaReloads();
+      setCaptchaStuck(false);
+    } catch (err) {
+      const captcha = isCaptchaError(err);
+      const attempt = captcha ? claimCaptchaReload() : null;
+      logLoginFailure({
+        code: privyErrorCode(err) ?? 'unknown',
+        method: h.method,
+        attempt,
+        msSinceReady: readyAt.current === null ? null : Date.now() - readyAt.current,
+      });
+      if (!captcha) throw err;
+      if (attempt === null) {
+        setCaptchaStuck(true);
+        throw err;
+      }
+      reloadForCaptcha(captchaRetryUrl(h, window.location.href));
+      return new Promise<never>(() => undefined); // the page is leaving: show nothing meanwhile
+    }
+  }
+
   // After a Privy logout only an error is still worth showing.
   const view = authenticated || state.status === 'error' ? state : IDLE;
 
@@ -146,16 +191,24 @@ export function usePrivyLogin(onSession: (s: Session) => void, lang: 'VN' | 'EN'
     loginWithGoogle: () => {
       setState(IDLE);
       markFreshLogin();
-      return initOAuth({ provider: 'google' });
+      return guard({ method: 'google' }, () => initOAuth({ provider: 'google' }));
     },
     loginWithGithub: () => {
       setState(IDLE);
       markFreshLogin();
-      return initOAuth({ provider: 'github' });
+      return guard({ method: 'github' }, () => initOAuth({ provider: 'github' }));
     },
-    sendEmailCode: async (email: string) => {
+    sendEmailCode: (email: string) => {
       setState(IDLE);
-      await sendCode({ email });
+      return guard({ method: 'email', email }, () => sendCode({ email }));
+    },
+    /** True once a captcha error has used up the automatic reloads: offer reloadCaptcha. */
+    captchaStuck,
+    /** The user asked for it: a fresh pair of reloads, starting with this one. */
+    reloadCaptcha: () => {
+      clearCaptchaReloads();
+      if (lastHandoff.current) reloadForCaptcha(captchaRetryUrl(lastHandoff.current, window.location.href));
+      else window.location.reload();
     },
     /** Signs in to Privy; the exchange then runs on its own. */
     verifyEmailCode: async (code: string) => {

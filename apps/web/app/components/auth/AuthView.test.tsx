@@ -61,6 +61,34 @@ describe('AuthView closing', () => {
   });
 });
 
+describe('AuthView captcha reload', () => {
+  afterEach(cleanup);
+  const renderLogin = (login: Partial<PrivyLogin> | null) =>
+    render(
+      <PrivyLoginContext.Provider value={login as PrivyLogin | null}>
+        <AuthView lang="EN" onBack={vi.fn()} />
+      </PrivyLoginContext.Provider>,
+    );
+  const failed = { status: 'idle' as const, ready: true, error: 'We could not confirm you are human.' };
+
+  it('offers a reload once the automatic ones are used up', () => {
+    const reloadCaptcha = vi.fn();
+    renderLogin({ ...failed, captchaStuck: true, reloadCaptcha });
+    fireEvent.click(screen.getByRole('button', { name: 'Reload verification' }));
+    expect(reloadCaptcha).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no reload button while retries remain', () => {
+    renderLogin({ ...failed, captchaStuck: false, reloadCaptcha: vi.fn() });
+    expect(screen.queryByRole('button', { name: 'Reload verification' })).toBeNull();
+  });
+
+  it('has no reload button when Privy is off', () => {
+    renderLogin(null);
+    expect(screen.queryByRole('button', { name: 'Reload verification' })).toBeNull();
+  });
+});
+
 describe('AuthView wallet sign-in', () => {
   it('does not issue another connection on repeated clicks while the first prompt is pending',async()=>{
     let resolve!:(value:unknown)=>void;
