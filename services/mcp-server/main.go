@@ -83,7 +83,7 @@ func NewHandler(cfg Config, checker tokens.Checker, logger *slog.Logger) http.Ha
 		ResourceName:           "Prova",
 	})
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", bearer(streamable))
+	mux.Handle("/mcp", accessLog(logger, bearer(streamable)))
 	mux.Handle("/.well-known/oauth-protected-resource", prm)
 	mux.Handle("/.well-known/oauth-protected-resource/mcp", prm)
 	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
@@ -110,4 +110,33 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(ctx)
+}
+
+// accessLog records every /mcp response: method, status, latency, whether a session id and a
+// bearer were sent, and the client's user agent. Never the token or the body.
+func accessLog(logger *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(sw, r)
+		logger.Info("mcp request", "method", r.Method, "status", sw.status, "ms", time.Since(start).Milliseconds(),
+			"session", r.Header.Get("Mcp-Session-Id") != "", "bearer", r.Header.Get("Authorization") != "",
+			"protocol", r.Header.Get("Mcp-Protocol-Version"), "user_agent", r.UserAgent())
+	})
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (s *statusWriter) WriteHeader(code int) { s.status = code; s.ResponseWriter.WriteHeader(code) }
+
+// Unwrap keeps http.ResponseController (Flush for SSE) working through the wrapper.
+func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
+func (s *statusWriter) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
 }

@@ -71,7 +71,7 @@ func ok(data string) func([]byte) (int, string) {
 type testEnv struct {
 	srv  *httptest.Server
 	gw   *fakeGateway
-	logs *bytes.Buffer
+	logs *lockedBuffer
 }
 
 func newEnv(t *testing.T) *testEnv {
@@ -79,12 +79,41 @@ func newEnv(t *testing.T) *testEnv {
 	gw := &fakeGateway{routes: map[string]func([]byte) (int, string){}}
 	gws := httptest.NewServer(gw)
 	t.Cleanup(gws.Close)
-	logs := &bytes.Buffer{}
+	logs := &lockedBuffer{}
 	cfg := Config{GatewayURL: gws.URL, Issuer: "https://provaspace.app", ResourceURL: "https://provaspace.app/mcp",
 		WebBaseURL: "https://provaspace.app", ConfirmSecret: []byte("s")}
 	srv := httptest.NewServer(NewHandler(cfg, fakeChecker{}, slog.New(slog.NewJSONHandler(logs, nil))))
 	t.Cleanup(srv.Close)
 	return &testEnv{srv: srv, gw: gw, logs: logs}
+}
+
+// lockedBuffer: the server logs from its own goroutines, sometimes after the response is sent.
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+// waitFor returns the logs once they contain want, or after a second.
+func (l *lockedBuffer) waitFor(want string) string {
+	for range 100 {
+		if s := l.String(); strings.Contains(s, want) {
+			return s
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return l.String()
 }
 
 type bearerRT struct{ tok string }
@@ -151,6 +180,28 @@ func TestMCP_NoToken_401WWWAuthenticate(t *testing.T) {
 	if resp.StatusCode != 401 || !strings.Contains(resp.Header.Get("WWW-Authenticate"),
 		`resource_metadata="https://provaspace.app/.well-known/oauth-protected-resource/mcp"`) {
 		t.Fatalf("%d %q", resp.StatusCode, resp.Header.Get("WWW-Authenticate"))
+	}
+}
+
+// Every /mcp response is logged (method, status, client) so a failing client can be diagnosed,
+// never with its token.
+func TestMCP_AccessLog_StatusWithoutToken(t *testing.T) {
+	e := newEnv(t)
+	req, _ := http.NewRequest(http.MethodPost, e.srv.URL+"/mcp", strings.NewReader(`{}`))
+	req.Header.Set("Authorization", "Bearer secret-bad-token")
+	req.Header.Set("User-Agent", "openai-mcp/1.0")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	logs := e.logs.waitFor(`"msg":"mcp request"`)
+	if !strings.Contains(logs, `"msg":"mcp request"`) || !strings.Contains(logs, `"status":401`) ||
+		!strings.Contains(logs, `"user_agent":"openai-mcp/1.0"`) {
+		t.Fatalf("no access log: %s", logs)
+	}
+	if strings.Contains(logs, "secret-bad-token") {
+		t.Fatalf("token logged: %s", logs)
 	}
 }
 
