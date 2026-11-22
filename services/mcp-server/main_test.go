@@ -124,11 +124,18 @@ func (b bearerRT) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
+// session connects like a client on the session-based protocol (2025-11-25: Claude Code, Inspector).
 func (e *testEnv) session(t *testing.T, opts *mcp.ClientOptions) *mcp.ClientSession {
+	t.Helper()
+	return e.sessionAt(t, opts, "2025-11-25")
+}
+
+// sessionAt connects with the given protocol version; 2026-07-28 is the sessionless one ChatGPT uses.
+func (e *testEnv) sessionAt(t *testing.T, opts *mcp.ClientOptions, version string) *mcp.ClientSession {
 	t.Helper()
 	c := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, opts)
 	s, err := c.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: e.srv.URL + "/mcp",
-		HTTPClient: &http.Client{Transport: bearerRT{goodToken}}}, nil)
+		HTTPClient: &http.Client{Transport: bearerRT{goodToken}}}, &mcp.ClientSessionOptions{ProtocolVersion: version})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,6 +222,20 @@ func TestMCP_WebToken_401(t *testing.T) {
 	}
 	if resp.StatusCode != 401 {
 		t.Fatalf("%d", resp.StatusCode)
+	}
+}
+
+// ChatGPT speaks 2026-07-28 only and gives up on the stateful server's rejection: it is served
+// by the stateless handler.
+func TestMCP_Protocol20260728_ToolCallServed(t *testing.T) {
+	e := newEnv(t)
+	e.gw.routes["POST /api/v1/matching/match"] = ok(`{"freelancers":[],"retrieval_method":"bm25"}`)
+	s := e.sessionAt(t, nil, "2026-07-28")
+	if v := s.InitializeResult().ProtocolVersion; v != "2026-07-28" {
+		t.Fatalf("negotiated %q", v)
+	}
+	if res := callTool(t, s, "search_freelancers", map[string]any{"query": "logo"}); res.IsError {
+		t.Fatalf("tool error: %s", text(res))
 	}
 }
 

@@ -71,8 +71,19 @@ func NewHandler(cfg Config, checker tokens.Checker, logger *slog.Logger) http.Ha
 	tools.Register(server, tools.Deps{GW: gateway.New(cfg.GatewayURL), WebBaseURL: cfg.WebBaseURL, ConfirmSecret: cfg.ConfirmSecret})
 
 	metaURL := cfg.Issuer + "/.well-known/oauth-protected-resource/mcp"
-	streamable := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
-		&mcp.StreamableHTTPOptions{SessionTimeout: 30 * time.Minute, Logger: logger})
+	getServer := func(*http.Request) *mcp.Server { return server }
+	stateful := mcp.NewStreamableHTTPHandler(getServer, &mcp.StreamableHTTPOptions{SessionTimeout: 30 * time.Minute, Logger: logger})
+	// 2026-07-28 has no sessions and the SDK serves it only statelessly; ChatGPT speaks nothing
+	// else. Older clients keep sessions, the only place elicitation works (on 2026-07-28 the quote
+	// falls back to the web confirmation link).
+	stateless := mcp.NewStreamableHTTPHandler(getServer, &mcp.StreamableHTTPOptions{Stateless: true, Logger: logger})
+	streamable := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Mcp-Protocol-Version") >= "2026-07-28" {
+			stateless.ServeHTTP(w, r)
+			return
+		}
+		stateful.ServeHTTP(w, r)
+	})
 	bearer := auth.RequireBearerToken(tokens.Verifier(checker), &auth.RequireBearerTokenOptions{ResourceMetadataURL: metaURL})
 
 	prm := auth.ProtectedResourceMetadataHandler(&oauthex.ProtectedResourceMetadata{
