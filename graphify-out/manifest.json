@@ -504,9 +504,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/ClientLayout.tsx": {
-    "mtime": 1795366882.4180067,
-    "seen": 1795367638.9316595,
-    "ast_hash": "ca7d6d2e44586dd6b3e59a92bf1de241",
+    "mtime": 1795369316.6621728,
+    "seen": 1795369699.4256082,
+    "ast_hash": "65889a2c22120a083208dd613f3771fc",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/FloatingScrollButton.tsx": {
@@ -516,9 +516,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/Header.tsx": {
-    "mtime": 1795322349.0922387,
-    "seen": 1795367638.9316595,
-    "ast_hash": "68700121871958e50093567c993f7c32",
+    "mtime": 1795369316.66119,
+    "seen": 1795369699.4266078,
+    "ast_hash": "9ad34cd9e18c775932552cb8a4145a4a",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/LogoSVG.tsx": {
@@ -672,9 +672,9 @@
     "semantic_hash": ""
   },
   "apps/web/tsconfig.json": {
-    "mtime": 1795367161.9926977,
-    "seen": 1795367638.9316595,
-    "ast_hash": "8f3fb3fb75ba5897b4fe20eb04a0ea35",
+    "mtime": 1795367648.059463,
+    "seen": 1795369699.453481,
+    "ast_hash": "35045b3da0843dfe2764a015150d2148",
     "semantic_hash": ""
   },
   "contracts/hardhat.config.cjs": {
@@ -27699,6 +27699,48 @@
     "mtime": 1795366882.4154918,
     "seen": 1795367638.9316595,
     "ast_hash": "14506ae48ebc1cd4297360c2bac7067b",
+    "semantic_hash": ""
+  },
+  ".playwright-mcp/page-2026-11-22T17-44-45-397Z.yml": {
+    "mtime": 1795369485.402047,
+    "seen": 1795369699.355166,
+    "ast_hash": "6b2e7b0771b3490fcccb8250e97bbb94",
+    "semantic_hash": ""
+  },
+  ".playwright-mcp/page-2026-11-22T17-45-06-380Z.yml": {
+    "mtime": 1795369506.3822951,
+    "seen": 1795369699.355166,
+    "ast_hash": "120d575f777b82ce84e27835e02bd10b",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/McpPage.test.tsx": {
+    "mtime": 1795369396.7178245,
+    "seen": 1795369699.415452,
+    "ast_hash": "72e024dcae352cae69fb1ae5cdf53973",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/landing/McpPage.tsx": {
+    "mtime": 1795369316.5911603,
+    "seen": 1795369699.415452,
+    "ast_hash": "581631f3c435f76cc327b76e87cc8eb0",
+    "semantic_hash": ""
+  },
+  ".playwright-mcp/mcp-dark-code.png": {
+    "mtime": 1795369507.0693479,
+    "seen": 1795369699.741343,
+    "ast_hash": "e2bc3930ae28961f734cd2b00300c679",
+    "semantic_hash": ""
+  },
+  ".playwright-mcp/mcp-desktop.png": {
+    "mtime": 1795369492.2291634,
+    "seen": 1795369699.741343,
+    "ast_hash": "d38ce6275c9e674862ec96c49f934463",
+    "semantic_hash": ""
+  },
+  ".playwright-mcp/mcp-mobile.png": {
+    "mtime": 1795369516.1035368,
+    "seen": 1795369699.741343,
+    "ast_hash": "d42ec8e66f684343b8f21127aa411853",
     "semantic_hash": ""
   },
   "package-lock.json": {
