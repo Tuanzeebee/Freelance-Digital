@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { motion, useScroll, useSpring, AnimatePresence } from 'motion/react';
 
 import dynamic from 'next/dynamic';
@@ -23,6 +23,7 @@ import { setApiLang } from '@/lib/api';
 import { useAuthIntent } from '@/lib/authIntent';
 import { PRIVY_ENABLED, walletBootHint } from '@/lib/privy';
 import { landingRedirect, loginHandoffUrl, readLoginHandoff, readNav, useOpenRequests, workspaceHint, workspaceRedirect, writeNav, type LoginHandoff } from '@/lib/nav';
+import { useSignInRequests } from '@/lib/signIn';
 import { dropWalletParam, LOGIN_WALLET_PARAM, walletFromUrl } from '@/lib/wallets';
 import workspaceBackground from '../workspace/workspace-background.module.css';
 
@@ -117,6 +118,8 @@ export default function ClientLayout() {
   // Reaching for a sign-in button loads Privy early, so its captcha is done before the click.
   const [authIntent, setAuthIntent] = useState(false);
   useAuthIntent(() => setAuthIntent(true));
+  // The public asset page reads the chain through wagmi: it asks for the providers the same way.
+  const requestWallet = useCallback(() => setAuthIntent(true), []);
   // Workspace domain: the sign-in method the landing domain handed over (ADR-039).
   const [loginHandoff, setLoginHandoff] = useState<LoginHandoff | null>(null);
 
@@ -216,6 +219,8 @@ export default function ClientLayout() {
       );
     } else if (pendingLandingAction.current) {
       void enterWorkspace(pendingLandingAction.current);
+    } else if (currentView === 'products') {
+      // A guest signed in to buy or apply on the public products page: stay on the asset or job they had open.
     } else {
       // Returning user who already completed the onboarding survey previously
       if (isAdmin(getSession())) {
@@ -315,6 +320,8 @@ export default function ClientLayout() {
 
   // A role switch (account menu, bell) changes the dashboard's role; the header shows it too.
   useOpenRequests((r) => { if (r.role && canUseRole(getSession(), r.role)) setOnboardingInitialRole(r.role); });
+  // "Sign in to buy / apply" on the public products page opens the modal over that page.
+  useSignInRequests(() => setIsAuthModalOpen(true));
 
   // Browser Back/Forward: reopen the screen that history entry names (lib/nav pushes one per
   // screen). The workspace remounts (navEpoch) so it reads its tab, job and contract from the URL.
@@ -567,12 +574,13 @@ export default function ClientLayout() {
         );
       case 'products':
         return (
-          <ProductPage 
-            lang={lang} 
-            setLang={setLang}
+          <ProductPage
+            lang={lang}
             theme={theme}
-            setTheme={setTheme}
             onBack={() => setCurrentView('landing')}
+            onAction={handleLandingAction}
+            walletReady={!!wallet}
+            onNeedWallet={requestWallet}
           />
         );
       case 'pricing':

@@ -13,6 +13,7 @@ import type { License } from '@/lib/assets';
 import { offeredLicenses, slotLabel, tierName } from '@/lib/licenses';
 import { currentOrder, orderStep, payOptions, useLicenseAvailability, useMyOrders, usePaymentMethods, type PayChoice } from '@/lib/orders';
 import { isSandbox } from '@/lib/sandboxWallet';
+import { signIn } from '@/lib/signIn';
 import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
@@ -83,7 +84,7 @@ function MessageSellerButton({ lang, sellerId, assetId }: { lang: Lang; sellerId
   const { open: openAbout, opening, failed } = useOpenChatAbout();
   if (!session) {
     return (
-      <Link href="/?v=login" className="flex items-center justify-center gap-2 w-full h-10 rounded-xl border border-slate-200 dark:border-white/[0.08] text-[13px] font-semibold text-[#0A2540] dark:text-slate-100 hover:border-slate-300">
+      <Link href="/?v=login" data-auth-intent="" onClick={signIn} className="flex items-center justify-center gap-2 w-full h-10 rounded-xl border border-slate-200 dark:border-white/[0.08] text-[13px] font-semibold text-[#0A2540] dark:text-slate-100 hover:border-slate-300">
         <MessageSquare className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Đăng nhập để nhắn tin', 'Sign in to message')}
       </Link>
     );

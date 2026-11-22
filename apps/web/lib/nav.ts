@@ -177,13 +177,17 @@ export function requestOpen(r: OpenRequest): void {
 
 /** Calls `handler` (the latest one) for every requestOpen while mounted. */
 export function useOpenRequests(handler: (r: OpenRequest) => void): void {
+  useWindowEvent(OPEN_EVENT, (e) => handler((e as CustomEvent<OpenRequest>).detail));
+}
+
+export function useWindowEvent(type: string, handler: (e: Event) => void): void {
   const ref = useRef(handler);
   useEffect(() => {
     ref.current = handler;
   });
   useEffect(() => {
-    const listen = (e: Event) => ref.current((e as CustomEvent<OpenRequest>).detail);
-    window.addEventListener(OPEN_EVENT, listen);
-    return () => window.removeEventListener(OPEN_EVENT, listen);
-  }, []);
+    const listen = (e: Event) => ref.current(e);
+    window.addEventListener(type, listen);
+    return () => window.removeEventListener(type, listen);
+  }, [type]);
 }
