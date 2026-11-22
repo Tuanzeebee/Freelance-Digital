@@ -231,7 +231,7 @@ func (r *CIMDResolver) fetch(ctx context.Context, clientID string) (*entity.OAut
 		return nil, fmt.Errorf("cimd: %v: %w", err, ErrCIMDFetch)
 	}
 	for _, check := range []error{validateRedirectURIs(doc.RedirectURIs), validateAuthMethod(publicAuthMethod(doc)),
-		validateGrantTypes(doc.GrantTypes), validateResponseTypes(doc.ResponseTypes)} {
+		codeFlowGrant(doc.GrantTypes), validateResponseTypes(doc.ResponseTypes)} {
 		if check != nil {
 			return nil, fmt.Errorf("cimd: %v: %w", check, ErrCIMDFetch)
 		}
@@ -254,6 +254,15 @@ func publicAuthMethod(d cimdDoc) string {
 		return string(oidc.AuthMethodNone)
 	}
 	return d.TokenEndpointAuthMethod
+}
+
+// codeFlowGrant accepts a document that can use the code flow; grant types Prova never grants
+// (Claude lists jwt-bearer) are ignored, the client only ever gets code and refresh_token.
+func codeFlowGrant(g []string) error {
+	if len(g) > 0 && !slices.Contains(g, string(oidc.GrantTypeCode)) {
+		return fmt.Errorf("grant_types without authorization_code: %w", ErrInvalidClientMetadata)
+	}
+	return nil
 }
 
 // cacheTTL reads max-age and clamps it to [5 min, 24 h]; no max-age means 1 h.

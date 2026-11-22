@@ -205,6 +205,31 @@ func TestCIMD_PrivateKeyJWTWithNoneSupported_AcceptedAsPublic(t *testing.T) {
 	}
 }
 
+// Claude's document also lists the jwt-bearer grant, which Prova never grants: the client is
+// accepted for the code flow only. A document without authorization_code is refused.
+func TestCIMD_ExtraGrantTypes_AcceptedForCodeFlowOnly(t *testing.T) {
+	for name, tc := range map[string]struct {
+		grants string
+		ok     bool
+	}{
+		"claude":       {`["authorization_code","refresh_token","urn:ietf:params:oauth:grant-type:jwt-bearer"]`, true},
+		"no auth code": {`["urn:ietf:params:oauth:grant-type:jwt-bearer"]`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newCIMD(t)
+			f.set(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"client_id":"` + cimdID + `","client_name":"Claude","redirect_uris":["https://claude.ai/api/mcp/auth_callback"],` +
+					`"grant_types":` + tc.grants + `,"response_types":["code"],"token_endpoint_auth_method":"none"}`))
+			})
+			_, err := f.res.Resolve(context.Background(), cimdID)
+			if tc.ok != (err == nil) {
+				t.Fatalf("ok %v, err %v", tc.ok, err)
+			}
+		})
+	}
+}
+
 func TestCIMD_Timeout_Refused(t *testing.T) {
 	f := newCIMD(t)
 	f.set(func(w http.ResponseWriter, r *http.Request) {
