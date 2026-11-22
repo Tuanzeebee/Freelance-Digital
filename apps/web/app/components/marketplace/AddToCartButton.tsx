@@ -8,6 +8,7 @@ import { Check, ShoppingCart } from 'lucide-react';
 import type { License } from '@/lib/assets';
 import { useCart, useCartMutations } from '@/lib/cart';
 import { requestOpen } from '@/lib/nav';
+import { signIn } from '@/lib/signIn';
 import { useSession } from '@/lib/session';
 
 import { Button, ErrorBox, t, type Lang } from './ui';
@@ -31,11 +32,11 @@ export default function AddToCartButton({ lang, assetId, license, variant = 'ful
 
   if (!session) {
     return variant === 'icon' ? (
-      <Link href="/?v=login" aria-label={label} title={label} className={iconBtn} onClick={stop}>
+      <Link href="/?v=login" data-auth-intent="" aria-label={label} title={label} className={iconBtn} onClick={signIn}>
         <Icon className="w-4 h-4" strokeWidth={2} />
       </Link>
     ) : (
-      <Link href="/?v=login" className="flex items-center justify-center gap-2 w-full h-11 rounded-xl border border-slate-200 dark:border-white/10 text-sm font-semibold text-[#0A2540] dark:text-white hover:border-brand-cobalt">
+      <Link href="/?v=login" data-auth-intent="" onClick={signIn} className="flex items-center justify-center gap-2 w-full h-11 rounded-xl border border-slate-200 dark:border-white/10 text-sm font-semibold text-[#0A2540] dark:text-white hover:border-brand-cobalt">
         <Icon className="w-4 h-4" strokeWidth={2} /> {label}
       </Link>
     );

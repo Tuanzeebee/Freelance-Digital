@@ -18,6 +18,7 @@ import {
   PayChoice, PaymentMethod, TERMINAL, useMyOrders, useOrder, useOrderMutations, usePaymentMethods,
 } from '@/lib/orders';
 import { requestOpen } from '@/lib/nav';
+import { signIn } from '@/lib/signIn';
 import { provaEscrowAbi } from '@/lib/provaEscrowAbi';
 import { walletFailure } from '@/lib/sandboxWallet';
 import { useSession } from '@/lib/session';
@@ -82,7 +83,7 @@ function Checkout({ lang, assetId, priceVnd, priceWei, license, pay }: CheckoutP
 
   if (!session) {
     return (
-      <Link href="/?v=login" className="flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-brand-cobalt text-white text-sm font-semibold hover:brightness-110">
+      <Link href="/?v=login" data-auth-intent="" onClick={signIn} className="flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-brand-cobalt text-white text-sm font-semibold hover:brightness-110">
         <ShoppingCart className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Đăng nhập để mua', 'Sign in to buy')}
       </Link>
     );

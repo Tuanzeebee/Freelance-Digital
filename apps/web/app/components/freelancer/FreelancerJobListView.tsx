@@ -10,6 +10,7 @@ import { errorMessage } from '../../../lib/api';
 import { formatDate } from '../../../lib/format';
 import { JobLogo } from '../shared/JobLogo';
 import { CATEGORY, formatBudget, useOpenJobs, type JobCategory, type JobView } from '../../../lib/jobs';
+import { useSession } from '../../../lib/session';
 
 interface FreelancerJobListViewProps {
   lang: 'VN' | 'EN';
@@ -28,6 +29,7 @@ const BUDGET_RANGES: Record<string, [number, number]> = {
 
 export default function FreelancerJobListView({ lang, theme, onSelectJob }: FreelancerJobListViewProps) {
   const isVN = lang === 'VN';
+  const signedIn = !!useSession();
 
   // Filters state
   const [searchTerm, setSearchTerm] = useState('');
@@ -228,8 +230,9 @@ export default function FreelancerJobListView({ lang, theme, onSelectJob }: Free
         </section>
 
         <aside data-tour="joblist-side" className={styles.sidebar}>
-          <FreelancerRecommendations compact lang={lang} theme={theme} onSelectJob={onSelectJob} onViewAllJobs={resetFilters} />
-          <section className={styles.tip}><Zap aria-hidden="true" /><div><h2>{isVN ? 'Tạo hồ sơ ấn tượng' : 'Make your profile stand out'}</h2><p>{isVN ? 'Hoàn chỉnh hồ sơ để nhà tuyển dụng hiểu rõ kỹ năng của bạn.' : 'Complete your profile to help clients understand your skills.'}</p></div></section>
+          {/* Guests browse this list on the public products page: both panels need a profile. */}
+          {signedIn && <FreelancerRecommendations compact lang={lang} theme={theme} onSelectJob={onSelectJob} onViewAllJobs={resetFilters} />}
+          {signedIn && <section className={styles.tip}><Zap aria-hidden="true" /><div><h2>{isVN ? 'Tạo hồ sơ ấn tượng' : 'Make your profile stand out'}</h2><p>{isVN ? 'Hoàn chỉnh hồ sơ để nhà tuyển dụng hiểu rõ kỹ năng của bạn.' : 'Complete your profile to help clients understand your skills.'}</p></div></section>}
           <section className={styles.sidePanel}><h2>{isVN ? 'Thống kê Job' : 'Job overview'}</h2><p className={styles.scope}>{isVN ? 'Trong kết quả đã tải' : 'In loaded results'}</p>
             <dl className={styles.stats}>
               {[
