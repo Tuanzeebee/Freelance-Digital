@@ -75,3 +75,35 @@ func TestProxy_StreamProxy_JSONAndStatusPassThrough(t *testing.T) {
 		t.Fatalf("%d %v %s", resp.StatusCode, resp.Header, b)
 	}
 }
+
+// MCP 2026-07-28 routes on Mcp-Method, Mcp-Name and Mcp-Param-* (SEP-2575): every Mcp-* header
+// passes both ways, identity headers still never do.
+func TestProxy_StreamProxy_ForwardsAllMcpHeaders(t *testing.T) {
+	var got http.Header
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Clone()
+		w.Header().Set("Mcp-Future-Header", "v")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer up.Close()
+	app := fiber.New()
+	app.Post("/mcp", streamProxy(up.URL+"/mcp"))
+	req := httptest.NewRequest("POST", "/mcp", strings.NewReader(`{}`))
+	req.Header.Set("Mcp-Method", "tools/call")
+	req.Header.Set("Mcp-Name", "search_jobs")
+	req.Header.Set("Mcp-Param-Query", "logo")
+	req.Header.Set("User-Agent", "openai-mcp/1.0")
+	req.Header.Set("X-User-Id", "spoofed")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Get("Mcp-Method") != "tools/call" || got.Get("Mcp-Name") != "search_jobs" || got.Get("Mcp-Param-Query") != "logo" ||
+		got.Get("User-Agent") != "openai-mcp/1.0" || got.Get("X-User-Id") != "" {
+		t.Fatalf("upstream headers %v", got)
+	}
+	if resp.Header.Get("Mcp-Future-Header") != "v" {
+		t.Fatalf("response headers %v", resp.Header)
+	}
+}
