@@ -35,13 +35,14 @@ const AdminWorkspaceView = dynamic(() => import('../admin/AdminWorkspaceView'));
 const ProductPage = dynamic(() => import('../landing/ProductPage'));
 const DocsView = dynamic(() => import('../landing/DocsView'));
 const PricingPage = dynamic(() => import('../landing/PricingPage'));
+const McpPage = dynamic(() => import('../landing/McpPage'));
 const OnboardingPageView = dynamic(() => import('../auth/OnboardingPageView'));
 const ProfileBasicsDialog = dynamic(() => import('../workspace/ProfileBasicsDialog'));
 const DashboardHeader = dynamic(() => import('../workspace/DashboardHeader'));
 
-type View = 'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding';
+type View = 'landing' | 'login' | 'register' | 'products' | 'pricing' | 'mcp' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding';
 // Screens a reload may land on (?v=); login/register open as a modal instead.
-const NAV_VIEWS: View[] = ['login', 'register', 'products', 'pricing', 'aimatching', 'escrow', 'docs', 'dashboard', 'admin', 'onboarding'];
+const NAV_VIEWS: View[] = ['login', 'register', 'products', 'pricing', 'mcp', 'aimatching', 'escrow', 'docs', 'dashboard', 'admin', 'onboarding'];
 const SIGNED_IN_VIEWS: View[] = ['dashboard', 'admin', 'onboarding'];
 // Views whose screens call Privy/wagmi hooks: they wait for WalletProviders (ADR-056).
 const WALLET_VIEWS: View[] = ['dashboard', 'admin', 'escrow'];
@@ -602,6 +603,8 @@ export default function ClientLayout() {
             }}
           />
         );
+      case 'mcp':
+        return <McpPage lang={lang} />;
       case 'docs':
         return (
           <DocsView 
@@ -742,6 +745,7 @@ export default function ClientLayout() {
             onProductsClick={() => navigateWithLoading('products', 'Đang tải danh mục sản phẩm và giải pháp...', 'Loading technology products and solutions portfolio...')}
             onDocsClick={() => navigateWithLoading('docs', 'Đang truy xuất tài liệu kỹ thuật...', 'Compiling secure documentation and developer guides...')}
             onProfileClick={() => navigateWithLoading('dashboard', 'Đang truy cập tài liệu hồ sơ của bạn...', 'Accessing secure client profile metrics...')}
+            onMcpClick={() => navigateWithLoading('mcp', 'Đang mở hướng dẫn kết nối MCP...', 'Opening the MCP setup guide...')}
             onPricingClick={() => navigateWithLoading('pricing', 'Đang tải bảng giá và các gói dịch vụ...', 'Loading pricing plans and escrow tiers...')}
             onAuthClick={() => {
               // "Vào workspace": the session is already there, so no sign-in to show.

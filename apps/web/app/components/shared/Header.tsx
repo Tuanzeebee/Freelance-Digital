@@ -63,6 +63,7 @@ interface HeaderProps {
   onHomeClick?: () => void;
   onProductsClick?: () => void;
   onPricingClick?: () => void;
+  onMcpClick?: () => void;
   onAIMatchingClick?: () => void;
   onEscrowClick?: () => void;
   onProfileClick?: () => void;
@@ -71,7 +72,7 @@ interface HeaderProps {
   onAdminClick?: () => void;
   currentUser?: { email: string; fullName: string; walletAddress?: string; role?: string } | null;
   onLogout?: () => void;
-  currentView?: 'landing' | 'login' | 'register' | 'products' | 'pricing' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding';
+  currentView?: 'landing' | 'login' | 'register' | 'products' | 'pricing' | 'mcp' | 'aimatching' | 'escrow' | 'profile' | 'docs' | 'dashboard' | 'admin' | 'onboarding';
 }
 
 export default function Header({
@@ -88,6 +89,7 @@ export default function Header({
   onHomeClick,
   onProductsClick,
   onPricingClick,
+  onMcpClick,
   onAIMatchingClick,
   onEscrowClick,
   onProfileClick,
@@ -161,7 +163,7 @@ export default function Header({
   const effectiveUser = mounted ? (eventUser ?? currentUser ?? null) : null;
 
   React.useEffect(() => {
-    const sections = ['service', 'solutions', 'pricing', 'docs'];
+    const sections = ['service', 'pricing', 'docs'];
     const observers = sections.map(id => {
       const el = document.getElementById(id);
       if (!el) return null;
@@ -191,7 +193,7 @@ export default function Header({
     { label: lang === 'EN' ? 'AI Matching' : 'AI Matching', href: '#aimatching', viewId: 'aimatching' },
     ...(effectiveUser ? [{ label: lang === 'EN' ? 'Dashboard' : 'Bảng điều khiển', href: '#dashboard', viewId: 'dashboard' }] : []),
     { label: lang === 'EN' ? 'Products' : 'Sản phẩm', href: '#products', viewId: 'products' },
-    { label: lang === 'EN' ? 'Solutions' : 'Giải pháp', href: '#solutions' },
+    { label: 'MCP', href: '#mcp', viewId: 'mcp' },
     { label: lang === 'EN' ? 'Pricing' : 'Bảng giá', href: '#pricing', viewId: 'pricing' },
     { label: lang === 'EN' ? 'Docs' : 'Tài liệu', href: '#docs', viewId: 'docs' },
     ...(effectiveUser && effectiveUser.role === 'admin' 
@@ -274,6 +276,9 @@ export default function Header({
                     } else {
                       window.location.href = '/products';
                     }
+                  } else if (link.viewId === 'mcp') {
+                    if (onMcpClick) onMcpClick();
+                    else window.location.href = '/?v=mcp';
                   } else if (link.href === '#pricing') {
                     if (onPricingClick) {
                       onPricingClick();
@@ -553,6 +558,9 @@ export default function Header({
                               } else {
                                 window.location.href = '/products';
                               }
+                            } else if (link.viewId === 'mcp') {
+                              if (onMcpClick) onMcpClick();
+                              else window.location.href = '/?v=mcp';
                             } else if (link.href === '#pricing') {
                               if (onPricingClick) {
                                 onPricingClick();
