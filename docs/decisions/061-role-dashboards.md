@@ -15,7 +15,7 @@ The client Spending Dashboard and the Financial Report showed hardcoded sample d
 | D2 | Job milestone value is shown apart, labelled "Contract value, not paid through Prova", and never added to spent or earned. |
 | D3 | Totals count VND only; `AVAX_WEI` is a separate demo line for SANDBOX viewers, never converted, kept as a string in the browser. |
 | D4 | Months are grouped in `Asia/Ho_Chi_Minh`; ranges are half-open `[from, to)` instants. Presets (30/90 days, 12 months, all) are computed in VN time on the web. |
-| D5 | Charts: `shared/MonthlyBarChart.tsx` (hand-written SVG, the AdminChart palette moved there). CSV: Blob with UTF-8 BOM. No new dependency. |
+| D5 | Charts: hand-written SVG in `workspace/DashboardWidgets.tsx` (area trend, donut), in the look of the earlier Spending Dashboard the owner preferred; palette in `shared/chartPalette.ts`, shared with AdminChart. CSV: Blob with UTF-8 BOM. No new dependency. |
 | D6 | Web only in this round (owner choice, 23/11). |
 | D7 | `/me/escrow-summary` is unchanged; its `refunded` counts every refund reason and may differ from the dashboard. |
 | D8 | Cash basis: purchase at `funded_at`, refund at `refunds.executed_at`, sale at `completed_at`, payout at `payouts.executed_at`, plan money at `paid_at`, Credits at the commit row. |
