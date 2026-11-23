@@ -216,7 +216,7 @@ func Register(app *fiber.App, cfg Config) {
 	// ADR-054: the Sandbox Bank page has no session; its one-time token is checked by escrow-service.
 	api.Post("/sandbox/topups/:id/preview", escrow)
 	api.Post("/sandbox/topups/:id/confirm", escrow)
-	for _, p := range []string{"/orders", "/orders/*", "/me/orders", "/me/orders/*", "/me/escrow-summary",
+	for _, p := range []string{"/orders", "/orders/*", "/me/orders", "/me/orders/*", "/me/escrow-summary", "/me/escrow-stats",
 		"/wallet/topups", "/wallet/topups/*", "/me/wallet/activity",
 		"/me/payout-accounts", "/me/payout-accounts/*", "/admin/payments/*", "/admin/refunds", "/admin/refunds/*",
 		"/admin/payouts", "/admin/payouts/*", "/admin/orders/*",
@@ -243,7 +243,7 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/contracts/:id/proof", job)             // anyone can verify a contract's anchored history (hashes only)
 	for _, p := range []string{"/jobs", "/jobs/*", "/me/jobs", "/me/jobs/*", "/me/proposals", "/me/proposals/*",
 		"/me/invitations", "/me/invitations/*", "/moderation/jobs", "/moderation/jobs/*",
-		"/contracts", "/contracts/*", "/me/contracts", "/me/contracts/*"} {
+		"/contracts", "/contracts/*", "/me/contracts", "/me/contracts/*", "/me/job-stats"} {
 		api.All(p, cfg.RequireAuth, job)
 	}
 
