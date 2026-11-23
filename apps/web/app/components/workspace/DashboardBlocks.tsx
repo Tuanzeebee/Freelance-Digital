@@ -44,7 +44,7 @@ export function Figure({ lang, label, value, period, asOf, note, emphasis }: {
 }) {
   return (
     <div className="min-w-0" title={asOfText(lang, asOf)}>
-      <p className="flex items-baseline gap-2 text-[13px] text-text-muted">
+      <p className="flex flex-wrap items-baseline gap-x-2 text-[13px] text-text-muted">
         <span className="font-semibold">{label}</span>
         <span className={`text-[11px] ${period === 'now' ? 'text-amber-700 dark:text-amber-400' : 'text-text-muted/80'}`}>{periodText(lang, period)}</span>
       </p>
@@ -125,7 +125,7 @@ export function RecentTable({ lang, rows, empty }: { lang: Lang; rows: RecentRow
           <tr className="text-left text-xs text-text-muted">
             <th className="py-2 pr-4 font-semibold">{t(lang, 'Thời gian', 'Date')}</th>
             <th className="py-2 pr-4 font-semibold">{t(lang, 'Loại', 'Type')}</th>
-            <th className="py-2 pr-4 font-semibold">{t(lang, 'Mã', 'Reference')}</th>
+            <th className="hidden sm:table-cell py-2 pr-4 font-semibold">{t(lang, 'Mã', 'Reference')}</th>
             <th className="py-2 pr-4 font-semibold">{t(lang, 'Trạng thái', 'Status')}</th>
             <th className="py-2 font-semibold text-right">{t(lang, 'Số tiền', 'Amount')}</th>
           </tr>
@@ -138,7 +138,7 @@ export function RecentTable({ lang, rows, empty }: { lang: Lang; rows: RecentRow
                 {typeText(lang, r)}
                 {r.stripeTest && <span className="ml-2 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">Stripe test</span>}
               </td>
-              <td className="py-2.5 pr-4 font-mono text-xs text-text-muted">{r.reference}</td>
+              <td className="hidden sm:table-cell py-2.5 pr-4 font-mono text-xs whitespace-nowrap text-text-muted">{r.reference}</td>
               <td className="py-2.5 pr-4 whitespace-nowrap text-text-muted">{statusText(lang, r.status)}</td>
               <td className={`py-2.5 text-right whitespace-nowrap font-semibold tabular-nums ${r.stripeTest ? 'text-text-muted' : 'text-text-primary'}`}>
                 {money(r.amount, r.currency)}

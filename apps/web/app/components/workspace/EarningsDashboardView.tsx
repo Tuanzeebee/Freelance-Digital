@@ -124,7 +124,7 @@ export default function EarningsDashboardView({ lang, onNavigateToJobBoard, onNa
                     <Figure lang={lang} label={t(lang, 'Đã nghiệm thu', 'Accepted')} value={formatVND(j.freelancer.accepted_value_vnd)} period={period} asOf={j.as_of} />
                     <Figure lang={lang} label={t(lang, 'Chưa nghiệm thu', 'Not yet accepted')} value={formatVND(j.freelancer.open_value_vnd)} period="now" asOf={j.as_of} />
                   </div>
-                  <div className="grid grid-cols-3 gap-4 pt-4 border-t border-border-primary/70">
+                  <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border-primary/70">
                     <Figure lang={lang} label={t(lang, 'Đề xuất', 'Proposals')} value={j.freelancer.proposals_sent} period={period} />
                     <Figure lang={lang} label={t(lang, 'Được nhận', 'Hired')} value={j.freelancer.proposals_accepted} period={period}
                       note={t(lang, `Tỉ lệ ${rate}`, `Rate ${rate}`)} />
