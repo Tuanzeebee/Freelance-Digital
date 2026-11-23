@@ -4,7 +4,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import {
-  chartBuckets, mergeRecent, rangeBounds, rangeQuery, useDashboardStats, useRangeKey,
+  chartBuckets, csvCell, mergeRecent, rangeBounds, rangeQuery, useDashboardStats, useRangeKey,
   type BillingStats, type EscrowStats,
 } from './dashboardStats';
 
@@ -139,5 +139,44 @@ describe('useRangeKey', () => {
     expect(result.current[0]).toBe('12m');
     act(() => result.current[1]('30d'));
     expect(result.current[0]).toBe('30d');
+  });
+});
+
+describe('CSV', () => {
+  it('csvCell neutralises formulas and quotes', () => {
+    expect(['=1+1', '+1', '-1', '@x', '\tx', '\rx'].map(csvCell)).toEqual(["'=1+1", "'+1", "'-1", "'@x", "'\tx", "\"'\rx\""]);
+    expect(csvCell('a,b')).toBe('"a,b"');
+    expect(csvCell('say "hi"')).toBe('"say ""hi"""');
+    expect(csvCell('line\nbreak')).toBe('"line\nbreak"');
+    expect(csvCell('PV-0001')).toBe('PV-0001');
+  });
+
+  it('buildCsv: VN date, plain-digit amount, no BOM', async () => {
+    const { buildCsv } = await import('./dashboardStats');
+    const csv = buildCsv([{ at: '2026-10-31T17:30:00Z', type: 'asset_purchase', reference: '=HACK()', amount: '150000', currency: 'VND', status: 'COMPLETED', stripeTest: false }]);
+    expect(csv).toBe("date,type,reference,amount,currency,status\r\n2026-11-01 00:30,asset_purchase,'=HACK(),150000,VND,COMPLETED\r\n");
+    expect(csv.charCodeAt(0)).not.toBe(0xfeff);
+  });
+
+  it('reportFileName marks partial exports and all-time ranges in VN days', async () => {
+    const { reportFileName } = await import('./dashboardStats');
+    expect(reportFileName('client', new Date('2025-11-30T17:00:00Z'), new Date('2026-11-23T03:00:00Z'), false)).toBe('prova-report-client-20251201-20261123.csv');
+    expect(reportFileName('freelancer', undefined, new Date('2026-11-23T03:00:00Z'), true)).toBe('prova-report-freelancer-all-20261123-partial.csv');
+  });
+
+  it('downloadCsv prefixes the BOM and revokes the URL', async () => {
+    const { downloadCsv } = await import('./dashboardStats');
+    let blob: Blob | undefined;
+    const create = vi.fn((b: Blob) => { blob = b; return 'blob:x'; });
+    const revoke = vi.fn();
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    downloadCsv('a.csv', 'x\r\n');
+    await new Promise((r) => setTimeout(r, 5));
+    expect(create).toHaveBeenCalled();
+    const bytes = await new Promise<Uint8Array>((res) => { const r = new FileReader(); r.onload = () => res(new Uint8Array(r.result as ArrayBuffer)); r.readAsArrayBuffer(blob!); });
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(blob!.type).toBe('text/csv;charset=utf-8');
+    expect(revoke).toHaveBeenCalledWith('blob:x');
   });
 });

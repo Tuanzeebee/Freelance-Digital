@@ -168,3 +168,46 @@ export function mergeRecent(side: 'buyer' | 'seller', sandbox: boolean, escrow?:
 
 /** VND decimal string → number for display (A3: per-account sums stay below 2^53). */
 export const vnd = (s: string | number | undefined) => Number(s ?? 0) || 0;
+
+// --- Financial report CSV (spec §Web). Built in the browser, no dependency.
+
+/** A text cell: a leading = + - @ tab or CR gets a ' so a spreadsheet never runs it as a formula;
+ * a cell with , " or a newline is quoted with " doubled. */
+export function csvCell(text: string): string {
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** YYYY-MM-DD HH:mm in Vietnam time. */
+export function vnDateTime(iso: string): string {
+  return new Date(Date.parse(iso) + VN).toISOString().slice(0, 16).replace('T', ' ');
+}
+
+/** date,type,reference,amount,currency,status. amount stays plain digits so it stays a number. */
+export function buildCsv(rows: RecentRow[]): string {
+  const lines = ['date,type,reference,amount,currency,status'];
+  for (const r of rows) {
+    const amount = /^\d+$/.test(r.amount) ? r.amount : '0';
+    const status = r.stripeTest ? `${r.status} (stripe test)` : r.status;
+    lines.push([vnDateTime(r.at), r.type, csvCell(r.reference), amount, r.currency, csvCell(status)].join(','));
+  }
+  return lines.join('\r\n') + '\r\n';
+}
+
+const ymd = (d: Date) => new Date(d.getTime() + VN).toISOString().slice(0, 10).replace(/-/g, '');
+
+export function reportFileName(role: 'client' | 'freelancer', from: Date | undefined, to: Date, partial: boolean): string {
+  return `prova-report-${role}-${from ? ymd(from) : 'all'}-${ymd(to)}${partial ? '-partial' : ''}.csv`;
+}
+
+/** Saves the CSV with a UTF-8 BOM so Excel reads Vietnamese text. */
+export function downloadCsv(name: string, csv: string): void {
+  const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
