@@ -38,6 +38,7 @@ const SCREENS = {
   wallet: () => import('../wallet/SandboxWalletView'),
   'stake-overview': () => import('../wallet/StakeOverviewView'),
   spending: () => import('./SpendingDashboardView'),
+  earnings: () => import('./EarningsDashboardView'),
   'financial-report': () => import('./FinancialReportExportView'),
   transactions: () => import('./EscrowView'),
   escrow: () => import('../marketplace/MyOrdersView'),
@@ -86,6 +87,7 @@ const MyProfileView = screen(SCREENS['profile']);
 const SandboxWalletView = screen(SCREENS['wallet']);
 const StakeOverviewView = screen(SCREENS['stake-overview']);
 const SpendingDashboardView = screen(SCREENS['spending']);
+const EarningsDashboardView = screen(SCREENS['earnings']);
 const FinancialReportExportView = screen(SCREENS['financial-report']);
 const EscrowView = screen(SCREENS['transactions']);
 const MyOrdersView = screen(SCREENS['escrow']);
@@ -506,6 +508,7 @@ export default function DashboardView({
     { id: 'billing', label: lang === 'VN' ? "Gói & AI Credit" : "Plan & AI Credits", icon: Gem },
     { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
   ] : [
+    { id: 'earnings', label: lang === 'VN' ? "Tổng quan thu nhập" : "Earnings overview", icon: TrendingUp },
     { id: 'job-recommendations', label: lang === 'VN' ? "Job Recommendations" : "Job Recommend", icon: Star },
     { id: 'job-list', label: lang === 'VN' ? "Danh sách Job" : "Job Board", icon: List },
     { id: 'my-proposals', label: lang === 'VN' ? "Đề xuất của tôi" : "My proposals", icon: Send },
@@ -1247,6 +1250,24 @@ export default function DashboardView({
               </motion.div>
             )}
 
+            {/* EARNINGS OVERVIEW (FREELANCER) */}
+            {activeSidebar === 'earnings' && (
+              <motion.div
+                key="earnings-dashboard-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <EarningsDashboardView
+                  lang={lang}
+                  onNavigateToJobBoard={() => setActiveSidebar('job-list')}
+                  onNavigateToUpload={() => setActiveSidebar('asset-upload')}
+                  onNavigateToReport={() => setActiveSidebar('financial-report')}
+                />
+              </motion.div>
+            )}
+
             {/* STAKE OVERVIEW (FREELANCER) */}
             {activeSidebar === 'stake-overview' && (
               <motion.div
@@ -1278,13 +1299,13 @@ export default function DashboardView({
                   lang={lang} 
                   theme={theme} 
                   userRole={userRole}
-                  onBack={() => setActiveSidebar(userRole === 'client' ? 'spending' : 'wallet')}
+                  onBack={() => setActiveSidebar(userRole === 'client' ? 'spending' : 'earnings')}
                 />
               </motion.div>
             )}
 
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'contracts', 'in-progress', 'profile', 'settings', 'billing', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'cart', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'stake-overview', 'financial-report'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'contracts', 'in-progress', 'profile', 'settings', 'billing', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'cart', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'earnings', 'stake-overview', 'financial-report'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}
