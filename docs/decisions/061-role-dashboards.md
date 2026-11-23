@@ -1,6 +1,6 @@
 # ADR-061: Role dashboards from per-service stats
 
-- **Status:** Proposed (23/11/2026, code on `feature/role-dashboards`, awaiting owner review and UAT)
+- **Status:** Proposed (23/11/2026, code on `feature/role-dashboards`, owner approved the code and A1–A4 on 23/11; awaiting UAT)
 - **Context:** spec `docs/superpowers/specs/2026-11-23-role-dashboards-design.md` (rev. 2), plan `docs/superpowers/plans/2026-11-23-role-dashboards.md`. Related: ADR-011 (VietQR real money, wallet demo), ADR-048 (plans, Credits), ADR-053 (post-release claims), ADR-054 (wallet sandbox).
 
 ## Context
@@ -25,7 +25,7 @@ The client Spending Dashboard and the Financial Report showed hardcoded sample d
 
 Field definitions (flow vs snapshot) and the two reconciliation identities are in the spec, section "Financial definitions"; integration tests pin both identities on real Postgres.
 
-### Assumptions taken (owner to confirm)
+### Assumptions (confirmed by the owner, 23/11/2026)
 
 - A1 cash basis (D8) is the wanted meaning. If not, only the queries change (cohort by `created_at`), not the API.
 - A2 a `FAILED` refund counts nowhere; a pending dispute refund is read from the `REFUND_PENDING` order.
