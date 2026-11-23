@@ -52,6 +52,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	me.Post("/invoices/:id/refresh", h.refreshInvoice)
 	me.Post("/subscription/renew", h.setRenew)
 	me.Get("/history", h.history)
+	me.Get("/stats", h.stats)
 	me.Get("/ai/quote", h.aiQuote)
 	me.Post("/ai/generations", h.aiGenerate)
 	me.Get("/ai/generations/:id", h.aiGeneration)
@@ -76,6 +77,21 @@ func (h *Handler) me(c *fiber.Ctx) error {
 		return internal(c, "me", err)
 	}
 	return OK(c, me)
+}
+
+// stats: ?from&to (RFC3339, [from, to)) &all=true &limit=1..500 — plan money (vietqr only) and
+// credits used, for the role dashboards (ADR-061).
+func (h *Handler) stats(c *fiber.Ctx) error {
+	ident, _ := goauth.IdentityFromContext(c)
+	r, err := usecase.ParseStatsRange(c.Query("from"), c.Query("to"), c.Query("all"), c.Query("limit"), time.Now())
+	if err != nil {
+		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+	}
+	s, err := h.accounts.Stats(c.Context(), ident.AccountID, r)
+	if err != nil {
+		return internal(c, "stats", err)
+	}
+	return OK(c, s)
 }
 
 func (h *Handler) creditTransactions(c *fiber.Ctx) error {
