@@ -504,9 +504,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/ClientLayout.tsx": {
-    "mtime": 1795369316.6621728,
-    "seen": 1795369699.4256082,
-    "ast_hash": "65889a2c22120a083208dd613f3771fc",
+    "mtime": 1795412784.1034305,
+    "seen": 1795414791.0902421,
+    "ast_hash": "a9f581c1a0088f4e8b5aa8ce2777445b",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/FloatingScrollButton.tsx": {
@@ -576,9 +576,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.tsx": {
-    "mtime": 1795404222.3486435,
-    "seen": 1795405610.9907353,
-    "ast_hash": "ff24211af9c455e459d6ede06739f33d",
+    "mtime": 1795412778.2019575,
+    "seen": 1795414791.0949202,
+    "ast_hash": "caee2ac0d003af1b60cdf8445588442b",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/EscrowView.tsx": {
@@ -588,9 +588,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/FinancialReportExportView.tsx": {
-    "mtime": 1795404419.9302871,
-    "seen": 1795405610.9907353,
-    "ast_hash": "129ed42e1441ee3fc4d4ca2ddd5ac2a7",
+    "mtime": 1795407027.9923444,
+    "seen": 1795414791.0949202,
+    "ast_hash": "b8ffde72916a9680a481bc66cb7f2e6d",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileView.tsx": {
@@ -606,9 +606,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/SpendingDashboardView.tsx": {
-    "mtime": 1795404009.41698,
-    "seen": 1795405610.9957616,
-    "ast_hash": "ae04fa1545707fab26f7a70ae91025a7",
+    "mtime": 1795412823.9234226,
+    "seen": 1795414791.0969212,
+    "ast_hash": "91ee59823b527ee3908a3893b9ecd549",
     "semantic_hash": ""
   },
   "apps/web/app/layout.tsx": {
@@ -7050,9 +7050,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/ClientLayout.test.tsx": {
-    "mtime": 1795322349.0902388,
-    "seen": 1795367638.9316595,
-    "ast_hash": "2954705d4230e2e213e86ac7331e07b0",
+    "mtime": 1795412794.410971,
+    "seen": 1795414791.0902421,
+    "ast_hash": "a9b56520fb29fabe7ccfe71e901c91e2",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/Header.test.tsx": {
@@ -7068,9 +7068,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/UserProfileDropdown.tsx": {
-    "mtime": 1795087441.6617525,
-    "seen": 1795367638.9316595,
-    "ast_hash": "7ad927378648ff69091b4b0273ad7a97",
+    "mtime": 1795413326.6214197,
+    "seen": 1795414791.0912354,
+    "ast_hash": "d8381e52145f9743b6f562c2f1511f07",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ChatMessagesView.test.tsx": {
@@ -7080,9 +7080,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardHeader.test.tsx": {
-    "mtime": 1795087757.488649,
-    "seen": 1795367638.9316595,
-    "ast_hash": "a4a788612408f8e3da6ffdef9bf74f8a",
+    "mtime": 1795413326.773406,
+    "seen": 1795414791.0949202,
+    "ast_hash": "59b067942deadf0c534716e394633ca6",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/MyProfileView.test.tsx": {
@@ -10680,9 +10680,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminChart.tsx": {
-    "mtime": 1795403910.7151048,
-    "seen": 1795405610.9273996,
-    "ast_hash": "9a64b1b45799f9c3bbbd0f4c3175b26d",
+    "mtime": 1795407297.7888157,
+    "seen": 1795414791.0713456,
+    "ast_hash": "d0b07b6b8e21d24437ef84939cab9001",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminDashboardView.test.tsx": {
@@ -22188,9 +22188,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/landing-workspace.ts": {
-    "mtime": 1795010586.9072292,
-    "seen": 1795367638.9316595,
-    "ast_hash": "7dc5191aad7381ac2e92d59301265fc8",
+    "mtime": 1795412778.2019575,
+    "seen": 1795414791.084422,
+    "ast_hash": "1138c94b1d1c37208b8c5bd9f0706abf",
     "semantic_hash": ""
   },
   "apps/web/scripts/check-landing.mjs": {
@@ -24864,9 +24864,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/UserProfileDropdown.test.tsx": {
-    "mtime": 1795010586.9366658,
-    "seen": 1795367638.9316595,
-    "ast_hash": "d1293cff0867dd7ef53dcaf59dd8177c",
+    "mtime": 1795413326.697283,
+    "seen": 1795414791.0912354,
+    "ast_hash": "2111a29192c6b322da367a389e695394",
     "semantic_hash": ""
   },
   "docs/superpowers/specs/2026-11-16-profile-levels-design.md": {
@@ -27749,40 +27749,34 @@
     "ast_hash": "7bd314e56d67c2f8928aab67b0b7dc9c",
     "semantic_hash": ""
   },
-  "apps/web/app/components/shared/MonthlyBarChart.tsx": {
-    "mtime": 1795403904.71021,
-    "seen": 1795405610.9857416,
-    "ast_hash": "817b82efafd30c831f2db35c6b5b6625",
-    "semantic_hash": ""
-  },
   "apps/web/app/components/workspace/DashboardBlocks.tsx": {
-    "mtime": 1795404784.443534,
-    "seen": 1795405610.9897509,
-    "ast_hash": "0565b4bcb29f90541111ef9e61f62ad6",
+    "mtime": 1795407188.246524,
+    "seen": 1795414791.0949202,
+    "ast_hash": "1886a0aa2ee2be3eb8c3a7cb58711cb5",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/EarningsDashboardView.test.tsx": {
-    "mtime": 1795404261.463781,
-    "seen": 1795405610.9907353,
-    "ast_hash": "d657f07d6c269d041a3146c74fba43e8",
+    "mtime": 1795412977.8072329,
+    "seen": 1795414791.0949202,
+    "ast_hash": "3f49d6d00d5210beaf50aaf87d04969c",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/EarningsDashboardView.tsx": {
-    "mtime": 1795404784.4445412,
-    "seen": 1795405610.9907353,
-    "ast_hash": "d4fa9bbc4146efe448bbdeb313f867fb",
+    "mtime": 1795412823.9234226,
+    "seen": 1795414791.0949202,
+    "ast_hash": "724b13d7a91be0a3e4e00baec93e5201",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/FinancialReportExportView.test.tsx": {
-    "mtime": 1795404437.0603242,
-    "seen": 1795405610.9907353,
-    "ast_hash": "9e6f3874766f5959a14333ce1d3f5357",
+    "mtime": 1795407034.8464012,
+    "seen": 1795414791.0949202,
+    "ast_hash": "2dd906515972a55373f93f80f1a7cec5",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/SpendingDashboardView.test.tsx": {
-    "mtime": 1795404108.7281425,
-    "seen": 1795405610.9957616,
-    "ast_hash": "e45f146f8ca20ff86ee92f6598153472",
+    "mtime": 1795406877.961234,
+    "seen": 1795414791.0969212,
+    "ast_hash": "124be3c4bb377338c6443abf6e26f40e",
     "semantic_hash": ""
   },
   "apps/web/lib/dashboardStats.test.ts": {
@@ -27894,9 +27888,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/061-role-dashboards.md": {
-    "mtime": 1795404951.1477344,
-    "seen": 1795405611.2351415,
-    "ast_hash": "c50f3b09bfdbefa822735fc7465258ca",
+    "mtime": 1795407407.0478022,
+    "seen": 1795414791.2589874,
+    "ast_hash": "14454cf3c965d574ab377d2338857275",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-11-23-role-dashboards.md": {
@@ -27915,6 +27909,48 @@
     "mtime": 1795370787.3727381,
     "seen": 1795405611.4073315,
     "ast_hash": "57bbfaf3ef4ce8fd461f1d81dff716a3",
+    "semantic_hash": ""
+  },
+  ".playwright-mcp/page-2026-11-23T05-41-26-488Z.yml": {
+    "mtime": 1795412486.490984,
+    "seen": 1795414791.041342,
+    "ast_hash": "228357bc5fa8e334572472976640b268",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/shared/chartPalette.ts": {
+    "mtime": 1795407195.8365817,
+    "seen": 1795414791.0928245,
+    "ast_hash": "43383d7ac95159a81a0ff6fb1f2abe4c",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/DashboardWidgets.tsx": {
+    "mtime": 1795412807.3202517,
+    "seen": 1795414791.0949202,
+    "ast_hash": "f4bf63f19272f61891aa16e5b1989110",
+    "semantic_hash": ""
+  },
+  ".playwright-mcp/fact.png": {
+    "mtime": 1795413073.071349,
+    "seen": 1795414791.4054716,
+    "ast_hash": "64e1fc5bf6fe440a5d7e44e3c3c7250a",
+    "semantic_hash": ""
+  },
+  ".playwright-mcp/hover.png": {
+    "mtime": 1795412510.5227592,
+    "seen": 1795414791.4054716,
+    "ast_hash": "5451db5aade54f51a6f90ae999ee51af",
+    "semantic_hash": ""
+  },
+  ".playwright-mcp/mobile.png": {
+    "mtime": 1795412536.6795137,
+    "seen": 1795414791.4054716,
+    "ast_hash": "a4baae645b790052491bcb2683328f41",
+    "semantic_hash": ""
+  },
+  ".playwright-mcp/page-2026-11-23T05-41-38-397Z.png": {
+    "mtime": 1795412498.3992648,
+    "seen": 1795414791.4054716,
+    "ast_hash": "a967791c0e01ad6d4e9e7ae04b787285",
     "semantic_hash": ""
   },
   "package-lock.json": {
