@@ -46,7 +46,7 @@ describe('EarningsDashboardView', () => {
     expect(nb(card('Paid out').textContent)).toContain('124.200 ₫ scheduled');
     expect(period('Held')).toBe('now');
     expect(screen.queryByText(/Clawed back/)).toBeNull();
-    expect(nb(screen.getByText(/Plan cost in range/).textContent)).toContain('26.000 ₫');
+    expect(nb(screen.getByText(/Plan cost in range/).parentElement!.textContent)).toContain('26.000 ₫');
   });
 
   it('clawed back shows when above 0, as all time', () => {
@@ -60,7 +60,7 @@ describe('EarningsDashboardView', () => {
     render(<EarningsDashboardView lang="EN" />);
     expect(value('Job work accepted')).toBe('1.000.000 ₫');
     expect(card('Job work accepted').textContent).toContain('not paid through Prova');
-    expect(nb(screen.getByText(/not yet accepted \(now\)/).textContent)).toContain('2.000.000 ₫');
+    expect(nb(screen.getByText(/not yet accepted \(now\)/).parentElement!.textContent)).toContain('2.000.000 ₫');
     expect(screen.getByText(/Hire rate: 25%/)).toBeTruthy();
   });
 

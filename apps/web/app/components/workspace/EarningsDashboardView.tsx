@@ -2,7 +2,7 @@
 // Freelancer earnings overview (ADR-061) in the incumbent dashboard look. Sales are seller_net
 // (platform fee already out); job contract value is shown apart and never added (D2).
 import React from 'react';
-import { Banknote, Coins, FileSignature, ShieldCheck, TrendingUp } from 'lucide-react';
+import { Banknote, Briefcase, Coins, FileSignature, Gem, RotateCcw, ShieldCheck, TrendingUp } from 'lucide-react';
 
 import { formatAVAX, formatVND } from '@/lib/format';
 import { chartBuckets, mergeRecent, useDashboardStats, useRangeKey, vnd } from '@/lib/dashboardStats';
@@ -10,7 +10,7 @@ import { isSandbox } from '@/lib/sandboxWallet';
 import { useSession } from '@/lib/session';
 import { Button, EmptyState, t } from '../marketplace/ui';
 import { BlockState, rangeText } from './DashboardBlocks';
-import { AreaTrend, Donut, MetricCard, PanelTitle, RangeDropdown, TxTable, panel } from './DashboardWidgets';
+import { AreaTrend, Donut, FactPanel, MetricCard, PanelTitle, RangeDropdown, TxTable, panel } from './DashboardWidgets';
 
 interface EarningsDashboardViewProps {
   lang: 'VN' | 'EN';
@@ -133,18 +133,6 @@ export default function EarningsDashboardView({ lang, onNavigateToJobBoard, onNa
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-        {fl && (
-          <span>{t(lang, `Job chưa nghiệm thu (hiện tại): ${formatVND(fl.open_value_vnd)} · chưa thanh toán qua Prova`, `Job work not yet accepted (now): ${formatVND(fl.open_value_vnd)} · not paid through Prova`)}</span>
-        )}
-        {billing.data && (
-          <span>{t(lang, `Chi phí gói trong kỳ: ${formatVND(billing.data.paid_vnd)} · gói ${billing.data.plan_code}`, `Plan cost in range: ${formatVND(billing.data.paid_vnd)} · plan ${billing.data.plan_code}`)}</span>
-        )}
-        {clawed > 0 && (
-          <span>{t(lang, `Đã thu hồi (toàn thời gian): ${formatVND(clawed)}, hoàn lại người mua từ tiền giữ lại`, `Clawed back (all time): ${formatVND(clawed)}, returned to buyers from the holdback`)}</span>
-        )}
-      </div>
-
       <div className={`${panel} p-6`}>
         <PanelTitle title={t(lang, 'Đơn bán gần đây', 'Recent sales')} sub={t(lang, 'Tài sản bạn bán trong kỳ, số tiền đã trừ phí', 'Assets you sold in this range, after the fee')} />
         <BlockState lang={lang} q={escrow} rows={3}>
@@ -156,6 +144,22 @@ export default function EarningsDashboardView({ lang, onNavigateToJobBoard, onNa
           )}
         </BlockState>
       </div>
+      {(fl || billing.data || clawed > 0) && (
+        <FactPanel title={t(lang, 'Job và gói', 'Jobs and plan')} facts={[
+          ...(fl ? [{
+            icon: Briefcase, tone: 'indigo' as const, dashed: true, label: t(lang, 'Job chưa nghiệm thu (hiện tại)', 'Job work not yet accepted (now)'),
+            value: formatVND(fl.open_value_vnd), note: t(lang, 'Chưa thanh toán qua Prova', 'Not paid through Prova'),
+          }] : []),
+          ...(billing.data ? [{
+            icon: Gem, tone: 'blue' as const, label: t(lang, 'Chi phí gói trong kỳ', 'Plan cost in range'),
+            value: formatVND(billing.data.paid_vnd), note: <>{t(lang, 'Gói', 'Plan')} <span className="capitalize">{billing.data.plan_code}</span></>,
+          }] : []),
+          ...(clawed > 0 ? [{
+            icon: RotateCcw, tone: 'amber' as const, label: t(lang, 'Đã thu hồi (toàn thời gian)', 'Clawed back (all time)'),
+            value: formatVND(clawed), note: t(lang, 'Hoàn lại người mua từ tiền giữ lại', 'Returned to buyers from the holdback'),
+          }] : []),
+        ]} />
+      )}
     </div>
   );
 }

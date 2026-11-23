@@ -2,7 +2,7 @@
 // Client spending overview (ADR-061) in the incumbent dashboard look, on real data. Every figure is
 // one definition from the spec "Financial definitions"; job contract value is shown apart (D2).
 import React from 'react';
-import { FileSignature, ShieldCheck, ShoppingBag, Wallet } from 'lucide-react';
+import { Briefcase, FileSignature, Gem, ShieldCheck, ShoppingBag, Wallet } from 'lucide-react';
 
 import { formatAVAX, formatVND } from '@/lib/format';
 import { chartBuckets, mergeRecent, useDashboardStats, useRangeKey, vnd } from '@/lib/dashboardStats';
@@ -10,7 +10,7 @@ import { isSandbox } from '@/lib/sandboxWallet';
 import { useSession } from '@/lib/session';
 import { Button, EmptyState, t } from '../marketplace/ui';
 import { BlockState, rangeText } from './DashboardBlocks';
-import { AreaTrend, Donut, MetricCard, PanelTitle, RangeDropdown, TxTable, panel } from './DashboardWidgets';
+import { AreaTrend, Donut, FactPanel, MetricCard, PanelTitle, RangeDropdown, TxTable, panel } from './DashboardWidgets';
 
 interface SpendingDashboardViewProps {
   lang: 'VN' | 'EN';
@@ -135,22 +135,6 @@ export default function SpendingDashboardView({ lang, onNavigateToEscrow, onNavi
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-        {billing.data && (
-          <span>
-            {t(lang, 'Gói hiện tại', 'Current plan')}: <b className="capitalize text-slate-900 dark:text-white">{billing.data.plan_code}</b>
-            {' · '}{t(lang, `${billing.data.credits_used} Credit đã dùng trong kỳ`, `${billing.data.credits_used} Credits used in range`)}
-          </span>
-        )}
-        {job.data && (
-          <span>
-            {t(lang,
-              `Job hiện tại: ${job.data.client.jobs_open} đang mở · ${job.data.client.jobs_in_progress} đang làm · ${job.data.client.jobs_closed} đã đóng · nghiệm thu ${formatVND(job.data.client.accepted_value_vnd)} (chưa thanh toán qua Prova)`,
-              `Jobs now: ${job.data.client.jobs_open} open · ${job.data.client.jobs_in_progress} in progress · ${job.data.client.jobs_closed} closed · accepted ${formatVND(job.data.client.accepted_value_vnd)} (not paid through Prova)`)}
-          </span>
-        )}
-      </div>
-
       <div className={`${panel} p-6`}>
         <PanelTitle title={t(lang, 'Giao dịch gần đây', 'Recent transactions')} sub={t(lang, 'Mua tài sản và thanh toán gói trong kỳ', 'Asset purchases and plan payments in this range')} />
         <BlockState lang={lang} q={escrow} rows={3}>
@@ -166,6 +150,22 @@ export default function SpendingDashboardView({ lang, onNavigateToEscrow, onNavi
           )}
         </BlockState>
       </div>
+      {(billing.data || job.data) && (
+        <FactPanel title={t(lang, 'Gói và job', 'Plan and jobs')} facts={[
+          ...(billing.data ? [{
+            icon: Gem, tone: 'blue' as const, label: t(lang, 'Gói hiện tại', 'Current plan'),
+            value: <span className="capitalize">{billing.data.plan_code}</span>,
+            note: t(lang, `${billing.data.credits_used} Credit đã dùng trong kỳ`, `${billing.data.credits_used} Credits used in range`),
+          }] : []),
+          ...(job.data ? [{
+            icon: Briefcase, tone: 'indigo' as const, dashed: true, label: t(lang, 'Job hiện tại', 'Jobs now'),
+            value: t(lang, `${job.data.client.jobs_open} đang mở · ${job.data.client.jobs_in_progress} đang làm · ${job.data.client.jobs_closed} đã đóng`,
+              `${job.data.client.jobs_open} open · ${job.data.client.jobs_in_progress} in progress · ${job.data.client.jobs_closed} closed`),
+            note: t(lang, `Nghiệm thu ${formatVND(job.data.client.accepted_value_vnd)} (chưa thanh toán qua Prova)`,
+              `Accepted ${formatVND(job.data.client.accepted_value_vnd)} (not paid through Prova)`),
+          }] : []),
+        ]} />
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 // The incumbent Spending Dashboard look (metric cards, area trend, donut, transaction table with a
 // receipt), fed with real stats (ADR-061). Period tags keep flows and snapshots apart.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown, Calendar, ExternalLink, Receipt, X, type LucideIcon } from 'lucide-react';
 
@@ -91,86 +91,156 @@ export function MetricCard({ lang, label, value, sub, icon: Icon, tone, period, 
   );
 }
 
-/** Smooth area line over month buckets, a selectable point with a tooltip, VND on the axis. */
+/** Area line over month buckets, drawn in real pixels: nice y ticks, crosshair + tooltip on hover or
+ *  arrow keys, partial months dashed, a summary strip and a screen-reader table. */
 export function AreaTrend({ lang, buckets, format, color = '#8B5CF6', seriesLabel }: {
   lang: Lang; buckets: Bucket[]; format: (n: number) => string; color?: string; seriesLabel: string;
 }) {
-  const values = buckets.map((b) => b.values.reduce((a, v) => a + v, 0));
-  const [active, setActive] = useState<number | null>(buckets.length ? buckets.length - 1 : null);
-  if (buckets.length === 0) return <p className="py-16 text-center text-sm text-slate-400">{t(lang, 'Chưa có dữ liệu trong kỳ này.', 'No data in this range.')}</p>;
-  const W = 540, H = 180;
-  const raw = Math.max(0, ...values);
-  const e = raw > 0 ? 10 ** Math.floor(Math.log10(raw)) : 1;
-  const top = raw > 0 ? Math.ceil(raw / (e / 2)) * (e / 2) : 1;
-  const pt = (i: number, v: number) => ({
-    x: buckets.length === 1 ? W / 2 : (i / (buckets.length - 1)) * (W - 40) + 20,
-    y: H - (v / top) * (H - 30) - 10,
-  });
-  const pts = values.map((v, i) => pt(i, v));
-  const path = pts.reduce((acc, p, i, arr) => {
-    if (i === 0) return `M ${p.x} ${p.y}`;
-    const q = arr[i - 1], mx = q.x + (p.x - q.x) / 2;
-    return `${acc} C ${mx} ${q.y}, ${mx} ${p.y}, ${p.x} ${p.y}`;
-  }, '');
-  const area = `${path} L ${pts[pts.length - 1].x} ${H} L ${pts[0].x} ${H} Z`;
-  const ticks = [1, 0.75, 0.5, 0.25, 0].map((f) => top * f);
-  const every = Math.max(1, Math.ceil(buckets.length / 6));
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(0);
+  const [active, setActive] = useState<number | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const n = buckets.length;
+  const values = buckets.map((b) => b.values.reduce((s, v) => s + v, 0));
+  const total = values.reduce((s, v) => s + v, 0);
+  const peak = n ? values.indexOf(Math.max(...values)) : -1;
+  const H = 240, L = 56, R = 16, T = 16, B = 30;
+  const iw = Math.max(0, w - L - R), ih = H - T - B;
+  const { top, ticks } = niceTicks(Math.max(0, ...values));
+  const x = (i: number) => L + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
+  const y = (v: number) => T + ih - (v / top) * ih;
+  const pts = values.map((v, i) => ({ x: x(i), y: y(v) }));
+  const curve = (i: number) => {
+    const p = pts[i - 1], q = pts[i], mx = (p.x + q.x) / 2;
+    return ` C ${mx} ${p.y}, ${mx} ${q.y}, ${q.x} ${q.y}`;
+  };
+  let solid = '', dashed = '', line = n ? `M ${pts[0].x} ${pts[0].y}` : '';
+  for (let i = 1; i < n; i++) {
+    const s = `M ${pts[i - 1].x} ${pts[i - 1].y}${curve(i)} `;
+    if (buckets[i].partial || buckets[i - 1].partial) dashed += s; else solid += s;
+    line += curve(i);
+  }
+  const area = n > 1 ? `${line} L ${pts[n - 1].x} ${T + ih} L ${pts[0].x} ${T + ih} Z` : '';
+  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 72))));
   const gid = `trend-${color.slice(1)}`;
+  const pick = (clientX: number, rect: DOMRect) => {
+    if (n === 0 || iw === 0) return;
+    const f = n === 1 ? 0 : (clientX - rect.left - L) / iw;
+    setActive(Math.min(n - 1, Math.max(0, Math.round(f * (n - 1)))));
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const d = e.key === 'ArrowLeft' ? -1 : 1;
+    setActive((p) => (p === null ? n - 1 : Math.min(n - 1, Math.max(0, p + d))));
+  };
+  const a = active;
+
   return (
     <div>
-      <div className="relative w-full h-[220px] flex items-center justify-center pt-2">
-        <div className="absolute inset-0 flex flex-col justify-between pointer-events-none text-[10px] font-bold text-slate-400 dark:text-slate-600 tabular-nums">
-          {ticks.map((v, i) => (
-            <div key={i} className={`flex items-center w-full pb-1 border-b ${i === ticks.length - 1 ? 'border-slate-200 dark:border-slate-700/60' : 'border-dashed border-slate-100 dark:border-slate-800/60'}`}>
-              <span className="w-14 truncate">{compact(v, lang)}</span><div className="flex-1" />
+      {n > 0 && (
+        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 mb-4 pb-4 border-b border-slate-100 dark:border-slate-800/60">
+          {[
+            [t(lang, 'Tổng trong kỳ', 'Range total'), format(total)],
+            [t(lang, 'Trung bình / tháng', 'Monthly average'), format(Math.round(total / n))],
+            [t(lang, 'Tháng cao nhất', 'Best month'), values[peak] > 0 ? bucketLabel(buckets[peak].key, lang, true) : '—'],
+          ].map(([k, v]) => (
+            <div key={k} className="min-w-0 flex sm:block items-baseline justify-between gap-3">
+              <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">{k}</dt>
+              <dd className="sm:mt-0.5 text-sm sm:text-base font-bold text-slate-900 dark:text-white tabular-nums truncate">{v}</dd>
             </div>
           ))}
-        </div>
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[180px] overflow-visible pl-14" preserveAspectRatio="none" role="img"
-          aria-label={t(lang, `Biểu đồ ${seriesLabel} theo tháng`, `${seriesLabel} by month`)}>
-          <defs>
-            <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity="0.28" />
-              <stop offset="100%" stopColor={color} stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <path d={area} fill={`url(#${gid})`} />
-          <path d={path} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          {pts.map((p, i) => (
-            <circle key={i} cx={p.x} cy={p.y} r={active === i ? 6 : 4} fill={active === i ? color : '#FFFFFF'} stroke={color}
-              strokeWidth={active === i ? 3 : 2} vectorEffect="non-scaling-stroke" className="cursor-pointer" onClick={() => setActive(i)} onMouseEnter={() => setActive(i)}>
-              <title>{`${bucketLabel(buckets[i].key, lang, true)}: ${format(values[i])}`}</title>
-            </circle>
-          ))}
-        </svg>
-        {active !== null && (
-          <div className="absolute z-10 -translate-x-1/2 pointer-events-none" style={{
-            left: `calc(56px + (100% - 56px) * ${pts[active].x / W})`,
-            top: `${Math.max(0, (pts[active].y / H) * 180 - 46)}px`,
-          }}>
-            <div className="bg-slate-900 text-white dark:bg-black border border-slate-700 px-3 py-1.5 rounded-xl shadow-xl text-center whitespace-nowrap">
-              <p className="text-xs font-bold tabular-nums" style={{ color: lighten(color) }}>{format(values[active])}</p>
-              <p className="text-[10px] font-bold text-slate-300">
-                {bucketLabel(buckets[active].key, lang, true)}{buckets[active].partial ? t(lang, ' (chưa trọn)', ' (partial)') : ''}
-              </p>
-            </div>
-          </div>
+        </dl>
+      )}
+      <div ref={box} className="relative w-full" style={{ height: H }}>
+        {n === 0 ? (
+          <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">{t(lang, 'Chưa có dữ liệu trong kỳ này.', 'No data in this range.')}</p>
+        ) : w > 0 && (
+          <>
+            <svg width={w} height={H} role="img" tabIndex={0} onKeyDown={onKey}
+              aria-label={t(lang, `Biểu đồ ${seriesLabel} theo tháng`, `${seriesLabel} by month`)}
+              onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
+              onPointerDown={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
+              onPointerLeave={(e) => { if (e.pointerType === 'mouse') setActive(null); }} onBlur={() => setActive(null)}
+              className="block touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-brand-cobalt rounded-lg">
+              <defs>
+                <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={color} stopOpacity="0.22" />
+                  <stop offset="100%" stopColor={color} stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {ticks.map((v) => (
+                <g key={v}>
+                  <line x1={L} x2={L + iw} y1={y(v)} y2={y(v)} strokeWidth={1}
+                    className={v === 0 ? 'stroke-slate-300 dark:stroke-slate-700' : 'stroke-slate-100 dark:stroke-slate-800/70'} />
+                  <text x={L - 10} y={y(v)} dy="0.32em" textAnchor="end" className="fill-slate-400 dark:fill-slate-500 text-[11px] font-medium tabular-nums">
+                    {compact(v, lang)}
+                  </text>
+                </g>
+              ))}
+              {buckets.map((b, i) => (n - 1 - i) % every === 0 && (
+                <text key={b.key} x={x(i)} y={T + ih + 20} textAnchor="middle"
+                  className={`text-[11px] tabular-nums ${a === i ? 'fill-slate-900 dark:fill-white font-semibold' : 'fill-slate-400 dark:fill-slate-500 font-medium'}`}>
+                  {bucketLabel(b.key, lang)}
+                </text>
+              ))}
+              {area && <path d={area} fill={`url(#${gid})`} />}
+              {solid && <path d={solid} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />}
+              {dashed && <path d={dashed} fill="none" stroke={color} strokeWidth={2} strokeDasharray="4 4" strokeLinecap="round" />}
+              {a === null && <circle cx={pts[n - 1].x} cy={pts[n - 1].y} r={4} fill={color} strokeWidth={2} className="stroke-white dark:stroke-[#121824]" />}
+              {a !== null && (
+                <g pointerEvents="none">
+                  <line x1={pts[a].x} x2={pts[a].x} y1={T} y2={T + ih} strokeWidth={1} strokeDasharray="3 3" className="stroke-slate-300 dark:stroke-slate-600" />
+                  <circle cx={pts[a].x} cy={pts[a].y} r={5} fill={color} strokeWidth={2.5} className="stroke-white dark:stroke-[#121824]" />
+                </g>
+              )}
+            </svg>
+            {a !== null && (
+              <div className="absolute z-10 pointer-events-none" style={{
+                left: Math.min(Math.max(pts[a].x, 95), w - 95), top: Math.max(0, pts[a].y - 68), transform: 'translateX(-50%)',
+              }}>
+                <div className="w-max rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 shadow-lg whitespace-nowrap">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {bucketLabel(buckets[a].key, lang, true)}{buckets[a].partial ? t(lang, ' (chưa trọn tháng)', ' (partial month)') : ''}
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white tabular-nums">
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />{format(values[a])}
+                  </p>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
-      <div className="relative h-6 mt-2 text-[10px] font-bold text-slate-400 dark:text-slate-500 tabular-nums">
-        {buckets.map((b, i) => (i % every === 0 || i === buckets.length - 1) && !(i !== buckets.length - 1 && buckets.length - 1 - i < every / 2) && (
-          <button key={b.key} type="button" onClick={() => setActive(i)}
-            className={`absolute -translate-x-1/2 whitespace-nowrap cursor-pointer transition-colors ${active === i ? 'font-extrabold' : ''}`}
-            style={{ left: `calc(56px + (100% - 56px) * ${pts[i].x / W})`, ...(active === i ? { color } : {}) }}>
-            {bucketLabel(b.key, lang)}
-          </button>
-        ))}
-      </div>
+      {buckets.some((b) => b.partial) && (
+        <p className="mt-2 flex items-center gap-2 text-[11px] font-medium text-slate-400 dark:text-slate-500">
+          <svg width="18" height="2" aria-hidden="true"><line x1="0" x2="18" y1="1" y2="1" stroke={color} strokeWidth="2" strokeDasharray="4 3" /></svg>
+          {t(lang, 'Nét đứt: tháng chỉ nằm một phần trong kỳ', 'Dashed: month only partly in range')}
+        </p>
+      )}
+      <table className="sr-only">
+        <caption>{seriesLabel}</caption>
+        <tbody>{buckets.map((b, i) => <tr key={b.key}><th scope="row">{bucketLabel(b.key, lang, true)}</th><td>{format(values[i])}</td></tr>)}</tbody>
+      </table>
     </div>
   );
 }
 
-const lighten = (hex: string) => (hex === '#8B5CF6' ? '#C4B5FD' : hex === '#10B981' ? '#6EE7B7' : '#93C5FD');
+/** Round axis: step 1/2/2.5/5 × 10^k, about 4 intervals. */
+function niceTicks(max: number): { top: number; ticks: number[] } {
+  if (max <= 0) return { top: 1, ticks: [0] };
+  const raw = max / 4, p = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 2.5, 5, 10].find((m) => m * p >= raw) ?? 10) * p;
+  const top = Math.ceil(max / step) * step;
+  return { top, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step) };
+}
 
 function compact(n: number, lang: Lang): string {
   const f = (v: number, s: string) => `${new Intl.NumberFormat(lang === 'VN' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 1 }).format(v)}${s}`;
@@ -195,9 +265,10 @@ export function Donut({ slices, centerLabel, format }: { lang: Lang; slices: Sli
           <circle cx="50" cy="50" r="38" fill="transparent" className="stroke-slate-100 dark:stroke-slate-800" strokeWidth="13" />
           {total > 0 && slices.map((s, i) => {
             const len = (s.value / total) * C;
+            const gap = len > 0 && len < C ? Math.min(1.2, len / 2) : 0;
             const el = (
               <circle key={i} cx="50" cy="50" r="38" fill="transparent" stroke={s.color} strokeWidth={hover === i ? 15 : 13}
-                strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-acc} className="transition-all duration-300 cursor-pointer"
+                strokeDasharray={`${len - gap} ${C - len + gap}`} strokeDashoffset={-acc} className="transition-all duration-300 cursor-pointer"
                 onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
                 <title>{`${s.name}: ${format(s.value)}`}</title>
               </circle>
@@ -371,6 +442,31 @@ export function PanelTitle({ title, sub, aside }: { title: string; sub?: string;
         {sub && <p className="text-xs font-semibold text-slate-400 mt-0.5">{sub}</p>}
       </div>
       {aside}
+    </div>
+  );
+}
+
+export interface Fact { label: string; value: React.ReactNode; note?: React.ReactNode; icon: LucideIcon; tone: CardTone; dashed?: boolean }
+
+/** Side facts under a table: plan, job counts, values not paid through Prova (dashed). */
+export function FactPanel({ title, facts }: { title: string; facts: Fact[] }) {
+  return (
+    <div className={`${panel} p-6`}>
+      <PanelTitle title={title} />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {facts.map((f) => (
+          <div key={f.label} className={`flex items-start gap-3 rounded-xl p-4 ${f.dashed
+            ? 'border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-white/[0.02]'
+            : 'border border-slate-100 dark:border-slate-800/60 bg-slate-50/50 dark:bg-white/[0.02]'}`}>
+            <div className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center ${TONE[f.tone].icon}`}><f.icon className="w-4 h-4" /></div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{f.label}</p>
+              <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-white tabular-nums">{f.value}</p>
+              {f.note && <p className="mt-0.5 text-xs font-medium text-slate-400 dark:text-slate-500">{f.note}</p>}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
