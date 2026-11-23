@@ -576,9 +576,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.tsx": {
-    "mtime": 1795322349.0932384,
-    "seen": 1795367638.9316595,
-    "ast_hash": "7b079f5f7b0da46d8e2456cf7ab7cd9a",
+    "mtime": 1795404222.3486435,
+    "seen": 1795405610.9907353,
+    "ast_hash": "ff24211af9c455e459d6ede06739f33d",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/EscrowView.tsx": {
@@ -588,9 +588,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/FinancialReportExportView.tsx": {
-    "mtime": 1789580858.1063316,
-    "seen": 1795367638.9316595,
-    "ast_hash": "c7a201200784d3c879b419628f5a44f3",
+    "mtime": 1795404419.9302871,
+    "seen": 1795405610.9907353,
+    "ast_hash": "129ed42e1441ee3fc4d4ca2ddd5ac2a7",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ProfileView.tsx": {
@@ -606,9 +606,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/SpendingDashboardView.tsx": {
-    "mtime": 1789580858.3280184,
-    "seen": 1795367638.9316595,
-    "ast_hash": "6f48f848488658b2e5d3a114aaa65e17",
+    "mtime": 1795404009.41698,
+    "seen": 1795405610.9957616,
+    "ast_hash": "ae04fa1545707fab26f7a70ae91025a7",
     "semantic_hash": ""
   },
   "apps/web/app/layout.tsx": {
@@ -1458,9 +1458,9 @@
     "semantic_hash": ""
   },
   "services/api-gateway/internal/proxy/proxy.go": {
-    "mtime": 1795322349.713495,
-    "seen": 1795367638.9316595,
-    "ast_hash": "d556e66a393d21ed2699d4e4d26c3c95",
+    "mtime": 1795402777.1260273,
+    "seen": 1795405611.0647573,
+    "ast_hash": "6fe0862e9e2f1cef98c4b87a124071ae",
     "semantic_hash": ""
   },
   "services/api-gateway/main.go": {
@@ -2430,15 +2430,15 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1795322349.082654,
-    "seen": 1795367638.9352005,
-    "ast_hash": "a14970f3b904bd0803faed64015f931c",
+    "mtime": 1795404951.2225306,
+    "seen": 1795405611.216623,
+    "ast_hash": "595ac288c5041e69287efde8664edba3",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1795322349.0837665,
-    "seen": 1795367638.9352005,
-    "ast_hash": "584cf056df2859207fab0a36e0a911ba",
+    "mtime": 1795404951.2013557,
+    "seen": 1795405611.216623,
+    "ast_hash": "1db107eee783558c6b070e3298b24eac",
     "semantic_hash": ""
   },
   "DESIGN.md": {
@@ -3138,9 +3138,9 @@
     "semantic_hash": ""
   },
   "services/api-gateway/internal/proxy/proxy_test.go": {
-    "mtime": 1795200067.9799356,
-    "seen": 1795367638.9316595,
-    "ast_hash": "acf70654c4e3460b27b057b56937e627",
+    "mtime": 1795402777.1269827,
+    "seen": 1795405611.0647573,
+    "ast_hash": "a871bacd64cd17d8467ced0fd1012bf6",
     "semantic_hash": ""
   },
   "services/asset-service/internal/handler/asset_handler_test.go": {
@@ -3756,9 +3756,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/handler/handler.go": {
-    "mtime": 1795010591.1108077,
-    "seen": 1795367638.9331849,
-    "ast_hash": "8f1e298070657236404e1b0bfdbb21eb",
+    "mtime": 1795402750.5401165,
+    "seen": 1795405611.1075761,
+    "ast_hash": "f8bb5e4b68ed8379d53131e1cb097231",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/handler/handler_test.go": {
@@ -4854,9 +4854,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.test.tsx": {
-    "mtime": 1795188063.10453,
-    "seen": 1795367638.9316595,
-    "ast_hash": "38b5842e3730b8d1f34e127ec5a5b757",
+    "mtime": 1795404287.7536423,
+    "seen": 1795405610.9907353,
+    "ast_hash": "a4e85d5b486e23c74b264f87b6cfbdec",
     "semantic_hash": ""
   },
   "apps/web/lib/jobs.test.ts": {
@@ -6372,9 +6372,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/contracts.go": {
-    "mtime": 1795010591.1362524,
-    "seen": 1795367638.9342163,
-    "ast_hash": "93461e43daeb2c5a82a9ec9a30a0b0f9",
+    "mtime": 1795403016.9809685,
+    "seen": 1795405611.12608,
+    "ast_hash": "7a3d1666462f1cba2cac8cebff6505be",
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/contracts_test.go": {
@@ -10680,9 +10680,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminChart.tsx": {
-    "mtime": 1793814449.7421064,
-    "seen": 1795367638.9296522,
-    "ast_hash": "c0e7752b79dd8d391592e604f915f14d",
+    "mtime": 1795403910.7151048,
+    "seen": 1795405610.9273996,
+    "ast_hash": "9a64b1b45799f9c3bbbd0f4c3175b26d",
     "semantic_hash": ""
   },
   "apps/web/app/components/admin/AdminDashboardView.test.tsx": {
@@ -24078,9 +24078,9 @@
     "semantic_hash": ""
   },
   "services/billing-service/internal/handler/handler.go": {
-    "mtime": 1795322349.8537664,
-    "seen": 1795367638.9331849,
-    "ast_hash": "39aad6147cdc6f5f7ca2e660b8d23d10",
+    "mtime": 1795403491.8564808,
+    "seen": 1795405611.0840795,
+    "ast_hash": "3f4f2c07fdba3fb362ee1d47c4872dad",
     "semantic_hash": ""
   },
   "services/billing-service/internal/handler/handler_integration_test.go": {
@@ -27741,6 +27741,180 @@
     "mtime": 1795369516.1035368,
     "seen": 1795369699.741343,
     "ast_hash": "d42ec8e66f684343b8f21127aa411853",
+    "semantic_hash": ""
+  },
+  ".playwright-mcp/page-2026-11-22T18-06-27-275Z.yml": {
+    "mtime": 1795370787.277535,
+    "seen": 1795405610.877163,
+    "ast_hash": "7bd314e56d67c2f8928aab67b0b7dc9c",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/shared/MonthlyBarChart.tsx": {
+    "mtime": 1795403904.71021,
+    "seen": 1795405610.9857416,
+    "ast_hash": "817b82efafd30c831f2db35c6b5b6625",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/DashboardBlocks.tsx": {
+    "mtime": 1795404784.443534,
+    "seen": 1795405610.9897509,
+    "ast_hash": "0565b4bcb29f90541111ef9e61f62ad6",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/EarningsDashboardView.test.tsx": {
+    "mtime": 1795404261.463781,
+    "seen": 1795405610.9907353,
+    "ast_hash": "d657f07d6c269d041a3146c74fba43e8",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/EarningsDashboardView.tsx": {
+    "mtime": 1795404784.4445412,
+    "seen": 1795405610.9907353,
+    "ast_hash": "d4fa9bbc4146efe448bbdeb313f867fb",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/FinancialReportExportView.test.tsx": {
+    "mtime": 1795404437.0603242,
+    "seen": 1795405610.9907353,
+    "ast_hash": "9e6f3874766f5959a14333ce1d3f5357",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/workspace/SpendingDashboardView.test.tsx": {
+    "mtime": 1795404108.7281425,
+    "seen": 1795405610.9957616,
+    "ast_hash": "e45f146f8ca20ff86ee92f6598153472",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/dashboardStats.test.ts": {
+    "mtime": 1795404372.736988,
+    "seen": 1795405611.005323,
+    "ast_hash": "8e6c7d4891bd1438fafbc906951ba5bb",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/dashboardStats.ts": {
+    "mtime": 1795405318.3622305,
+    "seen": 1795405611.005323,
+    "ast_hash": "ed5bffbfd0b42422f8648f3dc77fa334",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/handler/stats_integration_test.go": {
+    "mtime": 1795403564.1670399,
+    "seen": 1795405611.0850852,
+    "ast_hash": "c7f160c168af519191dd7e4175fb6fe6",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/repository/stats.go": {
+    "mtime": 1795403484.2115602,
+    "seen": 1795405611.087089,
+    "ast_hash": "dc8528d993f518c823d7df5967cad2ac",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/usecase/stats_integration_test.go": {
+    "mtime": 1795403564.360676,
+    "seen": 1795405611.0899637,
+    "ast_hash": "aab6e3cdc67f1c50446d1435bc15a000",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/usecase/stats_range.go": {
+    "mtime": 1795403484.279642,
+    "seen": 1795405611.0899637,
+    "ast_hash": "4bd854b3c9d93318a0af692b3ed905d3",
+    "semantic_hash": ""
+  },
+  "services/billing-service/internal/usecase/stats_range_test.go": {
+    "mtime": 1795403484.3604276,
+    "seen": 1795405611.0899637,
+    "ast_hash": "75ef7f75c329dc83a0de7171bddba4ad",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/handler/stats_test.go": {
+    "mtime": 1795402760.6982188,
+    "seen": 1795405611.1085863,
+    "ast_hash": "fc1644c3f2f933e9cb27f2e5fff13834",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/repository/stats.go": {
+    "mtime": 1795402427.2279742,
+    "seen": 1795405611.1107876,
+    "ast_hash": "790368f959ad89875fc6603a858c9ad6",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/usecase/stats_integration_test.go": {
+    "mtime": 1795402555.9182358,
+    "seen": 1795405611.1180754,
+    "ast_hash": "840d414765666c2330b71c34519d72e1",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/usecase/stats_range.go": {
+    "mtime": 1795402441.4214597,
+    "seen": 1795405611.1180754,
+    "ast_hash": "de44a594ee9ee26e3f3f5f39b2e93bda",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/usecase/stats_range_test.go": {
+    "mtime": 1795402587.723871,
+    "seen": 1795405611.1180754,
+    "ast_hash": "75ef7f75c329dc83a0de7171bddba4ad",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/handler/stats.go": {
+    "mtime": 1795403016.916943,
+    "seen": 1795405611.1270795,
+    "ast_hash": "e3526032a0bdf8e122b7652d8f6d8e7e",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/handler/stats_test.go": {
+    "mtime": 1795403030.0487392,
+    "seen": 1795405611.1270795,
+    "ast_hash": "4b5398002a834e17fc71238050da7679",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/repository/stats.go": {
+    "mtime": 1795403098.2358634,
+    "seen": 1795405611.1290674,
+    "ast_hash": "8d326132ff6c6b8100c4a33ee56b87f4",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/usecase/stats_integration_test.go": {
+    "mtime": 1795403098.3258848,
+    "seen": 1795405611.1396496,
+    "ast_hash": "2975649b3b2ffe578c8019e5b149a889",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/usecase/stats_range.go": {
+    "mtime": 1795403098.3695774,
+    "seen": 1795405611.1396496,
+    "ast_hash": "0b0a848d4867617185333c27111b9878",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/usecase/stats_range_test.go": {
+    "mtime": 1795403007.0080607,
+    "seen": 1795405611.1396496,
+    "ast_hash": "75ef7f75c329dc83a0de7171bddba4ad",
+    "semantic_hash": ""
+  },
+  "docs/decisions/061-role-dashboards.md": {
+    "mtime": 1795404951.1477344,
+    "seen": 1795405611.2351415,
+    "ast_hash": "c50f3b09bfdbefa822735fc7465258ca",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-11-23-role-dashboards.md": {
+    "mtime": 1795402052.5211985,
+    "seen": 1795405611.2489083,
+    "ast_hash": "8f6f12ef3f5281cfbe4d44e6b5acb2ea",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/specs/2026-11-23-role-dashboards-design.md": {
+    "mtime": 1795405376.9624703,
+    "seen": 1795405611.2508788,
+    "ast_hash": "c1c36f3cfa9e1d4b2f2207c62d7c77f8",
+    "semantic_hash": ""
+  },
+  ".playwright-mcp/staging-mcp.png": {
+    "mtime": 1795370787.3727381,
+    "seen": 1795405611.4073315,
+    "ast_hash": "57bbfaf3ef4ce8fd461f1d81dff716a3",
     "semantic_hash": ""
   },
   "package-lock.json": {
