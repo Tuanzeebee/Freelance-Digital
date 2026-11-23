@@ -226,8 +226,9 @@ fine; only a slow query triggers an index proposal, and an index needs owner app
 - Each tile shows its period: "trong kỳ" / "in range" or "hiện tại" / "now" (or "toàn thời gian" / "all time").
 - `FinancialReportExportView.tsx`: same totals for the range and "Download CSV". Rows: client = buyer
   orders + paid invoices; freelancer = seller orders + paid invoices, fetched with `limit=500`. When any
-  `recent_total` exceeds what was received, the page says "Chỉ xuất N/M giao dịch gần nhất, hãy thu hẹp
-  khoảng thời gian" / "Only the latest N of M transactions; narrow the range", and the file name ends in
+  `recent_total` exceeds what was received, the page says "Chỉ xuất N giao dịch gần nhất; các giao dịch cũ hơn
+  trong kỳ chưa có trong file" / "Only the latest N transactions are exported" (no M: `recent_total` counts both sides of an
+  account that buys and sells, so it would overstate the report's rows), and the file name ends in
   `-partial`.
 - CSV: columns `date, type, reference, amount, currency, status`; `date` as `YYYY-MM-DD HH:mm` VN time;
   `type ∈ asset_purchase | asset_sale | plan_invoice`; `amount` as plain digits, never escaped; every text
