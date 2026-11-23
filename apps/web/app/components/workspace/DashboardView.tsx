@@ -496,7 +496,7 @@ export default function DashboardView({
     { id: 'manage-jobs', label: lang === 'VN' ? "Quản lý Job" : "Manage Jobs", icon: List },
     { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
     { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
-    { id: 'spending', label: lang === 'VN' ? "Spending Dashboard" : "Spending Dashboard", icon: DollarSign },
+    { id: 'spending', label: lang === 'VN' ? "Tổng quan chi tiêu" : "Spending overview", icon: DollarSign },
     { id: 'wallet', label: lang === 'VN' ? "Ví & Thanh toán" : "Recruiter Wallet", icon: Wallet },
     { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
     { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
@@ -1241,6 +1241,8 @@ export default function DashboardView({
                   onNavigateToEscrow={() => setActiveSidebar('escrow')}
                   onNavigateToWallet={() => setActiveSidebar('wallet')}
                   onNavigateToMarketplace={() => setActiveSidebar('asset-marketplace')}
+                  onNavigateToPostJob={() => setActiveSidebar('post-job')}
+                  onNavigateToReport={() => setActiveSidebar('financial-report')}
                 />
               </motion.div>
             )}
