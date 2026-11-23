@@ -36,7 +36,7 @@ did not. The Financial Report tab uses the same data and exports a CSV.
 | D7 | `/me/escrow-summary` stays as it is. Its `refunded` counts every refund reason, so it can differ from the new `refunded` (D10) on purpose. | It has callers. |
 | D8 | Money flows are **cash basis**: a purchase counts when the order is funded (`funded_at`), a refund when it is executed (`refunds.executed_at`), a sale when the order completes (`completed_at`), a payout when it is paid (`payouts.executed_at`). | Matches when money moved for each party. **Needs owner confirmation (A1).** |
 | D9 | Plan spending counts `rail = 'vietqr'` only. Paid Stripe invoices are listed with a "Stripe test" tag and excluded from totals. | `billing-service/internal/config/config.go:63` refuses any non-test Stripe key (ADR-048 R1), so no Stripe payment is real money. |
-| D10 | "Refunded" means order money returned: refunds with reason `dispute_buyer` or `clawback`. Refunds of payments that never funded an order (`amount_mismatch`, `wrong_sender`, `late_payment`, `duplicate_payment`, `unmatched`) are not spending and not refunds of spending. | They return a payment that never counted (`escrow-service` funds an order only on an exact match). |
+| D10 | "Refunded" means order money returned: refunds with reason `dispute_buyer`, `clawback` or `post_release_claim` (ADR-053; it runs through the same `clawback()`, `claim_usecase.go:175`). Refunds of payments that never funded an order (`amount_mismatch`, `wrong_sender`, `late_payment`, `duplicate_payment`, `unmatched`, `license_unavailable`) are not spending and not refunds of spending. | They return a payment that never counted (`escrow-service` funds an order only on an exact match). |
 | D11 | Each service reads its whole response in one `REPEATABLE READ, READ ONLY` transaction and returns `as_of` (the transaction's `now()`). The three services are not consistent with each other; each block shows its own `as_of` on hover. | One response is internally consistent; cross-service consistency would need D1 to change. |
 
 ## Verified from code (rev. 2)
@@ -72,11 +72,11 @@ state at `as_of`, ignores the range. The dashboard labels snapshot tiles "hiện
 | Field | Kind | Definition |
 |-------|------|------------|
 | `spent` (gross) | flow by `funded_at` | `amount` of orders with `funded_at` set (any status after funding) |
-| `refunded` | flow by `refunds.executed_at` | refunds `REFUNDED`, reason `dispute_buyer` or `clawback`, of the buyer's orders |
+| `refunded` | flow by `refunds.executed_at` | refunds `REFUNDED` with a D10 reason, of the buyer's orders |
 | `net_spent` | flow | `spent − refunded` (can be below zero in a period that only has refunds) |
 | `completed` | flow by `completed_at` | `amount` of orders `COMPLETED` |
 | `in_escrow` | snapshot | `amount` of orders `CLAIM_WINDOW` or `DISPUTED` |
-| `refund_pending` | snapshot | `amount` of orders `REFUND_PENDING` + clawback refunds `REQUESTED` |
+| `refund_pending` | snapshot | `amount` of orders `REFUND_PENDING` + `clawback`/`post_release_claim` refunds `REQUESTED` |
 
 Reconciliation (all time, no clawbacks): `spent = in_escrow + completed + refund_pending + refunded`.
 
