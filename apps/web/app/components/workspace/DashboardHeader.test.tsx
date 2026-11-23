@@ -34,7 +34,7 @@ describe('account menu links',()=>{
   render(<Page/>);fireEvent.click(screen.getByText('Real User'));
   expect(screen.getByRole('radio',{name:/Client/}).getAttribute('aria-checked')).toBe('true');
   fireEvent.click(screen.getByRole('radio',{name:/Freelancer/}));
-  expect(opened).toHaveBeenCalledWith({role:'freelancer',tab:'job-recommendations'});
+  expect(opened).toHaveBeenCalledWith({role:'freelancer',tab:'earnings'});
  });
  it('TestDashboardHeader_Admin_HasNoRoleSwitch',()=>{
   render(<DashboardHeader lang="VN" theme="light" userRole="admin" onHomeClick={vi.fn()} onLogout={vi.fn()}/>);

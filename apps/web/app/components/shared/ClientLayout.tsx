@@ -60,7 +60,7 @@ type WorkspaceRole = 'admin' | 'freelancer' | 'client';
 function workspaceRole(s: Session, urlRole: string | undefined): WorkspaceRole {
   return urlRole && canUseRole(s, urlRole) ? urlRole : (legacyProfile(s).role as WorkspaceRole);
 }
-const defaultTab = (role: WorkspaceRole) => role === 'admin' ? 'admin-dashboard' : role === 'client' ? 'spending' : 'job-recommendations';
+const defaultTab = (role: WorkspaceRole) => role === 'admin' ? 'admin-dashboard' : role === 'client' ? 'spending' : 'earnings';
 
 export default function ClientLayout() {
   const [lang, setLang] = useState<'VN' | 'EN'>('VN');
@@ -125,7 +125,7 @@ export default function ClientLayout() {
   const [loginHandoff, setLoginHandoff] = useState<LoginHandoff | null>(null);
 
   const [onboardingInitialRole, setOnboardingInitialRole] = useState<'client' | 'freelancer' | 'admin'>('freelancer');
-  const [onboardingInitialTab, setOnboardingInitialTab] = useState<string>('job-recommendations');
+  const [onboardingInitialTab, setOnboardingInitialTab] = useState<string>('earnings');
 
   // Web3 Trust Loading States
   const [isLoading, setIsLoading] = useState(true);
@@ -242,7 +242,7 @@ export default function ClientLayout() {
         );
       } else {
         setOnboardingInitialRole('freelancer');
-        setOnboardingInitialTab('job-recommendations');
+        setOnboardingInitialTab('earnings');
         navigateWithLoading(
           'dashboard',
           lang === 'VN' ? 'Đăng nhập thành công! Đang tải bảng điều khiển Freelancer...' : 'Login successful! Loading Freelancer workspace...',

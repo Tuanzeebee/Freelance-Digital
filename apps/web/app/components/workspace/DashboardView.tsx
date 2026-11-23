@@ -162,14 +162,14 @@ export default function DashboardView({
   const [userRole, setUserRole] = useState<'client' | 'freelancer'>(initialUserRole || 'client');
   
   // Active sub-page tab state. Default depends on the active role
-  const [requestedSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'spending'));
+  const [requestedSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'earnings' : 'spending'));
   const session = useSession();
   // The wallet screen is the testnet wallet of sandbox accounts (ADR-054); anyone else would
   // only see sample figures, so its entries are hidden and any other way in (header search,
   // account menu, a notification, a saved link) shows the default tab instead.
   const sandbox = isSandbox(session);
   const activeSidebar = requestedSidebar === 'wallet' && session && !sandbox
-    ? (userRole === 'freelancer' ? 'job-recommendations' : 'spending')
+    ? (userRole === 'freelancer' ? 'earnings' : 'spending')
     : requestedSidebar;
   const [conversationId, setConversationId] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().conversation : undefined);
   const [chatContext, setChatContext] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().cctx : undefined);
@@ -495,10 +495,10 @@ export default function DashboardView({
   }[lang];
 
   const roleItems = (userRole === 'client' ? [
+    { id: 'spending', label: lang === 'VN' ? "Tổng quan chi tiêu" : "Spending overview", icon: DollarSign },
     { id: 'manage-jobs', label: lang === 'VN' ? "Quản lý Job" : "Manage Jobs", icon: List },
     { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
     { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
-    { id: 'spending', label: lang === 'VN' ? "Tổng quan chi tiêu" : "Spending overview", icon: DollarSign },
     { id: 'wallet', label: lang === 'VN' ? "Ví & Thanh toán" : "Recruiter Wallet", icon: Wallet },
     { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
     { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
