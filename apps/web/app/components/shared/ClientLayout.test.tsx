@@ -187,7 +187,7 @@ describe('homepage workspace journeys',()=>{
   expect(await screen.findByRole('dialog',{name:'Đăng nhập'})).toBeTruthy();
   expect(screen.queryByTestId('dashboard')).toBeNull();
  });
- it.each([['CLIENT','client:spending'],['FREELANCER','freelancer:job-recommendations'],['ADMIN','admin:admin-dashboard'],['SUPER_ADMIN','admin:admin-dashboard']])('opens the dashboard for %s without another login or onboarding',async(role,target)=>{
+ it.each([['CLIENT','client:spending'],['FREELANCER','freelancer:earnings'],['ADMIN','admin:admin-dashboard'],['SUPER_ADMIN','admin:admin-dashboard']])('opens the dashboard for %s without another login or onboarding',async(role,target)=>{
   m.session=session(role);resumeWorkspaceEntry();
   expect((await screen.findByTestId('dashboard')).textContent).toBe(target);
   expect(screen.queryByRole('dialog',{name:'Đăng nhập'})).toBeNull();
@@ -197,7 +197,7 @@ describe('homepage workspace journeys',()=>{
   ['a new account that already finished it',()=>{m.session={...session('FREELANCER'),onboardingCompletedAt:Date.now()};}],
  ])('sends %s from ?v=onboarding straight to its workspace',async(_,arrange)=>{
   arrange();window.history.replaceState(null,'','/?v=onboarding');render(<ClientLayout/>);
-  expect((await screen.findByTestId('dashboard')).textContent).toBe('freelancer:job-recommendations');
+  expect((await screen.findByTestId('dashboard')).textContent).toBe('freelancer:earnings');
   expect(screen.queryByRole('heading',{name:'Bạn tham gia Prova với tư cách nào?'})).toBeNull();
  });
  it('shows the survey to an older account the server has not seen finish it',async()=>{

@@ -64,6 +64,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity fiber.Handler) {
 	api.Get("/me/orders", requireIdentity, read, h.myOrders)
 	api.Get("/orders/:id/timeline", requireIdentity, read, h.orderTimeline)
 	api.Get("/me/escrow-summary", requireIdentity, read, h.escrowSummary)
+	api.Get("/me/escrow-stats", requireIdentity, read, h.escrowStats)
 	api.Post("/orders/:id/cancel", requireIdentity, write, h.cancelOrder)
 	api.Post("/orders/:id/chain-submission", requireIdentity, write, h.chainSubmission)
 	api.Post("/orders/:id/confirm", requireIdentity, write, h.confirmOrder)
@@ -451,6 +452,21 @@ func (h *Handler) escrowSummary(c *fiber.Ctx) error {
 	s, err := h.Orders.Summary(c.Context(), who)
 	if err != nil {
 		return fail(c, "escrow summary", err)
+	}
+	return OK(c, s)
+}
+
+// escrowStats: ?from&to (RFC3339, [from, to)) &all=true &limit=1..500 — the
+// viewer's spending and earnings (role dashboards, ADR-061).
+func (h *Handler) escrowStats(c *fiber.Ctx) error {
+	who, _ := viewer(c)
+	r, err := usecase.ParseStatsRange(c.Query("from"), c.Query("to"), c.Query("all"), c.Query("limit"), time.Now())
+	if err != nil {
+		return fail(c, "escrow stats", err)
+	}
+	s, err := h.Orders.Stats(c.Context(), who, r)
+	if err != nil {
+		return fail(c, "escrow stats", err)
 	}
 	return OK(c, s)
 }

@@ -38,6 +38,7 @@ const SCREENS = {
   wallet: () => import('../wallet/SandboxWalletView'),
   'stake-overview': () => import('../wallet/StakeOverviewView'),
   spending: () => import('./SpendingDashboardView'),
+  earnings: () => import('./EarningsDashboardView'),
   'financial-report': () => import('./FinancialReportExportView'),
   transactions: () => import('./EscrowView'),
   escrow: () => import('../marketplace/MyOrdersView'),
@@ -86,6 +87,7 @@ const MyProfileView = screen(SCREENS['profile']);
 const SandboxWalletView = screen(SCREENS['wallet']);
 const StakeOverviewView = screen(SCREENS['stake-overview']);
 const SpendingDashboardView = screen(SCREENS['spending']);
+const EarningsDashboardView = screen(SCREENS['earnings']);
 const FinancialReportExportView = screen(SCREENS['financial-report']);
 const EscrowView = screen(SCREENS['transactions']);
 const MyOrdersView = screen(SCREENS['escrow']);
@@ -160,14 +162,14 @@ export default function DashboardView({
   const [userRole, setUserRole] = useState<'client' | 'freelancer'>(initialUserRole || 'client');
   
   // Active sub-page tab state. Default depends on the active role
-  const [requestedSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'job-recommendations' : 'spending'));
+  const [requestedSidebar, setActiveSidebarState] = useState<string>(initialActiveSidebar || (initialUserRole === 'freelancer' ? 'earnings' : 'spending'));
   const session = useSession();
   // The wallet screen is the testnet wallet of sandbox accounts (ADR-054); anyone else would
   // only see sample figures, so its entries are hidden and any other way in (header search,
   // account menu, a notification, a saved link) shows the default tab instead.
   const sandbox = isSandbox(session);
   const activeSidebar = requestedSidebar === 'wallet' && session && !sandbox
-    ? (userRole === 'freelancer' ? 'job-recommendations' : 'spending')
+    ? (userRole === 'freelancer' ? 'earnings' : 'spending')
     : requestedSidebar;
   const [conversationId, setConversationId] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().conversation : undefined);
   const [chatContext, setChatContext] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().cctx : undefined);
@@ -493,10 +495,10 @@ export default function DashboardView({
   }[lang];
 
   const roleItems = (userRole === 'client' ? [
+    { id: 'spending', label: lang === 'VN' ? "Tổng quan chi tiêu" : "Spending overview", icon: DollarSign },
     { id: 'manage-jobs', label: lang === 'VN' ? "Quản lý Job" : "Manage Jobs", icon: List },
     { id: 'contracts', label: lang === 'VN' ? "Hợp đồng" : "Contracts", icon: FileText },
     { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
-    { id: 'spending', label: lang === 'VN' ? "Spending Dashboard" : "Spending Dashboard", icon: DollarSign },
     { id: 'wallet', label: lang === 'VN' ? "Ví & Thanh toán" : "Recruiter Wallet", icon: Wallet },
     { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
     { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
@@ -506,6 +508,7 @@ export default function DashboardView({
     { id: 'billing', label: lang === 'VN' ? "Gói & AI Credit" : "Plan & AI Credits", icon: Gem },
     { id: 'settings', label: lang === 'VN' ? "Cài đặt" : "Settings", icon: Settings }
   ] : [
+    { id: 'earnings', label: lang === 'VN' ? "Tổng quan thu nhập" : "Earnings overview", icon: TrendingUp },
     { id: 'job-recommendations', label: lang === 'VN' ? "Job Recommendations" : "Job Recommend", icon: Star },
     { id: 'job-list', label: lang === 'VN' ? "Danh sách Job" : "Job Board", icon: List },
     { id: 'my-proposals', label: lang === 'VN' ? "Đề xuất của tôi" : "My proposals", icon: Send },
@@ -1241,6 +1244,26 @@ export default function DashboardView({
                   onNavigateToEscrow={() => setActiveSidebar('escrow')}
                   onNavigateToWallet={() => setActiveSidebar('wallet')}
                   onNavigateToMarketplace={() => setActiveSidebar('asset-marketplace')}
+                  onNavigateToPostJob={() => setActiveSidebar('post-job')}
+                  onNavigateToReport={() => setActiveSidebar('financial-report')}
+                />
+              </motion.div>
+            )}
+
+            {/* EARNINGS OVERVIEW (FREELANCER) */}
+            {activeSidebar === 'earnings' && (
+              <motion.div
+                key="earnings-dashboard-screen"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.35 }}
+              >
+                <EarningsDashboardView
+                  lang={lang}
+                  onNavigateToJobBoard={() => setActiveSidebar('job-list')}
+                  onNavigateToUpload={() => setActiveSidebar('asset-upload')}
+                  onNavigateToReport={() => setActiveSidebar('financial-report')}
                 />
               </motion.div>
             )}
@@ -1276,13 +1299,13 @@ export default function DashboardView({
                   lang={lang} 
                   theme={theme} 
                   userRole={userRole}
-                  onBack={() => setActiveSidebar(userRole === 'client' ? 'spending' : 'wallet')}
+                  onBack={() => setActiveSidebar(userRole === 'client' ? 'spending' : 'earnings')}
                 />
               </motion.div>
             )}
 
             {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'contracts', 'in-progress', 'profile', 'settings', 'billing', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'cart', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'stake-overview', 'financial-report'].includes(activeSidebar)) && (
+            {(!['wallet', 'messages', 'contracts', 'in-progress', 'profile', 'settings', 'billing', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'cart', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'earnings', 'stake-overview', 'financial-report'].includes(activeSidebar)) && (
               <motion.div
                 key="fallback-placeholder"
                 initial={{ opacity: 0, scale: 0.98 }}

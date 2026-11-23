@@ -62,6 +62,7 @@ Danh sách đầy đủ: `make help`.
 - Sync: HTTP/REST qua API Gateway · Async: RabbitMQ (event liên service, blockchain tx) · Real-time: WebSocket trong notification-service
 - **KHÔNG** gọi trực tiếp service → service; luôn đi qua Gateway hoặc Queue
 - **MCP (ADR-060):** OAuth AS trong user-service (zitadel/oidc), token MCP `aud=prova-mcp` chỉ qua được allowlist route của Gateway (guard test đi hết bảng route). Lượt AI tốn Credit phải có người dùng xác nhận (trang web hoặc elicitation do mcp-server ký), không tin lời model; bản nháp job/asset chỉ tạo từ biên nhận billing ký, không có tool sửa/đăng
+- **Dashboard theo vai trò (ADR-061):** số liệu chi tiêu/thu nhập đọc từ `/me/escrow-stats`, `/me/job-stats`, `/billing/stats`, mỗi service tự trả phần của mình; giá trị hợp đồng job hiện riêng, ghi rõ chưa thanh toán qua Prova, không cộng vào tổng; tiền gói chỉ tính VietQR
 
 ### Layer trong mỗi Go service
 `handler/ → usecase/ → repository/ → entity/`, usecase publish event qua `queue/`.

@@ -103,7 +103,7 @@ export default function UserProfileDropdown({
                         <div role="radiogroup" aria-labelledby="workspace-role-label" className="grid grid-cols-2 gap-2">
                           {([
                             ['client', 'spending', 'Client'],
-                            ['freelancer', 'job-recommendations', 'Freelancer'],
+                            ['freelancer', 'earnings', 'Freelancer'],
                           ] as const).map(([role, tab, label]) => {
                             const on = userRole === role;
                             return (

@@ -35,7 +35,7 @@ describe('UserProfileDropdown workspace role switch', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu tài khoản' }));
     expect(screen.getByRole('radio', { name: /Client/ }).getAttribute('aria-checked')).toBe('true');
     fireEvent.click(screen.getByRole('radio', { name: /Freelancer/ }));
-    expect(opened).toHaveBeenCalledWith({ role: 'freelancer', tab: 'job-recommendations' });
+    expect(opened).toHaveBeenCalledWith({ role: 'freelancer', tab: 'earnings' });
     await waitFor(() => expect(screen.queryByRole('radiogroup')).toBeNull()); // after the close animation
   });
 

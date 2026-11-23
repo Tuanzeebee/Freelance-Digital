@@ -15,6 +15,7 @@ func (h *Handler) registerContracts(api fiber.Router, requireIdentity, optionalI
 	api.Get("/jobs/:id/contracts", requireIdentity, read, h.jobContracts)
 	api.Get("/jobs/:id/proof", requireIdentity, read, h.jobProof)
 	api.Get("/me/contracts", requireIdentity, read, h.myContracts)
+	api.Get("/me/job-stats", requireIdentity, read, h.myJobStats)
 	api.Get("/contracts/:id/proof", optionalIdentity, read, h.contractProof) // public: hashes only
 	api.Get("/contracts/:id", requireIdentity, read, h.getContract)
 	api.Put("/contracts/:id", requireIdentity, write, h.updateContract)

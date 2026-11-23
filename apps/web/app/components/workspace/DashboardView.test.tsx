@@ -167,6 +167,14 @@ describe('DashboardView post-job wiring', () => {
     expect(container.querySelector('aside')!.textContent).not.toContain('Hồ sơ của tôi');
     expect(screen.queryByRole('button', { name: 'Profile' })).toBeNull(); // mobile tab
   });
+  it('TestDashboard_EarningsOverview_FreelancerOnly', () => {
+    const { container, unmount } = render(<DashboardView lang="VN" theme="light" initialUserRole="freelancer" initialActiveSidebar="job-list" />);
+    expect(container.querySelector('aside')!.textContent).toContain('Tổng quan thu nhập');
+    unmount();
+    const client = render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="manage-jobs" />);
+    expect(client.container.querySelector('aside')!.textContent).not.toContain('Tổng quan thu nhập');
+    expect(client.container.querySelector('aside')!.textContent).toContain('Tổng quan chi tiêu');
+  });
   it('TestDashboard_AssetSearch_KeepsTheQueryInTheUrl', async () => {
     window.history.replaceState(null, '', '/?v=dashboard&role=client&tab=asset-search&q=nextjs');
     render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="asset-search" />);

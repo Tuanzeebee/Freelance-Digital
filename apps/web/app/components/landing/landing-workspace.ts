@@ -24,7 +24,7 @@ export function recallLandingAction(): LandingAction | null {
 export function landingWorkspace(session: Session, action: LandingAction) {
   if (isAdmin(session)) return { role: 'admin' as const, tab: 'admin-dashboard', view: 'admin' as const };
   let role = legacyProfile(session).role as 'client' | 'freelancer';
-  let tab = role === 'client' ? 'spending' : 'job-recommendations';
+  let tab = role === 'client' ? 'spending' : 'earnings';
   if (action === 'marketplace') tab = 'asset-marketplace';
   if (action === 'wallet') tab = 'wallet';
   if (action === 'sell') tab = canSell(session) ? 'asset-upload' : 'profile';
