@@ -1,7 +1,7 @@
 // Role dashboards (spec 2026-11-23-role-dashboards-design, ADR-061): one query per owning
 // service, each block renders from its own response. Ranges are computed in Vietnam time
 // (UTC+7, no DST) and sent as instants, half-open [from, to).
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { api } from './api';
@@ -80,15 +80,16 @@ export function useDashboardStats(key: RangeKey, limit = 10) {
 
 const RANGE_STORE = 'prova.dashboard.range';
 
-/** The chosen preset, remembered per browser (a convenience only). */
+/** The chosen preset, remembered per browser (a convenience only). The dashboards are client-only
+ * screens (dynamic, ssr: false), so reading storage while initialising cannot break hydration. */
 export function useRangeKey(): [RangeKey, (k: RangeKey) => void] {
-  const [key, setKey] = useState<RangeKey>('12m');
-  useEffect(() => {
+  const [key, setKey] = useState<RangeKey>(() => {
     try {
       const v = localStorage.getItem(RANGE_STORE);
-      if (v && (RANGE_KEYS as string[]).includes(v)) setKey(v as RangeKey);
+      if (v && (RANGE_KEYS as string[]).includes(v)) return v as RangeKey;
     } catch { /* storage blocked */ }
-  }, []);
+    return '12m';
+  });
   return [key, (k) => {
     setKey(k);
     try { localStorage.setItem(RANGE_STORE, k); } catch { /* storage blocked */ }
