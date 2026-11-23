@@ -38,7 +38,7 @@ describe('FinancialReportExportView', () => {
     m.stats = { escrow: ok(escrow()), job: ok(undefined), billing: ok(billing) };
     render(<FinancialReportExportView lang="EN" userRole="client" />);
     expect(m.limit).toBe(500);
-    expect(nb(screen.getByText('Total spent').closest('p')!.nextElementSibling?.textContent)).toBe('630.000 ₫');
+    expect(nb((screen.getByText('Total spent').closest('[class*="rounded-2xl"]') as HTMLElement).querySelector('h3')?.textContent)).toBe('630.000 ₫');
     expect(screen.queryByText(/Only the latest/)).toBeNull();
     fireEvent.click(screen.getByText('Download CSV'));
     const [name, csv] = m.download.mock.calls[0];

@@ -1,16 +1,16 @@
 "use client";
-// Client spending overview (ADR-061). Every figure is one definition from the spec
-// "Financial definitions"; job contract value is shown apart and never added (D2).
+// Client spending overview (ADR-061) in the incumbent dashboard look, on real data. Every figure is
+// one definition from the spec "Financial definitions"; job contract value is shown apart (D2).
 import React from 'react';
-import { Briefcase, ShoppingBag } from 'lucide-react';
+import { FileSignature, ShieldCheck, ShoppingBag, Wallet } from 'lucide-react';
 
 import { formatAVAX, formatVND } from '@/lib/format';
 import { chartBuckets, mergeRecent, useDashboardStats, useRangeKey, vnd } from '@/lib/dashboardStats';
 import { isSandbox } from '@/lib/sandboxWallet';
 import { useSession } from '@/lib/session';
-import MonthlyBarChart from '../shared/MonthlyBarChart';
-import { Button, EmptyState, PageHeader, t } from '../marketplace/ui';
-import { BlockState, BlockTitle, Figure, JobContractsBlock, RangePicker, RecentTable, rangeText, surface } from './DashboardBlocks';
+import { Button, EmptyState, t } from '../marketplace/ui';
+import { BlockState, rangeText } from './DashboardBlocks';
+import { AreaTrend, Donut, MetricCard, PanelTitle, RangeDropdown, TxTable, panel } from './DashboardWidgets';
 
 interface SpendingDashboardViewProps {
   lang: 'VN' | 'EN';
@@ -29,22 +29,29 @@ export default function SpendingDashboardView({ lang, onNavigateToEscrow, onNavi
   const buyer = escrow.data?.buyer.VND;
   const avax = sandbox ? escrow.data?.buyer.AVAX_WEI : undefined;
   const period = range === 'all' ? 'all' : 'range';
+  const plan = billing.data?.paid_vnd ?? 0;
 
   const empty = escrow.data && job.data && billing.data && !escrow.data.buyer.VND && !avax &&
     billing.data.recent_total === 0 && job.data.client.contract_value_vnd === 0 &&
     job.data.client.jobs_open + job.data.client.jobs_in_progress + job.data.client.jobs_closed === 0;
 
   const header = (
-    <PageHeader
-      title={t(lang, 'Tổng quan chi tiêu', 'Spending overview')}
-      subtitle={t(lang, 'Tiền bạn đã trả trên Prova cho tài sản số và gói dịch vụ.', 'What you have paid on Prova for digital assets and your plan.')}
-      actions={<RangePicker value={range} onChange={setRange} lang={lang} />}
-    />
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-extrabold font-heading text-slate-900 dark:text-white tracking-tight">
+          {t(lang, 'Tổng quan chi tiêu', 'Spending overview')}
+        </h1>
+        <p className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1">
+          {t(lang, 'Tiền bạn đã trả trên Prova cho tài sản số và gói dịch vụ', 'What you have paid on Prova for digital assets and your plan')}
+        </p>
+      </div>
+      <RangeDropdown value={range} onChange={setRange} lang={lang} />
+    </div>
   );
 
   if (empty) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6 max-w-7xl mx-auto pb-12">
         {header}
         <EmptyState
           icon={ShoppingBag}
@@ -63,119 +70,102 @@ export default function SpendingDashboardView({ lang, onNavigateToEscrow, onNavi
     );
   }
 
-  const assetNet = vnd(buyer?.net_spent);
+  const net = vnd(buyer?.net_spent);
+  const gross = vnd(buyer?.spent);
+  const refunded = vnd(buyer?.refunded);
+  const pending = vnd(buyer?.refund_pending);
   const chart = escrow.data && chartBuckets(
-    [...escrow.data.monthly.filter((m) => m.currency === 'VND'), ...(billing.data?.monthly ?? [])],
-    ['spent', 'refunded', 'paid_vnd'], range, new Date(),
-  );
+    [...escrow.data.monthly.filter((m) => m.currency === 'VND'), ...(billing.data?.monthly ?? [])], ['spent', 'paid_vnd'], range, new Date());
+  const loadingE = !escrow.data && !escrow.isError;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {header}
 
-      {/* The ledger line: the total and exactly what it is made of. */}
-      <section className={`${surface} p-5 sm:p-6`} aria-labelledby="total-spent">
-        <BlockState lang={lang} q={escrow} rows={3}>
-          {() => (
-            <div className="space-y-5">
-              <div className="flex flex-col gap-1">
-                <p id="total-spent" className="text-[13px] font-semibold text-text-muted">
-                  {t(lang, 'Tổng đã chi', 'Total spent')} · {range === 'all' ? t(lang, 'toàn thời gian', 'all time') : rangeText(lang, range)}
-                </p>
-                <p className="text-4xl sm:text-[2.75rem] font-extrabold tabular-nums tracking-[-0.03em] text-text-primary" title={t(lang, 'Mua tài sản (đã trừ hoàn tiền) + gói Prova trả bằng VietQR', 'Asset purchases (net of refunds) + Prova plan paid by VietQR')}>
-                  {billing.data ? formatVND(assetNet + billing.data.paid_vnd) : formatVND(assetNet)}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-text-muted">
-                <span>{t(lang, 'Mua tài sản', 'Assets')} <b className="font-bold text-text-primary tabular-nums">{formatVND(assetNet)}</b></span>
-                <span className="text-xs">
-                  ({t(lang, 'đã trả', 'paid')} {formatVND(vnd(buyer?.spent))}, {t(lang, 'được hoàn', 'refunded')} {formatVND(vnd(buyer?.refunded))})
-                </span>
-                <span aria-hidden="true" className="text-text-primary">+</span>
-                <span>
-                  {t(lang, 'Gói Prova', 'Prova plan')}{' '}
-                  <BlockState lang={lang} q={billing} rows={1}>
-                    {(b) => <b className="font-bold text-text-primary tabular-nums">{formatVND(b.paid_vnd)}</b>}
-                  </BlockState>
-                </span>
-              </div>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 pt-5 border-t border-border-primary">
-                <Figure lang={lang} label={t(lang, 'Đã hoàn tất', 'Completed')} value={formatVND(vnd(buyer?.completed))} period={period} asOf={escrow.data?.as_of} />
-                <Figure lang={lang} label={t(lang, 'Đang giữ trong escrow', 'Held in escrow')} value={formatVND(vnd(buyer?.in_escrow))} period="now" asOf={escrow.data?.as_of}
-                  note={onNavigateToEscrow && vnd(buyer?.in_escrow) > 0 ? <button type="button" onClick={onNavigateToEscrow} className="font-semibold text-brand-cobalt hover:underline cursor-pointer">{t(lang, 'Xem đơn', 'View orders')}</button> : undefined} />
-                <Figure lang={lang} label={t(lang, 'Chờ hoàn tiền', 'Refund pending')} value={formatVND(vnd(buyer?.refund_pending))} period="now" asOf={escrow.data?.as_of} />
-                <Figure lang={lang} label={t(lang, 'Được hoàn', 'Refunded')} value={formatVND(vnd(buyer?.refunded))} period={period} asOf={escrow.data?.as_of} />
-              </div>
-              {avax && (
-                <p className="text-xs text-text-muted">
-                  {t(lang, 'Ví testnet (demo, không quy đổi):', 'Testnet wallet (demo, never converted):')}{' '}
-                  <span className="font-semibold text-text-primary tabular-nums">{formatAVAX(avax.spent)}</span> {t(lang, 'đã trả', 'paid')}
-                </p>
-              )}
-            </div>
-          )}
-        </BlockState>
-      </section>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <MetricCard lang={lang} icon={Wallet} tone="purple" period={period} asOf={escrow.data?.as_of}
+          label={t(lang, 'Tổng chi tiêu', 'Total spent')}
+          value={<span title={t(lang, 'Mua tài sản (đã trừ hoàn tiền) + gói Prova trả bằng VietQR', 'Asset purchases (net of refunds) + Prova plan paid by VietQR')}>{formatVND(net + plan)}</span>}
+          sub={t(lang, `gồm gói ${formatVND(plan)}`, `incl. plan ${formatVND(plan)}`)}
+          loading={loadingE || (!billing.data && !billing.isError)} error={escrow.isError || billing.isError}
+          onRetry={() => { if (escrow.isError) escrow.refetch(); if (billing.isError) billing.refetch(); }} />
+        <MetricCard lang={lang} icon={ShieldCheck} tone="emerald" period="now" asOf={escrow.data?.as_of} onClick={onNavigateToEscrow}
+          label={t(lang, 'Đang giữ trong escrow', 'Held in escrow')} value={formatVND(vnd(buyer?.in_escrow))}
+          sub={pending > 0 ? t(lang, `chờ hoàn ${formatVND(pending)}`, `${formatVND(pending)} refund pending`) : undefined}
+          loading={loadingE} error={escrow.isError} onRetry={() => escrow.refetch()} />
+        <MetricCard lang={lang} icon={ShoppingBag} tone="indigo" period={period} asOf={escrow.data?.as_of}
+          label={t(lang, 'Đơn hàng hoàn tất', 'Completed purchases')} value={formatVND(vnd(buyer?.completed))}
+          sub={refunded > 0 ? t(lang, `được hoàn ${formatVND(refunded)}`, `${formatVND(refunded)} refunded`) : undefined}
+          loading={loadingE} error={escrow.isError} onRetry={() => escrow.refetch()} />
+        <MetricCard lang={lang} icon={FileSignature} tone="blue" period={period} asOf={job.data?.as_of} dashed
+          label={t(lang, 'Hợp đồng job đã ký', 'Job contracts signed')} value={formatVND(job.data?.client.contract_value_vnd ?? 0)}
+          sub={t(lang, 'chưa thanh toán qua Prova', 'not paid through Prova')}
+          loading={!job.data && !job.isError} error={job.isError} onRetry={() => job.refetch()} />
+      </div>
+
+      {avax && (
+        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          {t(lang, 'Ví testnet (demo, không quy đổi):', 'Testnet wallet (demo, never converted):')}{' '}
+          <span className="font-bold text-slate-900 dark:text-white tabular-nums">{formatAVAX(avax.spent)}</span> {t(lang, 'đã trả', 'paid')}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <section className={`${surface} p-5 lg:col-span-2`}>
-          <BlockTitle>{t(lang, 'Chi tiêu theo tháng', 'Spending by month')}</BlockTitle>
+        <div className={`lg:col-span-2 ${panel} p-6 flex flex-col justify-between`}>
+          <PanelTitle title={t(lang, 'Chi tiêu theo thời gian', 'Spending over time')}
+            sub={t(lang, 'Tiền đã trả mỗi tháng (tài sản + gói), tính bằng VND', 'Paid each month (assets + plan), in VND')}
+            aside={<div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-purple-600" /><span className="text-xs font-bold text-slate-500 dark:text-slate-400">VND</span></div>} />
           <BlockState lang={lang} q={escrow} rows={4}>
-            {() => chart && chart.buckets.length > 0 ? (
-              <MonthlyBarChart
-                buckets={chart.buckets} unit={chart.unit} lang={lang} format={formatVND}
-                series={[t(lang, 'Mua tài sản', 'Asset purchases'), t(lang, 'Được hoàn', 'Refunds'), t(lang, 'Gói Prova', 'Prova plan')]}
-                title={t(lang, 'Biểu đồ cột chi tiêu theo tháng', 'Bar chart of spending by month')}
-              />
-            ) : <p className="py-10 text-center text-sm text-text-muted">{t(lang, 'Chưa có dữ liệu trong kỳ này.', 'No data in this range.')}</p>}
+            {() => <AreaTrend lang={lang} buckets={chart?.buckets ?? []} format={formatVND} seriesLabel={t(lang, 'chi tiêu', 'spending')} />}
           </BlockState>
-          {billing.isError && <p className="mt-3 text-xs text-rose-700 dark:text-rose-300">{t(lang, 'Chưa tải được tiền gói, cột gói đang để trống.', 'Plan payments did not load; the plan bars are empty.')}</p>}
-        </section>
+        </div>
 
-        <div className="space-y-6">
-          <JobContractsBlock lang={lang}>
-            <BlockState lang={lang} q={job} rows={3}>
-              {(j) => (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <Figure lang={lang} label={t(lang, 'Đã ký', 'Signed')} value={formatVND(j.client.contract_value_vnd)} period={period} asOf={j.as_of} />
-                    <Figure lang={lang} label={t(lang, 'Đã nghiệm thu', 'Accepted')} value={formatVND(j.client.accepted_value_vnd)} period={period} asOf={j.as_of} />
-                  </div>
-                  <p className="flex items-center gap-2 text-xs text-text-muted">
-                    <Briefcase className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
-                    {t(lang,
-                      `Job hiện tại: ${j.client.jobs_open} đang mở · ${j.client.jobs_in_progress} đang làm · ${j.client.jobs_closed} đã đóng`,
-                      `Jobs now: ${j.client.jobs_open} open · ${j.client.jobs_in_progress} in progress · ${j.client.jobs_closed} closed`)}
-                  </p>
-                </div>
-              )}
-            </BlockState>
-          </JobContractsBlock>
-
-          <section className={`${surface} p-5`}>
-            <BlockTitle>{t(lang, 'Gói và AI Credit', 'Plan and AI Credits')}</BlockTitle>
-            <BlockState lang={lang} q={billing} rows={2}>
-              {(b) => (
-                <div className="grid grid-cols-2 gap-4">
-                  <Figure lang={lang} label={t(lang, 'Gói', 'Plan')} value={<span className="capitalize">{b.plan_code}</span>} period="now" asOf={b.as_of} />
-                  <Figure lang={lang} label={t(lang, 'Credit đã dùng', 'Credits used')} value={b.credits_used.toLocaleString(lang === 'VN' ? 'vi-VN' : 'en-US')} period={period} asOf={b.as_of} />
-                </div>
-              )}
-            </BlockState>
-          </section>
+        <div className={`${panel} p-6 flex flex-col justify-between`}>
+          <PanelTitle title={t(lang, 'Phân bố chi tiêu', 'Spending breakdown')} sub={t(lang, 'Tiền đã trả trong kỳ chia theo khoản', 'What you paid in this range, by part')} />
+          <BlockState lang={lang} q={billing} rows={1}>{() => null}</BlockState>
+          <BlockState lang={lang} q={escrow} rows={4}>
+            {() => billing.data && (
+              <Donut lang={lang} format={formatVND} centerLabel={t(lang, 'Đã trả', 'Paid')} slices={[
+                { name: t(lang, 'Tài sản (giữ lại)', 'Assets kept'), value: Math.max(0, gross - refunded), color: '#8B5CF6' },
+                { name: t(lang, 'Được hoàn lại', 'Refunded'), value: refunded, color: '#F59E0B' },
+                { name: t(lang, 'Gói Prova', 'Prova plan'), value: plan, color: '#3B82F6' },
+              ]} />
+            )}
+          </BlockState>
         </div>
       </div>
 
-      <section className={`${surface} p-5`}>
-        <BlockTitle aside={onNavigateToReport && (
-          <button type="button" onClick={onNavigateToReport} className="text-xs font-bold text-brand-cobalt hover:underline cursor-pointer">{t(lang, 'Xuất báo cáo', 'Export report')}</button>
-        )}>
-          {t(lang, 'Giao dịch gần đây', 'Recent activity')}
-        </BlockTitle>
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+        {billing.data && (
+          <span>
+            {t(lang, 'Gói hiện tại', 'Current plan')}: <b className="capitalize text-slate-900 dark:text-white">{billing.data.plan_code}</b>
+            {' · '}{t(lang, `${billing.data.credits_used} Credit đã dùng trong kỳ`, `${billing.data.credits_used} Credits used in range`)}
+          </span>
+        )}
+        {job.data && (
+          <span>
+            {t(lang,
+              `Job hiện tại: ${job.data.client.jobs_open} đang mở · ${job.data.client.jobs_in_progress} đang làm · ${job.data.client.jobs_closed} đã đóng · nghiệm thu ${formatVND(job.data.client.accepted_value_vnd)} (chưa thanh toán qua Prova)`,
+              `Jobs now: ${job.data.client.jobs_open} open · ${job.data.client.jobs_in_progress} in progress · ${job.data.client.jobs_closed} closed · accepted ${formatVND(job.data.client.accepted_value_vnd)} (not paid through Prova)`)}
+          </span>
+        )}
+      </div>
+
+      <div className={`${panel} p-6`}>
+        <PanelTitle title={t(lang, 'Giao dịch gần đây', 'Recent transactions')} sub={t(lang, 'Mua tài sản và thanh toán gói trong kỳ', 'Asset purchases and plan payments in this range')} />
         <BlockState lang={lang} q={escrow} rows={3}>
-          {(e) => <RecentTable lang={lang} rows={mergeRecent('buyer', sandbox, e, billing.data).slice(0, 10)} empty={t(lang, 'Chưa có giao dịch trong kỳ này.', 'No activity in this range.')} />}
+          {(e) => (
+            <TxTable lang={lang} outflow onViewAll={onNavigateToReport}
+              rows={mergeRecent('buyer', sandbox, e, billing.data).slice(0, 10)}
+              empty={t(lang, 'Chưa có giao dịch trong kỳ này.', 'No transactions in this range.')}
+              filters={[
+                { id: 'all', label: t(lang, 'Tất cả', 'All') },
+                { id: 'asset_purchase', label: t(lang, 'Mua tài sản', 'Assets') },
+                { id: 'plan_invoice', label: t(lang, 'Gói Prova', 'Plan') },
+              ]} />
+          )}
         </BlockState>
-      </section>
+      </div>
     </div>
   );
 }

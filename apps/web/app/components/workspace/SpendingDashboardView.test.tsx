@@ -38,7 +38,10 @@ const billing: BillingStats = {
   recent: [{ invoice_id: 'i', number: 'PV-STRIPE', plan_code: 'pro', rail: 'stripe', amount_vnd: 520000, paid_at: '2026-11-21T03:00:00Z' }],
   recent_total: 1,
 };
-const nb = (s: string | null) => (s ?? '').replace(/\s/g, ' ');
+const nb = (s: string | null | undefined) => (s ?? '').replace(/\s/g, ' ');
+const card = (label: string) => screen.getAllByText(label)[0].closest('[class*="rounded-2xl"]') as HTMLElement;
+const value = (label: string) => nb(card(label).querySelector('h3')?.textContent);
+const period = (label: string) => card(label).querySelector('p > span')?.textContent;
 
 afterEach(() => { cleanup(); m.roles = ['CLIENT']; });
 
@@ -46,29 +49,36 @@ describe('SpendingDashboardView', () => {
   it('total spent = asset net + plan (vietqr); job value and Stripe stay out of it', () => {
     m.stats = { escrow: ok(escrow), job: ok(job), billing: ok(billing) };
     render(<SpendingDashboardView lang="EN" theme="light" />);
-    expect(nb(screen.getByTitle(/Asset purchases \(net of refunds\)/).textContent)).toBe('630.000 ₫');
-    expect(screen.getByText('Contract value, not paid through Prova')).toBeTruthy();
-    expect(nb(screen.getByText('Signed').closest('div')!.parentElement!.textContent)).toContain('9.000.000 ₫');
+    expect(value('Total spent')).toBe('630.000 ₫');
+    expect(value('Job contracts signed')).toBe('9.000.000 ₫');
+    expect(card('Job contracts signed').textContent).toContain('not paid through Prova');
     expect(screen.getByText('Stripe test')).toBeTruthy();
   });
 
   it('snapshots say "now", flows say "in range"', () => {
     m.stats = { escrow: ok(escrow), job: ok(job), billing: ok(billing) };
     render(<SpendingDashboardView lang="EN" theme="light" />);
-    const tag = (label: string) => screen.getAllByText(label)[0].nextElementSibling?.textContent;
-    expect(tag('Held in escrow')).toBe('now');
-    expect(tag('Refund pending')).toBe('now');
-    expect(tag('Completed')).toBe('in range');
-    expect(tag('Refunded')).toBe('in range');
+    expect(period('Held in escrow')).toBe('now');
+    expect(period('Total spent')).toBe('in range');
+    expect(period('Completed purchases')).toBe('in range');
+    expect(card('Held in escrow').textContent).toContain('50.000');
   });
 
-  it('billing failing: its block offers Retry, escrow figures still render', () => {
+  it('billing failing: the total offers Retry instead of a wrong sum, escrow figures still render', () => {
     const b = failed();
     m.stats = { escrow: ok(escrow), job: ok(job), billing: b };
     render(<SpendingDashboardView lang="EN" theme="light" />);
-    expect(screen.getByText('Held in escrow')).toBeTruthy();
+    expect(card('Total spent').querySelector('h3')).toBeNull();
+    expect(value('Held in escrow')).toBe('150.000 ₫');
     fireEvent.click(screen.getAllByText('Retry')[0]);
     expect(b.refetch).toHaveBeenCalled();
+  });
+
+  it('a row opens its receipt', () => {
+    m.stats = { escrow: ok(escrow), job: ok(job), billing: ok(billing) };
+    render(<SpendingDashboardView lang="EN" theme="light" />);
+    fireEvent.click(screen.getByText('ORD1'));
+    expect(screen.getByRole('dialog').textContent).toContain('VietQR through Prova escrow');
   });
 
   it('AVAX demo line only for SANDBOX', () => {

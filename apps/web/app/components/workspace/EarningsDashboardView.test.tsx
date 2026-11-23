@@ -30,42 +30,44 @@ const job = (fl: Partial<JobStats['freelancer']> = {}): JobStats => ({
 });
 const billing: BillingStats = { as_of: asOf, plan_code: 'free', paid_vnd: 26000, credits_used: 0, monthly: [], recent: [], recent_total: 0 };
 const nb = (s: string | null | undefined) => (s ?? '').replace(/\s/g, ' ');
-const tag = (label: string) => screen.getAllByText(label)[0].nextElementSibling?.textContent;
-const value = (label: string) => nb(screen.getAllByText(label)[0].closest('p')!.nextElementSibling?.textContent);
+const card = (label: string) => screen.getAllByText(label)[0].closest('[class*="rounded-2xl"]') as HTMLElement;
+const value = (label: string) => nb(card(label).querySelector('h3')?.textContent);
+const period = (label: string) => card(label).querySelector('p > span')?.textContent;
 
 afterEach(cleanup);
 
 describe('EarningsDashboardView', () => {
-  it('sales and paid out in range, held and scheduled now; clawed back hidden at 0', () => {
+  it('sales and paid out in range, held now with scheduled beside paid out; clawed back hidden at 0', () => {
     m.stats = { escrow: ok(escrow()), job: ok(job()), billing: ok(billing) };
     render(<EarningsDashboardView lang="EN" />);
-    expect(nb(screen.getByTitle('Completed orders minus the platform fee').textContent)).toBe('414.000 ₫');
-    expect(tag('Paid out')).toBe('in range');
-    expect(tag('Held')).toBe('now');
-    expect(tag('Payout scheduled')).toBe('now');
-    expect(screen.queryByText('Clawed back')).toBeNull();
-    expect(value('Paid')).toBe('26.000 ₫');
+    expect(value('Net sales')).toBe('414.000 ₫');
+    expect(period('Net sales')).toBe('in range');
+    expect(period('Paid out')).toBe('in range');
+    expect(nb(card('Paid out').textContent)).toContain('124.200 ₫ scheduled');
+    expect(period('Held')).toBe('now');
+    expect(screen.queryByText(/Clawed back/)).toBeNull();
+    expect(nb(screen.getByText(/Plan cost in range/).textContent)).toContain('26.000 ₫');
   });
 
-  it('clawed back shows when above 0, tagged all time', () => {
+  it('clawed back shows when above 0, as all time', () => {
     m.stats = { escrow: ok(escrow({ ...seller, clawed_back: '5000' })), job: ok(job()), billing: ok(billing) };
     render(<EarningsDashboardView lang="EN" />);
-    expect(tag('Clawed back')).toBe('all time');
+    expect(screen.getByText(/Clawed back \(all time\)/)).toBeTruthy();
   });
 
-  it('job block: accepted in range, open now, labelled as not paid; rate = accepted / sent', () => {
+  it('job work is labelled as not paid; open value is now; hire rate = accepted / sent', () => {
     m.stats = { escrow: ok(escrow()), job: ok(job()), billing: ok(billing) };
     render(<EarningsDashboardView lang="EN" />);
-    expect(screen.getByText('Contract value, not paid through Prova')).toBeTruthy();
-    expect(tag('Accepted')).toBe('in range');
-    expect(tag('Not yet accepted')).toBe('now');
-    expect(screen.getByText('Rate 25%')).toBeTruthy();
+    expect(value('Job work accepted')).toBe('1.000.000 ₫');
+    expect(card('Job work accepted').textContent).toContain('not paid through Prova');
+    expect(nb(screen.getByText(/not yet accepted \(now\)/).textContent)).toContain('2.000.000 ₫');
+    expect(screen.getByText(/Hire rate: 25%/)).toBeTruthy();
   });
 
   it('no proposals sent: rate is a dash', () => {
     m.stats = { escrow: ok(escrow()), job: ok(job({ proposals_sent: 0, proposals_accepted: 0 })), billing: ok(billing) };
     render(<EarningsDashboardView lang="EN" />);
-    expect(screen.getByText('Rate —')).toBeTruthy();
+    expect(screen.getByText(/Hire rate: —/)).toBeTruthy();
   });
 
   it('nothing at all: empty state with the next actions', () => {

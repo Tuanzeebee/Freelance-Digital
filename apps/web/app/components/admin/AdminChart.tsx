@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { formatCell, resultLabel, type QueryResult, type QuerySpec, type ResultColumn, type Row } from '../../../lib/adminQuery';
 import { t, type Lang } from '../marketplace/ui';
 import DataTable from './DataTable';
-import { SERIES } from '../shared/MonthlyBarChart';
+import { SERIES } from '../shared/chartPalette';
 import type { Viz } from './QueryBuilder';
 
 const RING = 'stroke-white dark:stroke-[#121824]';
