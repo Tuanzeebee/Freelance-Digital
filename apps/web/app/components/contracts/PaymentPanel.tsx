@@ -1,0 +1,316 @@
+'use client';
+// Payment record of one milestone (ADR-062 G6-G9), inside its card on the deliveries tab. Prova moves no money:
+// the client records that it paid the milestone in full, the freelancer confirms it (rights pass once the
+// milestone is also accepted) or says it has not arrived; the freelancer may also record a receipt alone.
+import React, { useId, useState } from 'react';
+import { BadgeCheck, CircleAlert, Wallet } from 'lucide-react';
+
+import { errorMessage } from '../../../lib/api';
+import type { ContractView } from '../../../lib/contracts';
+import type { MilestoneDelivery } from '../../../lib/deliveries';
+import { formatDate, formatVND } from '../../../lib/format';
+import { vnToday } from '../../../lib/jobs';
+import {
+  MAX_PAYMENT_REFERENCE,
+  MAX_PAYMENT_TEXT,
+  PAYMENT_METHODS,
+  methodLabel,
+  paymentLabel,
+  rightsLabel,
+  usePaymentMutations,
+  validateContest,
+  validatePayment,
+  type MilestonePayment,
+  type PaymentInput,
+  type PaymentState,
+} from '../../../lib/payments';
+import { Dialog, DIALOG_BTN } from '../project-ui';
+
+type Lang = 'VN' | 'EN';
+
+const H4 = 'text-xs font-extrabold text-slate-900 dark:text-white';
+const LABEL = 'block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5';
+const INPUT =
+  'w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500';
+const ERR = 'text-[11px] font-bold text-red-600 dark:text-red-400';
+const MUTED = 'text-[11px] text-text-muted';
+
+const PAY_CHIP: Record<PaymentState, string> = {
+  unpaid: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+  declared: 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
+  confirmed: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  contested: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+};
+const RIGHTS_CHIP = 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200';
+
+/** The newest declaration nobody answered yet, if any. */
+function openDeclaration(ps: MilestonePayment[]): MilestonePayment | null {
+  const answered = new Set(ps.filter((p) => p.declaration_id).map((p) => p.declaration_id));
+  const last = [...ps].reverse().find((p) => p.kind === 'declared');
+  return last && !answered.has(last.id) ? last : null;
+}
+
+export default function PaymentPanel({ lang, v, md }: { lang: Lang; v: ContractView; md: MilestoneDelivery }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const payment = md.payment ?? 'unpaid';
+  const payments = md.payments ?? [];
+  const open = openDeclaration(payments);
+  const live = ['signed', 'completed', 'terminated'].includes(v.contract.status) && payment !== 'confirmed';
+  const [form, setForm] = useState<'declare' | 'contest' | null>(null);
+  const [confirming, setConfirming] = useState<HTMLElement | null>(null);
+  return (
+    <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className={`${H4} mr-auto inline-flex items-center gap-1.5`}>
+          <Wallet size={14} aria-hidden="true" />
+          {t('Thanh toán', 'Payment')}
+        </h4>
+        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${PAY_CHIP[payment]}`}>{paymentLabel(payment, lang)}</span>
+        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${RIGHTS_CHIP}`}>{rightsLabel(md.rights, lang)}</span>
+      </div>
+      <p className={MUTED}>
+        {t(
+          'Prova chỉ ghi nhận việc thanh toán giữa hai bên, không nhận hay giữ tiền. Quyền chỉ chuyển khi milestone đã được nghiệm thu và freelancer xác nhận đã nhận tiền.',
+          'Prova only records the payment between the two parties; it never receives or holds money. Rights pass once the milestone is accepted and the freelancer confirms receiving the money.',
+        )}
+      </p>
+
+      {live && v.my_role === 'client' && (open ? (
+        <p className={MUTED}>{t('Đang chờ freelancer xác nhận lần ghi nhận gần nhất.', 'Waiting for the freelancer to answer your latest record.')}</p>
+      ) : form === 'declare' ? (
+        <DeclareForm lang={lang} v={v} seq={md.seq} onDone={() => setForm(null)} />
+      ) : (
+        <button type="button" className={DIALOG_BTN.cancel} onClick={() => setForm('declare')}>
+          {t('Ghi nhận đã thanh toán', 'Record a payment')}
+        </button>
+      ))}
+
+      {live && v.my_role === 'freelancer' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={DIALOG_BTN.primary} onClick={(e) => setConfirming(e.currentTarget)}>
+              <BadgeCheck size={14} aria-hidden="true" className="inline mr-1" />
+              {open ? t('Đã nhận tiền', 'I received it') : t('Ghi nhận đã nhận tiền', 'Record that I was paid')}
+            </button>
+            {open && form !== 'contest' && (
+              <button type="button" className={DIALOG_BTN.cancel} onClick={() => setForm('contest')}>
+                {t('Chưa nhận được', 'Not received')}
+              </button>
+            )}
+          </div>
+          {open && form === 'contest' && <ContestForm lang={lang} v={v} seq={md.seq} declarationId={open.id} onDone={() => setForm(null)} />}
+        </div>
+      )}
+
+      {confirming && <ConfirmDialog lang={lang} v={v} md={md} declarationId={open?.id ?? null} trigger={confirming} onClose={() => setConfirming(null)} />}
+
+      {payments.length > 0 && (
+        <ul className="space-y-2" aria-label={t('Lịch sử thanh toán', 'Payment history')}>
+          {[...payments].reverse().map((p) => (
+            <PaymentRow key={p.id} lang={lang} p={p} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function PaymentRow({ lang, p }: { lang: Lang; p: MilestonePayment }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const what = {
+    declared: t('Client ghi nhận đã thanh toán', 'Client recorded a payment'),
+    confirmed: p.declaration_id ? t('Freelancer xác nhận đã nhận', 'Freelancer confirmed receipt') : t('Freelancer ghi nhận đã nhận tiền', 'Freelancer recorded being paid'),
+    contested: t('Freelancer báo chưa nhận được', 'Freelancer reported not received'),
+  }[p.kind];
+  return (
+    <li className="text-xs text-slate-700 dark:text-slate-300 space-y-0.5">
+      <p className="font-bold text-slate-900 dark:text-white">
+        {what} · {formatDate(p.at, lang)}
+      </p>
+      {p.kind === 'declared' && (
+        <p className="flex flex-wrap items-center gap-x-2">
+          <span>{methodLabel(p.method, lang)}</span>
+          <span className="font-mono">{p.reference}</span>
+          <span>{t('ngày', 'on')} {p.paid_on}</span>
+          {p.amount_vnd ? <span className="font-semibold">{formatVND(p.amount_vnd)}</span> : null}
+        </p>
+      )}
+      {p.note && <p className="whitespace-pre-wrap break-words">{p.note}</p>}
+      {p.reason && <p className="whitespace-pre-wrap break-words">{p.reason}</p>}
+    </li>
+  );
+}
+
+function DeclareForm({ lang, v, seq, onDone }: { lang: Lang; v: ContractView; seq: number; onDone: () => void }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const id = useId();
+  const { declare } = usePaymentMutations(v.contract.id);
+  const [input, setInput] = useState<PaymentInput>({ method: 'bank_transfer', reference: '', paid_on: vnToday(new Date()), note: '' });
+  const [error, setError] = useState('');
+  const errors = validatePayment(input, v.contract.signed_at, new Date(), lang);
+  const touched = input.reference !== '';
+  const set = (patch: Partial<PaymentInput>) => setInput({ ...input, ...patch });
+  const submit = async () => {
+    setError('');
+    try {
+      await declare.mutateAsync({ seq, input: { ...input, reference: input.reference.trim(), note: input.note.trim() } });
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err, lang));
+    }
+  };
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`${id}-method`} className={LABEL}>
+            {t('Cách thanh toán', 'How you paid')}
+          </label>
+          <select id={`${id}-method`} value={input.method} onChange={(e) => set({ method: e.target.value as PaymentInput['method'] })} className={INPUT}>
+            {PAYMENT_METHODS.map(([k, vn, en]) => (
+              <option key={k} value={k}>
+                {t(vn, en)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor={`${id}-date`} className={LABEL}>
+            {t('Ngày thanh toán', 'Payment date')}
+          </label>
+          <input id={`${id}-date`} type="date" aria-required value={input.paid_on} max={vnToday(new Date())} onChange={(e) => set({ paid_on: e.target.value })} className={INPUT} />
+          {errors.paid_on && <p className={ERR}>{errors.paid_on}</p>}
+        </div>
+      </div>
+      <div>
+        <label htmlFor={`${id}-ref`} className={LABEL}>
+          {t('Mã giao dịch hoặc số biên nhận', 'Transaction or receipt number')} <span aria-hidden="true" className="text-red-600">*</span>
+        </label>
+        <input id={`${id}-ref`} aria-required value={input.reference} maxLength={MAX_PAYMENT_REFERENCE} onChange={(e) => set({ reference: e.target.value })} className={`${INPUT} font-mono`} />
+        {touched && errors.reference && <p className={ERR}>{errors.reference}</p>}
+      </div>
+      <div>
+        <label htmlFor={`${id}-note`} className={LABEL}>
+          {t('Ghi chú (không bắt buộc)', 'Note (optional)')}
+        </label>
+        <textarea id={`${id}-note`} value={input.note} maxLength={MAX_PAYMENT_TEXT} rows={2} onChange={(e) => set({ note: e.target.value })} className={INPUT} />
+      </div>
+      <p className={MUTED}>
+        {t(
+          'Một lần ghi nhận là trả đủ giá trị milestone. Freelancer sẽ xác nhận hoặc báo chưa nhận được; ghi nhận không sửa hay xoá được.',
+          'One record means the full milestone amount. The freelancer confirms it or reports it missing; a record cannot be edited or deleted.',
+        )}
+      </p>
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={DIALOG_BTN.primary} disabled={Object.keys(errors).length > 0 || declare.isPending} onClick={submit}>
+          {t('Gửi ghi nhận', 'Send the record')}
+        </button>
+        <button type="button" className={DIALOG_BTN.cancel} onClick={onDone}>
+          {t('Huỷ', 'Cancel')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ContestForm({ lang, v, seq, declarationId, onDone }: { lang: Lang; v: ContractView; seq: number; declarationId: string; onDone: () => void }) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const id = useId();
+  const { contest } = usePaymentMutations(v.contract.id);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const invalid = Object.keys(validateContest(reason, lang)).length > 0;
+  const submit = async () => {
+    setError('');
+    try {
+      await contest.mutateAsync({ seq, declarationId, reason: reason.trim() });
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err, lang));
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <label htmlFor={`${id}-reason`} className={LABEL}>
+        {t('Lý do chưa nhận được', 'Why it has not arrived')}
+      </label>
+      <textarea id={`${id}-reason`} aria-required value={reason} maxLength={MAX_PAYMENT_TEXT} rows={3} onChange={(e) => setReason(e.target.value)} className={INPUT} />
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={DIALOG_BTN.primary} disabled={invalid || contest.isPending} onClick={submit}>
+          {t('Gửi phản hồi', 'Send the answer')}
+        </button>
+        <button type="button" className={DIALOG_BTN.cancel} onClick={onDone}>
+          {t('Huỷ', 'Cancel')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmDialog({ lang, v, md, declarationId, trigger, onClose }: {
+  lang: Lang;
+  v: ContractView;
+  md: MilestoneDelivery;
+  declarationId: string | null;
+  trigger: HTMLElement;
+  onClose: () => void;
+}) {
+  const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
+  const { confirm } = usePaymentMutations(v.contract.id);
+  const [error, setError] = useState('');
+  const accepted = md.state === 'accepted' || md.state === 'auto_accepted';
+  const go = async () => {
+    setError('');
+    try {
+      await confirm.mutateAsync({ seq: md.seq, declarationId });
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err, lang));
+    }
+  };
+  return (
+    <Dialog
+      title={t(`Xác nhận đã nhận tiền milestone ${md.seq}`, `Confirm payment for milestone ${md.seq}`)}
+      onClose={onClose}
+      returnFocusTo={trigger}
+      actions={
+        <>
+          <button type="button" onClick={onClose} className={DIALOG_BTN.cancel}>
+            {t('Quay lại', 'Back')}
+          </button>
+          <button type="button" disabled={confirm.isPending} onClick={go} className={DIALOG_BTN.primary}>
+            {t('Xác nhận đã nhận', 'Confirm receipt')}
+          </button>
+        </>
+      }
+    >
+      <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400 flex gap-1.5">
+        <CircleAlert size={14} aria-hidden="true" className="shrink-0 mt-0.5" />
+        {accepted
+          ? t(
+              'Xác nhận không hoàn tác được. Milestone đã được nghiệm thu nên quyền với sản phẩm chuyển cho client ngay khi bạn xác nhận.',
+              'This cannot be undone. The milestone is accepted, so the rights pass to the client as soon as you confirm.',
+            )
+          : t(
+              'Xác nhận không hoàn tác được. Quyền với sản phẩm sẽ chuyển cho client khi milestone được nghiệm thu.',
+              'This cannot be undone. The rights pass to the client once the milestone is accepted.',
+            )}
+      </p>
+      {error && (
+        <p role="alert" className={ERR}>
+          {error}
+        </p>
+      )}
+    </Dialog>
+  );
+}

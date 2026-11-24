@@ -35,4 +35,14 @@ describe('delivery notifications', () => {
     // other reminders keep opening the document
     expect(notificationTarget(note('job.contract_reminder', { reminder: 'plan_missing' }))).toEqual({ role: 'freelancer', tab: 'contracts', contractId: 'C', contractTab: 'board' });
   });
+
+  it('payment records (ADR-062) name the milestone only and open the deliveries tab of the party that acts', () => {
+    expect(notificationText(note('job.payment_declared'), 'VN')).toBe('Client ghi nhận đã thanh toán milestone 2 của job “Logo”. Hãy xác nhận khi bạn đã nhận tiền.');
+    expect(notificationText(note('job.payment_confirmed'), 'EN')).toBe('The freelancer confirmed payment for milestone 2 of “Logo”.');
+    expect(notificationText(note('job.payment_contested'), 'VN')).toBe('Freelancer báo chưa nhận được tiền milestone 2 của job “Logo”.');
+    const open = (role: 'client' | 'freelancer') => ({ role, tab: 'contracts', contractId: 'C', contractTab: 'deliveries' });
+    expect(notificationTarget(note('job.payment_declared'))).toEqual(open('freelancer'));
+    expect(notificationTarget(note('job.payment_confirmed'))).toEqual(open('client'));
+    expect(notificationTarget(note('job.payment_contested'))).toEqual(open('client'));
+  });
 });

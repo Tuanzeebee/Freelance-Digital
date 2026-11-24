@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import { checker, contractKeys, httpsLinkOk, type ContractView } from './contracts';
 import { downloadFrom, uploadFile, type Attachment } from './jobs';
+import type { MilestonePayment, PaymentState, RightsState } from './payments';
 
 type Lang = 'VN' | 'EN';
 
@@ -56,6 +57,12 @@ export interface MilestoneDelivery {
   contract_ended: boolean;
   /** Newest first. */
   deliveries: Delivery[];
+  /** Payment record (ADR-062 G6-G9); absent from an older job-service, read as unpaid. */
+  payment?: PaymentState;
+  payment_confirmed_at?: string | null;
+  /** Oldest first. */
+  payments?: MilestonePayment[];
+  rights?: RightsState;
 }
 
 export interface DeliveriesView {

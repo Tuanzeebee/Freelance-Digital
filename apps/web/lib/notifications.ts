@@ -251,6 +251,18 @@ export function notificationText(n: AppNotification, lang: Lang): string {
         : t(`Client đã nghiệm thu milestone ${n.data.milestone_seq} của job “${title}”.`, `The client accepted milestone ${n.data.milestone_seq} of “${title}”.`);
     case 'job.contract_completed':
       return t(`Hợp đồng của job “${title}” đã hoàn tất: mọi milestone đã được nghiệm thu.`, `The contract for “${title}” is completed: every milestone was accepted.`);
+    case 'job.payment_declared':
+      return t(
+        `Client ghi nhận đã thanh toán milestone ${n.data.milestone_seq} của job “${title}”. Hãy xác nhận khi bạn đã nhận tiền.`,
+        `The client recorded paying milestone ${n.data.milestone_seq} of “${title}”. Confirm once you received the money.`,
+      );
+    case 'job.payment_confirmed':
+      return t(`Freelancer xác nhận đã nhận tiền milestone ${n.data.milestone_seq} của job “${title}”.`, `The freelancer confirmed payment for milestone ${n.data.milestone_seq} of “${title}”.`);
+    case 'job.payment_contested':
+      return t(
+        `Freelancer báo chưa nhận được tiền milestone ${n.data.milestone_seq} của job “${title}”.`,
+        `The freelancer has not received the payment for milestone ${n.data.milestone_seq} of “${title}”.`,
+      );
     case 'job.reopened': {
       const fields = [...new Set((n.data.fields ?? '').split(',').filter(Boolean).map((f) => fieldLabel(f, lang)))].join(', ');
       return n.data.important
@@ -324,10 +336,21 @@ const CONTRACT_SIDE: Record<string, 'client' | 'freelancer' | undefined> = {
   'job.contract_reminder': 'freelancer',
   'job.delivery_submitted': 'client',
   'job.delivery_revision_requested': 'freelancer',
+  'job.payment_declared': 'freelancer',
+  'job.payment_confirmed': 'client',
+  'job.payment_contested': 'client',
 };
 
 // Delivery notifications open the contract on its deliveries tab.
-const DELIVERY_KINDS = new Set(['job.delivery_submitted', 'job.delivery_revision_requested', 'job.delivery_accepted', 'job.contract_completed']);
+const DELIVERY_KINDS = new Set([
+  'job.delivery_submitted',
+  'job.delivery_revision_requested',
+  'job.delivery_accepted',
+  'job.contract_completed',
+  'job.payment_declared',
+  'job.payment_confirmed',
+  'job.payment_contested',
+]);
 const PROGRESS_KINDS = new Set(['job.contract_start_planned', 'job.contract_progress', 'job.contract_reminder', 'job.contract_overdue']);
 
 // Disputes and violations (notification-service build_dispute.go): enums and the case number only,
@@ -495,7 +518,10 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
     case 'job.delivery_submitted':
     case 'job.delivery_revision_requested':
     case 'job.delivery_accepted':
-    case 'job.contract_completed': {
+    case 'job.contract_completed':
+    case 'job.payment_declared':
+    case 'job.payment_confirmed':
+    case 'job.payment_contested': {
       // review_due_soon goes to the client; other level 1 reminders to the freelancer; an acceptance by the
       // client to the freelancer, an automatic one to both
       const role =
