@@ -29,7 +29,7 @@
 1. **Asset đăng ký trên contract cũ (0x73a3…) sau khi đổi sang contract mới** phải vẫn hiện "khớp". Test ở Task 3.3: ownership row có `contract` cũ thì web đọc contract cũ.
 2. **NFT bị chuyển ra ngoài Prova** (transferFrom trên ví): trang verify phải báo theo chain (chủ mới), không báo "khớp" theo DB cũ. Test ở Task 3.1 (`verifyOwnership` trả chủ mới) + Task 2.1 (mismatch hiển thị đúng).
 3. **Asset đang bị tranh chấp**: NFT không chuyển được. Test ở Task 3.1.
-4. **x402 replay**: dùng lại cùng `X-PAYMENT` lần 2 phải bị từ chối (nonce EIP-3009 đã dùng). Test ở Task 4.1.
+4. **x402 replay**: dùng lại cùng `PAYMENT-SIGNATURE` lần 2 phải bị từ chối (nonce EIP-3009 đã dùng). Test ở Task 4.1.
 5. **x402 trả tiền nhưng dịch vụ lỗi** (index similarity chưa nạp → 503): không được settle. Test ở Task 4.2.
 
 ---
@@ -163,11 +163,13 @@ Quyết định: `AssetRegistry` v3 **chính nó là ERC-721** (`tokenId = uint2
 Câu chuyện: bất kỳ AI agent nào (không cần tài khoản Prova) cũng mua được lượt "kiểm trùng nội dung" của Prova, mỗi lượt 0,01 USDC **testnet** trên Fuji, qua chuẩn HTTP 402 / x402. Không đụng ví AI Credit hay VND.
 
 Flow (đúng thứ tự spec x402 `exact`: verify → serve → settle):
-`agent → POST /api/v1/x402/similarity/check` (không có `X-PAYMENT`) → **402** + `accepts` → agent ký EIP-3009 `TransferWithAuthorization` → gửi lại kèm `X-PAYMENT` (base64 JSON) → Gateway gọi blockchain-service `/x402/verify` → proxy tới ai-service `/similarity/check` (buffer response) → nếu 2xx thì gọi `/x402/settle` → trả 200 + header `X-PAYMENT-RESPONSE`; nếu ai lỗi thì **không settle**, trả lỗi của ai.
+`agent → POST /api/v1/x402/similarity/check` (không có `PAYMENT-SIGNATURE`) → **402** + header `PAYMENT-REQUIRED` + `accepts` → agent ký EIP-3009 `TransferWithAuthorization` → gửi lại kèm `PAYMENT-SIGNATURE` (base64 JSON) → Gateway gọi blockchain-service `/x402/verify` → proxy tới ai-service `/similarity/check` (buffer response) → nếu 2xx thì gọi `/x402/settle` → trả 200 + header `PAYMENT-RESPONSE`; nếu ai lỗi thì **không settle**, trả lỗi của ai.
 
 ### Task 4.0: Spike đối chiếu spec (bắt buộc, CLAUDE.md bước 6)
 
-- [ ] Đọc `github.com/coinbase/x402` (specs/schemes/exact, `PaymentRequirements`, `PaymentPayload`, header names, tên network `avalanche-fuji`) và địa chỉ USDC Fuji trên trang Circle (dự kiến `0x5425890298aed601595a70AB815c96711a31Bc65`, EIP-712 domain `name="USD Coin"`, `version="2"`, kiểm bằng `name()`/`version()` on-chain). Ghi các giá trị chốt vào ADR-063 §x402. Nếu spec khác plan này thì sửa plan và báo owner trước khi code.
+Kết quả 25/11: spec đã lên **x402 v2**, chỉ đổi tên (network CAIP-2 `eip155:43113`, header `PAYMENT-REQUIRED`/`PAYMENT-SIGNATURE`/`PAYMENT-RESPONSE`, field `amount`), thiết kế giữ nguyên. Facilitator x402.org không hỗ trợ Fuji nên tự làm trong blockchain-service đúng như plan. Giá trị chốt ở ADR-063 §x402.
+
+- [x] Đọc `github.com/coinbase/x402` (specs/schemes/exact, `PaymentRequirements`, `PaymentPayload`, header names, tên network `avalanche-fuji`) và địa chỉ USDC Fuji trên trang Circle (dự kiến `0x5425890298aed601595a70AB815c96711a31Bc65`, EIP-712 domain `name="USD Coin"`, `version="2"`, kiểm bằng `name()`/`version()` on-chain). Ghi các giá trị chốt vào ADR-063 §x402. Nếu spec khác plan này thì sửa plan và báo owner trước khi code.
 
 ### Task 4.1: blockchain-service `x402` package
 
@@ -178,11 +180,11 @@ Flow (đúng thứ tự spec x402 `exact`: verify → serve → settle):
 
 **Interfaces:**
 - Produces:
-  - `type Requirements struct { Scheme, Network, MaxAmountRequired, Resource, Description, MimeType, PayTo, Asset string; MaxTimeoutSeconds int; Extra map[string]string }`
-  - `type Payload struct { X402Version int; Scheme, Network string; Payload struct{ Signature string; Authorization Authorization } }`, `Authorization{From, To, Value, ValidAfter, ValidBefore, Nonce string}`
+  - `type Requirements struct { Scheme, Network, Amount, Asset, PayTo string; MaxTimeoutSeconds int; Extra map[string]string }`
+  - `type Payload struct { X402Version int; Accepted Requirements; Payload struct{ Signature string; Authorization Authorization } }`, `Authorization{From, To, Value, ValidAfter, ValidBefore, Nonce string}`
   - `func (s *Service) Verify(ctx context.Context, p Payload, r Requirements) (payer common.Address, err error)`: kiểm scheme/network/chainId 43113, `to == PayTo`, `value >= price`, cửa sổ thời gian, khôi phục chữ ký EIP-712 theo domain USDC == `from`, `balanceOf(from) >= value`, `authorizationState(from, nonce) == false`.
   - `func (s *Service) Settle(ctx context.Context, p Payload, r Requirements) (txHash common.Hash, payer common.Address, err error)`: `Verify` lại, rồi gửi `transferWithAuthorization(...)` bằng `txsend.Sender` của relayer (retry + chờ receipt có sẵn), receipt status 1 mới trả OK.
-  - HTTP: `POST /x402/verify|settle` body `{ "payment": "<base64 X-PAYMENT>", "requirements": Requirements }` → envelope `data: { "payer": "0x…", "tx_hash": "0x…"? }`, lỗi → 402 với `error.code` (`invalid_signature`, `insufficient_funds`, `nonce_used`, `expired`, `wrong_network`, `amount_too_low`).
+  - HTTP: `POST /x402/verify|settle` body `{ "payment": "<base64 PAYMENT-SIGNATURE>", "requirements": Requirements }` → envelope `data: { "payer": "0x…", "tx_hash": "0x…"? }`, lỗi → 402 với `error.code` (mã theo ADR-063 §x402, vd. `invalid_exact_evm_payload_signature`, `insufficient_funds`, `nonce_used`).
 - Consumes: `txsend.Sender`, `rpcretry.Do`.
 
 - [ ] **Step 1: Test fail** (simulated chain + deploy một ERC-20 có EIP-3009 trong testdata; nếu không có sẵn thì viết `contracts/contracts/test/MockUSDC3009.sol` dựa trên OpenZeppelin `ERC20Permit` + hàm `transferWithAuthorization`, chỉ dùng cho test):
@@ -204,10 +206,10 @@ Flow (đúng thứ tự spec x402 `exact`: verify → serve → settle):
 
 **Interfaces:**
 - Consumes: blockchain-service `POST /x402/verify|settle` (Task 4.1).
-- Produces: `func x402Paywall(cfg Config) fiber.Handler`. Không có `X-PAYMENT` → 402, body = envelope + `"x402Version": 1, "accepts": [Requirements]` (`resource` = URL đầy đủ của route, `description` = "Prova similarity check (Fuji testnet)", `mimeType` = "application/json", `maxTimeoutSeconds` = 60, `extra` = `{name, version}` domain USDC).
+- Produces: `func x402Paywall(cfg Config) fiber.Handler`. Không có `PAYMENT-SIGNATURE` → 402, body = envelope + `"x402Version": 2, "resource": {url, description, mimeType}, "accepts": [Requirements]` + cùng object đó base64 trong header `PAYMENT-REQUIRED` (`url` = URL đầy đủ của route, `description` = "Prova similarity check (Fuji testnet)", `mimeType` = "application/json", `maxTimeoutSeconds` = 60, `extra` = `{name, version}` domain USDC).
 
 - [ ] **Step 1: Test fail** (httptest giả blockchain-service + ai-service):
-  - `TestX402_NoPaymentHeader_Returns402WithAccepts` (có `accepts[0].network == "avalanche-fuji"`, `payTo`, `maxAmountRequired == "10000"`, và vẫn có `success:false`, `meta.request_id`)
+  - `TestX402_NoPaymentHeader_Returns402WithAccepts` (có `accepts[0].network == "eip155:43113"`, `payTo`, `amount == "10000"`, header `PAYMENT-REQUIRED`, và vẫn có `success:false`, `meta.request_id`)
   - `TestX402_VerifyFails_Returns402AndSkipsUpstream`
   - `TestX402_UpstreamError_DoesNotSettle` (ai trả 503 → settle không được gọi, client nhận 503) (Review Focus #5)
   - `TestX402_Success_SetsPaymentResponseHeader` (base64 JSON `{success:true, transaction, network, payer}`)
