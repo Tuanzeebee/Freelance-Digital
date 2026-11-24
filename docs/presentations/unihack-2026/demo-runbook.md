@@ -4,7 +4,7 @@
 - [ ] Môi trường demo: staging `provaspace.app` sau khi Phase 1–3 lên staging; nếu chưa kịp thì chạy stack local (`fd-unihack`, compose project `freelance-digital`) trên laptop mang theo.
 - [ ] Tài khoản người bán đã đăng nhập sẵn (Privy, email thật), ví có ≥ 0,05 AVAX Fuji.
 - [ ] Một Asset ở trạng thái **PASSED** chưa đăng ký (upload trước, chờ AI qua). Ghi lại ID.
-- [ ] Một Asset đã đăng ký sẵn để dự phòng: `56c39d16-064d-45c2-bc4d-ab35c57ec6fc` (local, v3).
+- [ ] Một Asset đã đăng ký sẵn để dự phòng: staging `dd0f580a-cb05-46dd-b318-9bf1c41dd0b0` (v3, NFT trong ví `0x9d33…79f3`); local `56c39d16-064d-45c2-bc4d-ab35c57ec6fc`.
 - [ ] Quay video màn hình toàn bộ demo (2 phút), lưu offline trên laptop + USB.
 - [ ] Sạc đầy, tắt thông báo, chế độ "Không làm phiền", tắt cập nhật Windows.
 - [ ] Hotspot điện thoại dự phòng nếu Wi-Fi hội trường yếu.
