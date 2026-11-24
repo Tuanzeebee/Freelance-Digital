@@ -178,6 +178,8 @@ Kết quả 25/11: spec đã lên **x402 v2**, chỉ đổi tên (network CAIP-2
 - Modify: `services/blockchain-service/main.go` (route `POST /x402/verify`, `POST /x402/settle`, bật khi `X402_ENABLED=true` + có relay key)
 - Modify: `services/blockchain-service/internal/config/config.go` (`X402Enabled bool`, `X402PayTo common.Address`, `X402USDC common.Address`, `X402PriceAtomic *big.Int` = 10000)
 
+**Kết quả 25/11:** xong. Lệch nhỏ so với Interfaces: body chỉ `{ "payment": "<base64>" }` (blockchain-service tự giữ payTo/asset/giá trong config và tự so với `accepted`, không tin requirements từ gateway); x402 dùng chung `txsend.Sender` của relayer sandbox nên `X402_ENABLED` cần `CRYPTO_SANDBOX_ENABLED=true`; gas cap settle 300k. Coverage package 85,5%.
+
 **Interfaces:**
 - Produces:
   - `type Requirements struct { Scheme, Network, Amount, Asset, PayTo string; MaxTimeoutSeconds int; Extra map[string]string }`
@@ -187,14 +189,14 @@ Kết quả 25/11: spec đã lên **x402 v2**, chỉ đổi tên (network CAIP-2
   - HTTP: `POST /x402/verify|settle` body `{ "payment": "<base64 PAYMENT-SIGNATURE>", "requirements": Requirements }` → envelope `data: { "payer": "0x…", "tx_hash": "0x…"? }`, lỗi → 402 với `error.code` (mã theo ADR-063 §x402, vd. `invalid_exact_evm_payload_signature`, `insufficient_funds`, `nonce_used`).
 - Consumes: `txsend.Sender`, `rpcretry.Do`.
 
-- [ ] **Step 1: Test fail** (simulated chain + deploy một ERC-20 có EIP-3009 trong testdata; nếu không có sẵn thì viết `contracts/contracts/test/MockUSDC3009.sol` dựa trên OpenZeppelin `ERC20Permit` + hàm `transferWithAuthorization`, chỉ dùng cho test):
+- [x] **Step 1: Test fail** (simulated chain + deploy một ERC-20 có EIP-3009 trong testdata; nếu không có sẵn thì viết `contracts/contracts/test/MockUSDC3009.sol` dựa trên OpenZeppelin `ERC20Permit` + hàm `transferWithAuthorization`, chỉ dùng cho test):
   - `TestVerify_ValidAuthorization_ReturnsPayer`
   - `TestVerify_WrongPayTo_ReturnsError`, `TestVerify_AmountBelowPrice_ReturnsError`, `TestVerify_Expired_ReturnsError`, `TestVerify_WrongChain_ReturnsError`
   - `TestSettle_Valid_TransfersAndReturnsTx` (balance payTo tăng đúng 10000)
   - `TestSettle_ReplaySameNonce_ReturnsNonceUsed` (Review Focus #4)
-- [ ] **Step 2:** chạy `go test ./internal/x402/...` trong docker, Expected: FAIL.
-- [ ] **Step 3:** Implement. Không log chữ ký hay payload đầy đủ, chỉ log payer + tx hash.
-- [ ] **Step 4:** PASS + coverage ≥80% cho package. Commit `feat(blockchain-service): x402 exact-scheme verify and settle on Fuji`.
+- [x] **Step 2:** chạy `go test ./internal/x402/...` trong docker, Expected: FAIL.
+- [x] **Step 3:** Implement. Không log chữ ký hay payload đầy đủ, chỉ log payer + tx hash.
+- [x] **Step 4:** PASS + coverage ≥80% cho package. Commit `feat(blockchain-service): x402 exact-scheme verify and settle on Fuji`.
 
 ### Task 4.2: Gateway route + middleware
 
