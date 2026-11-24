@@ -70,7 +70,8 @@ func newChain(t *testing.T) *chainFixture {
 	opts, _ := bind.NewKeyedTransactorWithChainID(regKey, chainID)
 	// Fixed gas: the simulated backend estimates on the pending block with
 	// pre-merge rules and rejects PUSH0 (solc ≥0.8.20 targets Shanghai).
-	opts.GasLimit = 5_000_000
+	// v3 (ERC-721) init code is ~24 KB: a 5M limit silently left no code at addr.
+	opts.GasLimit = 8_000_000
 	addr, _, bound, err := bind.DeployContract(opts, parsed, common.FromHex(strings.TrimSpace(string(raw))), client, opts.From)
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +114,9 @@ func (f *chainFixture) issue(owner *ecdsa.PrivateKey, hash string) *AttestationI
 func (f *chainFixture) send(sender *ecdsa.PrivateKey, att *AttestationIssued, owner common.Address) string {
 	f.t.Helper()
 	opts, _ := bind.NewKeyedTransactorWithChainID(sender, f.chainID)
-	opts.GasLimit = 500_000
+	// register v3 mints too: ~195k gas on Cancun (hardhat), ~724k on this
+	// simulated backend's older gas schedule.
+	opts.GasLimit = 1_000_000
 	nonce, _ := new(big.Int).SetString(att.Nonce, 10)
 	ch := common.HexToHash(att.ContentHash)
 	tx, err := f.bound.Transact(opts, "register",
