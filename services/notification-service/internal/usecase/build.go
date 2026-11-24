@@ -68,6 +68,10 @@ const (
 	TopicDeliveryRevisionRequested = "job.delivery_revision_requested"
 	TopicDeliveryAccepted          = "job.delivery_accepted"
 	TopicContractCompleted         = "job.contract_completed"
+	// milestone payment records (ADR-062 G10): the other party is told, with the milestone only
+	TopicPaymentDeclared  = "job.payment_declared"
+	TopicPaymentConfirmed = "job.payment_confirmed"
+	TopicPaymentContested = "job.payment_contested"
 
 	// Plans (ADR-048 §8), published by billing-service; the kind is the routing key.
 	TopicRenewalDue            = "billing.renewal_due"
@@ -156,7 +160,8 @@ func BuildNotifications(exchange, routingKey string, payload []byte, messageID s
 	case TopicContractSent, TopicContractChanged, TopicContractPartySigned, TopicContractSigned,
 		TopicContractDeclined, TopicContractCancelled, TopicContractTerminated, TopicContractTerminationResponse,
 		TopicContractStartPlanned, TopicContractProgress, TopicContractReminder, TopicContractOverdue,
-		TopicDeliverySubmitted, TopicDeliveryRevisionRequested, TopicDeliveryAccepted, TopicContractCompleted:
+		TopicDeliverySubmitted, TopicDeliveryRevisionRequested, TopicDeliveryAccepted, TopicContractCompleted,
+		TopicPaymentDeclared, TopicPaymentConfirmed, TopicPaymentContested:
 		out, err = contractNotifications(routingKey, payload)
 	case TopicDisputeOpened, TopicDisputeSellerResponded, TopicDisputeEscalated, TopicDisputeDecided,
 		TopicDisputeAppealed, TopicDisputeResolved, TopicDisputeWithdrawn,
@@ -280,6 +285,11 @@ func contractNotifications(kind string, payload []byte) ([]entity.Notification, 
 	if delivery && (p.MilestoneSeq < 1 || p.DeliveryVersion < 1) {
 		return nil, errors.New("no milestone_seq or delivery_version")
 	}
+	// a payment event names its milestone only: never the method, reference, amount, note or reason
+	payment := kind == TopicPaymentDeclared || kind == TopicPaymentConfirmed || kind == TopicPaymentContested
+	if payment && p.MilestoneSeq < 1 {
+		return nil, errors.New("no milestone_seq")
+	}
 	out := make([]entity.Notification, 0, len(p.RecipientIDs))
 	for _, id := range p.RecipientIDs {
 		data := map[string]any{
@@ -290,6 +300,9 @@ func contractNotifications(kind string, payload []byte) ([]entity.Notification, 
 		}
 		if delivery {
 			data["milestone_seq"], data["delivery_version"] = strconv.Itoa(p.MilestoneSeq), strconv.Itoa(p.DeliveryVersion)
+		}
+		if payment {
+			data["milestone_seq"] = strconv.Itoa(p.MilestoneSeq)
 		}
 		if kind == TopicDeliveryAccepted {
 			data["auto"] = ""
