@@ -9,6 +9,8 @@
 - [ ] Sạc đầy, tắt thông báo, chế độ "Không làm phiền", tắt cập nhật Windows.
 - [ ] Hotspot điện thoại dự phòng nếu Wi-Fi hội trường yếu.
 
+- [ ] Mở trước `/verify?asset=<id dự phòng>` một lần trước giờ pitch: lần gọi RPC Fuji đầu tiên trên staging mất khoảng 10 giây, các lần sau nhanh.
+
 ## Tab mở sẵn theo thứ tự
 1. `prova-unihack.html` (toàn màn hình)
 2. Trang Asset PASSED (đã đăng nhập)

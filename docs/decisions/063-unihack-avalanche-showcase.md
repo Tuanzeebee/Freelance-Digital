@@ -39,6 +39,8 @@ Local stack on Fuji, 24/11/2026 (receipts checked, all `status=1`):
 
 v3 on the local stack (owner registered asset `56c39d16-…` through the web UI with a Privy wallet): tx `0x873e568e9f79e768ed8ed25406bb83dfb8a2dcfa812d29a119e47a354f4b7f62`, status 1, gas 182 541, logs `AssetRegistered` + ERC-721 `Transfer(0x0 → 0x9d33…79f3, tokenId)`; `ownerOf` = seller, `balanceOf` = 1; `/verify?asset=56c39d16-…` "ownership confirmed". The v2 Asset `2930e79a-…` still verifies against v2. Staging evidence is added after the staging run.
 
+Staging `provaspace.app` at `f8a183ca` (25/11): registrar signs for v3, anchorer `0x53E4…E5B2` enabled; 19 pending batches (escrow 6, job 13) anchored; `/verify?order=a9a4b364-…` "verified, 2/2 events anchored" (tx `0xe4eafda381db3063b96bba684681ccaf27b3acd90c804dba6d5414fbdeb0a38e`); `/verify?asset=8f42de15-…` (v2 asset) "ownership confirmed" signed out. Staging and local share the anchor key, so local anchoring is switched off (`ANCHOR_PRIVATE_KEY=` in the worktree `.env`).
+
 `NEXT_PUBLIC_ANCHOR_ADDRESS` is a build-time web variable: set it to the anchor address on the staging build so the verify page checks the sender without the user typing it.
 
 ## Consequences
