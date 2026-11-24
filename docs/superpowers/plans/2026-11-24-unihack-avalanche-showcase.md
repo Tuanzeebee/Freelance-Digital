@@ -227,7 +227,7 @@ Kết quả 25/11: spec đã lên **x402 v2**, chỉ đổi tên (network CAIP-2
 - Create: `scripts/x402-agent/agent.mjs` (Node 20, `viem` resolve từ `apps/web/node_modules`, chạy `node scripts/x402-agent/agent.mjs <file> <lang>`), `scripts/x402-agent/README.md`
 - Modify: trang MCP `?v=mcp` (hoặc DocsView) thêm 1 khối "Agent payments on Avalanche (x402, Fuji testnet)" kèm curl + link tx mẫu
 
-- [ ] **Step 1:** Agent: gọi route → đọc 402 → ký `TransferWithAuthorization` (viem `signTypedData`, key `AGENT_PRIVATE_KEY` từ env, nonce 32 byte ngẫu nhiên) → gọi lại → in kết quả similarity + link Snowtrace của tx settle.
+- [x] **Step 1:** Agent: gọi route → đọc 402 → ký `TransferWithAuthorization` (viem `signTypedData`, key `AGENT_PRIVATE_KEY` từ env, nonce 32 byte ngẫu nhiên) → gọi lại → in kết quả similarity + link Snowtrace của tx settle.
 - [ ] **Step 2:** Owner nạp USDC Fuji cho ví agent (faucet.circle.com) + AVAX cho relayer; bật `X402_ENABLED=true` trên staging; kiểm `/similarity/status` trên staging trả index đã nạp (nếu 503 thì xử lý trước khi demo).
 - [ ] **Step 2b (local):** `X402_ENABLED=true` trên stack local, chạy agent vào `localhost` theo Step 3. Pass mới bật trên staging.
 - [ ] **Step 3:** Chạy agent với staging 2 lần: lần 1 có tx settle trên Snowtrace; gửi lại header cũ → 402 `nonce_used`. Ghi tx vào README + ADR-063.
