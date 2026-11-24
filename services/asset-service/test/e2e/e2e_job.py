@@ -2044,6 +2044,70 @@ check("26k. a year after k26 closed a restart's retention round purges the deliv
       and v1.get("manifest_hash") == hash26 and r.returncode == 0 and "VERIFIED" in r.stdout,
       (purged, st_x, j_x, st_xm, fx, v1.get("manifest_hash"), hash26, r.returncode, (r.stdout + r.stderr)[-300:]))
 
+# 27a-27c. retention holds (ADR-062 G1-G5): k27 (terminated, its delivered image) closed a year ago; a moderator holds
+# it, so a restart's real retention round keeps the image; only another moderator releases it, and the next round purges it
+subprocess.run(["docker", "exec", "p3e2e-redis-1", "redis-cli", "-n", "0", "EVAL",
+                "for _,k in ipairs(redis.call('keys','auth:rl:*')) do redis.call('del',k) end", "0"], capture_output=True)
+mod2, mod2_email = new_account("moderator2")
+m2id = claims(mod2)["sub"]
+psql(f"INSERT INTO account_roles(account_id, role_id) SELECT '{m2id}', id FROM roles WHERE code='MODERATOR' "
+     f"ON CONFLICT (account_id, role_id) DO UPDATE SET is_active = TRUE")
+mod2, _ = login(mod2_email)
+holds27 = f"/moderation/jobs/contracts/{k27}/holds"
+HOLD = {"reason_code": "dispute", "reason_text": "Hai bên báo tranh chấp về milestone 1"}
+
+
+def restart_round(attachment_id, expect_purge):
+    """Restart job-service (its boot runs a retention round) and read object_purged_at of attachment_id. A round logs
+    only when it purges, so with expect_purge it waits for that line; otherwise it waits for the API and 15 s."""
+    since = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    subprocess.run(["docker", "restart", "p3e2e-job-service-1"], capture_output=True)
+    end = time.time() + 90
+    while time.time() < end:
+        if expect_purge:
+            logs = subprocess.run(["docker", "logs", "--since", since, "p3e2e-job-service-1"], capture_output=True, text=True)
+            if "delivered file(s) purged" in logs.stdout + logs.stderr:
+                break
+        elif api("GET", f"/contracts/{k27}", None, c19)[0] == 200:
+            time.sleep(15)
+            break
+        time.sleep(2)
+    return psql(f"SELECT object_purged_at IS NOT NULL FROM job.attachments WHERE id = '{attachment_id}'")
+
+
+st_hc = api("POST", holds27, HOLD, c19)[0]
+st_h, j_h = api("POST", holds27, HOLD, mod)
+hid = cdata(j_h).get("id", "")
+view27 = json.dumps(api("GET", f"/contracts/{k27}", None, c19)[1])
+psql(f"UPDATE job.contracts SET closed_at = closed_at - interval '366 days' WHERE id = '{k27}'")
+kept27 = restart_round(i27.get("id"), False)
+st_k, _, body_k, _ = http("GET", img_path, token=c19)
+check("27a. a party cannot place a hold (403); a moderator holds k27 (201, source moderator); the parties' contract view "
+      "never shows it; a year after k27 closed a restart's real retention round keeps the held image and the client still "
+      "downloads it",
+      st_hc == 403 and st_h == 201 and cdata(j_h).get("source") == "moderator" and hid and hid not in view27
+      and kept27 == "f" and st_k == 200 and body_k == img27,
+      (st_hc, st_h, j_h, kept27, st_k))
+
+st_same, j_same = api("POST", f"/moderation/jobs/holds/{hid}/release", {"reason": "tự gỡ"}, mod)
+st_party = api("POST", f"/moderation/jobs/holds/{hid}/release", {"reason": "gỡ giúp"}, c19)[0]
+st_list, j_list = api("GET", holds27, None, mod2)
+check("27b. the moderator who placed the hold cannot release it (403 SAME_MODERATOR), a party cannot (403), another "
+      "moderator lists it (one active hold)",
+      st_same == 403 and err(j_same).get("code") == "SAME_MODERATOR" and st_party == 403 and st_list == 200
+      and [x.get("id") for x in (j_list.get("data") or [])] == [hid] and (j_list.get("data") or [{}])[0].get("released_at") is None,
+      (st_same, j_same, st_party, st_list, j_list))
+
+st_rel, j_rel = api("POST", f"/moderation/jobs/holds/{hid}/release", {"reason": "Tranh chấp đã đóng"}, mod2)
+st_rel2 = api("POST", f"/moderation/jobs/holds/{hid}/release", {"reason": "lần hai"}, mod)[0]
+gone27 = restart_round(i27.get("id"), True)
+st_g, j_g = api("GET", f"/contracts/{k27}/milestones/1/files/{i27.get('id')}/content", None, c19)
+check("27c. a second moderator releases it (200, released_at set), a second release is 409; the next restart's round purges "
+      "the image and the client gets 410 FILE_EXPIRED",
+      st_rel == 200 and cdata(j_rel).get("released_at") and st_rel2 == 409 and gone27 == "t"
+      and st_g == 410 and err(j_g).get("code") == "FILE_EXPIRED",
+      (st_rel, j_rel, st_rel2, gone27, st_g, j_g))
+
 # keep the persistent test DB tidy for the next run
 for tok, jid in ((client, lj), (client, nj), (client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22), (c19, j21), (c19, j26), (c19, j27), (bad, bj2)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)

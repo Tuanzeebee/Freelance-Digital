@@ -68,4 +68,11 @@ Ràng buộc pháp lý không đổi (NĐ 52/2024, ADR-011/038): chưa có đố
 
 ## Kiểm chứng
 
-Chưa có. Mỗi phase của plan ghi kết quả vào đây khi owner duyệt.
+Mỗi phase của plan ghi kết quả vào đây.
+
+**Phase 1 — Legal hold (G1–G5), 24/11/2026, nhánh `feature/job-dispute`:**
+
+- **Go job-service:** `scripts/go-test.sh job-service ./... -p 1 -cover` xanh (usecase 87.2%, config 91.4%); `-race` xanh trên `Hold|Retention|Delivery` (ảnh `golang:1.26` có cgo); `go vet` sạch. Test mới: `TestHoldMigration_*` (2), `TestHold_*` (7, gồm hold đặt trong lúc vòng purge đang khoá một file), `TestHandler_HoldRoutes_*`, `TestLoad_Retention_DefaultsDryRun_ProductionAllowsRealPurge`.
+- **E2E `e2e_job.py` trên `p3e2e`:** 156/156 (mục mới 27a–27c: bên của hợp đồng không đặt được hold; moderator đặt; vòng retention thật lúc khởi động giữ ảnh đã nộp của hợp đồng đã đóng một năm; người đặt tự gỡ 403 `SAME_MODERATOR`; moderator khác gỡ; vòng sau purge, 410 `FILE_EXPIRED`). Migration `0025` chạy trên volume E2E có sẵn dữ liệu.
+- **Hạn chế đã biết:** 27a chờ API sẵn sàng + 15 giây vì vòng retention chỉ ghi log khi có purge; bằng chứng chính cho việc "giữ" là test Go.
+- **Owner duyệt:** chưa.
