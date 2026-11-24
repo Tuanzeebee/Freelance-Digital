@@ -27,16 +27,6 @@ func scanHold(r pgx.Row) (*entity.RetentionHold, error) {
 	return &h, err
 }
 
-// LockDeliveredFiles locks every delivered file of a contract, so a hold placed now waits for a retention
-// round that already locked one of them and makes any later round skip them (SKIP LOCKED) until it commits.
-func (t *Tx) LockDeliveredFiles(ctx context.Context, contractID uuid.UUID) error {
-	if _, err := t.tx.Exec(ctx, `SELECT id FROM job.attachments WHERE contract_id = $1 AND delivery_id IS NOT NULL
-		ORDER BY id FOR UPDATE`, contractID); err != nil {
-		return fmt.Errorf("Tx.LockDeliveredFiles: %w", err)
-	}
-	return nil
-}
-
 // InsertHold appends a hold.
 func (t *Tx) InsertHold(ctx context.Context, h *entity.RetentionHold) error {
 	var ref *string

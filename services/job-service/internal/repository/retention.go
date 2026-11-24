@@ -2,8 +2,8 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -50,31 +50,35 @@ func (t *Tx) LockUnsubmittedDue(ctx context.Context, cleanBefore, pendingBefore 
 		ORDER BY a.created_at LIMIT $3 FOR UPDATE SKIP LOCKED`, cleanBefore, pendingBefore, limit)
 }
 
-// LockDeliveredDue locks up to limit delivered files whose retention ended, skipping rows another pod holds
-// and files of contracts under a retention hold (ADR-062 G4). The hold is checked again once the rows are
-// locked: the first statement's snapshot can miss a hold committed while it waited, and a hold placed
-// after this check waits for these row locks (Tx.LockDeliveredFiles).
-func (t *Tx) LockDeliveredDue(ctx context.Context, closedBefore time.Time, limit int) ([]entity.Attachment, error) {
-	as, err := t.lockDue(ctx, "Tx.LockDeliveredDue", `SELECT `+attachmentColumns+` FROM job.attachments a WHERE `+deliveredDueSQL+`
-		ORDER BY a.created_at LIMIT $2 FOR UPDATE OF a SKIP LOCKED`, closedBefore, limit)
-	if err != nil || len(as) == 0 {
-		return as, err
+// LockDeliveredDue locks ONE delivered file whose retention ended, for a transaction that removes it and
+// commits (ADR-062 G4). It returns nil when none is due or when the first due file's contract is busy.
+//
+// A retention hold takes effect the moment PlaceHold holds the contract row FOR UPDATE. This takes the
+// file FOR UPDATE SKIP LOCKED, then the contract FOR SHARE SKIP LOCKED, then checks for a hold again in a
+// new statement: a hold being placed makes the contract lock fail (skip), a hold committed before it is
+// seen by the check, and a hold placed after it waits for this one transaction. So a hold placed while a
+// round runs loses at most the single file this transaction is already removing.
+func (t *Tx) LockDeliveredDue(ctx context.Context, closedBefore time.Time) (*entity.Attachment, error) {
+	const op = "Tx.LockDeliveredDue"
+	as, err := t.lockDue(ctx, op, `SELECT `+attachmentColumns+` FROM job.attachments a WHERE `+deliveredDueSQL+`
+		ORDER BY a.created_at LIMIT 1 FOR UPDATE OF a SKIP LOCKED`, closedBefore)
+	if err != nil || len(as) == 0 || as[0].ContractID == nil {
+		return nil, err
 	}
-	ids := make([]uuid.UUID, 0, len(as))
-	for _, a := range as {
-		if a.ContractID != nil {
-			ids = append(ids, *a.ContractID)
-		}
+	a := &as[0]
+	var ok bool
+	err = t.tx.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM job.retention_holds h WHERE h.contract_id = c.id AND h.released_at IS NULL)
+		FROM job.contracts c WHERE c.id = $1 FOR SHARE OF c SKIP LOCKED`, *a.ContractID).Scan(&ok)
+	if errors.Is(err, pgx.ErrNoRows) { // the contract is locked: a hold (or another write) is in progress
+		return nil, nil
 	}
-	rows, err := t.tx.Query(ctx, `SELECT DISTINCT contract_id FROM job.retention_holds WHERE contract_id = ANY($1) AND released_at IS NULL`, ids)
 	if err != nil {
-		return nil, fmt.Errorf("Tx.LockDeliveredDue: %w", err)
+		return nil, fmt.Errorf(op+": %w", err)
 	}
-	held, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	if err != nil {
-		return nil, fmt.Errorf("Tx.LockDeliveredDue: %w", err)
+	if !ok {
+		return nil, nil
 	}
-	return slices.DeleteFunc(as, func(a entity.Attachment) bool { return a.ContractID != nil && slices.Contains(held, *a.ContractID) }), nil
+	return a, nil
 }
 
 func (t *Tx) lockDue(ctx context.Context, op, sql string, args ...any) ([]entity.Attachment, error) {

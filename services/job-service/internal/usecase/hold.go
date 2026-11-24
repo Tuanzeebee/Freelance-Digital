@@ -24,9 +24,9 @@ type HoldInput struct {
 	ReasonText string `json:"reason_text"`
 }
 
-// PlaceHold keeps contractID's delivered files out of retention until the hold is released. It locks the
-// contract (job, then contract, like every delivery write) and then its delivered files, so it waits for
-// a retention round that already took one of them and every later round skips them (G4).
+// PlaceHold keeps contractID's delivered files out of retention until the hold is released. It takes
+// effect when it holds the contract row (job, then contract, like every delivery write): from then on a
+// retention round skips the contract, and a round already removing one file finishes only that file (G4).
 func (u *AttachmentUsecase) PlaceHold(ctx context.Context, v Viewer, contractID uuid.UUID, in HoldInput) (*entity.RetentionHold, error) {
 	const op = "AttachmentUsecase.PlaceHold"
 	if !v.isModerator() {
@@ -43,9 +43,6 @@ func (u *AttachmentUsecase) PlaceHold(ctx context.Context, v Viewer, contractID 
 	h := &entity.RetentionHold{ID: uuid.New(), ContractID: contractID, Source: "moderator", ReasonCode: in.ReasonCode,
 		ReasonText: in.ReasonText, PlacedBy: &by, PlacedAt: u.now()}
 	err := lockedContract(ctx, u.store, contractID, func(tx *repository.Tx, _ *entity.Job, _ *entity.Contract) error {
-		if err := tx.LockDeliveredFiles(ctx, contractID); err != nil {
-			return err
-		}
 		return tx.InsertHold(ctx, h)
 	})
 	if errors.Is(err, ErrNotFound) {

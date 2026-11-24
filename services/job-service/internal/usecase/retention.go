@@ -56,23 +56,34 @@ func (u *AttachmentUsecase) Retention(ctx context.Context, now time.Time) (Reten
 			}
 			r.Removed++
 		}
-		delivered, err := tx.LockDeliveredDue(ctx, closedBefore, retentionBatch)
-		if err != nil {
-			return err
-		}
-		for i := range delivered {
-			if err := u.removeObjects(ctx, &delivered[i]); err != nil {
-				return err
-			}
-			if err := tx.MarkObjectPurged(ctx, delivered[i].ID, now); err != nil {
-				return err
-			}
-			r.Purged++
-		}
 		return nil
 	})
 	if err != nil {
 		return RetentionResult{}, fmt.Errorf(op+": %w", err)
+	}
+	// Delivered files go one per transaction, so a retention hold placed meanwhile waits for at most one
+	// file (ADR-062 G4, Tx.LockDeliveredDue).
+	// ponytail: a busy contract ends the round early; the next round (RETENTION_INTERVAL) carries on.
+	for range retentionBatch {
+		var done bool
+		err := u.store.InTx(ctx, func(tx *repository.Tx) error {
+			a, err := tx.LockDeliveredDue(ctx, closedBefore)
+			if err != nil || a == nil {
+				done = a == nil
+				return err
+			}
+			if err := u.removeObjects(ctx, a); err != nil {
+				return err
+			}
+			return tx.MarkObjectPurged(ctx, a.ID, now)
+		})
+		if err != nil {
+			return RetentionResult{}, fmt.Errorf(op+": %w", err)
+		}
+		if done {
+			break
+		}
+		r.Purged++
 	}
 	return r, nil
 }

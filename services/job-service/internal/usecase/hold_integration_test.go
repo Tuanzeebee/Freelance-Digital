@@ -86,9 +86,10 @@ func TestHold_SameModeratorReleases_Forbidden(t *testing.T) {
 	}
 }
 
-// A round that already locked a.pdf finishes purging it; the hold placed meanwhile waits for that round
-// and keeps b.pdf, which the round had not taken (G4).
-func TestHold_PlacedDuringPurgeRound_UnlockedFilesKept(t *testing.T) {
+// A round transaction removing a.pdf holds a.pdf FOR UPDATE and the contract FOR SHARE (Tx.LockDeliveredDue).
+// A hold placed then waits for that one transaction: a.pdf goes, b.pdf, which the round had not taken,
+// stays (G4: at most the single in-flight file is lost).
+func TestHold_PlacedDuringPurgeRound_OnlyInFlightFileLost(t *testing.T) {
 	e := newDeliveryEnv(t)
 	ctx := context.Background()
 	_, _, id, a, b := e.closedTwoFiles()
@@ -100,6 +101,9 @@ func TestHold_PlacedDuringPurgeRound_UnlockedFilesKept(t *testing.T) {
 	if _, err := round.Exec(ctx, `SELECT id FROM job.attachments WHERE id = $1 FOR UPDATE`, a.ID); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := round.Exec(ctx, `SELECT id FROM job.contracts WHERE id = $1 FOR SHARE`, id); err != nil {
+		t.Fatal(err)
+	}
 	done := make(chan error, 1)
 	go func() {
 		_, err := e.att.PlaceHold(ctx, modViewer(), id, HoldInput{ReasonCode: "dispute", ReasonText: "Hai bên tranh chấp"})
@@ -107,7 +111,7 @@ func TestHold_PlacedDuringPurgeRound_UnlockedFilesKept(t *testing.T) {
 	}()
 	select {
 	case err := <-done:
-		t.Fatalf("hold did not wait for the round's lock: %v", err)
+		t.Fatalf("hold did not wait for the in-flight purge: %v", err)
 	case <-time.After(300 * time.Millisecond):
 	}
 	if _, err := round.Exec(ctx, `UPDATE job.attachments SET object_purged_at = now() WHERE id = $1`, a.ID); err != nil {
@@ -122,6 +126,34 @@ func TestHold_PlacedDuringPurgeRound_UnlockedFilesKept(t *testing.T) {
 	e.retention(false, time.Now().UTC())
 	if _, purged, _ := e.row(b.ID); purged || !e.hasObject(b) {
 		t.Fatal("b.pdf purged after the hold")
+	}
+}
+
+// While a hold is being placed (contract row FOR UPDATE, not committed yet) a round removes none of the
+// contract's files; if that hold is rolled back, the next round purges them.
+func TestHold_BeingPlaced_RoundSkipsContract(t *testing.T) {
+	e := newDeliveryEnv(t)
+	ctx := context.Background()
+	_, _, id, a, b := e.closedTwoFiles()
+	placing, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := placing.Exec(ctx, `SELECT id FROM job.contracts WHERE id = $1 FOR UPDATE`, id); err != nil {
+		t.Fatal(err)
+	}
+	e.retention(false, time.Now().UTC())
+	for _, f := range []*entity.Attachment{a, b} {
+		if _, purged, _ := e.row(f.ID); purged || !e.hasObject(f) {
+			t.Fatalf("%s purged while a hold was being placed", f.Filename)
+		}
+	}
+	if err := placing.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	e.retention(false, time.Now().UTC())
+	if _, purged, _ := e.row(a.ID); !purged {
+		t.Fatal("no hold after all: the next round must purge")
 	}
 }
 
