@@ -10,13 +10,14 @@ import PaymentPanel from './PaymentPanel';
 
 // Milestone payment record (ADR-062 G6-G9).
 
-const m = vi.hoisted(() => ({ declare: vi.fn(), confirm: vi.fn(), contest: vi.fn() }));
+const m = vi.hoisted(() => ({ declare: vi.fn(), confirm: vi.fn(), contest: vi.fn(), receipt: vi.fn() }));
 vi.mock('../../../lib/payments', async (orig) => ({
   ...(await orig<typeof import('../../../lib/payments')>()),
   usePaymentMutations: () => ({
     declare: { mutateAsync: m.declare, isPending: false },
     confirm: { mutateAsync: m.confirm, isPending: false },
     contest: { mutateAsync: m.contest, isPending: false },
+    receipt: { mutateAsync: m.receipt, isPending: false },
   }),
 }));
 
@@ -93,11 +94,26 @@ describe('PaymentPanel', () => {
     await waitFor(() => expect(m.contest).toHaveBeenCalledWith({ seq: 1, declarationId: 'p1', reason: 'Chưa thấy tiền về' }));
   });
 
-  it('the freelancer records a receipt the client never declared', async () => {
+  it('a receipt the client never declared needs evidence and an explicit statement, then rights can pass', async () => {
     show('freelancer', md());
     fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận đã nhận tiền' }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xác nhận đã nhận' }));
-    await waitFor(() => expect(m.confirm).toHaveBeenCalledWith({ seq: 1, declarationId: null }));
+    const send = screen.getByRole('button', { name: 'Gửi ghi nhận đã nhận' }) as HTMLButtonElement;
+    fireEvent.change(screen.getByLabelText(/Mã giao dịch/), { target: { value: 'BN-0042' } });
+    fireEvent.change(screen.getByLabelText(/Ngày thanh toán/), { target: { value: '2026-11-21' } });
+    expect(send.disabled).toBe(true); // the statement is not ticked yet
+    fireEvent.click(screen.getByRole('checkbox', { name: /Tôi đã nhận đủ tiền milestone 1/ }));
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send);
+    await waitFor(() =>
+      expect(m.receipt).toHaveBeenCalledWith({ seq: 1, input: { method: 'bank_transfer', reference: 'BN-0042', paid_on: '2026-11-21', note: '' } }),
+    );
+    expect(m.confirm).not.toHaveBeenCalled();
+  });
+
+  it('with a declaration waiting the freelancer answers it and cannot record a receipt alone', () => {
+    show('freelancer', md({ payment: 'declared', payments: [declared()] }));
+    expect(screen.queryByRole('button', { name: 'Ghi nhận đã nhận tiền' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Đã nhận tiền' })).toBeTruthy();
   });
 
   it('once confirmed nobody acts and the history shows the reference', () => {

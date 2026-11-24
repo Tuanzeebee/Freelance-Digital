@@ -1,7 +1,8 @@
 'use client';
 // Payment record of one milestone (ADR-062 G6-G9), inside its card on the deliveries tab. Prova moves no money:
 // the client records that it paid the milestone in full, the freelancer confirms it (rights pass once the
-// milestone is also accepted) or says it has not arrived; the freelancer may also record a receipt alone.
+// milestone is also accepted) or says it has not arrived; with no declaration the freelancer may record a
+// receipt, with the same evidence and an explicit statement.
 import React, { useId, useState } from 'react';
 import { BadgeCheck, CircleAlert, Wallet } from 'lucide-react';
 
@@ -56,7 +57,7 @@ export default function PaymentPanel({ lang, v, md }: { lang: Lang; v: ContractV
   const payments = md.payments ?? [];
   const open = openDeclaration(payments);
   const live = ['signed', 'completed', 'terminated'].includes(v.contract.status) && payment !== 'confirmed';
-  const [form, setForm] = useState<'declare' | 'contest' | null>(null);
+  const [form, setForm] = useState<'declare' | 'receipt' | 'contest' | null>(null);
   const [confirming, setConfirming] = useState<HTMLElement | null>(null);
   return (
     <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
@@ -78,31 +79,39 @@ export default function PaymentPanel({ lang, v, md }: { lang: Lang; v: ContractV
       {live && v.my_role === 'client' && (open ? (
         <p className={MUTED}>{t('Đang chờ freelancer xác nhận lần ghi nhận gần nhất.', 'Waiting for the freelancer to answer your latest record.')}</p>
       ) : form === 'declare' ? (
-        <DeclareForm lang={lang} v={v} seq={md.seq} onDone={() => setForm(null)} />
+        <PaymentForm lang={lang} v={v} md={md} mode="declare" onDone={() => setForm(null)} />
       ) : (
         <button type="button" className={DIALOG_BTN.cancel} onClick={() => setForm('declare')}>
           {t('Ghi nhận đã thanh toán', 'Record a payment')}
         </button>
       ))}
 
-      {live && v.my_role === 'freelancer' && (
+      {live && v.my_role === 'freelancer' && open && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
             <button type="button" className={DIALOG_BTN.primary} onClick={(e) => setConfirming(e.currentTarget)}>
               <BadgeCheck size={14} aria-hidden="true" className="inline mr-1" />
-              {open ? t('Đã nhận tiền', 'I received it') : t('Ghi nhận đã nhận tiền', 'Record that I was paid')}
+              {t('Đã nhận tiền', 'I received it')}
             </button>
-            {open && form !== 'contest' && (
+            {form !== 'contest' && (
               <button type="button" className={DIALOG_BTN.cancel} onClick={() => setForm('contest')}>
                 {t('Chưa nhận được', 'Not received')}
               </button>
             )}
           </div>
-          {open && form === 'contest' && <ContestForm lang={lang} v={v} seq={md.seq} declarationId={open.id} onDone={() => setForm(null)} />}
+          {form === 'contest' && <ContestForm lang={lang} v={v} seq={md.seq} declarationId={open.id} onDone={() => setForm(null)} />}
         </div>
       )}
 
-      {confirming && <ConfirmDialog lang={lang} v={v} md={md} declarationId={open?.id ?? null} trigger={confirming} onClose={() => setConfirming(null)} />}
+      {live && v.my_role === 'freelancer' && !open && (form === 'receipt' ? (
+        <PaymentForm lang={lang} v={v} md={md} mode="receipt" onDone={() => setForm(null)} />
+      ) : (
+        <button type="button" className={DIALOG_BTN.cancel} onClick={() => setForm('receipt')}>
+          {t('Ghi nhận đã nhận tiền', 'Record that I was paid')}
+        </button>
+      ))}
+
+      {confirming && open && <ConfirmDialog lang={lang} v={v} md={md} declarationId={open.id} trigger={confirming} onClose={() => setConfirming(null)} />}
 
       {payments.length > 0 && (
         <ul className="space-y-2" aria-label={t('Lịch sử thanh toán', 'Payment history')}>
@@ -141,19 +150,26 @@ function PaymentRow({ lang, p }: { lang: Lang; p: MilestonePayment }) {
   );
 }
 
-function DeclareForm({ lang, v, seq, onDone }: { lang: Lang; v: ContractView; seq: number; onDone: () => void }) {
+/** The client's declaration, or the freelancer's receipt of a payment the client never declared: both carry
+ *  the same evidence; the receipt also needs the freelancer to tick that the full amount arrived (rights pass
+ *  on it once the milestone is accepted). */
+function PaymentForm({ lang, v, md, mode, onDone }: { lang: Lang; v: ContractView; md: MilestoneDelivery; mode: 'declare' | 'receipt'; onDone: () => void }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const id = useId();
-  const { declare } = usePaymentMutations(v.contract.id);
+  const seq = md.seq;
+  const { declare, receipt } = usePaymentMutations(v.contract.id);
+  const mutation = mode === 'declare' ? declare : receipt;
   const [input, setInput] = useState<PaymentInput>({ method: 'bank_transfer', reference: '', paid_on: vnToday(new Date()), note: '' });
+  const [stated, setStated] = useState(false);
   const [error, setError] = useState('');
   const errors = validatePayment(input, v.contract.signed_at, new Date(), lang);
   const touched = input.reference !== '';
   const set = (patch: Partial<PaymentInput>) => setInput({ ...input, ...patch });
+  const accepted = md.state === 'accepted' || md.state === 'auto_accepted';
   const submit = async () => {
     setError('');
     try {
-      await declare.mutateAsync({ seq, input: { ...input, reference: input.reference.trim(), note: input.note.trim() } });
+      await mutation.mutateAsync({ seq, input: { ...input, reference: input.reference.trim(), note: input.note.trim() } });
       onDone();
     } catch (err) {
       setError(errorMessage(err, lang));
@@ -195,20 +211,42 @@ function DeclareForm({ lang, v, seq, onDone }: { lang: Lang; v: ContractView; se
         </label>
         <textarea id={`${id}-note`} value={input.note} maxLength={MAX_PAYMENT_TEXT} rows={2} onChange={(e) => set({ note: e.target.value })} className={INPUT} />
       </div>
-      <p className={MUTED}>
-        {t(
-          'Một lần ghi nhận là trả đủ giá trị milestone. Freelancer sẽ xác nhận hoặc báo chưa nhận được; ghi nhận không sửa hay xoá được.',
-          'One record means the full milestone amount. The freelancer confirms it or reports it missing; a record cannot be edited or deleted.',
-        )}
-      </p>
+      {mode === 'declare' ? (
+        <p className={MUTED}>
+          {t(
+            'Một lần ghi nhận là trả đủ giá trị milestone. Freelancer sẽ xác nhận hoặc báo chưa nhận được; ghi nhận không sửa hay xoá được.',
+            'One record means the full milestone amount. The freelancer confirms it or reports it missing; a record cannot be edited or deleted.',
+          )}
+        </p>
+      ) : (
+        <label className="flex items-start gap-2 text-[11px] font-bold text-amber-700 dark:text-amber-400">
+          <input type="checkbox" checked={stated} onChange={(e) => setStated(e.target.checked)} className="mt-0.5 accent-blue-600" />
+          <span>
+            {accepted
+              ? t(
+                  `Tôi đã nhận đủ tiền milestone ${seq}. Ghi nhận không hoàn tác được và quyền với sản phẩm chuyển cho client ngay.`,
+                  `I received the full amount for milestone ${seq}. This cannot be undone and the rights pass to the client now.`,
+                )
+              : t(
+                  `Tôi đã nhận đủ tiền milestone ${seq}. Ghi nhận không hoàn tác được; quyền chuyển cho client khi milestone được nghiệm thu.`,
+                  `I received the full amount for milestone ${seq}. This cannot be undone; the rights pass to the client once the milestone is accepted.`,
+                )}
+          </span>
+        </label>
+      )}
       {error && (
         <p role="alert" className={ERR}>
           {error}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={DIALOG_BTN.primary} disabled={Object.keys(errors).length > 0 || declare.isPending} onClick={submit}>
-          {t('Gửi ghi nhận', 'Send the record')}
+        <button
+          type="button"
+          className={DIALOG_BTN.primary}
+          disabled={Object.keys(errors).length > 0 || mutation.isPending || (mode === 'receipt' && !stated)}
+          onClick={submit}
+        >
+          {mode === 'declare' ? t('Gửi ghi nhận', 'Send the record') : t('Gửi ghi nhận đã nhận', 'Record the receipt')}
         </button>
         <button type="button" className={DIALOG_BTN.cancel} onClick={onDone}>
           {t('Huỷ', 'Cancel')}
@@ -261,7 +299,7 @@ function ConfirmDialog({ lang, v, md, declarationId, trigger, onClose }: {
   lang: Lang;
   v: ContractView;
   md: MilestoneDelivery;
-  declarationId: string | null;
+  declarationId: string;
   trigger: HTMLElement;
   onClose: () => void;
 }) {

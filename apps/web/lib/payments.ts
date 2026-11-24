@@ -1,5 +1,6 @@
 // Two-sided milestone payment record (ADR-062 G6-G10). Prova never receives, holds or pays money: the client
-// records that it paid a milestone in full, the freelancer confirms or contests it, or records a receipt alone.
+// records that it paid a milestone in full, the freelancer confirms or contests it, or records with evidence a
+// receipt the client never declared (only the freelancer, who gives the rights up, can make it confirmed).
 // Rights pass to the client only once the milestone is accepted and its payment confirmed.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -97,8 +98,12 @@ export function usePaymentMutations(contractId: string) {
       onSettled,
     }),
     confirm: useMutation({
-      mutationFn: (v: { seq: number; declarationId: string | null }) =>
-        api<ContractView>(`${path(v.seq)}/confirm`, { body: v.declarationId ? { declaration_id: v.declarationId } : {} }),
+      mutationFn: (v: { seq: number; declarationId: string }) => api<ContractView>(`${path(v.seq)}/confirm`, { body: { declaration_id: v.declarationId } }),
+      onSettled,
+    }),
+    // the freelancer stating, with evidence, a payment the client never declared
+    receipt: useMutation({
+      mutationFn: (v: { seq: number; input: PaymentInput }) => api<ContractView>(`${path(v.seq)}/receipt`, { body: v.input }),
       onSettled,
     }),
     contest: useMutation({
