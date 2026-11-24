@@ -2144,7 +2144,7 @@ st_ok, j_ok = api("POST", f"{pay26}/confirm", {"declaration_id": decl2}, f2)
 m_ok = pay_of(j_ok)
 n_ok, _ = notif_wait(c19, "job.payment_confirmed", lambda d: d.get("contract_id") == k26)
 st_ok2, j_ok2 = api("POST", f"{pay26}/confirm", {"declaration_id": decl2}, f2)
-st_x26 = api("POST", f"{pay26}/confirm", {}, f1)[0]
+st_x26 = api("POST", f"{pay26}/confirm", {"declaration_id": decl2}, f1)[0]
 m_c19 = pay_of(api("GET", f"/contracts/{k26}", None, c19)[1])
 want_rights = "transferred" if cdata(api("GET", f"/contracts/{k26}", None, c19)[1]).get("contract", {}).get("rights_kind") == "assignment" else "licensed"
 check("27f. F2 confirms the second declaration (201): payment confirmed, rights transferred (assignment) or licensed (licence), C19 is told "
@@ -2178,6 +2178,26 @@ check("27h. after an anchoring round k26's proof has 4 milestone_payment entries
       and REF26 not in raw_p.decode() and "Chưa thấy" not in raw_p.decode() and r.returncode == 0 and "VERIFIED" in r.stdout
       and all(code_ != 0 for code_, _ in refused),
       (st_p, [e["kind"] for e in evs][-6:], r.returncode, (r.stdout + r.stderr)[-300:], refused))
+
+# 27i. a receipt the client never declared (ADR-062 G6 rev.): on k27 (terminated, milestone 1 delivered but never accepted)
+# F2 must give evidence; with it the payment is confirmed but the rights stay with the freelancer, because the
+# milestone was not accepted; a confirmation without declaration_id is 400; the client cannot record a receipt
+pay27 = f"/contracts/{k27}/milestones/1/payments"
+st_r0, j_r0 = api("POST", f"{pay27}/receipt", {"method": "cash", "reference": "", "paid_on": today_vn}, f2)
+st_rc = api("POST", f"{pay27}/receipt", {"method": "cash", "reference": "BN-27", "paid_on": today_vn}, c19)[0]
+st_c0, j_c0 = api("POST", f"{pay27}/confirm", {}, f2)
+st_r1, j_r1 = api("POST", f"{pay27}/receipt", {"method": "cash", "reference": "BN-27", "paid_on": today_vn, "note": "Nhận tiền mặt"}, f2)
+m27p = pay_of(j_r1)
+rec27 = (m27p.get("payments") or [{}])[-1]
+check("27i. F2 records a receipt the client never declared: without a reference 400 fields.reference, the client cannot (403), "
+      "confirm without declaration_id 400; with evidence 201 -> payment confirmed, the record carries method, reference and the "
+      "milestone amount, and rights stay with the freelancer because milestone 1 was never accepted",
+      st_r0 == 400 and "reference" in ((err(j_r0).get("details") or {}).get("fields") or {}) and st_rc == 403
+      and st_c0 == 400 and "declaration_id" in ((err(j_c0).get("details") or {}).get("fields") or {})
+      and st_r1 == 201 and m27p.get("payment") == "confirmed" and m27p.get("rights") == "with_freelancer"
+      and rec27.get("kind") == "confirmed" and rec27.get("declaration_id") is None and rec27.get("reference") == "BN-27"
+      and (rec27.get("amount_vnd") or 0) > 0,
+      (st_r0, j_r0, st_rc, st_c0, j_c0, st_r1, m27p))
 
 # keep the persistent test DB tidy for the next run
 for tok, jid in ((client, lj), (client, nj), (client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22), (c19, j21), (c19, j26), (c19, j27), (bad, bj2)):
