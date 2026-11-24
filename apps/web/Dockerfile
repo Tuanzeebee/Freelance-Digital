@@ -31,6 +31,9 @@ ARG NEXT_PUBLIC_LEGAL_ADDRESS
 ENV NEXT_PUBLIC_LEGAL_ADDRESS=$NEXT_PUBLIC_LEGAL_ADDRESS
 ARG NEXT_PUBLIC_PRIVACY_EMAIL
 ENV NEXT_PUBLIC_PRIVACY_EMAIL=$NEXT_PUBLIC_PRIVACY_EMAIL
+# Published evidence-anchor sender, prefilled on /verify (ADR-063); public address only.
+ARG NEXT_PUBLIC_ANCHOR_ADDRESS
+ENV NEXT_PUBLIC_ANCHOR_ADDRESS=$NEXT_PUBLIC_ANCHOR_ADDRESS
 COPY apps/web/ apps/web/
 WORKDIR /app/apps/web
 RUN --mount=type=cache,target=/app/apps/web/.next/cache npm run build

@@ -16,6 +16,20 @@ module.exports = {
     artifacts: "./artifacts",
     cache: "./cache"
   },
+  // Snowtrace verification goes through Routescan's etherscan-compatible API;
+  // Fuji needs no real key ("snowtrace" placeholder is accepted).
+  etherscan: {
+    apiKey: { avalancheFujiTestnet: process.env.SNOWTRACE_API_KEY || "snowtrace" },
+    customChains: [{
+      network: "avalancheFujiTestnet",
+      chainId: 43113,
+      urls: {
+        apiURL: "https://api.routescan.io/v2/network/testnet/evm/43113/etherscan",
+        browserURL: "https://testnet.snowtrace.io"
+      }
+    }]
+  },
+  sourcify: { enabled: false },
   networks: {
     // HARDHAT_CHAIN_ID lets the tests prove ProvaEscrow refuses other chains.
     hardhat: { chainId: Number(process.env.HARDHAT_CHAIN_ID || 31337) },

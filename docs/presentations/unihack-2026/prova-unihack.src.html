@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prova · UNIHACK 2026 Final</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@1,800;1,900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME — UNIHACK lobby grammar (direction 1)
+   Black field, red gradient pixel blocks, Archivo 900 italic display, JetBrains Mono text.
+   Change colours here; every slide reads these tokens.
+   =========================================== */
+:root{
+  --stage-bg:#050505; --slide-bg:#070707;
+  --ink:#F4F4F2; --muted:#A9A9A4; --dim:#6E6E69; --rule:#262626;
+  --red:#E8212B; --red-hi:#FF2A35; --red-deep:#8E0B12; --red-dark:#3A0507;
+  --display:'Archivo',sans-serif; --mono:'JetBrains Mono',monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+::selection{background:var(--red);color:#fff}
+
+/* --- viewport-base.css (frontend-slides, mandatory, included in full) --- */
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:var(--slide-bg,#fff)}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;display:block;visibility:hidden;opacity:0;pointer-events:none;background:var(--slide-bg,#fff)}
+.slide.active,.slide.visible{visibility:visible;opacity:1;pointer-events:auto;z-index:1}
+img,video,canvas,svg{max-width:100%;max-height:100%}
+.deck-controls{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1000}
+@media print{
+  html,body{width:1920px;height:auto;overflow:visible;background:#fff}
+  .deck-viewport{position:static;overflow:visible;background:#fff}
+  .deck-stage{position:static;width:auto;height:auto;transform:none!important;background:none}
+  .slide{position:relative;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;width:1920px;height:1080px;break-after:page;page-break-after:always}
+  .slide:last-child{break-after:auto;page-break-after:auto}
+  .deck-controls{display:none!important}
+  .reveal,.blk{opacity:1!important;transform:none!important}
+  .edit-toggle,.edit-hotzone{display:none!important}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.2s!important}}
+/* --- end viewport-base.css --- */
+
+/* ===========================================
+   SHARED SLIDE GRAMMAR
+   =========================================== */
+.slide{color:var(--ink);font-family:var(--mono);
+  background:radial-gradient(1100px 720px at 34% 48%,#1D1D1D 0%,#0B0B0B 60%,#050505 100%)}
+.abs{position:absolute}
+.kicker{font-size:24px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase}
+.h{font-family:var(--display);font-style:italic;font-weight:900;letter-spacing:-.03em;line-height:.9}
+.h em{font-style:inherit;color:var(--red)}
+.body{font-size:28px;line-height:1.5;color:var(--muted)}
+.body b{color:var(--ink);font-weight:700}
+/* pixel blocks: 180px squares, the lobby's staircase */
+.blk{position:absolute;width:180px;height:180px}
+.g1{background:linear-gradient(160deg,#5A0207,#2A0204)}
+.g2{background:linear-gradient(160deg,#3A0507,#150102)}
+.g3{background:linear-gradient(150deg,#FF1E2D,#C70F1A)}
+.g4{background:linear-gradient(150deg,#D2121D,#8E0B12)}
+.g5{background:linear-gradient(180deg,#C24A52,#7A2A30)}
+.g6{background:linear-gradient(160deg,#2A0204,#100001)}
+/* small cell grid used as icons */
+.cells{display:grid}
+.cells i{display:block;background:var(--red)}
+.cells i.d{background:#7A0A10}.cells i.n{background:transparent}.cells i.w{background:var(--ink)}
+
+/* ===========================================
+   MOTION — one reveal per slide, from an already-visible layout
+   =========================================== */
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .7s var(--ease),transform .7s var(--ease)}
+.slide.visible .reveal{opacity:1;transform:none}
+.slide.visible .reveal.r2{transition-delay:.12s}.slide.visible .reveal.r3{transition-delay:.24s}
+.slide.visible .reveal.r4{transition-delay:.36s}.slide.visible .reveal.r5{transition-delay:.48s}
+.blk{transition:transform .9s var(--ease),opacity .9s var(--ease)}
+.slide:not(.visible) .blk{transform:translateX(60px);opacity:0}
+
+/* ===========================================
+   S1 COVER
+   =========================================== */
+.s1 .word{left:138px;top:250px;font-size:330px;line-height:.86;
+  background:linear-gradient(100deg,#FF2A35 0%,#E8212B 45%,#A30E17 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 18px 40px rgba(232,33,43,.25))}
+.s1 .line{left:150px;top:600px;font-size:44px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.s1 .sub{left:150px;top:668px;width:1040px}
+.s1 .who{left:150px;bottom:110px;font-size:26px;line-height:1.6;letter-spacing:.04em}
+.s1 .who b{display:block;font-family:var(--display);font-style:italic;font-weight:800;font-size:44px;letter-spacing:-.01em}
+.s1 .foot{right:420px;bottom:110px;text-align:right;line-height:1.7}
+.s1 .field{left:1200px;top:540px;grid-template-columns:repeat(4,45px)}
+.s1 .field i{width:45px;height:45px}
+
+/* ===========================================
+   S2 PROBLEM — original vs copy
+   =========================================== */
+.s2 .h{left:150px;top:150px;font-size:150px}
+.s2 .body{left:156px;top:640px;width:900px}
+.s2 .pair{left:1130px;top:250px;display:flex;align-items:center;gap:40px}
+.s2 .pair .cells{grid-template-columns:repeat(5,46px)}
+.s2 .pair .cells i{width:46px;height:46px}
+.s2 .pair .copy i{background:#5C5C58}.s2 .pair .copy i.d{background:#363634}
+.s2 .pair p{font-size:24px;letter-spacing:.2em;color:var(--muted);margin-top:22px;text-transform:uppercase}
+.s2 .q{font-family:var(--display);font-style:italic;font-weight:900;font-size:180px;color:var(--red);line-height:1}
+
+/* ===========================================
+   S3 THESIS
+   =========================================== */
+.s3 .h{left:150px;top:300px;font-size:150px;width:1300px}
+.s3 .body{left:156px;top:760px;width:1100px}
+
+/* ===========================================
+   S4 SOLUTION — three parts, one line each
+   =========================================== */
+.s4 .h{left:150px;top:110px;font-size:120px}
+.s4 .rows{left:150px;top:330px;width:1620px}
+.s4 .row{display:grid;grid-template-columns:120px 520px 1fr;align-items:center;column-gap:56px;padding:40px 0;border-top:1px solid var(--rule)}
+.s4 .row:last-child{border-bottom:1px solid var(--rule)}
+.s4 .row .cells{grid-template-columns:repeat(3,40px)}.s4 .row .cells i{width:40px;height:40px}
+.s4 .name{font-family:var(--display);font-style:italic;font-weight:800;font-size:56px;letter-spacing:-.01em}
+
+/* ===========================================
+   S5 HOW IT WORKS — six blocks on a chain
+   =========================================== */
+.s5 .h{left:150px;top:110px;font-size:120px}
+.s5 .chain{left:150px;top:420px;width:1620px;display:grid;grid-template-columns:repeat(6,1fr);column-gap:24px}
+.s5 .chain::before{content:"";position:absolute;left:0;right:0;top:60px;height:4px;background:linear-gradient(90deg,var(--red-deep),var(--red))}
+.s5 .step{position:relative}
+.s5 .sq{width:124px;height:124px;background:var(--red);display:grid;place-items:center;font-family:var(--display);font-style:italic;font-weight:900;font-size:56px;color:#070707}
+.s5 .step.dim .sq{background:#2A2A2A;color:var(--ink)}
+.s5 .step h3{font-family:var(--display);font-style:italic;font-weight:800;font-size:38px;margin-top:34px;line-height:1.05}
+.s5 .step p{font-size:24px;line-height:1.45;color:var(--muted);margin-top:14px}
+.s5 .note{left:150px;bottom:90px;width:1620px;font-size:26px;color:var(--muted);padding-top:28px;border-top:1px solid var(--rule)}
+.s5 .note b{color:var(--ink)}
+
+/* ===========================================
+   S6 LIVE DEMO — section marker
+   =========================================== */
+.s6 .h{left:138px;top:220px;font-size:270px;line-height:.86}
+.s6 .list{left:156px;top:600px;font-size:32px;line-height:1.9}
+.s6 .list li{list-style:none;padding-left:52px;position:relative}
+.s6 .list li::before{content:"";position:absolute;left:0;top:20px;width:24px;height:24px;background:var(--red)}
+.s6 .url{left:156px;bottom:110px;font-size:28px;letter-spacing:.06em}
+.s6 .url b{color:var(--red)}
+
+/* ===========================================
+   S7 ON AVALANCHE — the contracts
+   =========================================== */
+.s7 .h{left:150px;top:80px;font-size:130px}
+.s7 .lede{left:156px;top:240px}
+.s7 .rows{left:150px;top:320px;width:1620px}
+.s7 .row{display:grid;grid-template-columns:120px 1fr 400px;align-items:center;column-gap:48px;padding:28px 0;border-top:1px solid var(--rule)}
+.s7 .row:last-child{border-bottom:1px solid var(--rule)}
+.s7 .row .cells{grid-template-columns:repeat(3,40px)}.s7 .row .cells i{width:40px;height:40px}
+.s7 .name{font-family:var(--display);font-style:italic;font-weight:800;font-size:54px;letter-spacing:-.01em}
+.s7 .what{font-size:26px;color:var(--muted);margin-top:10px;line-height:1.4}
+.s7 .addr{font-size:28px;font-weight:700;text-align:right}
+.s7 .addr small{display:block;font-size:20px;font-weight:500;color:var(--red);letter-spacing:.2em;margin-top:8px;text-transform:uppercase}
+.s7 .foot{left:150px;bottom:56px}
+.s7 .foot b{color:var(--ink)}
+
+/* ===========================================
+   S8 VIETNAM — two columns, money vs proof
+   =========================================== */
+.s8 .h{left:150px;top:110px;font-size:120px}
+.s8 .cols{left:150px;top:340px;width:1620px;display:grid;grid-template-columns:1fr 1fr;column-gap:80px}
+.s8 .col{border-top:4px solid var(--ink);padding-top:30px}
+.s8 .col.r{border-color:var(--red)}
+.s8 .big{font-family:var(--display);font-style:italic;font-weight:900;font-size:170px;line-height:.9;letter-spacing:-.03em}
+.s8 .col.r .big{color:var(--red)}
+.s8 .col h3{font-family:var(--display);font-style:italic;font-weight:800;font-size:44px;margin:26px 0 14px}
+.s8 .law{left:150px;bottom:80px;width:1620px;font-size:24px;color:var(--dim);letter-spacing:.04em}
+
+/* ===========================================
+   S9 BUILT FOR REAL — a ledger, numbers on the left
+   =========================================== */
+.s9 .h{left:150px;top:90px;font-size:120px}
+.s9 .ledger{left:150px;top:270px;width:1620px}
+.s9 .li{display:grid;grid-template-columns:360px 1fr;align-items:baseline;column-gap:48px;padding:20px 0;border-top:1px solid var(--rule)}
+.s9 .li:last-child{border-bottom:1px solid var(--rule)}
+.s9 .li .n{font-family:var(--display);font-style:italic;font-weight:900;font-size:92px;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.s9 .li .n.r{color:var(--red)}
+.s9 .li p{font-size:30px;color:var(--ink)}
+.s9 .li p span{color:var(--muted)}
+
+/* ===========================================
+   S10 NEXT — three steps, the last one larger
+   =========================================== */
+.s10 .h{left:150px;top:110px;font-size:120px}
+.s10 .road{left:150px;top:360px;width:1620px;display:grid;grid-template-columns:1fr 1fr 1.35fr;column-gap:40px;align-items:end}
+.s10 .st{border-top:4px solid #3A3A3A;padding-top:30px}
+.s10 .st .bar{background:#2A2A2A;margin-bottom:34px}
+.s10 .st:nth-child(1) .bar{height:120px}.s10 .st:nth-child(2) .bar{height:200px;background:#5A0207}.s10 .st:nth-child(3) .bar{height:300px;background:linear-gradient(150deg,#FF1E2D,#C70F1A)}
+.s10 .st:nth-child(3){border-color:var(--red)}
+.s10 .st h3{font-family:var(--display);font-style:italic;font-weight:800;font-size:46px;line-height:1.05}
+.s10 .st p{font-size:26px;line-height:1.45;color:var(--muted);margin-top:14px}
+
+/* ===========================================
+   S11 CLOSE
+   =========================================== */
+.s11 .h{left:138px;top:220px;font-size:220px;line-height:.88;width:1150px}
+.s11 .url{left:150px;top:720px;font-size:44px;font-weight:700;letter-spacing:.02em}
+.s11 .url b{color:var(--red)}
+.s11 .who{left:150px;bottom:110px;font-size:26px;line-height:1.6;color:var(--muted)}
+.s11 .who b{color:var(--ink);display:block;font-family:var(--display);font-style:italic;font-weight:800;font-size:44px}
+.s11 .qr{left:1360px;top:300px;width:420px;height:420px;background:#F4F4F2;padding:18px}
+.s11 .qr svg{width:100%;height:100%;display:block}
+.s11 .qrcap{left:1360px;top:744px;width:420px;text-align:center}
+
+/* ===========================================
+   CHROME OUTSIDE THE STAGE — counter, edit toggle
+   =========================================== */
+.deck-controls{font-family:var(--mono);font-size:14px;letter-spacing:.2em;color:#777}
+.edit-hotzone{position:fixed;top:0;left:0;width:80px;height:80px;z-index:10000;cursor:pointer}
+.edit-toggle{position:fixed;top:16px;left:16px;z-index:10001;opacity:0;pointer-events:none;transition:opacity .3s ease;
+  font:700 13px var(--mono);letter-spacing:.12em;background:var(--red);color:#fff;border:0;padding:10px 14px;cursor:pointer}
+.edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto}
+body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6px}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage" aria-label="Prova UNIHACK 2026 pitch">
+
+<!-- S1 COVER — "Xin chào, mình là Tuấn…" (script: pitch-script.md) -->
+<section class="slide s1" aria-label="Cover">
+  <div class="blk g1" style="left:1380px;top:0"></div><div class="blk g2" style="left:1200px;top:180px"></div>
+  <div class="blk g3" style="left:1380px;top:360px"></div><div class="blk g4" style="left:1560px;top:540px"></div>
+  <div class="blk g5" style="left:1380px;top:720px"></div><div class="blk g6" style="left:1560px;top:900px"></div>
+  <div class="abs cells field" aria-hidden="true">
+    <i class="d" style="opacity:.35"></i><i class="d"></i><i></i><i></i>
+    <i class="d"></i><i></i><i></i><i></i>
+    <i class="d" style="opacity:.35"></i><i></i><i></i><i class="d"></i>
+    <i class="n"></i><i class="d" style="opacity:.35"></i><i class="d"></i><i class="d" style="opacity:.35"></i>
+  </div>
+  <p class="abs kicker reveal" style="left:150px;top:96px" data-edit>UNIHACK 2026 &nbsp;/&nbsp; Final Demo Day</p>
+  <h1 class="abs h word reveal r2" data-edit>PROVA</h1>
+  <p class="abs line reveal r3" data-edit>Proof you made it first.</p>
+  <p class="abs body sub reveal r3" data-edit>Vietnamese freelancers register their code and designs on Avalanche. Anyone can check who owns them, without trusting us.</p>
+  <p class="abs who reveal r4" data-edit><b>Tuấn Nguyễn Đình</b>Developer, Duy Tan University (DTU)</p>
+  <p class="abs kicker foot reveal r4" data-edit>Built on Avalanche<br>Fuji testnet 43113</p>
+</section>
+
+<!-- S2 PROBLEM -->
+<section class="slide s2" aria-label="Problem">
+  <div class="blk g1" style="right:0;top:0"></div>
+  <h2 class="abs h reveal r2" data-edit>Copied.<br>Resold.<br><em>Unprovable.</em></h2>
+  <p class="abs body reveal r3" data-edit>A freelancer sells a template. A week later the same code shows up in another shop, cheaper. <b>Who made it first?</b> Today, nobody can prove it, and buyers can't tell the original from the copy.</p>
+  <div class="abs pair reveal r4" aria-hidden="true">
+    <div><div class="cells"><i></i><i></i><i class="d"></i><i></i><i></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i class="d"></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i></i></div><p>Original</p></div>
+    <div class="q">?</div>
+    <div class="copy"><div class="cells"><i></i><i></i><i class="d"></i><i></i><i></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i class="d"></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i></i></div><p>Copy</p></div>
+  </div>
+</section>
+
+<!-- S3 THESIS -->
+<section class="slide s3" aria-label="Thesis">
+  <div class="blk g3" style="left:1560px;top:180px"></div><div class="blk g4" style="left:1740px;top:360px"></div><div class="blk g2" style="left:1560px;top:540px"></div>
+  <h2 class="abs h reveal r2" data-edit>Avalanche is our trust layer, <em>not our money layer.</em></h2>
+  <p class="abs body reveal r3" data-edit>Ownership and history live on-chain where anyone can read them. Payments stay in VND, where Vietnamese law already works.</p>
+</section>
+
+<!-- S4 SOLUTION -->
+<section class="slide s4" aria-label="Solution">
+  <div class="blk g1" style="right:0;top:0"></div>
+  <h2 class="abs h reveal" data-edit>What <em>Prova</em> does.</h2>
+  <div class="abs rows">
+    <div class="row reveal r2">
+      <div class="cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i></div>
+      <p class="name" data-edit>Marketplace</p>
+      <p class="body" data-edit>Sell code, designs and templates. Hire freelancers for jobs, with contracts and milestones.</p>
+    </div>
+    <div class="row reveal r3">
+      <div class="cells" aria-hidden="true"><i class="n"></i><i></i><i class="n"></i><i></i><i class="w"></i><i></i><i class="n"></i><i></i><i class="n"></i></div>
+      <p class="name" data-edit>AI originality check</p>
+      <p class="body" data-edit>tree-sitter + winnowing compare every upload against the catalogue before it can be listed.</p>
+    </div>
+    <div class="row reveal r4">
+      <div class="cells" aria-hidden="true"><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i></div>
+      <p class="name" data-edit>On-chain proof</p>
+      <p class="body" data-edit>The asset becomes an ERC-721 in the seller's own wallet. Anyone verifies it, no login.</p>
+    </div>
+  </div>
+</section>
+
+<!-- S5 HOW IT WORKS -->
+<section class="slide s5" aria-label="How it works">
+  <h2 class="abs h reveal" data-edit>How it <em>works.</em></h2>
+  <div class="abs chain reveal r2">
+    <div class="step dim"><div class="sq">1</div><h3 data-edit>Upload</h3><p data-edit>Hash and virus scan on the server.</p></div>
+    <div class="step dim"><div class="sq">2</div><h3 data-edit>AI check</h3><p data-edit>Similarity against every listed asset.</p></div>
+    <div class="step dim"><div class="sq">3</div><h3 data-edit>Attestation</h3><p data-edit>Prova signs <span style="white-space:nowrap">EIP-712</span>: "this passed".</p></div>
+    <div class="step"><div class="sq">4</div><h3 data-edit>Register</h3><p data-edit>Seller sends the tx from their wallet.</p></div>
+    <div class="step"><div class="sq">5</div><h3 data-edit>Mint</h3><p data-edit>ERC-721 PROVA to the seller.</p></div>
+    <div class="step"><div class="sq">6</div><h3 data-edit>Verify</h3><p data-edit>Anyone reads the chain at /verify.</p></div>
+  </div>
+  <p class="abs note reveal r3" data-edit>Red steps happen <b>on Avalanche</b>. Prova never holds the seller's key: it only signs that the content passed the check.</p>
+</section>
+
+<!-- S6 LIVE DEMO -->
+<section class="slide s6" aria-label="Live demo">
+  <div class="blk g1" style="left:1740px;top:0"></div><div class="blk g3" style="left:1560px;top:540px"></div><div class="blk g4" style="left:1740px;top:720px"></div><div class="blk g5" style="left:1560px;top:900px"></div>
+  <h2 class="abs h reveal r2" style="background:linear-gradient(100deg,#FF2A35,#A30E17);-webkit-background-clip:text;background-clip:text;color:transparent" data-edit>Live demo</h2>
+  <ul class="abs list reveal r3">
+    <li data-edit>Register an asset, mint its PROVA NFT</li>
+    <li data-edit>Open /verify signed out: the chain confirms the owner</li>
+    <li data-edit>Follow the tx to Snowtrace</li>
+  </ul>
+  <p class="abs url reveal r4" data-edit><b>provaspace.app</b></p>
+</section>
+
+<!-- S7 ON AVALANCHE -->
+<section class="slide s7" aria-label="On Avalanche">
+  <div class="blk g1" style="right:0;top:0"></div>
+  <h2 class="abs h reveal" data-edit>On <em>Avalanche.</em></h2>
+  <p class="abs body lede reveal r2" data-edit>Three things live on Fuji. You can open every one of them on Snowtrace.</p>
+  <div class="abs rows">
+    <div class="row reveal r2">
+      <div class="cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i></div>
+      <div><p class="name" data-edit>AssetRegistry (ERC-721)</p><p class="what" data-edit>Each Asset is an NFT in the seller's own wallet, proven first by commit time.</p></div>
+      <p class="addr" data-edit>0x0Cf7…E75A<small>verified</small></p>
+    </div>
+    <div class="row reveal r3">
+      <div class="cells" aria-hidden="true"><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i></div>
+      <div><p class="name" data-edit>ProvaEscrow</p><p class="what" data-edit>Testnet escrow: signed quote, release or refund, buyer reclaim after 30 days.</p></div>
+      <p class="addr" data-edit>0x25C8…ed93<small>verified</small></p>
+    </div>
+    <div class="row reveal r4">
+      <div class="cells" aria-hidden="true"><i class="n"></i><i></i><i class="n"></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i></div>
+      <div><p class="name" data-edit>Evidence anchor</p><p class="what" data-edit>Merkle root of every order and dispute history. Change one event and the proof breaks.</p></div>
+      <p class="addr" data-edit>0x53E4…E5B2<small>sender</small></p>
+    </div>
+  </div>
+  <p class="abs kicker foot reveal r5" data-edit><b>182,541 gas</b> to register an asset and mint its NFT</p>
+</section>
+
+<!-- S8 WHY IT CAN SHIP IN VIETNAM -->
+<section class="slide s8" aria-label="Vietnam">
+  <h2 class="abs h reveal" data-edit>Built to ship <em>in Vietnam.</em></h2>
+  <div class="abs cols">
+    <div class="col reveal r2"><p class="big" data-edit>VND</p><h3 data-edit>Real money</h3><p class="body" data-edit>Paid by VietQR bank transfer. Holding buyers' money needs a payment-intermediary licence, so crypto never touches real payments.</p></div>
+    <div class="col r reveal r3"><p class="big" data-edit>43113</p><h3 data-edit>Proof on Fuji</h3><p class="body" data-edit>Ownership, escrow demo and history anchors run on Avalanche testnet, labelled as testnet, with no exchange rate.</p></div>
+  </div>
+  <p class="abs law reveal r4" data-edit>Decree 52/2024/NĐ-CP on non-cash payments. Mainnet only after the law allows it.</p>
+</section>
+
+<!-- S9 BUILT FOR REAL -->
+<section class="slide s9" aria-label="Built for real">
+  <div class="blk g1" style="right:0;top:0"></div>
+  <h2 class="abs h reveal" data-edit>Built for <em>real.</em></h2>
+  <div class="abs ledger">
+    <div class="li reveal r2"><p class="n" data-edit>11</p><p data-edit>backend services <span>Go and Python, behind one API gateway</span></p></div>
+    <div class="li reveal r2"><p class="n r" data-edit>500</p><p data-edit>concurrent users <span>load test, zero errors</span></p></div>
+    <div class="li reveal r3"><p class="n" data-edit>2,150</p><p data-edit>web tests passing <span>plus 100% coverage on AssetRegistry</span></p></div>
+    <div class="li reveal r4"><p class="n" data-edit>Live</p><p data-edit>provaspace.app <span>and an Android app in Google Play closed testing</span></p></div>
+    <div class="li reveal r5"><p class="n" data-edit>MCP</p><p data-edit>server for Claude and ChatGPT <span>agents act through the same gateway</span></p></div>
+  </div>
+</section>
+
+<!-- S10 NEXT -->
+<section class="slide s10" aria-label="Next">
+  <h2 class="abs h reveal" data-edit>What's <em>next.</em></h2>
+  <div class="abs road">
+    <div class="st reveal r2"><div class="bar"></div><h3 data-edit>NFT metadata</h3><p data-edit>PROVA tokens readable in any wallet and marketplace.</p></div>
+    <div class="st reveal r3"><div class="bar"></div><h3 data-edit>x402 for AI agents</h3><p data-edit>Agents pay per originality check in testnet USDC.</p></div>
+    <div class="st reveal r4"><div class="bar"></div><h3 data-edit>Mainnet</h3><p data-edit>The same contracts on C-Chain, once Vietnamese law allows it.</p></div>
+  </div>
+</section>
+
+<!-- S11 CLOSE -->
+<section class="slide s11" aria-label="Close">
+  <div class="blk g1" style="left:1560px;top:0"></div><div class="blk g6" style="left:1740px;top:900px"></div>
+  <h2 class="abs h reveal" data-edit>Verify it <em>yourself.</em></h2>
+  <p class="abs url reveal r2" data-edit><b>provaspace.app</b>/verify</p>
+  <div class="abs qr reveal r3" role="img" aria-label="QR code to provaspace.app/verify">{{QR}}</div>
+  <p class="abs kicker qrcap reveal r3" data-edit>Scan, no login</p>
+  <p class="abs who reveal r4" data-edit><b>Thank you.</b>Tuấn Nguyễn Đình, Duy Tan University</p>
+</section>
+
+</main>
+</div>
+
+<div class="deck-controls" id="counter" aria-live="polite"></div>
+<div class="edit-hotzone" aria-hidden="true"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">EDIT</button>
+
+<script>
+/* ===========================================
+   SLIDE CONTROLLER — stage scale, keys, wheel, swipe, saved position
+   =========================================== */
+class SlidePresentation{
+  constructor(){
+    this.slides=[...document.querySelectorAll('.slide')];
+    this.stage=document.getElementById('deckStage');
+    this.counter=document.getElementById('counter');
+    this.key='prova-unihack-slide';
+    this.scale();addEventListener('resize',()=>this.scale());
+    addEventListener('keydown',e=>this.onKey(e));
+    let lock=0;addEventListener('wheel',e=>{if(Date.now()<lock)return;lock=Date.now()+600;this.go(this.i+(e.deltaY>0?1:-1))},{passive:true});
+    let x0=null;addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
+    addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>40)this.go(this.i+(dx<0?1:-1));x0=null});
+    let start=0;try{start=+(new URLSearchParams(location.search).get('s')||localStorage.getItem(this.key)||1)-1}catch(_){}
+    this.go(start);
+  }
+  scale(){const f=Math.min(innerWidth/1920,innerHeight/1080);this.stage.style.transform=`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`}
+  onKey(e){
+    if(document.body.classList.contains('editing')&&e.key!=='Escape')return;
+    if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){e.preventDefault();this.go(this.i+1)}
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();this.go(this.i-1)}
+    else if(e.key==='Home')this.go(0);else if(e.key==='End')this.go(this.slides.length-1);
+  }
+  go(n){
+    this.i=Math.max(0,Math.min(n,this.slides.length-1));
+    this.slides.forEach((s,k)=>{s.classList.toggle('active',k===this.i);s.classList.toggle('visible',k===this.i)});
+    this.counter.textContent=`${this.i+1} / ${this.slides.length}`;
+    try{localStorage.setItem(this.key,this.i+1)}catch(_){}
+  }
+}
+const deck=new SlidePresentation();
+
+/* ===========================================
+   INLINE EDITING — E or top-left corner; edits saved per browser
+   =========================================== */
+const editor={isActive:false,key:'prova-unihack-edits',
+  nodes:()=>[...document.querySelectorAll('[data-edit]')],
+  load(){try{const s=JSON.parse(localStorage.getItem(this.key)||'{}');this.nodes().forEach((n,k)=>{if(s[k]!=null)n.innerHTML=s[k]})}catch(_){}},
+  save(){try{const s={};this.nodes().forEach((n,k)=>s[k]=n.innerHTML);localStorage.setItem(this.key,JSON.stringify(s))}catch(_){}},
+  toggleEditMode(){this.isActive=!this.isActive;document.body.classList.toggle('editing',this.isActive);
+    this.nodes().forEach(n=>n.contentEditable=this.isActive);document.getElementById('editToggle').classList.toggle('active',this.isActive);if(!this.isActive)this.save()}};
+editor.load();
+const hot=document.querySelector('.edit-hotzone'),tog=document.getElementById('editToggle');let hideT=null;
+const hide=()=>{hideT=setTimeout(()=>{if(!editor.isActive)tog.classList.remove('show')},400)};
+hot.addEventListener('mouseenter',()=>{clearTimeout(hideT);tog.classList.add('show')});hot.addEventListener('mouseleave',hide);
+tog.addEventListener('mouseenter',()=>clearTimeout(hideT));tog.addEventListener('mouseleave',hide);
+hot.addEventListener('click',()=>editor.toggleEditMode());tog.addEventListener('click',()=>editor.toggleEditMode());
+addEventListener('keydown',e=>{if((e.key==='e'||e.key==='E')&&!e.target.isContentEditable)editor.toggleEditMode();
+  if(e.key==='s'&&(e.ctrlKey||e.metaKey)&&editor.isActive){e.preventDefault();editor.save()}});
+</script>
+</body>
+</html>

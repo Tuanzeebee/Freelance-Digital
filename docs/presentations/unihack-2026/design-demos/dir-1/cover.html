@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Prova · UNIHACK — Lobby · cover</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@1,800;1,900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* === TOKENS: UNIHACK lobby — black field, red pixel blocks, italic display, mono caps === */
+:root{--bg:#070707;--ink:#F4F4F2;--muted:#A7A7A2;--red:#E8212B;--red-deep:#8E0B12;--red-dim:#3A0507}
+*{margin:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+section{position:relative;width:1920px;height:1080px;overflow:hidden;color:var(--ink);font-family:'JetBrains Mono',monospace;
+  background:radial-gradient(1100px 700px at 38% 52%,#1E1E1E 0%,#0B0B0B 60%,#050505 100%)}
+/* === PIXEL BLOCKS (right edge staircase, as on the lobby) === */
+.blk{position:absolute;width:180px;height:180px}
+.b1{left:1380px;top:0;background:linear-gradient(160deg,#5A0207,#2A0204)}
+.b2{left:1200px;top:180px;background:linear-gradient(160deg,#3A0507,#150102);opacity:.9}
+.b3{left:1380px;top:360px;background:linear-gradient(150deg,#FF1E2D,#C70F1A)}
+.b4{left:1560px;top:540px;background:linear-gradient(150deg,#D2121D,#8E0B12)}
+.b5{left:1380px;top:720px;background:linear-gradient(180deg,#C24A52,#7A2A30)}
+.b6{left:1560px;top:900px;background:linear-gradient(160deg,#2A0204,#100001)}
+/* registered-asset field: small cells that lock into a block */
+.field{position:absolute;left:1200px;top:540px;display:grid;grid-template-columns:repeat(4,45px);gap:0}
+.field i{width:45px;height:45px;background:var(--red);opacity:.0}
+.field i.on{opacity:1}.field i.mid{opacity:.45}.field i.low{opacity:.18}
+/* === TYPE === */
+.top{position:absolute;left:150px;top:96px;font-size:24px;letter-spacing:.24em;color:var(--muted);text-transform:uppercase}
+.word{position:absolute;left:138px;top:250px;font-family:'Archivo',sans-serif;font-style:italic;font-weight:900;
+  font-size:330px;line-height:.86;letter-spacing:-0.035em;
+  background:linear-gradient(100deg,#FF2A35 0%,#E8212B 45%,#A30E17 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 18px 40px rgba(232,33,43,.25))}
+.line{position:absolute;left:150px;top:600px;font-size:44px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.sub{position:absolute;left:150px;top:668px;width:1040px;font-size:26px;line-height:1.5;color:var(--muted);letter-spacing:.02em}
+.who{position:absolute;left:150px;bottom:110px;font-size:24px;line-height:1.6;letter-spacing:.06em}
+.who b{display:block;font-family:'Archivo',sans-serif;font-style:italic;font-weight:800;font-size:40px;letter-spacing:-.01em}
+.foot{position:absolute;right:420px;bottom:110px;text-align:right;font-size:24px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;line-height:1.7}
+@media (prefers-reduced-motion:no-preference){
+  .field i{animation:lock .5s steps(1) both}
+  .word{animation:rise .9s cubic-bezier(.16,1,.3,1) both}
+  @keyframes rise{from{opacity:0;transform:translateY(30px)}}
+}
+</style></head><body>
+<section>
+  <div class="blk b1"></div><div class="blk b2"></div><div class="blk b3"></div><div class="blk b4"></div><div class="blk b5"></div><div class="blk b6"></div>
+  <div class="field" aria-hidden="true">
+    <i class="low"></i><i class="mid"></i><i class="on"></i><i class="on"></i>
+    <i class="mid"></i><i class="on"></i><i class="on"></i><i class="on"></i>
+    <i class="low"></i><i class="on"></i><i class="on"></i><i class="mid"></i>
+    <i></i><i class="low"></i><i class="mid"></i><i class="low"></i>
+  </div>
+  <p class="top">UNIHACK 2026 &nbsp;/&nbsp; Final Demo Day</p>
+  <h1 class="word">PROVA</h1>
+  <p class="line">Proof you made it first.</p>
+  <p class="sub">Vietnamese freelancers register their code and designs on Avalanche. Anyone can check who owns them, without trusting us.</p>
+  <p class="who"><b>Tuấn Nguyễn Đình</b>Developer, Duy Tan University (DTU)</p>
+  <p class="foot">Built on Avalanche<br>Fuji testnet 43113</p>
+</section>
+</body></html>
