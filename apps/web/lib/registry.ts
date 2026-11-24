@@ -1,3 +1,6 @@
+import { createPublicClient, http } from 'viem';
+import { avalancheFuji } from 'viem/chains';
+
 // The two AssetRegistry.sol functions the web app calls (contracts/contracts/AssetRegistry.sol).
 export const assetRegistryAbi = [
   {
@@ -31,3 +34,11 @@ export const assetRegistryAbi = [
     ],
   },
 ] as const;
+
+// Plain viem client: public pages have no WagmiProvider (ADR-056 keeps the wallet stack lazy).
+const fuji = createPublicClient({ chain: avalancheFuji, transport: http(process.env.NEXT_PUBLIC_FUJI_RPC || undefined) });
+
+/** AssetRegistry.verifyOwnership read straight from the chain: [owner, since]. */
+export function readOwnership(contract: `0x${string}`, assetId: `0x${string}`, contentHash: `0x${string}`) {
+  return fuji.readContract({ address: contract, abi: assetRegistryAbi, functionName: 'verifyOwnership', args: [assetId, contentHash] });
+}

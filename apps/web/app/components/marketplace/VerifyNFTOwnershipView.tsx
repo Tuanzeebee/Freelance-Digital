@@ -2,12 +2,13 @@
 
 import React, { useState } from 'react';
 import { CircleHelp, ExternalLink, Loader2, SearchCheck, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react';
-import { useReadContract } from 'wagmi';
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { avalancheFuji as CHAIN } from 'viem/chains';
 
 import { useOwnership } from '@/lib/assets';
 import { formatDate, shortAddress } from '@/lib/format';
-import { assetRegistryAbi } from '@/lib/registry';
-import { CHAIN } from '@/lib/wagmi';
+import { readOwnership } from '@/lib/registry';
 
 import {
   BackLink, Button, CopyValue, EmptyState, ErrorBox, Lang, PageHeader, Shimmer, WalletAvatar, card, heading, input, t,
@@ -30,16 +31,14 @@ const verdictStyle: Record<Verdict, { band: string; icon: React.ElementType; ico
  * DB projection + an independent read of AssetRegistry.verifyOwnership()
  * straight from the chain (the platform is not trusted for this answer).
  */
-export function OwnershipCard({ lang, assetId }: { lang: Lang; assetId: string }) {
+export function OwnershipCard({ lang, assetId, publicLink = true }: { lang: Lang; assetId: string; publicLink?: boolean }) {
   const own = useOwnership(assetId);
   const o = own.data;
-  const onchain = useReadContract({
-    address: o?.contract,
-    abi: assetRegistryAbi,
-    functionName: 'verifyOwnership',
-    args: o?.onchain_asset_id && o.content_hash ? [o.onchain_asset_id, o.content_hash] : undefined,
-    chainId: CHAIN.id,
-    query: { enabled: !!o?.registered && o.chain_id === CHAIN.id && !!o.contract },
+  const onchain = useQuery({
+    queryKey: ['verifyOwnership', o?.contract, o?.onchain_asset_id, o?.content_hash],
+    queryFn: () => readOwnership(o!.contract!, o!.onchain_asset_id!, o!.content_hash!),
+    enabled: !!o?.registered && o.chain_id === CHAIN.id && !!o.contract && !!o.onchain_asset_id && !!o.content_hash,
+    retry: 1,
   });
 
   if (own.isLoading) return <Shimmer className="h-72 rounded-[1.25rem]" />;
@@ -120,6 +119,11 @@ export function OwnershipCard({ lang, assetId }: { lang: Lang; assetId: string }
           <CircleHelp className="w-3.5 h-3.5" strokeWidth={2} />
           {t(lang, 'Kết quả đọc thẳng từ hợp đồng, không phụ thuộc máy chủ của chúng tôi.', 'Read straight from the contract, independent of our servers.')}
         </span>
+        {publicLink && (
+          <Link href={`/verify?asset=${assetId}`} target="_blank" className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-cobalt hover:underline">
+            {t(lang, 'Trang kiểm chứng công khai', 'Public verify page')} <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        )}
         {o.explorer_tx_url && (
           <a href={o.explorer_tx_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-cobalt hover:underline">
             {t(lang, 'Giao dịch', 'Transaction')} <ExternalLink className="w-3.5 h-3.5" />
