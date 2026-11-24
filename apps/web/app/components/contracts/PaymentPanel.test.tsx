@@ -117,10 +117,17 @@ describe('PaymentPanel', () => {
   });
 
   it('once confirmed nobody acts and the history shows the reference', () => {
-    show('client', md({ payment: 'confirmed', rights: 'transferred', payments: [declared(), declared({ id: 'p2', kind: 'confirmed', declaration_id: 'p1' })] }));
+    show('client', md({ payment: 'confirmed', rights: 'transferred', payments: [declared(), declared({ id: 'p2', kind: 'confirmed', declaration_id: 'p1', method: undefined, reference: undefined, paid_on: undefined, amount_vnd: undefined, note: '' })] }));
     expect(screen.getByText('Đã chuyển quyền cho Bên A')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ghi nhận đã thanh toán' })).toBeNull();
     expect(screen.getByText('FT26328001')).toBeTruthy();
+  });
+
+  it('the history shows the evidence of a receipt the freelancer recorded alone', () => {
+    show('client', md({ payment: 'confirmed', payments: [declared({ id: 'r1', kind: 'confirmed', method: 'cash', reference: 'BN-0042' })] }));
+    expect(screen.getByText('Freelancer ghi nhận đã nhận tiền', { exact: false })).toBeTruthy();
+    expect(screen.getByText('BN-0042')).toBeTruthy();
+    expect(screen.getByText('Tiền mặt')).toBeTruthy();
   });
 
   it('a moderator and a draft contract see no actions', () => {

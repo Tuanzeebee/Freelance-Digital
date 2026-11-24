@@ -136,11 +136,11 @@ function PaymentRow({ lang, p }: { lang: Lang; p: MilestonePayment }) {
       <p className="font-bold text-slate-900 dark:text-white">
         {what} · {formatDate(p.at, lang)}
       </p>
-      {p.kind === 'declared' && (
+      {p.reference && (
         <p className="flex flex-wrap items-center gap-x-2">
           <span>{methodLabel(p.method, lang)}</span>
           <span className="font-mono">{p.reference}</span>
-          <span>{t('ngày', 'on')} {p.paid_on}</span>
+          {p.paid_on && <span>{t('ngày', 'on')} {p.paid_on.split('-').reverse().join('/')}</span>}
           {p.amount_vnd ? <span className="font-semibold">{formatVND(p.amount_vnd)}</span> : null}
         </p>
       )}
