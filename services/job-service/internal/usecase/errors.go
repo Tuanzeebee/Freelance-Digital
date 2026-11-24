@@ -11,10 +11,12 @@ import (
 
 // Sentinel errors. The handler maps each one to an HTTP status and error code.
 var (
-	ErrValidation         = errors.New("validation failed")
-	ErrForbidden          = errors.New("forbidden")
-	ErrNotFound           = errors.New("not found")
-	ErrInvalidState       = errors.New("invalid state")
+	ErrValidation   = errors.New("validation failed")
+	ErrForbidden    = errors.New("forbidden")
+	ErrNotFound     = errors.New("not found")
+	ErrInvalidState = errors.New("invalid state")
+	// ErrSameModerator: a moderator releasing a hold they placed themselves (ADR-062 G2).
+	ErrSameModerator      = errors.New("same moderator")
 	ErrAttachmentsPending = errors.New("attachments still pending")
 	ErrAttachmentLimit    = errors.New("attachment limit reached")
 	ErrPostingBlocked     = errors.New("posting blocked")

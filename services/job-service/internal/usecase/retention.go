@@ -25,8 +25,8 @@ type RetentionResult struct {
 // after its contract closed: object_purged_at set, the row, hash, deliveries, reviews and chain stay, and a
 // download answers 410 FILE_EXPIRED. Rows are locked with SKIP LOCKED and the objects are removed inside
 // the transaction, so many pods share the work and a storage error rolls the batch back for the next round.
-// A dry run (the default) only counts. Legal holds (D21) do not exist yet: config refuses a real purge in
-// production until they do.
+// A dry run (the default) only counts. A contract under a retention hold keeps its delivered files
+// (ADR-062 G1, Tx.LockDeliveredDue).
 func (u *AttachmentUsecase) Retention(ctx context.Context, now time.Time) (RetentionResult, error) {
 	const op = "AttachmentUsecase.Retention"
 	cleanBefore, pendingBefore := now.Add(-u.cfg.PendingFileRetention), now.Add(-completeWindow)

@@ -39,12 +39,12 @@ type Config struct {
 
 	// Reminder round (plan 2026-10-22-dot3-phan-c, Q5, Q10): how often it runs and the delays of the
 	// levels, the same for every contract.
-	ReminderInterval        time.Duration
-	ReminderPlanAfter       time.Duration
-	ReminderOverdueAfter    time.Duration
-	ReminderFinalAfter      time.Duration
+	ReminderInterval     time.Duration
+	ReminderPlanAfter    time.Duration
+	ReminderOverdueAfter time.Duration
+	ReminderFinalAfter   time.Duration
 	// ModerationRetryAfter: an image still pending this long gets a new moderation request (ADR-035).
-	ModerationRetryAfter time.Duration
+	ModerationRetryAfter    time.Duration
 	ReminderMilestoneBefore time.Duration
 	// ReviewReminderBefore: the client is reminded this long before a delivery's review deadline (D3).
 	ReviewReminderBefore time.Duration
@@ -159,10 +159,6 @@ func Load() (*Config, error) {
 	prod := cfg.AppEnv == "production"
 	if cfg.RetentionDryRun, err = strconv.ParseBool(getEnv("RETENTION_DRY_RUN", "true")); err != nil {
 		return nil, fmt.Errorf("config.Load: RETENTION_DRY_RUN must be true or false")
-	}
-	// R10: until legal holds exist (D21), a real purge could delete evidence of a dispute
-	if prod && !cfg.RetentionDryRun {
-		return nil, fmt.Errorf("config.Load: RETENTION_DRY_RUN=false needs retention holds (D21) first")
 	}
 	if prod && cfg.InternalHMACSecret == "dev-internal-secret" {
 		return nil, fmt.Errorf("config.Load: INTERNAL_HMAC_SECRET must be set in production")

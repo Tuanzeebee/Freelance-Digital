@@ -123,7 +123,7 @@ func TestLoad_StrikeLimitOne_Error(t *testing.T) {
 	}
 }
 
-func TestLoad_Retention_DefaultsDryRun_ProductionRefusesRealPurge(t *testing.T) {
+func TestLoad_Retention_DefaultsDryRun_ProductionAllowsRealPurge(t *testing.T) {
 	clearEnv(t)
 	cfg, err := Load()
 	if err != nil || !cfg.RetentionDryRun || cfg.RetentionInterval != time.Hour ||
@@ -138,8 +138,8 @@ func TestLoad_Retention_DefaultsDryRun_ProductionRefusesRealPurge(t *testing.T) 
 	if cfg, err := Load(); err != nil || cfg.RetentionDryRun {
 		t.Fatalf("development, false: %+v %v", cfg, err)
 	}
-	t.Setenv("APP_ENV", "production") // R10: no legal holds (D21) yet
-	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "RETENTION_DRY_RUN") {
+	t.Setenv("APP_ENV", "production") // legal holds exist (ADR-062 G5): a real purge is allowed
+	if _, err := Load(); err != nil && strings.Contains(err.Error(), "RETENTION_DRY_RUN") {
 		t.Fatalf("production, false: %v", err)
 	}
 }

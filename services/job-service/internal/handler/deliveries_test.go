@@ -125,3 +125,44 @@ func TestHandler_FalsePositiveRoute_AuthLimiterInputAndCode(t *testing.T) {
 		t.Errorf("ErrStrikeReviewed: %d %v", status, env)
 	}
 }
+
+func TestHandler_HoldRoutes_AuthLimiterInputAndCode(t *testing.T) {
+	id := uuid.NewString()
+	for _, r := range []struct{ method, path, scope string }{
+		{"POST", "/api/v1/moderation/jobs/contracts/" + id + "/holds", "write"},
+		{"GET", "/api/v1/moderation/jobs/contracts/" + id + "/holds", "read"},
+		{"POST", "/api/v1/moderation/jobs/holds/" + id + "/release", "write"},
+	} {
+		if code, _ := do(t, newApp(New(nil, nil, nil, nil, nil)), r.method, r.path, `{}`, nil); code != 401 {
+			t.Errorf("%s %s without identity: %d, want 401", r.method, r.path, code)
+		}
+		acct, lim := uuid.NewString(), &denyAll{}
+		req := httptest.NewRequest(r.method, r.path, strings.NewReader(`{}`))
+		for k, v := range signed(acct, "MODERATOR") {
+			req.Header.Set(k, v)
+		}
+		if resp, err := newApp(New(nil, nil, nil, nil, lim)).Test(req); err != nil || resp.StatusCode != 429 || lim.key != r.scope+":acct:"+acct {
+			t.Errorf("%s %s limiter: %v %v key %q", r.method, r.path, resp, err, lim.key)
+		}
+	}
+	app, hdr := newApp(New(nil, nil, nil, nil, nil)), signed(uuid.NewString(), "MODERATOR")
+	for _, tc := range []struct {
+		method, path, body string
+		status             int
+		code               string
+	}{
+		{"POST", "/api/v1/moderation/jobs/contracts/nope/holds", `{}`, 404, "NOT_FOUND"},
+		{"GET", "/api/v1/moderation/jobs/contracts/nope/holds", ``, 404, "NOT_FOUND"},
+		{"POST", "/api/v1/moderation/jobs/holds/nope/release", `{}`, 404, "NOT_FOUND"},
+		{"POST", "/api/v1/moderation/jobs/contracts/" + id + "/holds", `{`, 400, "VALIDATION_ERROR"},
+		{"POST", "/api/v1/moderation/jobs/holds/" + id + "/release", `{`, 400, "VALIDATION_ERROR"},
+	} {
+		if code, env := do(t, app, tc.method, tc.path, tc.body, hdr); code != tc.status || errCode(env) != tc.code {
+			t.Errorf("%s %s %s: %d %v, want %d %s", tc.method, tc.path, tc.body, code, env, tc.status, tc.code)
+		}
+	}
+	status, env := do(t, failApp(fmt.Errorf("AttachmentUsecase.ReleaseHold: %w", usecase.ErrSameModerator)), "GET", "/", "", nil)
+	if status != 403 || errCode(env) != "SAME_MODERATOR" {
+		t.Errorf("ErrSameModerator: %d %v", status, env)
+	}
+}
