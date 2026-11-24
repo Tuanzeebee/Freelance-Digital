@@ -21,7 +21,8 @@ var ErrDeclarationAnswered = errors.New("payment declaration already answered")
 func (t *Tx) InsertPayment(ctx context.Context, p *entity.MilestonePayment) error {
 	var method, reference, paidOn, reason *string
 	var amount *int64
-	if p.Kind == "declared" {
+	// a declaration, and a receipt the freelancer records with no declaration (0027), carry the evidence
+	if p.Kind == "declared" || (p.Kind == "confirmed" && p.DeclarationID == nil) {
 		method, reference, paidOn, amount = &p.Method, &p.Reference, &p.PaidOn, &p.AmountVND
 	}
 	if p.Kind == "contested" {

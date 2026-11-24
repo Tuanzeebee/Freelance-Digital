@@ -16,7 +16,7 @@ import (
 func TestHandler_PaymentRoutes_AuthLimiterInputAndCodes(t *testing.T) {
 	id, pid := uuid.NewString(), uuid.NewString()
 	m := "/api/v1/contracts/" + id + "/milestones/1/payments"
-	for _, path := range []string{m, m + "/confirm", m + "/" + pid + "/contest"} {
+	for _, path := range []string{m, m + "/confirm", m + "/receipt", m + "/" + pid + "/contest"} {
 		if code, _ := do(t, newApp(New(nil, nil, nil, nil, nil)), "POST", path, `{}`, nil); code != 401 {
 			t.Errorf("%s without identity: %d, want 401", path, code)
 		}
@@ -41,6 +41,9 @@ func TestHandler_PaymentRoutes_AuthLimiterInputAndCodes(t *testing.T) {
 		{m + "/nope/contest", `{}`, 404, "NOT_FOUND"},
 		{m, `{`, 400, "VALIDATION_ERROR"},
 		{m + "/confirm", `{"declaration_id":"nope"}`, 400, "VALIDATION_ERROR"},
+		// a confirmation names the declaration it answers; a receipt alone goes to /receipt with its evidence
+		{m + "/confirm", `{}`, 400, "VALIDATION_ERROR"},
+		{m + "/receipt", `{`, 400, "VALIDATION_ERROR"},
 		{m + "/" + pid + "/contest", `{`, 400, "VALIDATION_ERROR"},
 	} {
 		if code, env := do(t, app, "POST", tc.path, tc.body, hdr); code != tc.status || errCode(env) != tc.code {

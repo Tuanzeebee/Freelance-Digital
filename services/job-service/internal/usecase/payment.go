@@ -15,7 +15,8 @@ import (
 )
 
 // Two-sided milestone payment record (ADR-062 G6-G10). Prova moves no money: the client records that it
-// paid a milestone, the freelancer confirms or contests it, or records a receipt on its own.
+// paid a milestone, the freelancer confirms or contests it, or records with evidence a receipt the client
+// never declared. Only the freelancer, who gives the rights up, can make a milestone confirmed.
 
 // Payment states of a milestone (derived, never stored) and record kinds.
 const (
@@ -184,21 +185,10 @@ func (u *ContractUsecase) DeclarePayment(ctx context.Context, v Viewer, id uuid.
 		case mp.declared >= maxPaymentDeclarations:
 			return ErrDeclarationsExhausted
 		}
-		now := u.now()
-		if c.SignedAt == nil {
-			return ErrPaymentClosed
-		}
-		if err := validatePayment(in, *c.SignedAt, now); err != nil {
-			return err
-		}
-		ms, err := tx.Milestones(ctx, c.ID)
+		p, err := u.evidenced(ctx, tx, c, seq, paymentDeclared, v.AccountID, in)
 		if err != nil {
 			return err
 		}
-		m := ms[slices.IndexFunc(ms, func(m entity.Milestone) bool { return m.Seq == seq })]
-		p := &entity.MilestonePayment{ID: uuid.New(), ContractID: c.ID, MilestoneSeq: seq, Kind: paymentDeclared,
-			AccountID: v.AccountID, Method: in.Method, Reference: in.Reference, PaidOn: in.PaidOn, AmountVND: m.AmountVND,
-			Note: in.Note, At: now}
 		if err := tx.InsertPayment(ctx, p); err != nil {
 			return err
 		}
@@ -210,17 +200,15 @@ func (u *ContractUsecase) DeclarePayment(ctx context.Context, v Viewer, id uuid.
 	return u.Get(ctx, &v, id)
 }
 
-// ConfirmPayment is the freelancer confirming a declaration, or with declarationID nil recording a
-// receipt the client never declared (G6).
-func (u *ContractUsecase) ConfirmPayment(ctx context.Context, v Viewer, id uuid.UUID, seq int, declarationID *uuid.UUID) (*ContractView, error) {
+// ConfirmPayment is the freelancer confirming the client's open declaration (G6): the declaration carries
+// the evidence, this records the freelancer's agreement with it.
+func (u *ContractUsecase) ConfirmPayment(ctx context.Context, v Viewer, id uuid.UUID, seq int, declarationID uuid.UUID) (*ContractView, error) {
 	err := u.lockedPayment(ctx, v, id, seq, partyFreelancer, func(tx *repository.Tx, j *entity.Job, c *entity.Contract, mp milestonePayment) error {
-		if declarationID != nil {
-			if err := answerable(mp, *declarationID); err != nil {
-				return err
-			}
+		if err := answerable(mp, declarationID); err != nil {
+			return err
 		}
 		p := &entity.MilestonePayment{ID: uuid.New(), ContractID: c.ID, MilestoneSeq: seq, Kind: paymentConfirmed,
-			AccountID: v.AccountID, DeclarationID: declarationID, At: u.now()}
+			AccountID: v.AccountID, DeclarationID: &declarationID, At: u.now()}
 		if err := insertAnswer(ctx, tx, p); err != nil {
 			return err
 		}
@@ -230,6 +218,50 @@ func (u *ContractUsecase) ConfirmPayment(ctx context.Context, v Viewer, id uuid.
 		return nil, fmt.Errorf("ContractUsecase.ConfirmPayment: %w", err)
 	}
 	return u.Get(ctx, &v, id)
+}
+
+// RecordReceipt is the freelancer stating, on its own, that milestone seq was paid in full when the client
+// never declared it (G6, rev. 24/11/2026). It is the payee's statement against its own rights, so only
+// the freelancer can make it, and it needs the same evidence as a declaration (method, reference, paid_on;
+// the amount is the milestone's). With a declaration still waiting, the freelancer answers that instead
+// (ErrDeclarationOpen). Rights still pass only once the milestone is accepted (rightsStatus).
+func (u *ContractUsecase) RecordReceipt(ctx context.Context, v Viewer, id uuid.UUID, seq int, in PaymentInput) (*ContractView, error) {
+	in.Reference, in.Note = strings.TrimSpace(in.Reference), strings.TrimSpace(in.Note)
+	err := u.lockedPayment(ctx, v, id, seq, partyFreelancer, func(tx *repository.Tx, j *entity.Job, c *entity.Contract, mp milestonePayment) error {
+		if mp.open != nil {
+			return ErrDeclarationOpen
+		}
+		p, err := u.evidenced(ctx, tx, c, seq, paymentConfirmed, v.AccountID, in)
+		if err != nil {
+			return err
+		}
+		if err := tx.InsertPayment(ctx, p); err != nil {
+			return err
+		}
+		return enqueueJobEvent(ctx, tx, TopicPaymentConfirmed, paymentEvent(c, j.Title, seq, c.ClientID))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("ContractUsecase.RecordReceipt: %w", err)
+	}
+	return u.Get(ctx, &v, id)
+}
+
+// evidenced validates in and builds a record of kind that carries it, with the milestone amount.
+func (u *ContractUsecase) evidenced(ctx context.Context, tx *repository.Tx, c *entity.Contract, seq int, kind string, by uuid.UUID, in PaymentInput) (*entity.MilestonePayment, error) {
+	now := u.now()
+	if c.SignedAt == nil {
+		return nil, ErrPaymentClosed
+	}
+	if err := validatePayment(in, *c.SignedAt, now); err != nil {
+		return nil, err
+	}
+	ms, err := tx.Milestones(ctx, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	m := ms[slices.IndexFunc(ms, func(m entity.Milestone) bool { return m.Seq == seq })]
+	return &entity.MilestonePayment{ID: uuid.New(), ContractID: c.ID, MilestoneSeq: seq, Kind: kind, AccountID: by,
+		Method: in.Method, Reference: in.Reference, PaidOn: in.PaidOn, AmountVND: m.AmountVND, Note: in.Note, At: now}, nil
 }
 
 // ContestPayment is the freelancer saying a declared payment did not arrive, with a reason (G6).
