@@ -210,3 +210,19 @@ type DeliveryReview struct {
 	AccountID  *uuid.UUID `json:"-"`
 	At         time.Time  `json:"at"`
 }
+
+// RetentionHold is one row of job.retention_holds (ADR-062 G1): while it is not released, the retention
+// round keeps the contract's delivered files. Only moderators read it.
+type RetentionHold struct {
+	ID            uuid.UUID  `json:"id"`
+	ContractID    uuid.UUID  `json:"contract_id"`
+	Source        string     `json:"source"` // moderator | dispute_case
+	SourceRef     string     `json:"source_ref,omitempty"`
+	ReasonCode    string     `json:"reason_code"`
+	ReasonText    string     `json:"reason_text"`
+	PlacedBy      *uuid.UUID `json:"placed_by"`
+	PlacedAt      time.Time  `json:"placed_at"`
+	ReleasedAt    *time.Time `json:"released_at"`
+	ReleasedBy    *uuid.UUID `json:"released_by"`
+	ReleaseReason string     `json:"release_reason,omitempty"`
+}
