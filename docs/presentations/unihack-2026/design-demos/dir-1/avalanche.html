@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Prova · UNIHACK — Lobby · on Avalanche</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@1,800;1,900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070707;--ink:#F4F4F2;--muted:#A7A7A2;--red:#E8212B}
+*{margin:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+section{position:relative;width:1920px;height:1080px;overflow:hidden;color:var(--ink);font-family:'JetBrains Mono',monospace;
+  background:radial-gradient(1000px 700px at 30% 40%,#1B1B1B 0%,#0A0A0A 60%,#050505 100%)}
+h2{position:absolute;left:150px;top:80px;font-family:'Archivo',sans-serif;font-style:italic;font-weight:900;font-size:130px;line-height:.9;letter-spacing:-.03em}
+h2 em{font-style:inherit;color:var(--red)}
+.lede{position:absolute;left:156px;top:240px;font-size:26px;color:var(--muted);letter-spacing:.02em}
+/* === THE CHAIN: three registered blocks, each a contract === */
+.rows{position:absolute;left:150px;top:320px;width:1620px}
+.row{display:grid;grid-template-columns:120px 1fr 400px;align-items:center;column-gap:48px;padding:28px 0;border-top:1px solid #2A2A2A}
+.row:last-child{border-bottom:1px solid #2A2A2A}
+.cube{width:120px;height:120px;display:grid;grid-template-columns:repeat(3,40px)}
+.cube i{width:40px;height:40px;background:var(--red)}
+.cube i.d{background:#7A0A10}.cube i.n{background:transparent}
+.name{font-family:'Archivo',sans-serif;font-style:italic;font-weight:800;font-size:54px;letter-spacing:-.01em}
+.what{font-size:26px;color:var(--muted);margin-top:10px;line-height:1.4}
+.addr{font-size:26px;font-weight:700;text-align:right;letter-spacing:.02em}
+.addr small{display:block;font-size:18px;font-weight:500;color:var(--red);letter-spacing:.2em;margin-top:8px;text-transform:uppercase}
+.foot{position:absolute;left:150px;bottom:56px;font-size:24px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.foot b{color:var(--ink)}
+.blk{position:absolute;width:180px;height:180px;right:0;top:0;background:linear-gradient(160deg,#5A0207,#1A0102)}
+</style></head><body>
+<section>
+  <div class="blk"></div>
+  <h2>On <em>Avalanche.</em></h2>
+  <p class="lede">Three things live on Fuji. You can open every one of them on Snowtrace.</p>
+  <div class="rows">
+    <div class="row">
+      <div class="cube" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i></div>
+      <div><p class="name">AssetRegistry (ERC-721)</p><p class="what">Each Asset is an NFT in the seller's own wallet, proven first by commit time.</p></div>
+      <p class="addr">0x0Cf7…E75A<small>verified</small></p>
+    </div>
+    <div class="row">
+      <div class="cube" aria-hidden="true"><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i></div>
+      <div><p class="name">ProvaEscrow</p><p class="what">Testnet escrow: signed quote, release or refund, buyer reclaim after 30 days.</p></div>
+      <p class="addr">0x25C8…ed93<small>verified</small></p>
+    </div>
+    <div class="row">
+      <div class="cube" aria-hidden="true"><i class="n"></i><i></i><i class="n"></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i></div>
+      <div><p class="name">Evidence anchor</p><p class="what">Merkle root of every order and dispute history. Change one event and the proof breaks.</p></div>
+      <p class="addr">0x53E4…E5B2<small>sender</small></p>
+    </div>
+  </div>
+  <p class="foot"><b>182,541 gas</b> to register an asset and mint its NFT</p>
+</section>
+</body></html>

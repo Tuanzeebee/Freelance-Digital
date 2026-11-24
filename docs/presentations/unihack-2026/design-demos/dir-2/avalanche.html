@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Prova · UNIHACK — Dev Notebook · on Avalanche</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,800&family=Silkscreen:wght@400;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#F3EDE0;--ink:#111;--red:#E8212B;--line:rgba(17,17,17,.07)}
+*{margin:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--paper)}
+section{position:relative;width:1920px;height:1080px;overflow:hidden;color:var(--ink);font-family:'IBM Plex Mono',monospace;
+  background-color:var(--paper);
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:48px 48px}
+.bar{position:absolute;left:0;top:0;width:1920px;height:120px;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:space-between;padding:0 120px}
+.bar h2{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-stretch:80%;font-size:72px;letter-spacing:-.01em}
+.bar span{font-family:'Silkscreen',monospace;font-size:26px;color:var(--red)}
+/* === STACKED LAYERS: one contract per layer === */
+.layer{position:absolute;left:120px;width:1680px;height:220px;border:8px solid var(--ink);display:grid;grid-template-columns:220px 1fr 420px;align-items:center;column-gap:40px;padding:0 48px 0 30px}
+.l1{top:190px;background:var(--red);color:#fff;box-shadow:14px 14px 0 var(--ink)}
+.l2{top:450px;background:var(--ink);color:var(--paper);left:150px;transform:rotate(-.6deg)}
+.l3{top:710px;background:var(--paper);box-shadow:14px 14px 0 var(--red)}
+.layer h3{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-stretch:85%;font-size:62px;line-height:1}
+.layer p{font-size:25px;line-height:1.4;margin-top:10px}
+.layer .ad{font-family:'Silkscreen',monospace;font-size:28px;text-align:right;line-height:1.5}
+svg{display:block}
+.foot{position:absolute;left:120px;bottom:44px;font-family:'Silkscreen',monospace;font-size:24px}
+.foot b{background:var(--red);color:#fff;padding:2px 10px}
+</style></head><body>
+<section>
+  <div class="bar"><h2>ON AVALANCHE</h2><span>ALL VERIFIED ON FUJI</span></div>
+  <div class="layer l1">
+    <svg width="160" height="160" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="1" width="6" height="6" fill="#fff"/><rect x="2" y="2" width="4" height="4" fill="#111"/><rect x="3" y="3" width="2" height="2" fill="#E8212B"/></svg>
+    <div><h3>AssetRegistry ERC-721</h3><p>Every Asset is a PROVA NFT in the seller's wallet. Commit time proves who was first.</p></div>
+    <p class="ad">0x0CF7…E75A<br>VERIFIED</p>
+  </div>
+  <div class="layer l2">
+    <svg width="160" height="160" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="3" width="6" height="4" fill="#E8212B"/><rect x="2" y="1" width="1" height="2" fill="#F3EDE0"/><rect x="5" y="1" width="1" height="2" fill="#F3EDE0"/><rect x="3" y="1" width="2" height="1" fill="#F3EDE0"/><rect x="3" y="4" width="2" height="2" fill="#111"/></svg>
+    <div><h3>ProvaEscrow</h3><p>Testnet escrow: signed quote, release or refund, reclaim after 30 days.</p></div>
+    <p class="ad">0x25C8…ED93<br>VERIFIED</p>
+  </div>
+  <div class="layer l3">
+    <svg width="160" height="160" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="0" width="2" height="2" fill="#111"/><rect x="1" y="3" width="2" height="2" fill="#111"/><rect x="5" y="3" width="2" height="2" fill="#111"/><rect x="0" y="6" width="2" height="2" fill="#E8212B"/><rect x="3" y="6" width="2" height="2" fill="#E8212B"/><rect x="6" y="6" width="2" height="2" fill="#E8212B"/><rect x="2" y="2" width="1" height="1" fill="#111"/><rect x="5" y="2" width="1" height="1" fill="#111"/></svg>
+    <div><h3>Evidence anchor</h3><p>Merkle root of each order and dispute history. Edit one event, the proof breaks.</p></div>
+    <p class="ad">0x53E4…E5B2<br>SENDER</p>
+  </div>
+  <p class="foot"><b>182,541 GAS</b> TO REGISTER + MINT ONE ASSET</p>
+</section>
+</body></html>

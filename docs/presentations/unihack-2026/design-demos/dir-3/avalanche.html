@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Prova · UNIHACK — Billboard · on Avalanche</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@500;700;900&family=Geist+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FFFFFF;--ink:#0A0A0A;--muted:#55554F;--red:#E8212B;--rule:#0A0A0A;--hair:#E3E3DF}
+*{margin:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+section{position:relative;width:1920px;height:1080px;overflow:hidden;color:var(--ink);font-family:'Geist',sans-serif;padding:72px 120px}
+.head{display:flex;justify-content:space-between;font-family:'Geist Mono',monospace;font-weight:700;font-size:24px;letter-spacing:.06em;padding-bottom:22px;border-bottom:3px solid var(--rule)}
+.num{font-weight:900;font-size:300px;line-height:.82;letter-spacing:-.06em;color:var(--red);margin-top:60px;margin-left:-14px;font-variant-numeric:tabular-nums}
+.num small{font-size:120px;letter-spacing:-.03em;color:var(--ink)}
+.cap{font-weight:700;font-size:60px;line-height:1.08;letter-spacing:-.025em;width:1180px;margin-top:70px}
+.aside{position:absolute;right:120px;top:560px;width:420px;font-size:26px;line-height:1.45;color:var(--muted);text-align:right}
+.aside b{display:block;font-family:'Geist Mono',monospace;font-size:20px;letter-spacing:.06em;color:var(--ink);margin-bottom:10px}
+.strip{position:absolute;left:120px;right:120px;bottom:64px;display:grid;grid-template-columns:repeat(3,1fr);border-top:3px solid var(--rule)}
+.strip div{padding:24px 28px 0 0;border-right:1px solid var(--hair);margin-right:28px}
+.strip div:last-child{border:0}
+.strip small{display:block;font-family:'Geist Mono',monospace;font-size:18px;letter-spacing:.06em;color:var(--muted)}
+.strip strong{display:block;font-weight:900;font-size:44px;letter-spacing:-.03em;margin-top:8px}
+.strip code{display:block;font-family:'Geist Mono',monospace;font-size:24px;margin-top:6px}
+.strip span{font-size:24px;color:var(--muted)}
+</style></head><body>
+<section>
+  <div class="head"><span>ON AVALANCHE</span><span>VERIFIED ON SNOWTRACE</span></div>
+  <p class="num">182,541<small> gas</small></p>
+  <p class="cap">to register an asset and mint it as an NFT in the seller's own wallet.</p>
+  <p class="aside"><b>WHO PAYS</b>The seller signs from their own wallet. Prova only signs that the content passed the AI check.</p>
+  <div class="strip">
+    <div><small>OWNERSHIP</small><strong>AssetRegistry</strong><code>0x0Cf7…E75A</code><span>ERC-721 PROVA</span></div>
+    <div><small>ESCROW (TESTNET)</small><strong>ProvaEscrow</strong><code>0x25C8…ed93</code><span>release, refund, reclaim</span></div>
+    <div><small>HISTORY</small><strong>Evidence anchor</strong><code>0x53E4…E5B2</code><span>Merkle root per batch</span></div>
+  </div>
+</section>
+</body></html>

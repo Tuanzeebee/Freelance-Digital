@@ -27857,6 +27857,282 @@
     "ast_hash": "778ae3c566df37fb98c8187d604fb594",
     "semantic_hash": ""
   },
+  "docs/presentations/unihack-2026/shots/check.py": {
+    "mtime": 1795540250.6374295,
+    "seen": 1795540590.5367236,
+    "ast_hash": "139577bb4f20968b4f89f318153eb7df",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/shoot.py": {
+    "mtime": 1795540155.697469,
+    "seen": 1795540590.5367236,
+    "ast_hash": "b0e45a6b2c7b306f7b30f103d9c2229d",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/assets/qr-verify.path.txt": {
+    "mtime": 1795540050.387331,
+    "seen": 1795540590.8933172,
+    "ast_hash": "8e729e65aef506e204d745f20ce5cb61",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/demo-runbook.md": {
+    "mtime": 1795540366.839596,
+    "seen": 1795540590.8933172,
+    "ast_hash": "4f8678878226185207e6c18d3e413830",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/dir-1/avalanche.html": {
+    "mtime": 1795539637.1254401,
+    "seen": 1795540590.8933172,
+    "ast_hash": "d6672fc6a1b18d719bdb5128b3ff46b3",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/dir-1/cover.html": {
+    "mtime": 1795539637.1254401,
+    "seen": 1795540590.8933172,
+    "ast_hash": "094ce21425a43d37aaf071d8bba615f2",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/dir-2/avalanche.html": {
+    "mtime": 1795539637.1264403,
+    "seen": 1795540590.8933172,
+    "ast_hash": "ebfccb37601164ed1eec6189ae669817",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/dir-2/cover.html": {
+    "mtime": 1795539637.1254401,
+    "seen": 1795540590.8933172,
+    "ast_hash": "43bb8c0adead5e485bb1b37c7286ceff",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/dir-3/avalanche.html": {
+    "mtime": 1795539637.1595688,
+    "seen": 1795540590.8933172,
+    "ast_hash": "bcc4faa681927d686895724525418223",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/dir-3/cover.html": {
+    "mtime": 1795539637.144531,
+    "seen": 1795540590.8933172,
+    "ast_hash": "44eb5ce3056e04755566cda840decbdf",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/thumbs.html": {
+    "mtime": 1795539567.6806598,
+    "seen": 1795540590.8933172,
+    "ast_hash": "fa486fbd68313891160a03cc4f2ac6b6",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/direction-approved.md": {
+    "mtime": 1795540025.9522066,
+    "seen": 1795540590.8933172,
+    "ast_hash": "4669d1488aaf45c6b5920573e90808c7",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/directions.md": {
+    "mtime": 1795539393.6862204,
+    "seen": 1795540590.8933172,
+    "ast_hash": "2f81f83b4d99ec3fd0d9a9643b2e4a51",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/pitch-script.md": {
+    "mtime": 1795540365.5393097,
+    "seen": 1795540590.8933172,
+    "ast_hash": "888997627de8cc93dc0b124babaaa442",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/polish-log.md": {
+    "mtime": 1795540385.7735844,
+    "seen": 1795540590.8933172,
+    "ast_hash": "df49ebc998bea4c98cef974a9a05fef3",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/product-facts.md": {
+    "mtime": 1795539392.8103335,
+    "seen": 1795540590.8933172,
+    "ast_hash": "24ac6019f47a685c0a7bb03fd5f90d69",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/prova-unihack.html": {
+    "mtime": 1795540309.294262,
+    "seen": 1795540590.8933172,
+    "ast_hash": "e52c999a61a45562a7ed7bcdedb3499c",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/prova-unihack.src.html": {
+    "mtime": 1795540309.294262,
+    "seen": 1795540590.8933172,
+    "ast_hash": "19c0f2ee3f3e461808ac5cb7119d1804",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/qa.md": {
+    "mtime": 1795540384.247476,
+    "seen": 1795540590.8933172,
+    "ast_hash": "37e900c00f82c2ed8f50e729512261fb",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/spec.md": {
+    "mtime": 1795539392.118941,
+    "seen": 1795540590.8933172,
+    "ast_hash": "a5d1803227659d728d59a93c7aa8b1be",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/prova-unihack.pdf": {
+    "mtime": 1795540313.1912258,
+    "seen": 1795540590.9236383,
+    "ast_hash": "933f7d5e5990899c592dda6c21158f42",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/assets/verify-asset-light.png": {
+    "mtime": 1795539567.6153226,
+    "seen": 1795540591.23352,
+    "ast_hash": "9fcd74bb5d18cac39e7cc124c022ca01",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/assets/verify-v3.png": {
+    "mtime": 1795539567.6259272,
+    "seen": 1795540591.23352,
+    "ast_hash": "21b244b1a241eead538f1dd99c9f1fae",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/compare.png": {
+    "mtime": 1795539712.7154524,
+    "seen": 1795540591.23352,
+    "ast_hash": "d41d998606b0598a5061067c7633464c",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/dir-1/avalanche.png": {
+    "mtime": 1795539694.9669192,
+    "seen": 1795540591.23352,
+    "ast_hash": "4a575fd22b525ec6278639d912df6d1a",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/dir-1/cover.png": {
+    "mtime": 1795539693.088285,
+    "seen": 1795540591.234568,
+    "ast_hash": "7cb457af88261d1b9cfd2825be4b64be",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/dir-2/avalanche.png": {
+    "mtime": 1795539698.817767,
+    "seen": 1795540591.234568,
+    "ast_hash": "82d6a710b51709f1eb11381ee7cc3d93",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/dir-2/cover.png": {
+    "mtime": 1795539696.9972322,
+    "seen": 1795540591.234568,
+    "ast_hash": "dbe110e5a98c05a5fa446fa4f3df6492",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/dir-3/avalanche.png": {
+    "mtime": 1795539702.663584,
+    "seen": 1795540591.234568,
+    "ast_hash": "7c527c96cdcc029ea92760978e15fa91",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/dir-3/cover.png": {
+    "mtime": 1795539700.8490624,
+    "seen": 1795540591.234568,
+    "ast_hash": "306f6fcd49cfa8fad0dd72802acb1546",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/design-demos/thumbs.png": {
+    "mtime": 1795539585.3382182,
+    "seen": 1795540591.234568,
+    "ast_hash": "8920cb0e3f583bee540e8f158e9daa7f",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/refs/team1vn-board-1.jpg": {
+    "mtime": 1795539313.3221962,
+    "seen": 1795540591.234568,
+    "ast_hash": "5e6426fe684681fe2ea9b143449a9944",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/refs/team1vn-board.jpg": {
+    "mtime": 1795539313.8407044,
+    "seen": 1795540591.234568,
+    "ast_hash": "246b698b670a7cdeeff24e909bd3a927",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/contact.png": {
+    "mtime": 1795540186.2271802,
+    "seen": 1795540591.234568,
+    "ast_hash": "19f03e45b877eac14041963d5f2c232d",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/pdf-p7.png": {
+    "mtime": 1795540313.8553452,
+    "seen": 1795540591.234568,
+    "ast_hash": "c24a70ef6693cfe73312ebc9062f900d",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/s01.png": {
+    "mtime": 1795540253.808252,
+    "seen": 1795540591.234568,
+    "ast_hash": "4707de1398521d3df43f41fa345fd532",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/s02.png": {
+    "mtime": 1795540255.7165112,
+    "seen": 1795540591.234568,
+    "ast_hash": "b29bbab7e6543815ce3ee7c59614928b",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/s03.png": {
+    "mtime": 1795540257.643479,
+    "seen": 1795540591.234568,
+    "ast_hash": "cfe2fafcf5ec2c8171ef62dbc068440a",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/s04.png": {
+    "mtime": 1795540259.553947,
+    "seen": 1795540591.234568,
+    "ast_hash": "180aeabd2c62e6a1d0942cd0ea4237b9",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/s05.png": {
+    "mtime": 1795540261.487595,
+    "seen": 1795540591.234568,
+    "ast_hash": "c7eb6394142f42381b372a48792d6d96",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/s06.png": {
+    "mtime": 1795540263.4777503,
+    "seen": 1795540591.234568,
+    "ast_hash": "6d2e1f8f673a793168259c96526d4929",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/s07.png": {
+    "mtime": 1795540265.4446962,
+    "seen": 1795540591.234568,
+    "ast_hash": "f2ebd18a39160c4135de215a6f687076",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/s08.png": {
+    "mtime": 1795540267.3972783,
+    "seen": 1795540591.234568,
+    "ast_hash": "7b700a4eee864d65e0be9cd4adad294c",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/s09.png": {
+    "mtime": 1795540269.353484,
+    "seen": 1795540591.234568,
+    "ast_hash": "f0ca117fa0cb22d06d2b91dbdaf881fb",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/s10.png": {
+    "mtime": 1795540271.3334444,
+    "seen": 1795540591.234568,
+    "ast_hash": "29fed30988f06eb5212aacdf1abdcf14",
+    "semantic_hash": ""
+  },
+  "docs/presentations/unihack-2026/shots/s11.png": {
+    "mtime": 1795540273.274625,
+    "seen": 1795540591.234568,
+    "ast_hash": "a19bc35ea8210dfe563dd8cd302af651",
+    "semantic_hash": ""
+  },
   "package-lock.json": {
     "mtime": 1795505618.095499,
     "seen": 1795507437.1365016,
