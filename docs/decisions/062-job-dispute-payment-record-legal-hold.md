@@ -1,0 +1,71 @@
+# ADR-062 — Tranh chấp và bảo vệ quyền lợi trong Job: ghi nhận thanh toán, tiêu chí nghiệm thu, giữ bằng chứng
+
+- **Trạng thái:** Proposed (24/11/2026). Chưa có code.
+- **Người quyết định:** Tuan (owner, PO); đề xuất bởi Claude Code.
+- **Plan:** [`docs/superpowers/plans/2026-11-24-job-dispute-gd1-legal-hold.md`](../superpowers/plans/2026-11-24-job-dispute-gd1-legal-hold.md) (Giai đoạn 1 + D21).
+- **Bổ sung cho:** [ADR-041](041-job-delivery-acceptance.md) (đóng D21, thay D17 về phần ghi nhận thanh toán), [ADR-019](019-contract-termination-reopen.md), [ADR-006](006-dispute-violation.md). **Không sửa ADR-011**: Prova vẫn không thu, giữ hay chi tiền của hợp đồng job.
+
+## Bối cảnh
+
+Job có bàn giao và nghiệm thu theo milestone (ADR-041), nhưng:
+
+1. **Không ghi được thanh toán.** ADR-041 D8/D17: nghiệm thu không tạo đơn, không chạm escrow; `amount_vnd` chỉ để hiển thị. Mà `contract-v1` §6 cho quyền tài sản chuyển (hay giấy phép bắt đầu) khi milestone "được nghiệm thu **và thanh toán**", nên hôm nay không ai chứng minh được quyền đã chuyển hay chưa.
+2. **Hợp đồng hứa một quy trình chưa có.** `contract-v1` §10: "tranh chấp trước hết được giải quyết qua quy trình tranh chấp của Prova", nhưng dispute-service chỉ có case gắn với đơn mua asset (`asset_id NOT NULL`).
+3. **Milestone không có tiêu chí nghiệm thu**, nên tranh chấp chất lượng không có thước đo.
+4. **D21 chưa có:** chưa giữ được file bàn giao khi có tranh chấp, nên production phải chạy `RETENTION_DRY_RUN=true` (rủi ro R10).
+
+Ràng buộc pháp lý không đổi (NĐ 52/2024, ADR-011/038): chưa có đối tác được cấp phép thì Prova **không bảo đảm được tiền** cho bên làm đúng. Prova chỉ làm được: xác định ai đúng bằng bằng chứng, áp hậu quả trong nền tảng, cấp phán quyết có chữ ký để mang ra toà.
+
+## Quyết định
+
+### Lộ trình
+
+| Giai đoạn | Nội dung | Phụ thuộc |
+|---|---|---|
+| **1** (plan này) | Giữ bằng chứng (D21); ghi nhận thanh toán hai phía; trạng thái quyền theo milestone; mẫu `contract-v2` (tiêu chí, hạn thanh toán) xây sẵn nhưng **không bật** | Không |
+| **2** | Case `job_dispute` ở dispute-service, phán quyết theo milestone, hậu quả trong nền tảng, chứng nhận phán quyết | Giai đoạn 1; ADR riêng hoặc bổ sung ADR này |
+| **3** | Milestone nạp tiền trước qua `EscrowProvider` được cấp phép | ADR mới theo ADR-011 §3, sau khi luật cho phép |
+
+### Giai đoạn 1
+
+| # | Quyết định |
+|---|---|
+| G1 | **Giữ bằng chứng (đóng D21 của ADR-041).** Bảng `job.retention_holds` theo hợp đồng. Hợp đồng có hold đang hiệu lực thì vòng retention **không** purge file đã nộp của nó. File chưa nộp vẫn dọn như cũ, vì chưa từng là một lần bàn giao. Hold **không có hạn tự hết**: chỉ gỡ bằng một thao tác có lý do. Vì vậy cách đếm thời hạn giữ không còn chặn kỹ thuật; luật sư chỉ còn phải duyệt khi nào được gỡ. |
+| G2 | Hold đến từ hai nguồn. `moderator`: moderator đặt, lý do `dispute`, `legal_request`, `abuse_report`, `other` kèm mô tả 1–500. `dispute_case`: Giai đoạn 2 đặt tự động khi mở case và gỡ khi case FINAL. Gỡ hold của moderator phải do **một moderator khác** người đặt, kèm lý do 1–500. Hold của `dispute_case` chỉ gỡ được qua sự kiện của case. |
+| G3 | Hold chỉ moderator thấy. Các bên **không** được báo, vì `legal_request` có thể cần giữ kín. Hold không vào hash chain (proof công khai sẽ lộ việc có hold). Bảng chỉ cho ghi thêm; cột `released_*` chỉ được ghi một lần (trigger). |
+| G4 | Đặt hold khoá các file đã nộp của hợp đồng (`FOR UPDATE`) trước khi ghi. Vòng purge dùng `SKIP LOCKED` và kiểm lại hold. Một vòng purge đang xoá dở một file thì vẫn xoá xong file đó; mọi file khác của hợp đồng được giữ. |
+| G5 | Có G1–G4 thì bỏ lệnh chặn `RETENTION_DRY_RUN=false` ở production. Mặc định vẫn là `true`. Bật purge thật là quyết định vận hành riêng của owner. |
+| G6 | **Ghi nhận thanh toán hai phía, cho mọi mẫu kể cả `contract-v1`.** Bảng chỉ-ghi-thêm `job.milestone_payments`. Client **khai đã trả** (`declared`: cách trả `bank_transfer`/`cash`/`other`, mã giao dịch 1–64, ngày trả, ghi chú 0–500, số tiền chụp từ milestone). Freelancer **xác nhận** (`confirmed`) hoặc **phản đối** (`contested`, lý do 1–500). Freelancer cũng tự ghi "đã nhận" được khi client chưa khai (`confirmed` không có `declaration_id`). |
+| G7 | Mỗi lần khai = trả **đủ** milestone; trả từng phần thì để thoả thuận ở Giai đoạn 2. Mỗi lần khai có tối đa một phản hồi (`UNIQUE(declaration_id)`). Khai lại chỉ được khi lần trước bị phản đối. Tối đa 3 lần khai mỗi milestone (trigger). Milestone đã `confirmed` thì không ghi thêm. Ghi được khi hợp đồng `signed`, `completed` hoặc `terminated`; trả trước khi nghiệm thu được phép. |
+| G8 | **Không tự xác nhận khi freelancer im lặng.** Ngầm định đó làm chuyển quyền, cần luật sư; Giai đoạn 1 không xây. |
+| G9 | **Trạng thái quyền theo milestone** (tính, không lưu): `with_freelancer`, `transferred` (khi `rights_kind = assignment`) hoặc `licensed` (khi là giấy phép). Chỉ khác `with_freelancer` khi milestone `accepted`/`auto_accepted` **và** thanh toán `confirmed`. |
+| G10 | Thanh toán là nguồn mới `milestone_payment` của hash chain hợp đồng. Mã giao dịch và ghi chú nằm trong payload riêng; proof công khai chỉ có kind, thời điểm, hash (như ADR-041). Ba sự kiện mới `job.payment_declared`, `job.payment_confirmed`, `job.payment_contested`, payload chỉ có id và số milestone, `schema_version` 2. Binding ở notification-service phải có trước (nguyên tắc 30). |
+| G11 | **Mẫu `contract-v2`, xây sẵn, không bật.** Mỗi milestone có `acceptance_criteria`: 1–10 dòng, mỗi dòng 1–300 ký tự, khoá cùng trigger D10. Yêu cầu sửa phải chỉ tiêu chí chưa đạt (`criteria_refs`, số thứ tự 1..n, ít nhất một). Có `payment_due_at` và nhắc hạn thanh toán. Hợp đồng mới vẫn tạo bằng `contract-v1` cho tới khi luật sư duyệt văn bản v2; bật v2 là một commit đổi hằng `newContractTemplate`, kèm ADR này chuyển sang Accepted. |
+| G12 | **Hạn thanh toán (owner chốt 24/11):** 7 ngày lịch kể từ khi milestone được nghiệm thu, chỉ cho hợp đồng mới dùng `contract-v2`. Cách đếm giống D23: `payment_due_at = 00:00 giờ VN của (ngày nghiệm thu + 7 + 1)`, lưu UTC, quá hạn khi `now ≥ payment_due_at`. Dùng một hàm `paymentDueAt` cho view, nhắc hạn và Giai đoạn 2. |
+| G13 | Nhắc thanh toán (chỉ `contract-v2`): `payment_due_soon` cho client 24h trước hạn; `payment_overdue` cho hai bên lúc quá hạn và 7 ngày sau đó, đúng 2 lần (giống D24). Đã `confirmed` thì không nhắc. |
+| G14 | `contract-v1` không có tiêu chí và hạn thanh toán, và không đổi văn bản. Hợp đồng v1 vẫn ghi nhận thanh toán (G6) và vẫn có trạng thái quyền (G9). |
+
+### Đã chốt cho Giai đoạn 2 (owner 24/11), chưa code
+
+| # | Quyết định |
+|---|---|
+| G2-1 | Chặn bên còn nợ **tạo hay ký hợp đồng mới chỉ khi có phán quyết FINAL** xác định nghĩa vụ thanh toán chưa được thực hiện. Case đang mở không chặn gì. Gỡ chặn khi thanh toán của milestone đó `confirmed`. |
+| G2-2 | Client bị phán `payment_unpaid` (FINAL) mất quyền **tải trên Prova** file bàn giao của milestone đó, tức sửa ADR-041 D5 cho riêng trường hợp này. Không thu hồi được bản sao đã tải trước đó; UI và văn bản phán quyết phải nói rõ. Gỡ khi `confirmed`. |
+| G2-3 | Phán quyết theo từng milestone: `deliverable_accepted`, `deliverable_rejected`, `payment_confirmed`, `payment_unpaid`, `settled`. Không chia nhỏ trong một milestone, trừ khi hai bên tự thoả thuận (`settled`). |
+| G2-4 | Nghĩa vụ chứng minh đi theo trạng thái đã ghi. Ví dụ: client đã tải bàn giao (`access_log` `download_delivery`) mà không yêu cầu sửa trong hạn thì client phải chứng minh. Bảng đầy đủ do ADR Giai đoạn 2 viết. |
+
+## Hệ quả
+
+- **Migration job-service:** `0025_retention_holds`, `0026_milestone_payments`, `0027_contract_v2`. Không chạm schema của service khác ở Giai đoạn 1.
+- **notification-service:** ba binding mới, cộng hai loại nhắc `payment_due_soon`/`payment_overdue`; deploy trước job-service.
+- **Gateway không đổi:** route mới nằm dưới `/contracts/*` và `/moderation/jobs/*`, hai prefix đã proxy tới job-service.
+- **Không thêm dependency.**
+- **Dữ liệu cá nhân:** mã giao dịch và ghi chú nằm trong bảng chỉ-ghi-thêm và payload hash chain, nên chưa xoá được theo yêu cầu (cùng nhóm với ADR-018/020/041; NĐ 13/2023).
+- **Chat** (notification-service) không có retention và không cho sửa hay xoá tin nhắn (kiểm 24/11), nên G1 chưa cần hold cho chat. Khi chat có retention thì phải tôn trọng `job.retention_holds`.
+- **Change Request** (Phần D, ADR-019/020) chưa có, nên yêu cầu ngoài tiêu chí hôm nay chỉ dẫn tới Terminate hoặc hợp đồng mới.
+- **Cần luật sư:** văn bản `contract-v2` (tiêu chí, hạn thanh toán, chuyển quyền theo ghi nhận thanh toán, giá trị phán quyết Prova), cách đếm 7 ngày, điều kiện gỡ hold.
+- Không được quảng bá Giai đoạn 1–2 là "bảo vệ thanh toán": chỉ Giai đoạn 3 bảo đảm được tiền.
+
+## Kiểm chứng
+
+Chưa có. Mỗi phase của plan ghi kết quả vào đây khi owner duyệt.
