@@ -2108,6 +2108,77 @@ check("27c. a second moderator releases it (200, released_at set), a second rele
       and st_g == 410 and err(j_g).get("code") == "FILE_EXPIRED",
       (st_rel, j_rel, st_rel2, gone27, st_g, j_g))
 
+# 27d-27h. two-sided milestone payment record (ADR-062 G6-G10) on k26 (completed: C19 client, F2 freelancer); Prova moves
+# no money, it records what the parties say
+pay26 = f"/contracts/{k26}/milestones/1/payments"
+REF26 = f"FT{RUN}PAY"
+today_vn = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=7)).strftime("%Y-%m-%d")
+tomorrow_vn = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=31)).strftime("%Y-%m-%d")
+DECL = {"method": "bank_transfer", "reference": REF26, "paid_on": today_vn, "note": "Chuyển khoản Vietcombank"}
+pay_of = lambda j: (next((m_ for m_ in ((cdata(j).get("deliveries") or {}).get("milestones") or []) if m_["seq"] == 1), {}))  # noqa: E731
+st_pf = api("POST", pay26, DECL, f2)[0]
+st_pz, j_pz = api("POST", pay26, {**DECL, "paid_on": tomorrow_vn}, c19)
+st_pd, j_pd = api("POST", pay26, DECL, c19)
+m_pd = pay_of(j_pd)
+decl1 = (m_pd.get("payments") or [{}])[-1].get("id", "")
+n_pd, _ = notif_wait(f2, "job.payment_declared", lambda d: d.get("contract_id") == k26)
+check("27d. the freelancer cannot declare (403); a paid_on tomorrow is 400 fields.paid_on; the client declares milestone 1 paid "
+      "(201, payment declared, rights still with the freelancer); F2 is told job.payment_declared with the milestone only",
+      st_pf == 403 and st_pz == 400 and "paid_on" in ((err(j_pz).get("details") or {}).get("fields") or {}) and st_pd == 201
+      and m_pd.get("payment") == "declared" and m_pd.get("rights") == "with_freelancer" and decl1
+      and n_pd and n_pd["data"].get("milestone_seq") == "1" and REF26 not in json.dumps(n_pd),
+      (st_pf, st_pz, j_pz, st_pd, m_pd, n_pd))
+
+st_pc, j_pc = api("POST", f"{pay26}/{decl1}/contest", {"reason": "Chưa thấy tiền về tài khoản"}, f2)
+n_pc, _ = notif_wait(c19, "job.payment_contested", lambda d: d.get("contract_id") == k26)
+st_pd2, j_pd2 = api("POST", pay26, {**DECL, "reference": REF26 + "2"}, c19)
+st_open = api("POST", pay26, DECL, c19)[1]
+decl2 = (pay_of(j_pd2).get("payments") or [{}])[-1].get("id", "")
+check("27e. F2 contests the declaration with a reason (201, contested) and C19 is told job.payment_contested; C19 declares again "
+      "(201); a third declaration while that one waits is 409 DECLARATION_OPEN",
+      st_pc == 201 and pay_of(j_pc).get("payment") == "contested" and n_pc and st_pd2 == 201
+      and pay_of(j_pd2).get("payment") == "declared" and err(st_open).get("code") == "DECLARATION_OPEN" and decl2 != decl1,
+      (st_pc, j_pc, n_pc, st_pd2, st_open))
+
+st_ok, j_ok = api("POST", f"{pay26}/confirm", {"declaration_id": decl2}, f2)
+m_ok = pay_of(j_ok)
+n_ok, _ = notif_wait(c19, "job.payment_confirmed", lambda d: d.get("contract_id") == k26)
+st_ok2, j_ok2 = api("POST", f"{pay26}/confirm", {"declaration_id": decl2}, f2)
+st_x26 = api("POST", f"{pay26}/confirm", {}, f1)[0]
+m_c19 = pay_of(api("GET", f"/contracts/{k26}", None, c19)[1])
+want_rights = "transferred" if cdata(api("GET", f"/contracts/{k26}", None, c19)[1]).get("contract", {}).get("rights_kind") == "assignment" else "licensed"
+check("27f. F2 confirms the second declaration (201): payment confirmed, rights transferred (assignment) or licensed (licence), C19 is told "
+      "job.payment_confirmed and reads the same; confirming again is 409 PAYMENT_CLOSED; another freelancer is 404",
+      st_ok == 201 and m_ok.get("payment") == "confirmed" and m_ok.get("rights") == want_rights and m_ok.get("payment_confirmed_at")
+      and n_ok and st_ok2 == 409 and err(j_ok2).get("code") == "PAYMENT_CLOSED" and st_x26 == 404
+      and m_c19.get("rights") == want_rights and len(m_c19.get("payments") or []) == 4,
+      (st_ok, m_ok, n_ok, st_ok2, j_ok2, st_x26, m_c19))
+
+out26 = psql(f"SELECT string_agg(payload::text, ' ') FROM job.outbox WHERE routing_key LIKE 'job.payment_%' AND payload->>'contract_id' = '{k26}'")
+n_keys = psql(f"SELECT count(*) FROM job.outbox WHERE routing_key LIKE 'job.payment_%' AND payload->>'contract_id' = '{k26}'")
+check("27g. the four payment events in the outbox carry ids and the milestone only: no reference, method, amount or reason",
+      n_keys == "4" and REF26 not in out26 and "bank_transfer" not in out26 and "Chưa thấy" not in out26 and "amount" not in out26,
+      (n_keys, out26[:400]))
+
+subprocess.run(["docker", "restart", "p3e2e-job-service-1"], capture_output=True)
+end, evs, st_p, raw_p = time.time() + 90, [], 0, b""
+while time.time() < end:
+    st_p, jp, raw_p, _ = http("GET", f"{GW}/contracts/{k26}/proof")
+    evs = cdata(jp).get("events", []) if st_p == 200 else []
+    if anchored(evs) and sum(e["kind"] == "milestone_payment" for e in evs) == 4:
+        break
+    time.sleep(3)
+r = subprocess.run([sys.executable, VERIFY, "--api", GW.rsplit("/api/v1", 1)[0], k26, "--rpc", "http://localhost:8545", "--anchor-address", ANCHOR_ADDR],
+                   capture_output=True, text=True)
+refused = [psql_err(f"DELETE FROM job.milestone_payments WHERE contract_id='{k26}'"),
+           psql_err(f"UPDATE job.milestone_payments SET reference = 'x' WHERE contract_id='{k26}'")]
+check("27h. after an anchoring round k26's proof has 4 milestone_payment entries, all ANCHORED, without the reference or the "
+      "reason; verify_contract_proof.py -> VERIFIED; DELETE and UPDATE on milestone_payments are refused by the trigger",
+      st_p == 200 and anchored(evs) and sum(e["kind"] == "milestone_payment" for e in evs) == 4
+      and REF26 not in raw_p.decode() and "Chưa thấy" not in raw_p.decode() and r.returncode == 0 and "VERIFIED" in r.stdout
+      and all(code_ != 0 for code_, _ in refused),
+      (st_p, [e["kind"] for e in evs][-6:], r.returncode, (r.stdout + r.stderr)[-300:], refused))
+
 # keep the persistent test DB tidy for the next run
 for tok, jid in ((client, lj), (client, nj), (client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22), (c19, j21), (c19, j26), (c19, j27), (bad, bj2)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)

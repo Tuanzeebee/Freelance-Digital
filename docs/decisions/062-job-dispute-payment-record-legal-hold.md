@@ -75,4 +75,12 @@ Mỗi phase của plan ghi kết quả vào đây.
 - **Go job-service:** `scripts/go-test.sh job-service ./... -p 1 -cover` xanh (usecase 87.2%, config 91.4%); `-race` xanh trên `Hold|Retention|Delivery` (ảnh `golang:1.26` có cgo); `go vet` sạch. Test mới: `TestHoldMigration_*` (2), `TestHold_*` (7, gồm hold đặt trong lúc vòng purge đang khoá một file), `TestHandler_HoldRoutes_*`, `TestLoad_Retention_DefaultsDryRun_ProductionAllowsRealPurge`.
 - **E2E `e2e_job.py` trên `p3e2e`:** 156/156 (mục mới 27a–27c: bên của hợp đồng không đặt được hold; moderator đặt; vòng retention thật lúc khởi động giữ ảnh đã nộp của hợp đồng đã đóng một năm; người đặt tự gỡ 403 `SAME_MODERATOR`; moderator khác gỡ; vòng sau purge, 410 `FILE_EXPIRED`). Migration `0025` chạy trên volume E2E có sẵn dữ liệu.
 - **Hạn chế đã biết:** 27a chờ API sẵn sàng + 15 giây vì vòng retention chỉ ghi log khi có purge; bằng chứng chính cho việc "giữ" là test Go.
-- **Owner duyệt:** chưa.
+- **Owner duyệt:** Checkpoint 1 chấp nhận về chức năng (24/11/2026), chưa duyệt merge; Draft PR #124. Staging giữ `RETENTION_DRY_RUN=true`.
+
+**Phase 2 — Ghi nhận thanh toán (G6–G10, G14), 24/11/2026, cùng nhánh, commit riêng, chưa push:**
+
+- **Go job-service:** `scripts/go-test.sh job-service ./... -p 1 -cover` xanh (usecase 87.4%); `-race` xanh trên `Payment|Delivery`; `go vet` sạch. Test mới: `TestPaymentMigration_*` (4), `TestChain_MilestonePayment_AnchoredOnce`, `TestPayment_*` (8, gồm xác nhận và phản đối đồng thời), `TestRightsStatus_Table`, `TestValidatePayment`, `TestApplyPayments_StateAndRights`, `TestHandler_PaymentRoutes_*`. Test usecase chạy lần đầu sau khi đã có code; thay RED bằng kiểm tra đột biến (bỏ kiểm "lần khai đang chờ" → `TestPayment_ContestThenRedeclare` đỏ).
+- **notification-service:** `WITH_RABBIT=1 scripts/go-test.sh notification-service ./...` xanh (usecase 87.2%), ba binding mới trong danh sách viết tay.
+- **Web:** `tsc` sạch, eslint sạch trên file đã sửa (lỗi của `npm run lint` nằm ở thư mục build cũ `.next-perf/`, bị git bỏ qua), Vitest 2158/2158, `next build` qua. Chưa kiểm bằng mắt trên trình duyệt; UAT U89–U92.
+- **E2E `e2e_job.py` trên `p3e2e`:** 161/161 (27d–27h: freelancer không khai được, ngày mai 400, khai, phản đối, khai lại, khai thứ ba khi đang chờ 409, xác nhận → quyền chuyển (hoặc giấy phép theo `rights_kind`), xác nhận lại 409, người ngoài 404, outbox không có mã giao dịch, 4 mục `milestone_payment` ANCHORED, VERIFIED, DELETE/UPDATE bị trigger chặn).
+- **Owner duyệt:** chưa (Checkpoint 2).
