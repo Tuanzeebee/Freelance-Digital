@@ -30,6 +30,8 @@ type Config struct {
 	// the given web handler by the token's audience (ADR-060). Nil: MCP tokens are refused.
 	MCP      func(scope string) fiber.Handler
 	WebOrMCP func(web fiber.Handler, scope string) fiber.Handler
+	// X402 is the pay-per-call similarity check (ADR-063). Nil: read from the environment.
+	X402 *X402Config
 }
 
 // Register wires the /api/v1 routing table. Identity headers are stripped
@@ -73,6 +75,8 @@ type Config struct {
 //   - POST /admin/query                user-service, require access token, 120/min per account (ADR-036)
 //   - POST /profiles/me/skills/proposals  user-service, require access token, 30/min per account (ADR-049)
 //   - /admin/skills, /admin/skills/*   user-service, require access token, 120/min per account (ADR-049)
+//   - POST /x402/similarity/check      ai-service /similarity/check behind the x402 paywall
+//                                      (ADR-063), no account, 30/min per IP, only when X402_ENABLED
 //   - GET /billing/plans               billing-service, public (ADR-048)
 //   - POST /billing/webhook/stripe     billing-service, no token (Stripe signature), 120/min per IP
 //   - POST /billing/ai/generations     billing-service, require access token, 10/min per account
@@ -110,6 +114,9 @@ func Register(app *fiber.App, cfg Config) {
 		cfg.MCP = func(string) fiber.Handler {
 			return func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusUnauthorized) }
 		}
+	}
+	if cfg.X402 == nil {
+		cfg.X402 = x402FromEnv()
 	}
 	if cfg.WebOrMCP == nil {
 		cfg.WebOrMCP = func(web fiber.Handler, _ string) fiber.Handler { return web }
@@ -254,6 +261,9 @@ func Register(app *fiber.App, cfg Config) {
 	api.Post("/matching/score", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai)     // wave 1: fit score of given freelancers
 	api.Post("/pricing/job-budget", cfg.RequireAuth, perAccountLimit(aiPerMinute), ai) // ADR-009
 	// ADR-059: free text extraction before a paid job_import; Fiber's default 4 MiB body limit applies.
+	if cfg.X402.Enabled { // agents pay per call, no account: the limit is per IP
+		api.Post("/x402/similarity/check", perAccountLimit(30), x402Paywall(cfg.X402, cfg.AIServiceURL+"/api/v1/similarity/check"))
+	}
 	api.Post("/ai/job-import/extract", cfg.WebOrMCP(cfg.RequireAuth, "ai.generate"), perAccountLimit(10), ai)
 
 	// -- notification-service (Đợt 0): the bell's REST and its WebSocket. Browsers cannot set

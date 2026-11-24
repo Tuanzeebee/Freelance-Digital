@@ -206,18 +206,20 @@ Kết quả 25/11: spec đã lên **x402 v2**, chỉ đổi tên (network CAIP-2
 - Modify: config gateway (`X402_ENABLED`, `BLOCKCHAIN_SERVICE_URL` nếu chưa có, `X402_PAY_TO`, `X402_USDC`, `X402_PRICE_ATOMIC`)
 - Modify: `services/api-gateway/internal/proxy/mcp_guard_test.go` nếu guard test đi hết bảng route (route này không thuộc allowlist MCP)
 
+**Kết quả 25/11:** xong, proxy coverage 92,8%. `perAccountLimit(30)` rơi về IP khi không có account; route chỉ đăng ký khi `X402_ENABLED=true` nên guard test MCP không đổi. Thêm `TestX402_SettleFails_Returns402WithoutResult` và `TestX402_ChainDown_Returns502AndSkipsUpstream`. Bẫy: `c.Get` của fiber trỏ vào buffer request, bị proxy ghi đè → phải `strings.Clone`.
+
 **Interfaces:**
 - Consumes: blockchain-service `POST /x402/verify|settle` (Task 4.1).
 - Produces: `func x402Paywall(cfg Config) fiber.Handler`. Không có `PAYMENT-SIGNATURE` → 402, body = envelope + `"x402Version": 2, "resource": {url, description, mimeType}, "accepts": [Requirements]` + cùng object đó base64 trong header `PAYMENT-REQUIRED` (`url` = URL đầy đủ của route, `description` = "Prova similarity check (Fuji testnet)", `mimeType` = "application/json", `maxTimeoutSeconds` = 60, `extra` = `{name, version}` domain USDC).
 
-- [ ] **Step 1: Test fail** (httptest giả blockchain-service + ai-service):
+- [x] **Step 1: Test fail** (httptest giả blockchain-service + ai-service):
   - `TestX402_NoPaymentHeader_Returns402WithAccepts` (có `accepts[0].network == "eip155:43113"`, `payTo`, `amount == "10000"`, header `PAYMENT-REQUIRED`, và vẫn có `success:false`, `meta.request_id`)
   - `TestX402_VerifyFails_Returns402AndSkipsUpstream`
   - `TestX402_UpstreamError_DoesNotSettle` (ai trả 503 → settle không được gọi, client nhận 503) (Review Focus #5)
   - `TestX402_Success_SetsPaymentResponseHeader` (base64 JSON `{success:true, transaction, network, payer}`)
   - `TestX402_Disabled_RouteNotFound`
-- [ ] **Step 2–4:** fail → implement → `go test ./...` PASS trong docker.
-- [ ] **Step 5:** Commit `feat(api-gateway): x402 paywall for similarity check`.
+- [x] **Step 2–4:** fail → implement → `go test ./...` PASS trong docker.
+- [x] **Step 5:** Commit `feat(api-gateway): x402 paywall for similarity check`.
 
 ### Task 4.3: Agent demo + trang giới thiệu
 
