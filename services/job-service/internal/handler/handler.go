@@ -116,6 +116,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/me/proposals/:pid/reconfirm", requireIdentity, write, h.reconfirmProposal)
 	h.registerContracts(api, requireIdentity, optionalIdentity, read, write)
 	h.registerDeliveries(api, requireIdentity, read, write, upload)
+	h.registerPayments(api, requireIdentity, write)
 	// dragging a card is one write per drop, so board writes get a budget of their own
 	h.registerBoards(api, requireIdentity, read, h.rateLimit("board", 120, time.Minute))
 
@@ -236,6 +237,14 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", mismatchMessage(err))
 	case errors.Is(err, usecase.ErrNotFound):
 		return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "not found")
+	case errors.Is(err, usecase.ErrPaymentClosed):
+		return Fail(c, fiber.StatusConflict, "PAYMENT_CLOSED", "this milestone's payment is confirmed or the contract cannot record payments")
+	case errors.Is(err, usecase.ErrDeclarationAnswered):
+		return Fail(c, fiber.StatusConflict, "DECLARATION_ANSWERED", "this payment declaration already has an answer")
+	case errors.Is(err, usecase.ErrDeclarationOpen):
+		return Fail(c, fiber.StatusConflict, "DECLARATION_OPEN", "the previous payment declaration is still waiting for the freelancer")
+	case errors.Is(err, usecase.ErrDeclarationsExhausted):
+		return Fail(c, fiber.StatusConflict, "DECLARATIONS_EXHAUSTED", "this milestone already has 3 payment declarations")
 	case errors.Is(err, usecase.ErrSameModerator):
 		return Fail(c, fiber.StatusForbidden, "SAME_MODERATOR", "another moderator must release a hold you placed")
 	case errors.Is(err, usecase.ErrForbidden):

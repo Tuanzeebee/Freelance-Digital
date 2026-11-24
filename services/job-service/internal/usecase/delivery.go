@@ -198,6 +198,12 @@ type MilestoneDelivery struct {
 	Late          bool           `json:"late"` // the first version came after the end of the due date (D11)
 	ContractEnded bool           `json:"contract_ended"`
 	Deliveries    []DeliveryView `json:"deliveries"` // newest first
+	// Payment record (ADR-062 G6-G9): unpaid | declared | confirmed | contested, the records oldest first,
+	// and who holds the rights: with_freelancer | transferred | licensed. Set by applyPayments.
+	Payment            string                    `json:"payment"`
+	PaymentConfirmedAt *time.Time                `json:"payment_confirmed_at"`
+	Payments           []entity.MilestonePayment `json:"payments"`
+	Rights             string                    `json:"rights"`
 
 	latest *entity.Delivery // the newest submission, nil when open
 }
@@ -593,6 +599,11 @@ func (u *ContractUsecase) deliveriesView(ctx context.Context, c *entity.Contract
 	}
 	out := &DeliveriesView{AutoAccept: autoAcceptBasis(c), Milestones: milestoneStates(c, ms, rec, u.now()),
 		PendingFiles: []entity.Attachment{}}
+	ps, err := u.store.PaymentsFor(ctx, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	applyPayments(out.Milestones, c.RightsKind, ps)
 	if role == partyFreelancer {
 		for _, f := range rec.Files {
 			if f.DeliveryID == nil {
