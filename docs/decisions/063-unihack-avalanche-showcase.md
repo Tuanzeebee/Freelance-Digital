@@ -14,13 +14,16 @@ Prova is in the UNIHACK top 10 (Avalanche hackathon, Final Demo Day 30/11/2026).
 | D1 | Avalanche is the trust layer, not the money layer. Real money stays VietQR only (ADR-011). Every chain feature here runs on Fuji 43113, has no exchange rate and is labelled testnet. |
 | D2 | Both Fuji contracts are verified on Snowtrace through Routescan's etherscan-compatible API (`contracts/hardhat.config.cjs`, no real API key needed). |
 | D3 | Staging runs the registrar, the evidence anchor and the wallet sandbox on Fuji. The wallet rail is still visible only to `SANDBOX` accounts (ADR-054), so ordinary users keep seeing VietQR only. Each flag goes to staging only after the same flow passed on the local stack. |
-| D4–D6 | Phases 2–4 (public asset verify, ERC-721 AssetRegistry v3, x402) are added here when built. |
+| D4 | Public asset verify: `/verify?asset=<uuid>`, signed in or not. The browser reads `AssetRegistry.verifyOwnership()` through a plain viem client (no WagmiProvider on public routes, ADR-056); when chain and platform record differ, the page says the chain is right. Asset pages link to it. |
+| D5 | `AssetRegistry` v3 is itself an ERC-721 ("Prova Asset", "PROVA"), `tokenId = uint256(assetId)`. `register` mints with `_mint` (no receiver callback). Standard ERC-721 transfers replace `transfer(bytes32,address)`; `_update` keeps `Asset.owner` in sync, emits `AssetTransferred`, and refuses unless the asset is ACTIVE. `tokenURI` is empty for now. v3 is a new address; each Asset keeps the contract it was registered on (attestation JSON), so v2 Assets stay verifiable. Gas: register ~183–195k (v2 ~147k), deploy ~2.34M. |
+| D6 | x402 (Phase 4) is added here when built. |
 
 ## Evidence
 
 | Contract | Address | Snowtrace |
 |---|---|---|
-| AssetRegistry (v2) | `0x73a343aC31362fA33F752879f1DD7E69D795f8B5` | verified |
+| AssetRegistry v3 (ERC-721) | `0x0Cf77B6B4F50a71F2b916A92728a0Ac209B1E75A` | verified |
+| AssetRegistry v2 (earlier Assets) | `0x73a343aC31362fA33F752879f1DD7E69D795f8B5` | verified |
 | ProvaEscrow | `0x25C8fB6001B3Df9e4eC3a2897632317b63cbed93` | verified |
 
 Local stack on Fuji, 24/11/2026 (receipts checked, all `status=1`):
@@ -32,7 +35,9 @@ Local stack on Fuji, 24/11/2026 (receipts checked, all `status=1`):
 | `ProvaEscrow.release` | `0xdc3ebfa3decabbbb16fb34c8ff6c1f26662b0f5e49ec4e64d6fa64c124b83518` |
 | Anchor (from `0x53E4…E5B2` to itself, data = Merkle root) | `0x348a872ea0b28a09265b37f1a96172bd117d2205291b9e97c8b4500524811115` |
 
-`/verify?order=d61668e7-…` on the local web: "verified, 3/3 events anchored". Staging evidence is added after the staging run.
+`/verify?order=d61668e7-…` on the local web: "verified, 3/3 events anchored".
+
+v3 on the local stack (owner registered asset `56c39d16-…` through the web UI with a Privy wallet): tx `0x873e568e9f79e768ed8ed25406bb83dfb8a2dcfa812d29a119e47a354f4b7f62`, status 1, gas 182 541, logs `AssetRegistered` + ERC-721 `Transfer(0x0 → 0x9d33…79f3, tokenId)`; `ownerOf` = seller, `balanceOf` = 1; `/verify?asset=56c39d16-…` "ownership confirmed". The v2 Asset `2930e79a-…` still verifies against v2. Staging evidence is added after the staging run.
 
 `NEXT_PUBLIC_ANCHOR_ADDRESS` is a build-time web variable: set it to the anchor address on the staging build so the verify page checks the sender without the user typing it.
 

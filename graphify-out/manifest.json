@@ -468,9 +468,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/VerifyNFTOwnershipView.tsx": {
-    "mtime": 1795505611.975303,
-    "seen": 1795507437.1325343,
-    "ast_hash": "563063f34f193610b7a1532ce065c71c",
+    "mtime": 1795534539.4808023,
+    "seen": 1795538849.2582161,
+    "ast_hash": "ca3ca14eb7d0d9a1b7f88cb70ca4a87d",
     "semantic_hash": ""
   },
   "apps/web/app/components/presentation/AIMatchingView.tsx": {
@@ -696,9 +696,9 @@
     "semantic_hash": ""
   },
   "contracts/test/AssetRegistry.test.js": {
-    "mtime": 1795505612.4038138,
-    "seen": 1795507437.1325343,
-    "ast_hash": "fb804a4bd905582badc74f29b3c3e8d4",
+    "mtime": 1795536976.6180263,
+    "seen": 1795538849.3112216,
+    "ast_hash": "8608da440934e0c8a2573cc6132767ff",
     "semantic_hash": ""
   },
   "monitoring/grafana/dashboards/overview.json": {
@@ -1584,9 +1584,9 @@
     "semantic_hash": ""
   },
   "services/blockchain-service/internal/contract/AssetRegistry.abi.json": {
-    "mtime": 1795505618.2966778,
-    "seen": 1795507437.1335094,
-    "ast_hash": "283dfbb141855096dafb16285901efce",
+    "mtime": 1795537456.4611764,
+    "seen": 1795538849.4054723,
+    "ast_hash": "a87c50f29cdf6de8084c55083c8f22e3",
     "semantic_hash": ""
   },
   "services/blockchain-service/internal/contract/asset_registry.go": {
@@ -1614,9 +1614,9 @@
     "semantic_hash": ""
   },
   "services/blockchain-service/internal/registrar/registrar_test.go": {
-    "mtime": 1795505618.300039,
-    "seen": 1795507437.1335094,
-    "ast_hash": "673351580cc228812924fbb6bbafab1c",
+    "mtime": 1795537405.441645,
+    "seen": 1795538849.406978,
+    "ast_hash": "bb5d2bf7d4e1bca89f55a57d29862b7e",
     "semantic_hash": ""
   },
   "services/blockchain-service/internal/wallet/wallet.go": {
@@ -2430,15 +2430,15 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1795507180.8009765,
-    "seen": 1795507437.134495,
-    "ast_hash": "ebfab23b5d6cb5b5fbcd5ba88b7c8802",
+    "mtime": 1795507453.6607134,
+    "seen": 1795538849.5536675,
+    "ast_hash": "e1652b7f50d4089ba20f1fe70866e32a",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1795507180.757305,
-    "seen": 1795507437.134495,
-    "ast_hash": "887f58baa4cb7d048fe8c2695d0f7e10",
+    "mtime": 1795507452.7014627,
+    "seen": 1795538849.5536675,
+    "ast_hash": "3346ddafde7584cc7339d3a42f330b6d",
     "semantic_hash": ""
   },
   "DESIGN.md": {
@@ -2448,9 +2448,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1795507169.9428582,
-    "seen": 1795507437.134495,
-    "ast_hash": "a5c7e69f159a9c7739115250c4449d9b",
+    "mtime": 1795538579.78923,
+    "seen": 1795538849.5546672,
+    "ast_hash": "6037c725770d7df6135a58ec2184c555",
     "semantic_hash": ""
   },
   "apps/mobile/README.md": {
@@ -3414,9 +3414,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/registry.ts": {
-    "mtime": 1795505612.0673077,
-    "seen": 1795507437.1325343,
-    "ast_hash": "72e827fc01acaf5fa829c690dbec72e3",
+    "mtime": 1795534507.768048,
+    "seen": 1795538849.306679,
+    "ast_hash": "661887f82ec380e4981183a8d1f8744c",
     "semantic_hash": ""
   },
   "apps/web/lib/session.ts": {
@@ -8064,9 +8064,9 @@
     "semantic_hash": ""
   },
   "contracts/contracts/AssetRegistry.sol": {
-    "mtime": 1795505612.4018106,
-    "seen": 1795507437.1325343,
-    "ast_hash": "1727be2855745825a23d1067f61ad598",
+    "mtime": 1795537390.864346,
+    "seen": 1795538849.3112216,
+    "ast_hash": "1344c95e8e4b0a796198de523b8aa9cb",
     "semantic_hash": ""
   },
   "infrastructure/terraform/main.tf": {
@@ -11058,9 +11058,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/verify/page.tsx": {
-    "mtime": 1795505612.036792,
-    "seen": 1795507437.1325343,
-    "ast_hash": "4fa595949e02aa42d3f5e03da94866fd",
+    "mtime": 1795534597.4289074,
+    "seen": 1795538849.2896738,
+    "ast_hash": "a49155c9f041d5ed36bcc332d2ca84da",
     "semantic_hash": ""
   },
   "apps/web/lib/__fixtures__/case-proof.json": {
@@ -27834,15 +27834,27 @@
     "semantic_hash": ""
   },
   "docs/decisions/063-unihack-avalanche-showcase.md": {
-    "mtime": 1795507170.5354102,
-    "seen": 1795507437.134495,
-    "ast_hash": "8c93b5918a1074977c08ab32b9a142a3",
+    "mtime": 1795538582.0113394,
+    "seen": 1795538849.5627124,
+    "ast_hash": "fb942127fc95cde8b6f077578e779d65",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-11-24-unihack-avalanche-showcase.md": {
     "mtime": 1795505618.6669662,
     "seen": 1795507437.134495,
     "ast_hash": "d6aefbd113171a627109e8c4cb076bab",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/shared/AssetVerifyView.test.tsx": {
+    "mtime": 1795534679.5822377,
+    "seen": 1795538849.2712624,
+    "ast_hash": "a278448bdf6426e577c66d2bf101965a",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/shared/AssetVerifyView.tsx": {
+    "mtime": 1795534565.4802272,
+    "seen": 1795538849.2712624,
+    "ast_hash": "778ae3c566df37fb98c8187d604fb594",
     "semantic_hash": ""
   },
   "package-lock.json": {
