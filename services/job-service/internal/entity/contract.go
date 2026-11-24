@@ -226,3 +226,21 @@ type RetentionHold struct {
 	ReleasedBy    *uuid.UUID `json:"released_by"`
 	ReleaseReason string     `json:"release_reason,omitempty"`
 }
+
+// MilestonePayment is one row of job.milestone_payments (ADR-062 G6, append-only): the client declaring a
+// milestone paid, or the freelancer confirming or contesting it. Prova moves no money.
+type MilestonePayment struct {
+	ID            uuid.UUID  `json:"id"`
+	ContractID    uuid.UUID  `json:"-"`
+	MilestoneSeq  int        `json:"milestone_seq"`
+	Kind          string     `json:"kind"` // declared | confirmed | contested
+	AccountID     uuid.UUID  `json:"account_id"`
+	DeclarationID *uuid.UUID `json:"declaration_id"`
+	Method        string     `json:"method,omitempty"` // declared: bank_transfer | cash | other
+	Reference     string     `json:"reference,omitempty"`
+	PaidOn        string     `json:"paid_on,omitempty"` // YYYY-MM-DD
+	AmountVND     int64      `json:"amount_vnd,omitempty"`
+	Note          string     `json:"note,omitempty"`
+	Reason        string     `json:"reason,omitempty"` // contested
+	At            time.Time  `json:"at"`
+}
