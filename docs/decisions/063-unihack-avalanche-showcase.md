@@ -64,6 +64,7 @@ Checked 25/11/2026 against `coinbase/x402` `specs/x402-specification-v2.md`, `sp
 - Settle: the relayer key in blockchain-service sends `transferWithAuthorization(from,to,value,validAfter,validBefore,nonce,v,r,s)` and pays the AVAX gas; success only on receipt status 1. A replayed payload fails with `nonce_used`.
 - Wiring: gateway `POST /api/v1/x402/similarity/check` (only when `X402_ENABLED=true`, 30/min per IP) → blockchain-service `POST /x402/verify|settle` with body `{"payment": "<base64>"}`. blockchain-service keeps payTo/asset/price in its own config and compares them with `accepted`, so it never trusts requirements sent by the caller. x402 reuses the wallet-sandbox relayer `txsend.Sender` (one nonce sequence), so `X402_ENABLED` needs `CRYPTO_SANDBOX_ENABLED=true`. Settle gas cap 300k.
 - Demo agent: `scripts/x402-agent/agent.mjs` (viem `signTypedData`); the MCP page `?v=mcp` shows the curl and agent command.
+- Local check 25/11 (agent with an empty throwaway wallet): 402 offer as above; the viem signature passed the Go EIP-712 check against the real Fuji USDC domain; the Fuji read answered `insufficient_funds`. Settle evidence is added after a funded run.
 - Envelope exception: the 402 response is our envelope (`success:false`, `error.code = "payment_required"` or the reason code) plus the `PaymentRequired` fields at top level.
 
 ## Consequences

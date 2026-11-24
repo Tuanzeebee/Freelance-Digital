@@ -229,7 +229,7 @@ Kết quả 25/11: spec đã lên **x402 v2**, chỉ đổi tên (network CAIP-2
 
 - [x] **Step 1:** Agent: gọi route → đọc 402 → ký `TransferWithAuthorization` (viem `signTypedData`, key `AGENT_PRIVATE_KEY` từ env, nonce 32 byte ngẫu nhiên) → gọi lại → in kết quả similarity + link Snowtrace của tx settle.
 - [ ] **Step 2:** Owner nạp USDC Fuji cho ví agent (faucet.circle.com) + AVAX cho relayer; bật `X402_ENABLED=true` trên staging; kiểm `/similarity/status` trên staging trả index đã nạp (nếu 503 thì xử lý trước khi demo).
-- [ ] **Step 2b (local):** `X402_ENABLED=true` trên stack local, chạy agent vào `localhost` theo Step 3. Pass mới bật trên staging.
+- [ ] **Step 2b (local):** *(25/11 chạy một phần: bật x402 bằng biến shell, agent ví rỗng key tạm trong bộ nhớ → 402 offer đúng, chữ ký viem qua kiểm EIP-712 theo domain USDC Fuji thật, đọc Fuji → `insufficient_funds`. Còn thiếu: ví agent có USDC để settle.)* `X402_ENABLED=true` trên stack local, chạy agent vào `localhost` theo Step 3. Pass mới bật trên staging.
 - [ ] **Step 3:** Chạy agent với staging 2 lần: lần 1 có tx settle trên Snowtrace; gửi lại header cũ → 402 `nonce_used`. Ghi tx vào README + ADR-063.
 - [ ] **Step 4:** Commit `feat(x402): demo agent and docs`. ADR-063 vẫn Proposed tới khi owner duyệt.
 
