@@ -13,7 +13,7 @@ agent ◀── 200 + result + PAYMENT-RESPONSE (tx hash)
 
 Prova settles only after ai-service answered 2xx; an ai error is returned and nothing is charged. A replayed payment gets `402 nonce_used`.
 
-Local run 25/11: settle tx [`0x00d6af5e…`](https://testnet.snowtrace.io/tx/0x00d6af5e3111e8f65f2a1f077e19ecfdb0b38f52bd8a7acb824be247cc1d8042) on Fuji, replay → `402 nonce_used`.
+Local run 25/11: settle tx [`0x00d6af5e…`](https://testnet.snowtrace.io/tx/0x00d6af5e3111e8f65f2a1f077e19ecfdb0b38f52bd8a7acb824be247cc1d8042) on Fuji, replay → `402 nonce_used`. Staging run 25/11 against `https://provaspace.app`: settle tx [`0x9dbed420…`](https://testnet.snowtrace.io/tx/0x9dbed42010970d6254c0b7014eb1cdc9c644ef1b5d28fbe390b6e7efe89c5ab3), replay → `402 nonce_used`.
 
 ## Run
 
