@@ -1,32 +1,49 @@
 # Prova · kịch bản đọc liền (UNIHACK Final Demo Day)
 
-Đọc từ trên xuống, không cần nhìn bảng. Mỗi slide có ba phần:
+Thể lệ: **2 phút setup, 5 phút thuyết trình (không được vượt), 5 phút Q&A**. MC nhắc khi còn 1 phút. Ban giám khảo chấm ngay sau phần của đội.
+Kịch bản này dài khoảng **4:10**, chừa khoảng 50 giây cho lúc chờ giao dịch và lúc hồi hộp nói chậm lại.
+
+Đọc từ trên xuống. Mỗi slide có ba phần:
 - **[Bấm]**: thao tác.
 - Lời nói: chữ thường.
 - **→ Nối sang:** câu cuối dùng để chuyển slide. Nói câu nối rồi mới bấm, để người nghe đi theo bạn chứ không phải theo slide.
 
 Ký hiệu khi đọc:
 - `/` ngắt hơi ngắn.
-- `//` dừng 1 nhịp (khoảng 1 giây).
+- `//` dừng 1 nhịp.
 - **Chữ đậm**: nhấn giọng.
 - *(trong ngoặc)*: không đọc.
 
-Tổng khoảng **5 phút**. Mặc định bấm qua slide 5. Nói cả slide 5 thì thành 5:25. Bản đầy đủ thời gian nằm ở `pitch-script.md`, các bước demo ở `demo-runbook.md`.
+Các bước demo chi tiết nằm ở `demo-runbook.md`.
+
+## Mốc giờ và luật "còn 1 phút"
+| Hết slide | Đồng hồ đã chạy |
+|---|---|
+| 4 Thesis | 1:02 |
+| 7 Live demo | 2:52 |
+| 9 Agents pay | 3:27 |
+| 11 Built for real | 3:54 |
+| 13 Close | khoảng 4:10 |
+
+**Khi MC nhắc "còn 1 phút"** (tức đồng hồ ở 4:00):
+- Nếu bạn đang ở slide 11 trở đi: cứ nói tiếp bình thường.
+- Nếu bạn còn ở slide 8–10: nói nốt câu đang nói, bấm **End** (nhảy thẳng tới slide 13) và nói câu kết. Phải bỏ slide 9 thì nói thêm một câu: *"Ngoài ra AI agent đã trả tiền theo lượt bằng USDC trên Avalanche, mình sẵn sàng cho xem trong Q&A."*
+- Nếu bạn còn trong demo: dừng demo ngay, Alt+Tab về deck, bấm **End**, nói câu kết.
 
 ---
 
-## Slide 1 · Bìa UNIHACK *(0:00, để sẵn khi MC giới thiệu)*
+## Slide 1 · Bìa UNIHACK *(trong 2 phút setup)*
 
-*(Không nói gì. Đứng thẳng, nhìn ban giám khảo, mỉm cười. Khi MC mời thì bước lên.)*
+*(Để slide này trên máy chiếu suốt lúc setup. Không nói gì. Khi MC mời bắt đầu thì nhìn ban giám khảo, mỉm cười.)*
 
 **[Bấm → slide 2]**
 
 ---
 
-## Slide 2 · Cover *(0:15)*
+## Slide 2 · Cover *(0:12)*
 
-Xin chào ban giám khảo và mọi người. / Mình là Tuấn, sinh viên Đại học Duy Tân.
-Đây là **Prova**, / sản phẩm tụi mình xây trong 30 ngày UNIHACK trên **Avalanche**: / bằng chứng rằng bạn là người làm ra nó **trước tiên**. //
+Xin chào ban giám khảo. / Mình là Tuấn, sinh viên Đại học Duy Tân.
+Đây là **Prova**, / tụi mình xây trong 30 ngày UNIHACK trên **Avalanche**. //
 
 **→ Nối sang:** Nhưng trước khi nói Prova là gì, / mình muốn kể một chuyện mình thấy gần như mỗi ngày.
 
@@ -52,66 +69,62 @@ Lúc cãi nhau, / bằng chứng duy nhất là **ảnh chụp màn hình**. / M
 
 Cái thiếu không phải thêm một chợ nữa, / mà là **một nơi ghi lại sự thật / không ai sửa được**.
 Nên tụi mình chọn **Avalanche**. / **Avalanche là lớp niềm tin** của Prova.
-Ai làm ra sản phẩm, / giao gì, / lúc nào, / đều nằm trên chain, / và ai cũng tự kiểm được trên Snowtrace.
-Giao dịch xác nhận trong vài giây, / phí thấp, / đủ để ghi cho từng đơn nhỏ.
-Còn tiền thật / vẫn đi bằng VND. //
+Ai làm ra sản phẩm, / giao gì, / lúc nào, / đều nằm trên chain, / ai cũng tự kiểm được trên Snowtrace.
+Xác nhận trong vài giây, / phí thấp, / đủ để ghi cho từng đơn nhỏ. / Còn tiền thật / vẫn đi bằng VND. //
 
-**→ Nối sang:** Cụ thể nó chạy thế nào, / mình đi qua sáu bước.
+**→ Nối sang:** Cụ thể nó chạy thế nào?
 
 **[Bấm 2 lần → slide 6]** *(bỏ qua slide 5)*
 
-> **Nếu còn dư giờ, nói slide 5 (0:20) thay vì bấm 2 lần:**
-> Prova có ba phần. / Một marketplace bán code, design và thuê freelancer. / AI kiểm tra tính nguyên bản trước khi được đăng bán. / Và bằng chứng on-chain: / tài sản thành một NFT nằm trong ví của chính người bán.
-> **→ Nối sang:** Ba phần đó nối với nhau qua sáu bước. **[Bấm → slide 6]**
+---
+
+## Slide 6 · How it works *(0:20)*
+
+Người bán upload, / AI so với toàn bộ kho.
+Qua kiểm tra, / Prova ký xác nhận: / *"nội dung này đã qua kiểm tra"*.
+Rồi **chính người bán** gửi giao dịch từ ví của họ, / contract mint ra một NFT.
+Prova **không giữ key** của ai cả. / Và ai cũng kiểm lại được ở trang verify. //
+
+**→ Nối sang:** Nói thì dễ, / nên mình cho mọi người xem trực tiếp.
+
+**[Bấm → slide 7, rồi Alt+Tab sang cửa sổ demo]**
 
 ---
 
-## Slide 6 · How it works *(0:25)*
+## Slide 7 · Live demo *(1:30, làm theo `demo-runbook.md`)*
 
-Người bán upload. / AI so với toàn bộ kho.
-Qua kiểm tra / thì Prova ký một chữ ký EIP-712, / nghĩa là: *"nội dung này đã qua kiểm tra"*.
-Rồi **chính người bán** gửi giao dịch từ ví của họ, / và contract mint ra một NFT.
-Prova **không giữ key** của người bán. / Prova chỉ xác nhận, / còn tài sản là của bạn.
-Và bất kỳ ai / cũng kiểm lại được ở trang verify. //
-
-**→ Nối sang:** Nói thì dễ, / nên giờ mình cho mọi người xem trực tiếp.
-
-**[Bấm → slide 7, rồi chuyển sang trình duyệt]**
-
----
-
-## Slide 7 · Live demo *(2:00, làm theo `demo-runbook.md`)*
-
-*(Tab 2: tài sản đã qua AI kiểm trùng. Bấm đăng ký on-chain.)*
-Tài sản này vừa qua AI kiểm trùng. / Giờ mình đăng ký nó lên **Avalanche**, / ký từ ví của chính mình.
-
-*(Ký trong ví, chờ vài giây.)*
-Trong lúc chờ: / Prova chỉ ký rằng nội dung đã qua kiểm tra. / Còn giao dịch / là của người bán. //
-
-*(Xác nhận xong, chuyển sang Tab 3, cửa sổ ẩn danh, mở `/verify?asset=…`.)*
-Giờ mình đóng vai **một người lạ**. / Không đăng nhập, / không tài khoản.
+*(Tab 1, ẩn danh, `/verify` của tài sản đã đăng ký sẵn.)*
+Mình đóng vai **một người lạ**: / không đăng nhập, / không tài khoản.
 
 *(Chỉ vào dòng "Blockchain xác nhận quyền sở hữu".)*
 Trang này / trình duyệt tự đọc contract trên Avalanche, / **không hỏi server của tụi mình**.
 
-*(Bấm link "Giao dịch" sang Snowtrace, chỉ vào event Transfer.)*
-Và đây là trên Snowtrace: / NFT vừa được mint / vào đúng ví người bán. //
+*(Bấm link "Giao dịch" sang Snowtrace.)*
+Và đây là NFT của tài sản này trên Snowtrace, / ai cũng mở được. //
+
+*(Tab 2: bấm đăng ký on-chain, ký trong ví.)*
+Giờ mình đăng ký một tài sản mới / vừa qua AI kiểm trùng, / ký từ ví của chính mình.
+
+*(Chờ xác nhận.)*
+Prova chỉ ký rằng nội dung đã qua kiểm tra. / Giao dịch là của người bán. / Xác nhận trên Avalanche / chỉ mất vài giây.
+
+*(Xác nhận xong.)*
+Xong: / thêm một tài sản có bằng chứng trên chain. //
 
 **→ Nối sang:** Đó là thứ thay cho tấm ảnh chụp màn hình lúc nãy.
 
-**[Quay lại slide, bấm → slide 8]**
+**[Alt+Tab về deck, bấm → slide 8]**
 
-> **Nếu demo lỗi:** đừng sửa trên sân khấu. Nói: *"Mạng hội trường hơi chậm, mình mở bản đã đăng ký sẵn"*, rồi mở thẳng `/verify?asset=` của tài sản dự phòng. Nếu vẫn không được thì mở video dự phòng.
+> **Giao dịch chưa xác nhận sau 20 giây:** đừng chờ. Nói *"giao dịch sẽ lên trong vài giây, mọi người vừa thấy bản đã đăng ký rồi"*, Alt+Tab về deck, bấm slide 8.
 
 ---
 
-## Slide 8 · On Avalanche *(0:20)*
+## Slide 8 · On Avalanche *(0:15)*
 
-Nhớ mấy tấm ảnh chụp màn hình lúc nãy không? // **Đây là thứ thay cho nó.**
 Trên Avalanche Fuji có ba thứ, / cả ba đều verify trên Snowtrace.
-**AssetRegistry**: mỗi tài sản là một NFT ERC-721 / trong ví người bán.
-**ProvaEscrow**: escrow trên testnet.
-Và **anchor**: / ghi Merkle root của lịch sử đơn hàng và tranh chấp. / Sửa một sự kiện cũ, / là bằng chứng **gãy ngay**. //
+**AssetRegistry**: / mỗi tài sản là một NFT trong ví người bán.
+**ProvaEscrow**: / escrow trên testnet.
+Và **anchor**: / ghi lịch sử đơn hàng và tranh chấp. / Sửa một sự kiện cũ, / là bằng chứng **gãy ngay**. //
 
 **→ Nối sang:** Và người dùng Prova / không chỉ là con người.
 
@@ -119,62 +132,48 @@ Và **anchor**: / ghi Merkle root của lịch sử đơn hàng và tranh chấp
 
 ---
 
-## Slide 9 · Agents pay per check *(0:25)*
+## Slide 9 · Agents pay per check *(0:20)*
 
-Một **AI agent**, / không tài khoản, / gọi API kiểm trùng của Prova.
-Prova trả về mã **402 Payment Required**, / kèm giá: / 0,01 USDC.
-Agent tự ký chuyển USDC. / AI chạy xong, / Prova mới thu tiền, / và tiền đi **trên Avalanche**.
-Đây là lượt chạy thật trên provaspace.app, / block này / ở trên Snowtrace.
-Gửi lại đúng payment cũ? / Bị từ chối. //
+Một **AI agent**, / không tài khoản, / gọi API kiểm trùng.
+Prova trả về **402 Payment Required**, / giá 0,01 USDC.
+Agent tự ký, / AI chạy xong Prova mới thu, / và tiền đi **trên Avalanche**.
+Đây là lượt chạy thật trên provaspace.app. / Gửi lại payment cũ? / Bị từ chối. //
 
-**→ Nối sang:** Tới đây chắc mọi người sẽ hỏi: / sao tiền thật lại không đi trên chain?
+**→ Nối sang:** Vậy sao tiền thật lại không đi trên chain?
 
 **[Bấm → slide 10]**
 
-> **Nếu còn giờ và mạng tốt:** chạy lệnh x402 trong terminal (30 giây, lệnh có trong `demo-runbook.md`) thay cho phần nói ở trên, rồi bấm vào link Snowtrace mà lệnh in ra.
-
 ---
 
-## Slide 10 · Built to ship in Vietnam *(0:20)*
+## Slide 10 · Built to ship in Vietnam *(0:15)*
 
-Vì tụi mình làm để **chạy thật ở Việt Nam**.
-Theo Nghị định 52, / giữ tiền của người mua / cần giấy phép trung gian thanh toán.
-Nên tiền thật đi bằng VietQR, / bằng VND. / Còn **Avalanche giữ bằng chứng**, / ghi rõ là testnet.
-**Avalanche là lớp niềm tin, / không phải lớp tiền.** / Lên mainnet khi luật cho phép. //
+Vì theo Nghị định 52, / giữ tiền người mua cần giấy phép trung gian thanh toán.
+Nên tiền thật đi VietQR bằng VND, / còn **Avalanche giữ bằng chứng**.
+**Avalanche là lớp niềm tin, / không phải lớp tiền.** //
 
-**→ Nối sang:** Và đây không phải một bản mock cho cuộc thi.
+**→ Nối sang:** Và đây không phải bản mock cho cuộc thi.
 
 **[Bấm → slide 11]**
 
 ---
 
-## Slide 11 · Built for real *(0:15)*
+## Slide 11 · Built for real *(0:12)*
 
-11 service backend. / Load test 500 người dùng đồng thời, / không lỗi.
-Hơn 2.000 test. / Web đang chạy ở provaspace.app, / app Android đang closed testing trên Google Play, / và có MCP server cho Claude và ChatGPT. //
+11 service backend, / load test 500 người dùng đồng thời không lỗi, / hơn 2.000 test.
+Web đang chạy ở provaspace.app, / app Android đang closed testing trên Google Play. //
 
-**→ Nối sang:** Bước tiếp theo của tụi mình:
+**→ Nối sang:** Tiếp theo là / metadata cho NFT, / x402 cho matching và định giá, / và mainnet.
 
-**[Bấm → slide 12]**
-
----
-
-## Slide 12 · What's next *(0:05)*
-
-metadata cho NFT, / đưa x402 sang matching và định giá, / và mainnet. //
-
-**→ Nối sang:** Còn bây giờ, / mình chỉ xin một điều.
-
-**[Bấm → slide 13]**
+**[Bấm → slide 12, rồi bấm tiếp ngay → slide 13]** *(slide 12 chỉ lướt qua khi nói câu nối)*
 
 ---
 
-## Slide 13 · Close *(0:10)*
+## Slide 13 · Close *(0:08)*
 
 **Đừng tin lời tụi mình.** // Quét mã này, / tự kiểm trên Avalanche.
-Cảm ơn **team1 Vietnam**, / cảm ơn **Avalanche**, / và cảm ơn ban giám khảo đã lắng nghe. //
+Cảm ơn **team1 Vietnam**, / **Avalanche** / và ban giám khảo. //
 
-*(Đứng yên, để slide này suốt phần Q&A. Câu trả lời mẫu ở `qa.md`.)*
+*(Đứng yên, để slide này suốt 5 phút Q&A. Câu trả lời mẫu ở `qa.md`. Nếu giám khảo muốn xem x402 chạy thật thì dùng lệnh trong `demo-runbook.md`, mục "x402 trong Q&A".)*
 
 ---
 
@@ -185,8 +184,8 @@ Cảm ơn **team1 Vietnam**, / cảm ơn **Avalanche**, / và cảm ơn ban giá
 - Kết một ý: *"Tóm lại là…"*, *"Nói ngắn gọn…"*
 
 ## Ghi nhớ trên sân khấu
-- **Sợi chỉ xuyên suốt:** *ảnh chụp màn hình sửa được, Avalanche thì không.* Nói ở slide 3, gọi lại ở slide 7 và slide 8.
+- **Sợi chỉ xuyên suốt:** *ảnh chụp màn hình sửa được, Avalanche thì không.* Nói ở slide 3, gọi lại ở cuối demo.
 - Câu chuyện Zalo: kể bằng lời của bạn, chỉ kể điều bạn thật sự thấy. Không nêu tên nhóm hay người, không đưa số liệu lừa đảo.
 - Đừng hứa quá: AI kiểm **tính nguyên bản**, không kiểm code có chạy được hay không. Bị hỏi thì xem Q&A câu 15.
-- Hết giờ mà chưa xong: bỏ slide 12, nói thẳng câu kết ở slide 13.
-- Tập to tiếng ít nhất 3 lần, bấm giờ. Lần cuối tập với đúng laptop và đúng tab sẽ mở hôm thi.
+- Không được vượt giờ: chậm thì cắt theo luật "còn 1 phút" ở đầu file, **không nói nhanh hơn**.
+- Tập to tiếng ít nhất 3 lần với đồng hồ bấm giờ, lần cuối tập với đúng laptop và đúng cửa sổ sẽ mở hôm thi.
