@@ -469,6 +469,16 @@ function reminderNotice(kind: string | undefined, seq: string | undefined, title
         `Milestone ${seq} của job “${title}” sắp hết hạn nghiệm thu — hãy nghiệm thu hoặc yêu cầu sửa.`,
         `The review period of milestone ${seq} of “${title}” ends soon — accept it or ask for a revision.`,
       );
+    case 'payment_due_soon':
+      return t(
+        `Milestone ${seq} của job “${title}” sắp đến hạn thanh toán — hãy thanh toán và ghi nhận trên Prova.`,
+        `The payment of milestone ${seq} of “${title}” is due soon — pay it and record it on Prova.`,
+      );
+    case 'payment_overdue':
+      return t(
+        `Milestone ${seq} của job “${title}” đã quá hạn thanh toán. Quyền với sản phẩm vẫn thuộc freelancer cho tới khi thanh toán được xác nhận.`,
+        `The payment of milestone ${seq} of “${title}” is overdue. The rights stay with the freelancer until the payment is confirmed.`,
+      );
     case 'review_overdue':
       return t(
         `Milestone ${seq} của job “${title}” đã quá hạn nghiệm thu. Client vẫn có thể nghiệm thu hoặc yêu cầu sửa.`,
@@ -525,8 +535,8 @@ export function notificationTarget(n: AppNotification): OpenRequest | null {
       // review_due_soon goes to the client; other level 1 reminders to the freelancer; an acceptance by the
       // client to the freelancer, an automatic one to both
       const role =
-        n.data.reminder === 'review_due_soon' ? 'client' : n.kind === 'job.delivery_accepted' && !n.data.auto ? 'freelancer' : CONTRACT_SIDE[n.kind];
-      const review = DELIVERY_KINDS.has(n.kind) || n.data.reminder?.startsWith('review_');
+        n.data.reminder === 'review_due_soon' || n.data.reminder === 'payment_due_soon' ? 'client' : n.kind === 'job.delivery_accepted' && !n.data.auto ? 'freelancer' : CONTRACT_SIDE[n.kind];
+      const review = DELIVERY_KINDS.has(n.kind) || n.data.reminder?.startsWith('review_') || n.data.reminder?.startsWith('payment_');
       // deliveries open their tab; plans, progress and the other reminders the board tab, where progress sits
       const ctab = review ? ('deliveries' as const) : PROGRESS_KINDS.has(n.kind) ? ('board' as const) : null;
       return {

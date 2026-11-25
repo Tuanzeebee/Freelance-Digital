@@ -201,7 +201,7 @@ func termsOfView(cv *ContractView) ContractInput {
 		Portfolio: k.Portfolio, PortfolioDays: k.PortfolioDays}
 	for _, m := range cv.Milestones {
 		in.Milestones = append(in.Milestones, MilestoneInput{Title: m.Title, AmountVND: m.AmountVND, DueDate: m.DueDate,
-			ReviewDays: m.ReviewDays, MaxRevisions: m.MaxRevisions})
+			ReviewDays: m.ReviewDays, MaxRevisions: m.MaxRevisions, AcceptanceCriteria: m.AcceptanceCriteria})
 	}
 	return in
 }

@@ -50,6 +50,8 @@ type Milestone struct {
 	DueDate      string    `json:"due_date"`
 	ReviewDays   int       `json:"review_days"`
 	MaxRevisions int       `json:"max_revisions"`
+	// AcceptanceCriteria: contract-v2 only (ADR-062 G11), 1-10 lines the deliveries are judged by.
+	AcceptanceCriteria []string `json:"acceptance_criteria,omitempty"`
 }
 
 // BackgroundItem is a component the freelancer brings that stays theirs (or a third party's) and is
@@ -209,6 +211,8 @@ type DeliveryReview struct {
 	Reason     string     `json:"reason"`
 	AccountID  *uuid.UUID `json:"-"`
 	At         time.Time  `json:"at"`
+	// CriteriaRefs: the 1-based criteria a contract-v2 revision request says are not met; nil otherwise.
+	CriteriaRefs []int `json:"criteria_refs,omitempty"`
 }
 
 // RetentionHold is one row of job.retention_holds (ADR-062 G1): while it is not released, the retention

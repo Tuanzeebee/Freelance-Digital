@@ -24,7 +24,7 @@ func goodContractInput() ContractInput {
 }
 
 func TestValidateContract_Rules(t *testing.T) {
-	if err := validateContract(goodContractInput(), contractNow); err != nil {
+	if err := validateContract(goodContractInput(), contractTemplateV1, contractNow); err != nil {
 		t.Fatalf("good input: %v", err)
 	}
 	cases := []struct {
@@ -63,14 +63,14 @@ func TestValidateContract_Rules(t *testing.T) {
 	for _, c := range cases {
 		in := goodContractInput()
 		c.edit(&in)
-		if _, ok := fieldsOf(t, validateContract(in, contractNow))[c.field]; !ok {
-			t.Errorf("%s: want an error on %s, got %v", c.name, c.field, validateContract(in, contractNow))
+		if _, ok := fieldsOf(t, validateContract(in, contractTemplateV1, contractNow))[c.field]; !ok {
+			t.Errorf("%s: want an error on %s, got %v", c.name, c.field, validateContract(in, contractTemplateV1, contractNow))
 		}
 	}
 	// today in Vietnam is accepted although it is still the 21st only in Vietnam
 	in := goodContractInput()
 	in.Milestones[0].DueDate = "2026-10-22"
-	if err := validateContract(in, contractNow.Add(time.Hour)); err != nil { // 00:30 on the 22nd in Vietnam
+	if err := validateContract(in, contractTemplateV1, contractNow.Add(time.Hour)); err != nil { // 00:30 on the 22nd in Vietnam
 		t.Fatalf("due today in Vietnam: %v", err)
 	}
 }
@@ -143,7 +143,7 @@ func TestValidateParty_Rules(t *testing.T) {
 func goldenDoc() contractDoc {
 	ndaHash, _ := hex.DecodeString("9b422e29744e7620a2695675bf05383d355b36dd7b14dc39979d10ea6332dd50")
 	return contractDoc{
-		Contract: &entity.Contract{ID: uuid.MustParse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), Version: 3,
+		Contract: &entity.Contract{ID: uuid.MustParse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), Version: 3, Template: contractTemplateV1,
 			RightsKind: rightsExclusiveLicense, LicenseTermMonths: 24, Territory: "Việt Nam", Field: "Ứng dụng di động",
 			Portfolio: portfolioAfterDays, PortfolioDays: 90, NDAVersion: 2, NDAHash: ndaHash},
 		Job: &entity.Job{ID: uuid.MustParse("11111111-2222-3333-4444-555555555555"), Title: "Thiết kế app đặt lịch",

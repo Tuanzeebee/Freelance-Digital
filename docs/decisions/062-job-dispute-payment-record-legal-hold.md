@@ -58,7 +58,7 @@ Ràng buộc pháp lý không đổi (NĐ 52/2024, ADR-011/038): chưa có đố
 ## Hệ quả
 
 - **Migration job-service:** `0025_retention_holds`, `0026_milestone_payments`, `0027_receipt_evidence` (G6 sửa 24/11), `0028_contract_v2` (Phase 3). Không chạm schema của service khác ở Giai đoạn 1.
-- **notification-service:** ba binding mới, cộng hai loại nhắc `payment_due_soon`/`payment_overdue`; deploy trước job-service.
+- **notification-service:** ba binding mới (Phase 2); deploy trước job-service. Hai loại nhắc `payment_due_soon`/`payment_overdue` (Phase 3) đi qua key nhắc có sẵn nên không cần binding mới.
 - **Gateway không đổi:** route mới nằm dưới `/contracts/*` và `/moderation/jobs/*`, hai prefix đã proxy tới job-service.
 - **Không thêm dependency.**
 - **Dữ liệu cá nhân:** mã giao dịch và ghi chú nằm trong bảng chỉ-ghi-thêm và payload hash chain, nên chưa xoá được theo yêu cầu (cùng nhóm với ADR-018/020/041; NĐ 13/2023).
@@ -89,3 +89,11 @@ Mỗi phase của plan ghi kết quả vào đây.
 - **E2E `e2e_job.py`:** 162/162 (thêm 27i: tự ghi đã nhận không có mã 400, client 403, `confirm` thiếu `declaration_id` 400; có căn cứ thì `confirmed` nhưng quyền vẫn của freelancer vì milestone chưa nghiệm thu).
 - **UAT U89–U92 trên trình duyệt (24/11/2026):** `services/asset-service/test/e2e/uat_web_payments.cjs` (Chromium thật, tài khoản thật, web `next dev` trỏ gateway p3e2e) 21/21, chạy hai lần liên tiếp đều đạt; kèm ảnh 390 px (không cuộn ngang) và dark mode. UAT tìm ra một lỗi thật: lịch sử không hiện mã giao dịch của lần freelancer tự ghi đã nhận; đã sửa kèm test. Đây là UAT tự động, owner vẫn nên tự bấm thử trước khi duyệt merge.
 - **Owner duyệt:** chưa (Checkpoint 2).
+
+**Phase 3 — `contract-v2` xây sẵn, tắt (G11–G13), 25/11/2026, cùng nhánh, commit riêng, chưa push:**
+
+- **Tắt:** `newContractTemplate = contractTemplateV1`; hợp đồng mới vẫn là v1 (`TestCreate_DefaultTemplate_StillV1`, E2E 27j). Văn bản `templates/contract-v2.txt` mang dòng "BẢN NHÁP — CHỜ LUẬT SƯ DUYỆT"; hash của `contract-v1` không đổi (`TestRenderContract_V1Golden_HashPinned`).
+- **Go job-service:** `scripts/go-test.sh job-service ./... -p 1 -cover` xanh (usecase 87.6%); `-race` xanh trên `usecase`, `repository`, `handler`; `go vet` sạch. Test mới: `TestPaymentDueAt_Table`, `TestValidateContract_V2_CriteriaRequired`, `TestContractV2_*` (render, tiêu chí khi ký, v1 từ chối tiêu chí), `TestContractV2Migration_*` (tiêu chí khoá sau khi ký, CHECK, down từ chối), `TestChain_DeliveryReviewWithoutRefs_HashUnchanged`, `TestRequestRevision_V1_RefsGiven_400`, `TestRequestRevision_V2_*`, `TestValidateCriteriaRefs`, `TestMilestoneStates_V2_PaymentDueAndOverdue`, `TestDueReminders_Payment*`, `TestDueReminders_EndedContract_OnlyPayment`, `TestPaymentReminder_*` (4 vòng chạy đồng thời gửi mỗi nhắc một lần; đã xác nhận thì không nhắc; v1 không bao giờ nhắc).
+- **Web:** text cho `payment_due_soon`/`payment_overdue` (thông báo + dòng nhắc); Vitest 2161/2161, `tsc` sạch, eslint sạch trên file đã sửa. Chưa có trình soạn tiêu chí và bộ chọn tiêu chí khi yêu cầu sửa: chỉ cần khi bật v2.
+- **E2E `e2e_job.py` trên `p3e2e`:** 165/165 (27j–27l: hợp đồng mới là v1 và từ chối tiêu chí; chuyển một bản nháp sang v2 bằng SQL thì bắt buộc tiêu chí; yêu cầu sửa thiếu hoặc sai `criteria_refs` 400 và không ghi gì, `[2]` lưu `{2}`; nghiệm thu → `payment_due_at` = 00:00 VN ngày nghiệm thu + 8, chưa quá hạn, quyền vẫn của freelancer, chưa có nhắc). Thời điểm gửi nhắc chỉ kiểm bằng test Go vì E2E không có đồng hồ giả. Migration `0028` chạy trên volume E2E có sẵn dữ liệu.
+- **Owner duyệt:** chưa (Checkpoint 3). Bật v2 chỉ sau khi luật sư duyệt văn bản.

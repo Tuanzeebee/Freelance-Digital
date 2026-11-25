@@ -133,6 +133,9 @@ func applyPayments(mds []MilestoneDelivery, rightsKind string, ps []entity.Miles
 		mp := paymentOf(ps, mds[i].Seq)
 		mds[i].Payment, mds[i].PaymentConfirmedAt, mds[i].Payments = mp.state, mp.confirmedAt, mp.records
 		mds[i].Rights = rightsStatus(rightsKind, mds[i].State, mp.state)
+		if mp.state == paymentConfirmed {
+			mds[i].PaymentOverdue = false
+		}
 	}
 }
 

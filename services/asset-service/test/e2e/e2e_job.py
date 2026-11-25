@@ -2199,8 +2199,68 @@ check("27i. F2 records a receipt the client never declared: without a reference 
       and (rec27.get("amount_vnd") or 0) > 0,
       (st_r0, j_r0, st_rc, st_c0, j_c0, st_r1, m27p))
 
+# 27j-27l. contract-v2 (ADR-062 G11-G13) is built but off: a new contract is still contract-v1, so this switches one draft
+# to contract-v2 by SQL (dev DB only). Criteria are required on v2 and refused on v1; a revision names unmet criteria;
+# an accepted milestone gets payment_due_at = 00:00 VN of acceptance day + 8. The reminder timing itself is covered by
+# the Go tests (no dev clock here): this only checks nothing is sent before the deadline.
+clear_write_limit()
+j28 = open_job(c19, "Contract v2 job")
+p28 = api("POST", f"/jobs/{j28}/proposals", proposal, f2)[1].get("data", {}).get("id", "")
+k28 = cdata(api("POST", f"/jobs/{j28}/contracts", {"proposal_id": p28}, c19)[1]).get("contract", {}).get("id", "")
+tmpl_new = psql(f"SELECT template FROM job.contracts WHERE id = '{k28}'")
+CRIT = ["Đủ 12 màn hình", "Có bản tối", "Có file Figma"]
+T28 = {**TERMS, "milestones": [{**TERMS["milestones"][0], "max_revisions": 1, "acceptance_criteria": CRIT}]}
+st_v1c, j_v1c = api("PUT", f"/contracts/{k28}", T28, c19)  # still contract-v1: criteria refused
+psql(f"UPDATE job.contracts SET template = 'contract-v2' WHERE id = '{k28}' AND status = 'draft'")
+st_v2n, j_v2n = api("PUT", f"/contracts/{k28}", {**TERMS, "milestones": [TERMS["milestones"][0]]}, c19)
+st_v2, j_v2 = api("PUT", f"/contracts/{k28}", T28, c19)
+v28 = cdata(j_v2)
+api("PUT", f"/contracts/{k28}/party", C_PARTY, c19)
+api("POST", f"/contracts/{k28}/send", None, c19)
+cv28 = cdata(api("PUT", f"/contracts/{k28}/party", F_PARTY, f2)[1])
+sign(f2, k28, cv28)
+sign(c19, k28, cv28)
+st28 = psql(f"SELECT status || ' ' || template FROM job.contracts WHERE id = '{k28}'")
+check("27j. a new contract is still contract-v1 (G11) and refuses acceptance criteria (400 fields.milestones.0.acceptance_criteria); "
+      "switched to contract-v2 by SQL it requires them (400) and stores three; both sign it",
+      tmpl_new == "contract-v1" and st_v1c == 400 and "milestones.0.acceptance_criteria" in ((err(j_v1c).get("details") or {}).get("fields") or {})
+      and st_v2n == 400 and "milestones.0.acceptance_criteria" in ((err(j_v2n).get("details") or {}).get("fields") or {})
+      and st_v2 == 200 and ((v28.get("milestones") or [{}])[0].get("acceptance_criteria")) == CRIT and st28 == "signed contract-v2",
+      (tmpl_new, st_v1c, j_v1c, st_v2n, j_v2n, st_v2, v28.get("milestones"), st28))
+
+ms28 = lambda: next((m_ for m_ in ((cdata(api("GET", f"/contracts/{k28}", None, c19)[1]).get("deliveries") or {}).get("milestones") or [])  # noqa: E731
+                     if m_["seq"] == 1), {})
+dl28 = {"note": DLV_NOTE, "links": ["https://www.figma.com/file/v2"]}
+api("POST", f"/contracts/{k28}/milestones/1/deliveries", dl28, f2)
+d28 = (ms28().get("deliveries") or [{}])[0]
+rev28 = f"/contracts/{k28}/deliveries/{d28.get('id')}/request-revision"
+st_k0, j_k0 = api("POST", rev28, {"reason": REV_REASON}, c19)
+st_k4, j_k4 = api("POST", rev28, {"reason": REV_REASON, "criteria_refs": [4]}, c19)
+st_k, j_k = api("POST", rev28, {"reason": REV_REASON, "criteria_refs": [2]}, c19)
+r28 = ((pay_of(j_k).get("deliveries") or [{}])[0]).get("review") or {}
+refs_db = psql(f"SELECT criteria_refs FROM job.delivery_reviews WHERE delivery_id = '{d28.get('id')}'")
+check("27k. a v2 revision without criteria_refs or with one out of range -> 400 fields.criteria_refs and nothing written; with [2] "
+      "-> 200, the review shows criteria_refs [2] and the database holds {2}",
+      st_k0 == 400 and "criteria_refs" in ((err(j_k0).get("details") or {}).get("fields") or {})
+      and st_k4 == 400 and "criteria_refs" in ((err(j_k4).get("details") or {}).get("fields") or {})
+      and st_k == 200 and r28.get("criteria_refs") == [2] and refs_db == "{2}",
+      (st_k0, j_k0, st_k4, j_k4, st_k, r28, refs_db))
+
+api("POST", f"/contracts/{k28}/milestones/1/deliveries", dl28, f2)
+d28b = (ms28().get("deliveries") or [{}])[0]
+st_a28, j_a28 = api("POST", f"/contracts/{k28}/deliveries/{d28b.get('id')}/accept", None, c19)
+m28 = pay_of(j_a28)
+acc_vn = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=7)).date()
+want_due = (datetime.datetime.combine(acc_vn + datetime.timedelta(days=8), datetime.time()) - datetime.timedelta(hours=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
+rem28 = psql(f"SELECT count(*) FROM job.contract_reminders WHERE contract_id = '{k28}' AND kind LIKE 'payment_%'")
+check("27l. accepting v2 milestone 1 completes the contract and shows payment_due_at = 00:00 VN of acceptance day + 8 "
+      "(stored UTC), not overdue, rights still with the freelancer (unpaid); no payment reminder yet",
+      st_a28 == 200 and cdata(j_a28).get("contract", {}).get("status") == "completed" and m28.get("payment_due_at") == want_due
+      and m28.get("payment_overdue") is False and m28.get("rights") == "with_freelancer" and rem28 == "0",
+      (st_a28, m28.get("payment_due_at"), want_due, m28.get("payment_overdue"), m28.get("rights"), rem28))
+
 # keep the persistent test DB tidy for the next run
-for tok, jid in ((client, lj), (client, nj), (client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22), (c19, j21), (c19, j26), (c19, j27), (bad, bj2)):
+for tok, jid in ((client, lj), (client, nj), (client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22), (c19, j21), (c19, j26), (c19, j27), (c19, j28), (bad, bj2)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)
 
 print(f"\n{sum(results)}/{len(results)} passed")

@@ -138,8 +138,10 @@ UNION ALL
 	ORDER BY d.at LIMIT $1)
 UNION ALL
 (SELECT 'contract', v.contract_id, 'delivery_review', 'delivery_review:' || v.id, v.at,
-	jsonb_build_object('id', v.id, 'delivery_id', v.delivery_id, 'decision', v.decision, 'reason', v.reason,
-		'account_id', coalesce(v.account_id::text,''), 'at', to_char(v.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
+	(jsonb_build_object('id', v.id, 'delivery_id', v.delivery_id, 'decision', v.decision, 'reason', v.reason,
+		'account_id', coalesce(v.account_id::text,''), 'at', to_char(v.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))
+		-- contract-v2 refs only when set, so every older payload (and its hash) stays as it was
+		|| CASE WHEN v.criteria_refs IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('criteria_refs', to_jsonb(v.criteria_refs)) END)::text
 	FROM job.delivery_reviews v
 	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'delivery_review:' || v.id)
 	ORDER BY v.at LIMIT $1)
