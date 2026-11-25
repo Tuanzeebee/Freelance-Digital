@@ -160,6 +160,11 @@ img,video,canvas,svg{max-width:100%;max-height:100%}
 .s6 .list li::before{content:"";position:absolute;left:0;top:20px;width:24px;height:24px;background:var(--red)}
 .s6 .url{left:156px;bottom:110px;font-size:28px;letter-spacing:.06em}
 .s6 .url b{color:var(--red)}
+/* recorded demo: assets/demo.mp4 fills the stage and plays when the slide opens; without the file the slide above shows */
+.s6 .demo{position:absolute;inset:0;width:1920px;height:1080px;max-width:none;max-height:none;object-fit:contain;background:#000}
+.s6 .cap{position:absolute;left:36px;top:30px;font-size:20px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink);background:rgba(0,0,0,.72);padding:10px 16px;border-left:4px solid var(--red)}
+.s6.novideo .demo,.s6.novideo .cap{display:none}
+@media print{.s6 .demo,.s6 .cap{display:none}}
 
 /* ===========================================
    S7 ON AVALANCHE — the contracts
@@ -380,6 +385,8 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
     <li data-edit>Follow the tx to Snowtrace</li>
   </ul>
   <p class="abs url reveal r4" data-edit><b>provaspace.app</b></p>
+  <video class="demo" src="assets/demo.mp4" muted playsinline preload="auto" aria-label="Recorded demo on provaspace.app"></video>
+  <p class="cap" data-edit>Recorded on provaspace.app, Avalanche Fuji testnet</p>
 </section>
 
 <!-- S7 ON AVALANCHE -->
@@ -507,11 +514,14 @@ class SlidePresentation{
   }
   go(n){
     this.i=Math.max(0,Math.min(n,this.slides.length-1));
-    this.slides.forEach((s,k)=>{s.classList.toggle('active',k===this.i);s.classList.toggle('visible',k===this.i)});
+    this.slides.forEach((s,k)=>{s.classList.toggle('active',k===this.i);s.classList.toggle('visible',k===this.i);
+      const v=s.querySelector('video');if(v){if(k===this.i){try{v.currentTime=0}catch(_){}v.play().catch(()=>{})}else v.pause()}});
     this.counter.textContent=`${this.i+1} / ${this.slides.length}`;
     try{localStorage.setItem(this.key,this.i+1)}catch(_){}
   }
 }
+document.querySelectorAll('video.demo').forEach(v=>{const no=()=>v.closest('.slide').classList.add('novideo');
+  v.addEventListener('error',no);if(v.error||v.networkState===3)no()});
 const deck=new SlidePresentation();
 
 /* ===========================================

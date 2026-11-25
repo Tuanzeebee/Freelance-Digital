@@ -27,14 +27,14 @@ Các bước demo chi tiết nằm ở `demo-runbook.md`.
 
 **Khi MC nhắc "còn 1 phút"** (tức đồng hồ ở 4:00):
 - Nếu bạn đang ở slide 11 trở đi: cứ nói tiếp bình thường.
-- Nếu bạn còn ở slide 8–10: nói nốt câu đang nói, bấm **End** (nhảy thẳng tới slide 13) và nói câu kết. Phải bỏ slide 9 thì nói thêm một câu: *"Ngoài ra AI agent đã trả tiền theo lượt bằng USDC trên Avalanche, mình sẵn sàng cho xem trong Q&A."*
-- Nếu bạn còn trong demo: dừng demo ngay, Alt+Tab về deck, bấm **End**, nói câu kết.
+- Nếu bạn còn ở slide 8–10: nói nốt câu đang nói, bấm **End** (nhảy thẳng tới slide 13; nếu người của BTC bấm thì nhờ họ chuyển tới slide cuối) và nói câu kết. Phải bỏ slide 9 thì nói thêm một câu: *"Ngoài ra AI agent đã trả tiền theo lượt bằng USDC trên Avalanche, mình sẵn sàng nói thêm trong Q&A."*
+- Nếu video ở slide 7 còn đang chạy: bấm sang luôn, không cần chờ video hết.
 
 ---
 
 ## Slide 1 · Bìa UNIHACK *(trong 2 phút setup)*
 
-*(Để slide này trên máy chiếu suốt lúc setup. Không nói gì. Khi MC mời bắt đầu thì nhìn ban giám khảo, mỉm cười.)*
+*(BTC chiếu deck từ link online trên máy của họ. Slide này để sẵn suốt lúc setup. Không nói gì. Khi MC mời bắt đầu thì nhìn ban giám khảo, mỉm cười.)*
 
 **[Bấm → slide 2]**
 
@@ -85,37 +85,39 @@ Qua kiểm tra, / Prova ký xác nhận: / *"nội dung này đã qua kiểm tra
 Rồi **chính người bán** gửi giao dịch từ ví của họ, / contract mint ra một NFT.
 Prova **không giữ key** của ai cả. / Và ai cũng kiểm lại được ở trang verify. //
 
-**→ Nối sang:** Nói thì dễ, / nên mình cho mọi người xem trực tiếp.
+**→ Nối sang:** Nói thì dễ, / nên mình cho mọi người xem bản quay trên provaspace.app.
 
-**[Bấm → slide 7, rồi Alt+Tab sang cửa sổ demo]**
+**[Bấm → slide 7, video tự phát]**
 
 ---
 
-## Slide 7 · Live demo *(1:30, làm theo `demo-runbook.md`)*
+## Slide 7 · Demo, video quay sẵn *(1:30, video tự phát; bạn nói theo màn hình)*
 
-*(Tab 1, ẩn danh, `/verify` của tài sản đã đăng ký sẵn.)*
+*(Nhìn màn hình, nói khi thấy đúng cảnh. Thời điểm trong video ghi ở `demo-runbook.md`.)*
+
+*(Cửa sổ ẩn danh, trang verify.)*
 Mình đóng vai **một người lạ**: / không đăng nhập, / không tài khoản.
 
-*(Chỉ vào dòng "Blockchain xác nhận quyền sở hữu".)*
+*(Chuột chỉ vào "Blockchain xác nhận quyền sở hữu".)*
 Trang này / trình duyệt tự đọc contract trên Avalanche, / **không hỏi server của tụi mình**.
 
-*(Bấm link "Giao dịch" sang Snowtrace.)*
+*(Snowtrace mở ra.)*
 Và đây là NFT của tài sản này trên Snowtrace, / ai cũng mở được. //
 
-*(Tab 2: bấm đăng ký on-chain, ký trong ví.)*
+*(Trang tài sản mới, bấm đăng ký, ký ví.)*
 Giờ mình đăng ký một tài sản mới / vừa qua AI kiểm trùng, / ký từ ví của chính mình.
 
-*(Chờ xác nhận.)*
+*(Đang chờ xác nhận.)*
 Prova chỉ ký rằng nội dung đã qua kiểm tra. / Giao dịch là của người bán. / Xác nhận trên Avalanche / chỉ mất vài giây.
 
-*(Xác nhận xong.)*
+*(Hiện "đã đăng ký".)*
 Xong: / thêm một tài sản có bằng chứng trên chain. //
 
 **→ Nối sang:** Đó là thứ thay cho tấm ảnh chụp màn hình lúc nãy.
 
-**[Alt+Tab về deck, bấm → slide 8]**
+**[Bấm → slide 8]** *(bấm được cả khi video chưa chạy hết)*
 
-> **Giao dịch chưa xác nhận sau 20 giây:** đừng chờ. Nói *"giao dịch sẽ lên trong vài giây, mọi người vừa thấy bản đã đăng ký rồi"*, Alt+Tab về deck, bấm slide 8.
+> **Video không phát:** bấm vào video một lần. Vẫn không được thì nói: *"Phần demo là bản quay trên provaspace.app: người lạ mở trang verify thấy chain xác nhận chủ sở hữu, rồi đăng ký một tài sản mới bằng ví của mình"*, rồi bấm sang slide 8.
 
 ---
 
@@ -173,7 +175,7 @@ Web đang chạy ở provaspace.app, / app Android đang closed testing trên Go
 **Đừng tin lời tụi mình.** // Quét mã này, / tự kiểm trên Avalanche.
 Cảm ơn **team1 Vietnam**, / **Avalanche** / và ban giám khảo. //
 
-*(Đứng yên, để slide này suốt 5 phút Q&A. Câu trả lời mẫu ở `qa.md`. Nếu giám khảo muốn xem x402 chạy thật thì dùng lệnh trong `demo-runbook.md`, mục "x402 trong Q&A".)*
+*(Đứng yên, để slide này suốt 5 phút Q&A. Câu trả lời mẫu ở `qa.md`. Hỏi về x402 thì nhờ lùi về slide 9, trên đó có lượt chạy thật.)*
 
 ---
 
@@ -188,4 +190,4 @@ Cảm ơn **team1 Vietnam**, / **Avalanche** / và ban giám khảo. //
 - Câu chuyện Zalo: kể bằng lời của bạn, chỉ kể điều bạn thật sự thấy. Không nêu tên nhóm hay người, không đưa số liệu lừa đảo.
 - Đừng hứa quá: AI kiểm **tính nguyên bản**, không kiểm code có chạy được hay không. Bị hỏi thì xem Q&A câu 15.
 - Không được vượt giờ: chậm thì cắt theo luật "còn 1 phút" ở đầu file, **không nói nhanh hơn**.
-- Tập to tiếng ít nhất 3 lần với đồng hồ bấm giờ, lần cuối tập với đúng laptop và đúng cửa sổ sẽ mở hôm thi.
+- Tập to tiếng ít nhất 3 lần với đồng hồ bấm giờ, lần cuối tập với đúng link online và video sẽ chiếu hôm thi, nói khớp theo video ở slide 7.
