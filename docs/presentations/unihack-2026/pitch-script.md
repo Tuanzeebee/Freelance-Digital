@@ -1,7 +1,7 @@
 # Kịch bản pitch Prova · UNIHACK Final (khoảng 5 phút)
 
 Slide: `prova-unihack.html` (mở bằng Chrome, F11 toàn màn hình; mũi tên/Space để chuyển, phím E để sửa chữ). Dự phòng: `prova-unihack.pdf`.
-Tổng thời gian: khoảng 2:45 nói + khoảng 2:00 demo + 0:15 đệm. Bấm giờ khi tập; nếu BTC báo 3 phút thì xem mục "Bản 3 phút" cuối file.
+Tổng thời gian: khoảng 3:15 nói + khoảng 2:00 demo = 5:15. Nếu giới hạn cứng 5 phút: bỏ slide 4 (0:20), ý "ba phần" đã có ở slide 5. Bấm giờ khi tập; nếu BTC báo 3 phút thì xem mục "Bản 3 phút" cuối file.
 
 | # | Slide | Thời gian | Nói (tiếng Việt) |
 |---|---|---|---|
@@ -12,15 +12,16 @@ Tổng thời gian: khoảng 2:45 nói + khoảng 2:00 demo + 0:15 đệm. Bấm
 | 5 | How it works | 0:25 | "Upload, AI so với toàn bộ kho. Qua thì Prova ký một attestation EIP-712: 'nội dung này đã qua kiểm tra'. Người bán tự gửi giao dịch từ ví của họ, contract mint NFT. Prova **không giữ key** của người bán. Bất kỳ ai cũng kiểm lại được ở trang /verify." |
 | 6 | Live demo | 2:00 | Chuyển sang trình duyệt, làm theo `demo-runbook.md`. Câu dẫn: "Giờ mình cho mọi người xem trực tiếp." |
 | 7 | On Avalanche | 0:20 | "Trên Fuji có ba thứ, cả ba đều verify trên Snowtrace: AssetRegistry là ERC-721, ProvaEscrow là escrow testnet, và anchor ghi Merkle root của lịch sử đơn hàng. Sửa một sự kiện cũ là proof gãy. Đăng ký một tài sản tốn khoảng 183 nghìn gas." |
-| 8 | Vietnam | 0:20 | "Vì sao làm vậy: theo Nghị định 52, giữ tiền của người mua cần giấy phép trung gian thanh toán. Nên tiền thật đi VietQR bằng VND, còn Fuji chỉ giữ bằng chứng, ghi rõ là testnet. Lên mainnet khi luật cho phép." |
-| 9 | Built for real | 0:15 | "Đây không phải bản mock: 11 service backend, load test 500 người dùng đồng thời không lỗi, hơn 2.000 test, web đang chạy ở provaspace.app, app Android đang closed testing trên Google Play, và có MCP server cho Claude và ChatGPT." |
-| 10 | Next | 0:10 | "Tiếp theo: metadata cho NFT, x402 để AI agent trả tiền theo lượt kiểm tra, và mainnet." |
-| 11 | Close | 0:10 | "Đừng tin lời tụi mình: quét mã này, tự kiểm trên chain. Cảm ơn ban giám khảo." Để slide này trong lúc Q&A. |
+| 8 | Agents pay | 0:25 | "Và không chỉ con người dùng Prova. Một AI agent, không tài khoản, gọi API kiểm trùng. Prova trả mã **402 Payment Required** kèm giá 0,01 USDC. Agent tự ký chuyển USDC, AI chạy xong Prova mới thu tiền, và tiền đi trên Avalanche. Đây là lượt chạy thật trên provaspace.app, block này trên Snowtrace. Gửi lại đúng payment cũ thì bị từ chối." |
+| 9 | Vietnam | 0:20 | "Vì sao làm vậy: theo Nghị định 52, giữ tiền của người mua cần giấy phép trung gian thanh toán. Nên tiền thật đi VietQR bằng VND, còn Fuji chỉ giữ bằng chứng, ghi rõ là testnet. Lên mainnet khi luật cho phép." |
+| 10 | Built for real | 0:15 | "Đây không phải bản mock: 11 service backend, load test 500 người dùng đồng thời không lỗi, hơn 2.000 test, web đang chạy ở provaspace.app, app Android đang closed testing trên Google Play, và có MCP server cho Claude và ChatGPT." |
+| 11 | Next | 0:05 | "Tiếp theo: metadata cho NFT, đưa x402 sang matching và định giá, và mainnet." |
+| 12 | Close | 0:10 | "Đừng tin lời tụi mình: quét mã này, tự kiểm trên chain. Cảm ơn ban giám khảo." Để slide này trong lúc Q&A. |
 
 ## Bản 3 phút (nếu BTC rút ngắn)
-Bỏ slide 4 và 10, gộp ý slide 3 vào slide 2. Demo còn 1 phút: chỉ mở `/verify?asset=` ở tab ẩn danh rồi bấm sang Snowtrace.
+Bỏ slide 4 và 11, gộp ý slide 3 vào slide 2; slide 8 (x402) nói gọn 15 giây. Demo còn 1 phút: chỉ mở `/verify?asset=` ở tab ẩn danh rồi bấm sang Snowtrace.
 
 ## Ghi nhớ khi nói
-- Nói "Avalanche là lớp niềm tin" ít nhất 2 lần (slide 3 và slide 8): đó là câu trả lời cho 25 điểm Avalanche Integration.
+- Nói "Avalanche là lớp niềm tin" ít nhất 2 lần (slide 3 và slide 9): đó là câu trả lời cho 25 điểm Avalanche Integration.
 - Không nói số người dùng, doanh thu: chưa có số liệu.
 - Khi demo lỗi mạng: chuyển sang video dự phòng, không debug trên sân khấu.

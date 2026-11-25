@@ -18,3 +18,8 @@
 - S5 "EIP-712" broke across lines → nowrap.
 - Check script: every slide min text ≥24px (labels "verified/sender" 20px ≥16), nothing outside the stage.
 - PDF: print rule forces .reveal/.blk visible; 11 pages verified (p7 rendered).
+
+## Phase 4 update (25/11)
+- New slide 8 "Agents pay per check" (x402): four steps left, real staging terminal run right, Snowtrace block card under it. Orphans "price."/"gas."/"Prova." removed by shorter copy; empty lower-right filled by the proof card.
+- Next slide: x402 moved from roadmap to done; middle item "x402 everywhere" kept on one line so the three headings align.
+- Check script: 12 slides, min text 24px (labels 20px), nothing outside the stage; PDF 12 pages.

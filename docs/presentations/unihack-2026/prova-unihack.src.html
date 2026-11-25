@@ -160,6 +160,28 @@ img,video,canvas,svg{max-width:100%;max-height:100%}
 .s7 .foot b{color:var(--ink)}
 
 /* ===========================================
+   SX AGENT PAYMENTS (x402) — four steps left, the real terminal run right
+   =========================================== */
+.sx .h{left:150px;top:80px;font-size:130px}
+.sx .lede{left:156px;top:240px;width:1620px}
+.sx .steps{left:150px;top:340px;width:860px}
+.sx .stp{display:grid;grid-template-columns:96px 1fr;column-gap:36px;align-items:center;padding:22px 0;border-top:1px solid var(--rule)}
+.sx .stp:last-child{border-bottom:1px solid var(--rule)}
+.sx .sq{width:96px;height:96px;background:#2A2A2A;display:grid;place-items:center;font-family:var(--display);font-style:italic;font-weight:900;font-size:40px;color:var(--ink)}
+.sx .stp.on .sq{background:var(--red);color:#070707}
+.sx .stp h3{font-family:var(--display);font-style:italic;font-weight:800;font-size:42px;line-height:1.05}
+.sx .stp p{font-size:24px;line-height:1.4;color:var(--muted);margin-top:8px}
+.sx .term{left:1090px;top:340px;width:680px;background:#0E0E0E;border:1px solid var(--rule);border-top:4px solid var(--red);padding:34px 36px;font-size:24px;line-height:1.75}
+.sx .term .c{color:var(--dim)}
+.sx .term .ok{color:var(--ink);font-weight:700}
+.sx .term .r{color:var(--red);font-weight:700}
+.sx .proof{left:1090px;top:740px;width:680px;border-top:4px solid var(--ink);padding-top:26px}
+.sx .proof .big{font-family:var(--display);font-style:italic;font-weight:900;font-size:76px;line-height:1;letter-spacing:-.02em;margin:14px 0 12px}
+.sx .proof p.body{font-size:24px}
+.sx .foot{left:150px;bottom:56px}
+.sx .foot b{color:var(--ink)}
+
+/* ===========================================
    S8 VIETNAM — two columns, money vs proof
    =========================================== */
 .s8 .h{left:150px;top:110px;font-size:120px}
@@ -334,6 +356,29 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
   <p class="abs kicker foot reveal r5" data-edit><b>182,541 gas</b> to register an asset and mint its NFT</p>
 </section>
 
+<!-- SX AGENT PAYMENTS (x402, ADR-063) — real staging run 25/11, tx 0x9dbed420…5ab3 -->
+<section class="slide sx" aria-label="Agent payments">
+  <div class="blk g1" style="right:0;top:0"></div>
+  <h2 class="abs h reveal" data-edit>Agents pay <em>per check.</em></h2>
+  <p class="abs body lede reveal r2" data-edit>An AI agent with no Prova account buys one originality check for <b>0.01 USDC on Fuji</b>, using the open x402 standard.</p>
+  <div class="abs steps reveal r2">
+    <div class="stp"><div class="sq">402</div><div><h3 data-edit>Price</h3><p data-edit>Prova answers HTTP 402 with the price.</p></div></div>
+    <div class="stp"><div class="sq">1</div><div><h3 data-edit>Sign</h3><p data-edit>Signed offline. No account, no API key, no AVAX.</p></div></div>
+    <div class="stp"><div class="sq">2</div><div><h3 data-edit>Check</h3><p data-edit>The AI runs. If it fails, nothing is charged.</p></div></div>
+    <div class="stp on"><div class="sq">3</div><div><h3 data-edit>Settle</h3><p data-edit>USDC moves on Avalanche. Prova pays the gas.</p></div></div>
+  </div>
+  <div class="abs term reveal r3" role="img" aria-label="Terminal output of the agent run on provaspace.app">
+    <div class="c">$ node agent.mjs main.py python</div>
+    <div><span class="r">402</span> pay 0.01 USDC, eip155:43113</div>
+    <div><span class="ok">200</span> score 0.11, level safe</div>
+    <div><span class="ok">settled</span> tx 0x9dbe…5ab3</div>
+    <div class="c">$ send the same payment again</div>
+    <div><span class="r">402</span> nonce_used</div>
+  </div>
+  <div class="abs proof reveal r4"><p class="kicker" data-edit>On Snowtrace</p><p class="big" data-edit>Block 61,604,989</p><p class="body" data-edit>Success. 0.01 USDC, agent to Prova.</p></div>
+  <p class="abs kicker foot reveal r4" data-edit><b>Live on provaspace.app.</b> Every check is a USDC transfer on Snowtrace.</p>
+</section>
+
 <!-- S8 WHY IT CAN SHIP IN VIETNAM -->
 <section class="slide s8" aria-label="Vietnam">
   <h2 class="abs h reveal" data-edit>Built to ship <em>in Vietnam.</em></h2>
@@ -362,7 +407,7 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
   <h2 class="abs h reveal" data-edit>What's <em>next.</em></h2>
   <div class="abs road">
     <div class="st reveal r2"><div class="bar"></div><h3 data-edit>NFT metadata</h3><p data-edit>PROVA tokens readable in any wallet and marketplace.</p></div>
-    <div class="st reveal r3"><div class="bar"></div><h3 data-edit>x402 for AI agents</h3><p data-edit>Agents pay per originality check in testnet USDC.</p></div>
+    <div class="st reveal r3"><div class="bar"></div><h3 data-edit>x402 everywhere</h3><p data-edit>Matching and pricing, paid per call by agents.</p></div>
     <div class="st reveal r4"><div class="bar"></div><h3 data-edit>Mainnet</h3><p data-edit>The same contracts on C-Chain, once Vietnamese law allows it.</p></div>
   </div>
 </section>

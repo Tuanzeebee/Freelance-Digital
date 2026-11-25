@@ -20,7 +20,9 @@ Prova lets Vietnamese freelancers prove they made a digital asset first, and let
 7. **On Avalanche** — AssetRegistry v3 (ERC-721 "PROVA"), ProvaEscrow (testnet escrow), evidence anchors (Merkle roots of order histories). All verified on Snowtrace. ~183k gas per registration. Fuji 43113.
 8. **Why it can ship in Vietnam** — Decree 52/2024: payment intermediaries need a licence → real money via VietQR in VND; Fuji holds proof only; crypto rail is a labelled testnet demo.
 9. **Built for real** — 11 backend services (Go + Python), load test 500 concurrent users 0 errors, Android app in Google Play closed testing, MCP server (Claude/ChatGPT), 2,150 web tests, contract coverage 100%.
-10. **Next** — mainnet when the law allows, x402 agent payments, NFT metadata for marketplaces.
+10. **Next** — mainnet when the law allows, x402 for matching and pricing, NFT metadata for marketplaces.
+
+Added 25/11 after Phase 4: **Agents pay** (slide 8, after On Avalanche) — x402 v2, 0.01 USDC on Fuji per originality check, real staging run tx 0x9dbed420…5ab3 block 61604989, replay → 402 nonce_used.
 11. **Close** — "Verify it yourself" provaspace.app/verify + thanks.
 
 ## Representative slides for the direction gate
