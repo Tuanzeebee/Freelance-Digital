@@ -26,13 +26,13 @@
 | 0:45 | Tab 3 (ẩn danh): mở `/verify?asset=<id>` | "Giờ mình là một người lạ, không đăng nhập." |
 | 1:05 | Chỉ vào "Blockchain xác nhận quyền sở hữu" | "Trình duyệt tự đọc contract trên Avalanche, không hỏi server của tụi mình." |
 | 1:25 | Bấm link "Giao dịch" sang Snowtrace, chỉ vào event Transfer (mint) | "Đây là NFT vừa được mint vào ví người bán." |
-| 1:50 | Quay lại slide 7 | "Đó là phần chạy trên Avalanche." |
+| 1:50 | Quay lại slide 8 | "Đó là phần chạy trên Avalanche." |
 
-## x402 nếu còn giờ (30 giây, thay cho phần nói slide 8)
+## x402 nếu còn giờ (30 giây, thay cho phần nói slide 9)
 ```bash
 AGENT_PRIVATE_KEY=$(grep -E '^AGENT_PRIVATE_KEY=' .env | tail -1 | cut -d= -f2- | tr -d '') \n  node scripts/x402-agent/agent.mjs services/ai-service/app/assist/consumer.py python \n  https://provaspace.app/api/v1/x402/similarity/check --replay
 ```
-Nói: "Agent không tài khoản: nhận 402, tự ký, trả 0,01 USDC, nhận kết quả. Gửi lại thì bị từ chối." Bấm link Snowtrace in ra. Nếu lỗi mạng: để nguyên slide 8 (đã có tx thật), không chạy lại.
+Nói: "Agent không tài khoản: nhận 402, tự ký, trả 0,01 USDC, nhận kết quả. Gửi lại thì bị từ chối." Bấm link Snowtrace in ra. Nếu lỗi mạng: để nguyên slide 9 (đã có tx thật), không chạy lại.
 
 ## Khi có sự cố
 - Giao dịch chậm quá 20 giây: chuyển sang Asset dự phòng đã đăng ký, mở thẳng `/verify?asset=` của nó.

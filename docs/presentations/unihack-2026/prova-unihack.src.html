@@ -78,6 +78,24 @@ img,video,canvas,svg{max-width:100%;max-height:100%}
 .slide:not(.visible) .blk{transform:translateX(60px);opacity:0}
 
 /* ===========================================
+   S0 EVENT COVER — the organiser's UNIHACK card (assets/brand, cut from team1 Vietnam's cards)
+   =========================================== */
+.s0 .blk{width:216px;height:216px}
+.s0 .col{position:absolute;left:0;top:58px;width:1920px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.s0 .col img{display:block;max-width:none;max-height:none}
+.s0 .t1{height:50px}
+.s0 .uh{height:122px;margin-top:22px}
+.s0 .fdd{font-family:var(--display);font-style:italic;font-weight:900;font-size:54px;letter-spacing:-.01em;margin-top:22px;line-height:1}
+.s0 .days{font-size:26px;letter-spacing:.06em;margin-top:16px}
+.s0 .team{font-size:26px;color:var(--muted);margin-top:22px}
+.s0 .team b{font-family:var(--display);font-style:italic;font-weight:900;font-size:34px;color:var(--red);letter-spacing:-.01em;margin-right:14px}
+.s0 .lab{font-size:20px;letter-spacing:.32em;color:var(--muted);margin-top:30px}
+.s0 .mexc{height:92px;margin-top:14px}
+.s0 .row{display:flex;align-items:center;justify-content:center;gap:56px;margin-top:30px}
+.s0 .ava{height:34px;margin-top:34px}
+.s0 .where{font-size:24px;line-height:1.25;letter-spacing:.04em;margin-top:18px}
+
+/* ===========================================
    S1 COVER
    =========================================== */
 .s1 .word{left:138px;top:250px;font-size:330px;line-height:.86;
@@ -243,6 +261,39 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
 <body>
 <div class="deck-viewport">
 <main class="deck-stage" id="deckStage" aria-label="Prova UNIHACK 2026 pitch">
+
+<!-- S0 EVENT COVER — on screen while the MC introduces the team; thanks organiser, sponsor and partners -->
+<section class="slide s0" aria-label="UNIHACK Final Demo Day">
+  <div class="blk g2" style="left:1488px;top:0"></div><div class="blk g1" style="left:1272px;top:216px"></div>
+  <div class="blk g3" style="left:1488px;top:432px"></div><div class="blk g4" style="left:1704px;top:648px"></div>
+  <div class="blk g5" style="left:1488px;top:864px"></div>
+  <div class="col">
+    <img class="t1 reveal" src="assets/brand/team1-vietnam.png" alt="team1 Vietnam">
+    <img class="uh reveal" src="assets/brand/unihack.png" alt="UNIHACK">
+    <p class="fdd reveal r2">FINAL DEMO DAY</p>
+    <p class="days reveal r2">30 DAYS TO BUILD ON AVALANCHE</p>
+    <p class="team reveal r3" data-edit><b>PROVA</b>Tuấn Nguyễn Đình, Duy Tan University</p>
+    <p class="lab reveal r3">SPONSOR</p>
+    <img class="mexc reveal r3" src="assets/brand/mexc-ventures.png" alt="MEXC Ventures">
+    <div class="row reveal r4">
+      <img src="assets/brand/herond.png" alt="Herond" style="height:50px">
+      <img src="assets/brand/vnuhcm-innovation-hub.png" alt="VNUHCM Innovation Hub" style="height:46px">
+      <img src="assets/brand/greenwich.png" alt="University of Greenwich, alliance with FPT Education" style="height:70px">
+    </div>
+    <div class="row reveal r4">
+      <img src="assets/brand/duy-tan.png" alt="Duy Tan University" style="height:52px">
+      <img src="assets/brand/hust-idte.png" alt="Hanoi University of Science and Technology, Institute for Digital Technology and Economy" style="height:54px">
+      <img src="assets/brand/vku.png" alt="VKU" style="height:46px">
+    </div>
+    <div class="row reveal r4">
+      <img src="assets/brand/sqrdao.png" alt="SQRDAO" style="height:30px">
+      <img src="assets/brand/danang-fintech-lab.png" alt="Danang Fintech Lab" style="height:50px">
+      <img src="assets/brand/pixel-partner.png" alt="Media partner" style="height:44px">
+    </div>
+    <img class="ava reveal r5" src="assets/brand/avalanche.png" alt="Avalanche">
+    <p class="where reveal r5">HO CHI MINH CITY, VIETNAM<br>2-30 NOVEMBER 2026</p>
+  </div>
+</section>
 
 <!-- S1 COVER — "Xin chào, mình là Tuấn…" (script: pitch-script.md) -->
 <section class="slide s1" aria-label="Cover">
