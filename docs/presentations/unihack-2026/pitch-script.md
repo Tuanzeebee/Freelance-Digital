@@ -1,5 +1,6 @@
 # Kịch bản pitch Prova · UNIHACK Final (khoảng 5 phút)
 
+Đọc liền mạch (có câu nối giữa các slide): `script-doc-lien.md`.
 Slide: `prova-unihack.html` (mở bằng Chrome, F11 toàn màn hình; mũi tên/Space để chuyển, phím E để sửa chữ). Dự phòng: `prova-unihack.pdf`.
 Tổng thời gian: khoảng 3:05 nói + khoảng 2:00 demo = 5:05 khi **bấm qua slide 5** (ý "ba phần" đã có ở slide 6); nói cả slide 5 thì 5:25. Bấm giờ khi tập; nếu BTC báo 3 phút thì xem mục "Bản 3 phút" cuối file.
 

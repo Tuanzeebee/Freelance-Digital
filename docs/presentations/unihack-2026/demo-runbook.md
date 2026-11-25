@@ -30,7 +30,9 @@
 
 ## x402 nếu còn giờ (30 giây, thay cho phần nói slide 9)
 ```bash
-AGENT_PRIVATE_KEY=$(grep -E '^AGENT_PRIVATE_KEY=' .env | tail -1 | cut -d= -f2- | tr -d '') \n  node scripts/x402-agent/agent.mjs services/ai-service/app/assist/consumer.py python \n  https://provaspace.app/api/v1/x402/similarity/check --replay
+AGENT_PRIVATE_KEY=$(grep -E '^AGENT_PRIVATE_KEY=' .env | tail -1 | cut -d= -f2- | tr -d '\r') \
+  node scripts/x402-agent/agent.mjs services/ai-service/app/assist/consumer.py python \
+  https://provaspace.app/api/v1/x402/similarity/check --replay
 ```
 Nói: "Agent không tài khoản: nhận 402, tự ký, trả 0,01 USDC, nhận kết quả. Gửi lại thì bị từ chối." Bấm link Snowtrace in ra. Nếu lỗi mạng: để nguyên slide 9 (đã có tx thật), không chạy lại.
 
