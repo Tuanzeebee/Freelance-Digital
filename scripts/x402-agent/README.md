@@ -13,6 +13,8 @@ agent ◀── 200 + result + PAYMENT-RESPONSE (tx hash)
 
 Prova settles only after ai-service answered 2xx; an ai error is returned and nothing is charged. A replayed payment gets `402 nonce_used`.
 
+Local run 25/11: settle tx [`0x00d6af5e…`](https://testnet.snowtrace.io/tx/0x00d6af5e3111e8f65f2a1f077e19ecfdb0b38f52bd8a7acb824be247cc1d8042) on Fuji, replay → `402 nonce_used`.
+
 ## Run
 
 Node 20+, from the repo root (viem resolves from the root `node_modules`):
