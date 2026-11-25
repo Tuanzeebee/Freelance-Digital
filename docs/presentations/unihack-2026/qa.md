@@ -41,3 +41,9 @@
 
 14. **Đây có phải thu tiền thật không, có vướng Nghị định 52 không?**
     Không phải tiền thật: USDC testnet trên Fuji, không tỉ giá, tắt mặc định. Tiền thật của Prova vẫn chỉ đi VietQR. Kỹ thuật giống mainnet, chỉ bật khi luật cho phép.
+
+15. **Prova xử lý chuyện mua code về chạy không lên thế nào?**
+    AI chỉ kiểm tính nguyên bản, không đảm bảo code chạy. Người mua báo lỗi đơn hàng hoặc mở tranh chấp ngay trên Prova; mọi sự kiện của đơn (giao gì, lúc nào, ai trả lời gì) được neo Merkle root lên Avalanche, nên khi phân xử không ai sửa lại được lịch sử. Thay ảnh chụp màn hình bằng bằng chứng kiểm được.
+
+16. **Sao chọn Avalanche mà không phải chain khác?**
+    Xác nhận trong vài giây và phí thấp nên ghi được cho từng đơn nhỏ; tương thích EVM nên dùng chuẩn có sẵn (ERC-721, EIP-712, USDC với EIP-3009); Snowtrace cho bất kỳ ai tự kiểm. Và cộng đồng team1 Vietnam cho tụi mình 30 ngày build thật trên Fuji.
