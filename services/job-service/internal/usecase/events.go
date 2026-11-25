@@ -49,6 +49,10 @@ const (
 	TopicDeliveryRevisionRequested = "job.delivery_revision_requested"
 	TopicDeliveryAccepted          = "job.delivery_accepted"
 	TopicContractCompleted         = "job.contract_completed"
+	// Milestone payment record (ADR-062 G10): schema_version 2, the milestone only.
+	TopicPaymentDeclared  = "job.payment_declared"
+	TopicPaymentConfirmed = "job.payment_confirmed"
+	TopicPaymentContested = "job.payment_contested"
 	// Persisted matching (ADR-058): job.match_requested goes to ai-service, job.matched comes back.
 	TopicMatchRequested = queue.TopicMatchRequested
 	TopicMatched        = "job.matched"
@@ -65,7 +69,8 @@ const deliverySchemaVersion = 2
 // schemaVersionFor is the schema_version stamped on an event of routing key key.
 func schemaVersionFor(key string) int {
 	switch key {
-	case TopicDeliverySubmitted, TopicDeliveryRevisionRequested, TopicDeliveryAccepted, TopicContractCompleted:
+	case TopicDeliverySubmitted, TopicDeliveryRevisionRequested, TopicDeliveryAccepted, TopicContractCompleted,
+		TopicPaymentDeclared, TopicPaymentConfirmed, TopicPaymentContested:
 		return deliverySchemaVersion
 	}
 	return eventSchemaVersion

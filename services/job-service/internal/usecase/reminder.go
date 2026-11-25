@@ -30,7 +30,19 @@ const (
 	reviewOverdueRepeat   = 7 * 24 * time.Hour
 )
 
+// Payment reminders (contract-v2 only, ADR-062 G13): payment_due_soon to the client paymentDueSoonBefore
+// payment_due_at; payment_overdue to both at it and paymentOverdueRepeat after that one was sent, exactly
+// twice. None once the payment is confirmed. Anchored on the accepted delivery.
+const (
+	reminderPaymentDueSoon = "payment_due_soon"
+	reminderPaymentOverdue = "payment_overdue"
+	paymentDueSoonBefore   = 24 * time.Hour
+	paymentOverdueRepeat   = 7 * 24 * time.Hour
+)
+
 func deliveryAnchor(id uuid.UUID) string { return "delivery:" + id.String() }
+
+func paymentAnchor(deliveryID uuid.UUID) string { return "payment:" + deliveryID.String() }
 
 // dueReminder is one reminder to send.
 type dueReminder struct {
@@ -62,6 +74,35 @@ func dueReminders(f *repository.ReminderFacts, done map[int]bool, now time.Time,
 	}
 	reached := func(t time.Time) bool { return !now.Before(t) }
 	var out []dueReminder
+	rec := f.Deliveries
+	if rec == nil {
+		rec = &repository.DeliveryRecord{}
+	}
+	states := milestoneStates(f.Contract, f.Milestones, rec, now)
+	applyPayments(states, f.Contract.RightsKind, f.Payments)
+	for _, md := range states {
+		if md.PaymentDueAt == nil || md.Payment == paymentConfirmed {
+			continue
+		}
+		a, due := paymentAnchor(md.latest.ID), *md.PaymentDueAt
+		l2At, l2 := sentAt(reminderPaymentOverdue, md.Seq, a)
+		_, l3 := sentAt(reminderPaymentOverdue, md.Seq, a+":7d")
+		_, soon := sentAt(reminderPaymentDueSoon, md.Seq, a)
+		switch {
+		case !reached(due):
+			if !soon && reached(due.Add(-paymentDueSoonBefore)) {
+				out = append(out, dueReminder{Kind: reminderPaymentDueSoon, Level: 1, MilestoneSeq: md.Seq, Anchor: a})
+			}
+		case !l2:
+			out = append(out, dueReminder{Kind: reminderPaymentOverdue, Level: 2, MilestoneSeq: md.Seq, Anchor: a})
+		case !l3 && reached(l2At.Add(paymentOverdueRepeat)):
+			out = append(out, dueReminder{Kind: reminderPaymentOverdue, Level: 3, MilestoneSeq: md.Seq, Anchor: a + ":7d"})
+		}
+	}
+	// a completed or terminated contract is read for its payments only
+	if st := f.Contract.Status; st == contractCompleted || st == contractTerminated {
+		return out
+	}
 	if p := f.Plan; p == nil {
 		if _, ok := sentAt(reminderPlanMissing, 0, anchorSigned); !ok && f.Contract.SignedAt != nil && reached(f.Contract.SignedAt.Add(tm.PlanAfter)) {
 			out = append(out, dueReminder{Kind: reminderPlanMissing, Level: 1, Anchor: anchorSigned})
@@ -86,11 +127,6 @@ func dueReminders(f *repository.ReminderFacts, done map[int]bool, now time.Time,
 			out = append(out, dueReminder{Kind: reminderStartFinal, Level: 3, Anchor: a})
 		}
 	}
-	rec := f.Deliveries
-	if rec == nil {
-		rec = &repository.DeliveryRecord{}
-	}
-	states := milestoneStates(f.Contract, f.Milestones, rec, now)
 	for _, m := range f.Milestones {
 		if md, _ := stateOf(states, m.Seq); done[m.Seq] || md.State == milestoneInReview || isAccepted(md) {
 			continue

@@ -151,12 +151,13 @@ func (h *Handler) acceptDelivery(c *fiber.Ctx) error {
 func (h *Handler) requestRevision(c *fiber.Ctx) error {
 	return withDelivery(c, func(v usecase.Viewer, id, did uuid.UUID) error {
 		var req struct {
-			Reason string `json:"reason"`
+			Reason       string `json:"reason"`
+			CriteriaRefs []int  `json:"criteria_refs"` // contract-v2 only (ADR-062 G11)
 		}
 		if !parsed(c, &req) {
 			return nil
 		}
-		view, err := h.Contracts.RequestRevision(c.Context(), v, id, did, req.Reason)
+		view, err := h.Contracts.RequestRevision(c.Context(), v, id, did, req.Reason, req.CriteriaRefs)
 		if err != nil {
 			return fail(c, "request revision", err)
 		}

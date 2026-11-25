@@ -32,7 +32,7 @@ func NewReminderUsecase(store *repository.Store, tm ReminderTimings) *ReminderUs
 // milestone that is done on the board (dueReminders cannot know without the board); fine for
 // thousands of contracts, keep a "skipped" mark if that ever shows up in the database load.
 func (u *ReminderUsecase) Run(ctx context.Context) (int, error) {
-	facts, err := u.store.SignedReminderFacts(ctx, timelineActions, nil)
+	facts, err := u.store.SignedReminderFacts(ctx, timelineActions, nil, paymentTemplates())
 	if err != nil {
 		return 0, fmt.Errorf("ReminderUsecase.Run: %w", err)
 	}
@@ -69,8 +69,13 @@ func (u *ReminderUsecase) remind(ctx context.Context, c0 *entity.Contract) (int,
 			return err
 		}
 		c, err := tx.LockContract(ctx, c0.ID)
-		if err != nil || c.Status != contractSigned {
+		if err != nil {
 			return err
+		}
+		// an ended contract is only reminded of payments, and only on a template with a payment deadline
+		if c.Status != contractSigned && ((c.Status != contractCompleted && c.Status != contractTerminated) ||
+			templateCaps[c.Template].PaymentDueDays == 0) {
+			return nil
 		}
 		f, err := tx.ReminderFactsFor(ctx, c, j.Title, timelineActions)
 		if err != nil {
@@ -98,7 +103,7 @@ func (u *ReminderUsecase) remind(ctx context.Context, c0 *entity.Contract) (int,
 			switch {
 			case d.Level > 1:
 				key, ev = TopicContractOverdue, contractEvent(c, j.Title, c.ClientID, c.FreelancerID)
-			case d.Kind == reminderReviewDueSoon: // the client decides (D3)
+			case d.Kind == reminderReviewDueSoon || d.Kind == reminderPaymentDueSoon: // the client decides (D3) or pays (G13)
 				ev = contractEvent(c, j.Title, c.ClientID)
 			}
 			ev.Reminder, ev.Level, ev.MilestoneSeq = d.Kind, d.Level, d.MilestoneSeq

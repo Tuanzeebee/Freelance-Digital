@@ -59,7 +59,7 @@ Mẫu hợp đồng duy nhất hôm nay (`contract-v1`) **không** có điều k
 
 **D13 (Phase 6):** file chưa nộp xoá sau 30 ngày (khai báo không hoàn tất: sau 24 giờ), file đã nộp xoá object 12 tháng sau khi hợp đồng đóng, giữ dòng, hash và mọi bằng chứng; tải trả 410 `FILE_EXPIRED`; `RETENTION_DRY_RUN` mặc định `true`.
 
-Chưa quyết: **D21** (giữ file khi có tranh chấp, cần luật sư). Owner bảo để sau (10/11/2026). Vì chưa có hold, job-service ở production **từ chối** `RETENTION_DRY_RUN=false` (rủi ro R10: xoá bằng chứng đang tranh chấp); bỏ chặn khi D21 xong.
+**D21** (giữ file khi có tranh chấp): **đóng bởi [ADR-062](062-job-dispute-payment-record-legal-hold.md) G1–G5** (24/11/2026); đoạn dưới là bối cảnh lúc viết. Chưa quyết: **D21** (giữ file khi có tranh chấp, cần luật sư). Owner bảo để sau (10/11/2026). Vì chưa có hold, job-service ở production **từ chối** `RETENTION_DRY_RUN=false` (rủi ro R10: xoá bằng chứng đang tranh chấp); bỏ chặn khi D21 xong.
 
 ## Thiết kế
 

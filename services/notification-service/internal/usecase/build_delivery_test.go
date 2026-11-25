@@ -91,3 +91,24 @@ func merge(a, b map[string]any) map[string]any {
 }
 
 func itoa(n int) string { return string(rune('0' + n)) }
+
+// Milestone payment records (ADR-062 G10): the milestone only, never the method, reference, amount, note
+// or reason; job-service names the recipient (the other party).
+func TestBuild_PaymentEvents_MilestoneOnly_NoReferenceOrReason(t *testing.T) {
+	contractID := uuid.MustParse("77777777-7777-7777-7777-777777777777")
+	data := map[string]any{"job_id": jobID.String(), "job_title": "Landing page", "contract_id": contractID.String(), "version": "2",
+		"milestone_seq": "1"}
+	for _, key := range []string{TopicPaymentDeclared, TopicPaymentConfirmed, TopicPaymentContested} {
+		p := map[string]any{"contract_id": contractID, "version": 2, "milestone_seq": 1, "recipient_ids": []uuid.UUID{freelA},
+			"reference": "FT123", "method": "bank_transfer", "amount_vnd": 5000000, "note": "secret", "reason": "secret"}
+		got, err := BuildNotifications(ExchangePlatformEvents, key, dot1Payload(t, p), "msg-p")
+		if err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+		assertNotifications(t, got, []want{{freelA, key, data}}, "msg-p")
+	}
+	p := map[string]any{"contract_id": contractID, "version": 2, "recipient_ids": []uuid.UUID{freelA}}
+	if _, err := BuildNotifications(ExchangePlatformEvents, TopicPaymentDeclared, dot1Payload(t, p), "m"); !errors.Is(err, ErrPermanent) {
+		t.Fatalf("no milestone_seq: %v, want ErrPermanent", err)
+	}
+}

@@ -50,6 +50,8 @@ type Milestone struct {
 	DueDate      string    `json:"due_date"`
 	ReviewDays   int       `json:"review_days"`
 	MaxRevisions int       `json:"max_revisions"`
+	// AcceptanceCriteria: contract-v2 only (ADR-062 G11), 1-10 lines the deliveries are judged by.
+	AcceptanceCriteria []string `json:"acceptance_criteria,omitempty"`
 }
 
 // BackgroundItem is a component the freelancer brings that stays theirs (or a third party's) and is
@@ -209,4 +211,55 @@ type DeliveryReview struct {
 	Reason     string     `json:"reason"`
 	AccountID  *uuid.UUID `json:"-"`
 	At         time.Time  `json:"at"`
+	// CriteriaRefs: the 1-based criteria a contract-v2 revision request says are not met; nil otherwise.
+	CriteriaRefs []int `json:"criteria_refs,omitempty"`
+}
+
+// RetentionHold is one row of job.retention_holds (ADR-062 G1): while it is not released, the retention
+// round keeps the contract's delivered files. Only moderators read it.
+type RetentionHold struct {
+	ID            uuid.UUID  `json:"id"`
+	ContractID    uuid.UUID  `json:"contract_id"`
+	Source        string     `json:"source"` // moderator | dispute_case
+	SourceRef     string     `json:"source_ref,omitempty"`
+	ReasonCode    string     `json:"reason_code"`
+	ReasonText    string     `json:"reason_text"`
+	PlacedBy      *uuid.UUID `json:"placed_by"`
+	PlacedAt      time.Time  `json:"placed_at"`
+	ReleasedAt    *time.Time `json:"released_at"`
+	ReleasedBy    *uuid.UUID `json:"released_by"`
+	ReleaseReason string     `json:"release_reason,omitempty"`
+}
+
+// MilestonePayment is one row of job.milestone_payments (ADR-062 G6, append-only): the client declaring a
+// milestone paid, or the freelancer confirming or contesting it. Prova moves no money.
+type MilestonePayment struct {
+	ID            uuid.UUID  `json:"id"`
+	ContractID    uuid.UUID  `json:"-"`
+	MilestoneSeq  int        `json:"milestone_seq"`
+	Kind          string     `json:"kind"` // declared | confirmed | contested
+	AccountID     uuid.UUID  `json:"account_id"`
+	DeclarationID *uuid.UUID `json:"declaration_id"`
+	Method        string     `json:"method,omitempty"` // declared: bank_transfer | cash | other
+	Reference     string     `json:"reference,omitempty"`
+	PaidOn        string     `json:"paid_on,omitempty"` // YYYY-MM-DD
+	AmountVND     int64      `json:"amount_vnd,omitempty"`
+	Note          string     `json:"note,omitempty"`
+	Reason        string     `json:"reason,omitempty"` // contested
+	// ProofID is the transfer screenshot of an evidence row (G15), a payment_proof file of the recorder.
+	ProofID *uuid.UUID `json:"proof_file_id,omitempty"`
+	At      time.Time  `json:"at"`
+}
+
+// ContractPayee is where the freelancer asks to be paid (ADR-062 G16): a bank account, a bank QR image
+// (QRID, a payee_qr file), or both. Append-only; the newest is current.
+type ContractPayee struct {
+	ID          uuid.UUID  `json:"-"`
+	ContractID  uuid.UUID  `json:"-"`
+	AccountID   uuid.UUID  `json:"-"`
+	BankBIN     string     `json:"bank_bin,omitempty"`
+	AccountNo   string     `json:"account_no,omitempty"`
+	AccountName string     `json:"account_name,omitempty"`
+	QRID        *uuid.UUID `json:"qr_file_id,omitempty"`
+	At          time.Time  `json:"at"`
 }

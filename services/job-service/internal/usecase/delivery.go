@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -52,13 +53,36 @@ type templateCap struct {
 	// AutoAccept: the signed text has a valid auto-acceptance clause (O2). Only then is the review deadline
 	// hard (D1) and does the system accept a delivery nobody reviewed in time.
 	AutoAccept bool
+	// Criteria: every milestone lists acceptance criteria and a revision request names the unmet ones.
+	// PaymentDueDays: payment is due that many calendar days after acceptance, with reminders (0: none).
+	Criteria       bool
+	PaymentDueDays int
 }
 
 // templateCaps is the only switch for auto-acceptance: there is no setting. contract-v1 has no clause
 // (templates/contract-v1.txt), so nothing is ever auto-accepted until a lawyer-approved template is
-// added here (08 §5).
+// added here (08 §5). contract-v2 (ADR-062 G11-G13) still has no auto-accept clause.
 var templateCaps = map[string]templateCap{
 	contractTemplateV1: {AutoAccept: false},
+	contractTemplateV2: {AutoAccept: false, Criteria: true, PaymentDueDays: 7},
+}
+
+// paymentTemplates are the templates with a payment deadline: the reminder round also reads their
+// completed and terminated contracts.
+func paymentTemplates() []string {
+	var out []string
+	for t, c := range templateCaps {
+		if c.PaymentDueDays > 0 {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// paymentDueAt is the payment deadline of a milestone accepted at acceptedAt (G12, counted like D23):
+// 00:00 in Vietnam on the day after the acceptance day plus days. Overdue from it on.
+func paymentDueAt(acceptedAt time.Time, days int) time.Time {
+	return vnToday(acceptedAt).AddDate(0, 0, days+1).UTC()
 }
 
 // autoAcceptBasis reports whether c's signed template carries the auto-acceptance clause.
@@ -167,9 +191,10 @@ func deliveryManifest(contractID uuid.UUID, seq, version int, note string, links
 
 // ReviewView is the decision on a delivery as both parties read it (no account).
 type ReviewView struct {
-	Decision string    `json:"decision"` // accepted | revision_requested | auto_accepted
-	Reason   string    `json:"reason"`
-	At       time.Time `json:"at"`
+	Decision     string    `json:"decision"` // accepted | revision_requested | auto_accepted
+	Reason       string    `json:"reason"`
+	At           time.Time `json:"at"`
+	CriteriaRefs []int     `json:"criteria_refs,omitempty"` // contract-v2: the criteria not met (1-based)
 }
 
 // DeliveryView is one submission with its files and decision.
@@ -198,6 +223,16 @@ type MilestoneDelivery struct {
 	Late          bool           `json:"late"` // the first version came after the end of the due date (D11)
 	ContractEnded bool           `json:"contract_ended"`
 	Deliveries    []DeliveryView `json:"deliveries"` // newest first
+	// Payment record (ADR-062 G6-G9): unpaid | declared | confirmed | contested, the records oldest first,
+	// and who holds the rights: with_freelancer | transferred | licensed. Set by applyPayments.
+	Payment            string                    `json:"payment"`
+	PaymentConfirmedAt *time.Time                `json:"payment_confirmed_at"`
+	Payments           []entity.MilestonePayment `json:"payments"`
+	Rights             string                    `json:"rights"`
+	// PaymentDueAt (contract-v2, accepted milestones only, G12) and PaymentOverdue: past it and not
+	// confirmed. milestoneStates sets both from the clock; applyPayments clears overdue once confirmed.
+	PaymentDueAt   *time.Time `json:"payment_due_at,omitempty"`
+	PaymentOverdue bool       `json:"payment_overdue"`
 
 	latest *entity.Delivery // the newest submission, nil when open
 }
@@ -207,6 +242,8 @@ type DeliveriesView struct {
 	AutoAccept   bool                `json:"auto_accept"`
 	Milestones   []MilestoneDelivery `json:"milestones"`
 	PendingFiles []entity.Attachment `json:"pending_files"` // the freelancer's files not submitted yet; [] for others
+	// Payee is where the freelancer asks to be paid (ADR-062 G16), the newest statement; nil when none.
+	Payee *entity.ContractPayee `json:"payee"`
 }
 
 // milestoneStates derives every milestone's delivery state from the record (pure: tested on its own).
@@ -243,7 +280,7 @@ func milestoneStates(c *entity.Contract, ms []entity.Milestone, rec *repository.
 				dv.Files = []entity.Attachment{}
 			}
 			if r, ok := reviews[d.ID]; ok {
-				dv.Review = &ReviewView{Decision: r.Decision, Reason: r.Reason, At: r.At}
+				dv.Review = &ReviewView{Decision: r.Decision, Reason: r.Reason, At: r.At, CriteriaRefs: r.CriteriaRefs}
 				if r.Decision == decisionRevision {
 					md.RevisionsUsed++
 				}
@@ -264,6 +301,10 @@ func milestoneStates(c *entity.Contract, ms []entity.Milestone, rec *repository.
 				md.State = milestoneAutoAccepted
 			default:
 				md.State = milestoneAccepted
+			}
+			if days := templateCaps[c.Template].PaymentDueDays; days > 0 && isAccepted(md) {
+				due := paymentDueAt(reviews[md.latest.ID].At, days)
+				md.PaymentDueAt, md.PaymentOverdue = &due, !now.Before(due)
 			}
 		}
 		out = append(out, md)
@@ -385,18 +426,44 @@ func deliverableFiles(ctx context.Context, tx *repository.Tx, contractID uuid.UU
 
 // AcceptDelivery is the client accepting the newest submission of a milestone.
 func (u *ContractUsecase) AcceptDelivery(ctx context.Context, v Viewer, id, deliveryID uuid.UUID) (*ContractView, error) {
-	return u.review(ctx, v, id, deliveryID, decisionAccepted, "", "ContractUsecase.AcceptDelivery")
+	return u.review(ctx, v, id, deliveryID, decisionAccepted, "", nil, "ContractUsecase.AcceptDelivery")
 }
 
 // RequestRevision is the client asking for another version of the newest submission, with a reason,
-// while the milestone has revisions left (O4).
-func (u *ContractUsecase) RequestRevision(ctx context.Context, v Viewer, id, deliveryID uuid.UUID, reason string) (*ContractView, error) {
-	return u.review(ctx, v, id, deliveryID, decisionRevision, strings.TrimSpace(reason), "ContractUsecase.RequestRevision")
+// while the milestone has revisions left (O4). On contract-v2 it names the criteria not met (G11).
+func (u *ContractUsecase) RequestRevision(ctx context.Context, v Viewer, id, deliveryID uuid.UUID, reason string, criteriaRefs []int) (*ContractView, error) {
+	return u.review(ctx, v, id, deliveryID, decisionRevision, strings.TrimSpace(reason), criteriaRefs, "ContractUsecase.RequestRevision")
+}
+
+// validateCriteriaRefs checks a revision request's refs against milestone m: none on a template without
+// criteria; otherwise at least one, each a distinct position 1..len(criteria).
+func validateCriteriaRefs(tmpl string, m entity.Milestone, refs []int) error {
+	bad := ""
+	switch n := len(m.AcceptanceCriteria); {
+	case !templateCaps[tmpl].Criteria:
+		if len(refs) > 0 {
+			bad = "this contract template has no acceptance criteria"
+		}
+	case len(refs) == 0:
+		bad = "name at least one criterion not met"
+	default:
+		seen := map[int]bool{}
+		for _, r := range refs {
+			if r < 1 || r > n || seen[r] {
+				bad = fmt.Sprintf("distinct criteria from 1 to %d", n)
+			}
+			seen[r] = true
+		}
+	}
+	if bad != "" {
+		return &ValidationError{Fields: map[string]string{"criteria_refs": bad}}
+	}
+	return nil
 }
 
 // review records the client's decision (03 §4). With an auto-accept clause the deadline is hard (D1);
 // without one the client may still decide after it (X1).
-func (u *ContractUsecase) review(ctx context.Context, v Viewer, id, deliveryID uuid.UUID, decision, reason, op string) (*ContractView, error) {
+func (u *ContractUsecase) review(ctx context.Context, v Viewer, id, deliveryID uuid.UUID, decision, reason string, refs []int, op string) (*ContractView, error) {
 	err := u.locked(ctx, id, func(tx *repository.Tx, j *entity.Job, c *entity.Contract) error {
 		switch role := contractRole(c, &v); {
 		case role == "":
@@ -436,12 +503,21 @@ func (u *ContractUsecase) review(ctx context.Context, v Viewer, id, deliveryID u
 				return ErrRevisionsExhausted
 			}
 			ch := &checker{f: map[string]string{}, publish: true}
-			if ch.signed("reason", reason, 1, maxRevisionReason); len(ch.f) > 0 {
+			ch.signed("reason", reason, 1, maxRevisionReason)
+			m := ms[slices.IndexFunc(ms, func(m entity.Milestone) bool { return m.Seq == d.MilestoneSeq })]
+			var ve *ValidationError
+			if errors.As(validateCriteriaRefs(c.Template, m, refs), &ve) {
+				maps.Copy(ch.f, ve.Fields)
+			}
+			if len(ch.f) > 0 {
 				return &ValidationError{Fields: ch.f}
 			}
+			refs = slices.Sorted(slices.Values(refs))
+		} else {
+			refs = nil
 		}
 		err = tx.InsertDeliveryReview(ctx, &entity.DeliveryReview{ID: uuid.New(), DeliveryID: d.ID, ContractID: c.ID,
-			Decision: decision, Reason: reason, AccountID: &v.AccountID, At: now})
+			Decision: decision, Reason: reason, AccountID: &v.AccountID, At: now, CriteriaRefs: refs})
 		if errors.Is(err, repository.ErrReviewExists) {
 			return ErrAlreadyReviewed
 		}
@@ -593,6 +669,14 @@ func (u *ContractUsecase) deliveriesView(ctx context.Context, c *entity.Contract
 	}
 	out := &DeliveriesView{AutoAccept: autoAcceptBasis(c), Milestones: milestoneStates(c, ms, rec, u.now()),
 		PendingFiles: []entity.Attachment{}}
+	ps, err := u.store.PaymentsFor(ctx, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	applyPayments(out.Milestones, c.RightsKind, ps)
+	if out.Payee, err = u.store.Payee(ctx, c.ID); err != nil {
+		return nil, err
+	}
 	if role == partyFreelancer {
 		for _, f := range rec.Files {
 			if f.DeliveryID == nil {

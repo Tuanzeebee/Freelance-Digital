@@ -2044,8 +2044,223 @@ check("26k. a year after k26 closed a restart's retention round purges the deliv
       and v1.get("manifest_hash") == hash26 and r.returncode == 0 and "VERIFIED" in r.stdout,
       (purged, st_x, j_x, st_xm, fx, v1.get("manifest_hash"), hash26, r.returncode, (r.stdout + r.stderr)[-300:]))
 
+# 27a-27c. retention holds (ADR-062 G1-G5): k27 (terminated, its delivered image) closed a year ago; a moderator holds
+# it, so a restart's real retention round keeps the image; only another moderator releases it, and the next round purges it
+subprocess.run(["docker", "exec", "p3e2e-redis-1", "redis-cli", "-n", "0", "EVAL",
+                "for _,k in ipairs(redis.call('keys','auth:rl:*')) do redis.call('del',k) end", "0"], capture_output=True)
+mod2, mod2_email = new_account("moderator2")
+m2id = claims(mod2)["sub"]
+psql(f"INSERT INTO account_roles(account_id, role_id) SELECT '{m2id}', id FROM roles WHERE code='MODERATOR' "
+     f"ON CONFLICT (account_id, role_id) DO UPDATE SET is_active = TRUE")
+mod2, _ = login(mod2_email)
+holds27 = f"/moderation/jobs/contracts/{k27}/holds"
+HOLD = {"reason_code": "dispute", "reason_text": "Hai bên báo tranh chấp về milestone 1"}
+
+
+def restart_round(attachment_id, expect_purge):
+    """Restart job-service (its boot runs a retention round) and read object_purged_at of attachment_id. A round logs
+    only when it purges, so with expect_purge it waits for that line; otherwise it waits for the API and 15 s."""
+    since = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    subprocess.run(["docker", "restart", "p3e2e-job-service-1"], capture_output=True)
+    end = time.time() + 90
+    while time.time() < end:
+        if expect_purge:
+            logs = subprocess.run(["docker", "logs", "--since", since, "p3e2e-job-service-1"], capture_output=True, text=True)
+            if "delivered file(s) purged" in logs.stdout + logs.stderr:
+                break
+        elif api("GET", f"/contracts/{k27}", None, c19)[0] == 200:
+            time.sleep(15)
+            break
+        time.sleep(2)
+    return psql(f"SELECT object_purged_at IS NOT NULL FROM job.attachments WHERE id = '{attachment_id}'")
+
+
+st_hc = api("POST", holds27, HOLD, c19)[0]
+st_h, j_h = api("POST", holds27, HOLD, mod)
+hid = cdata(j_h).get("id", "")
+view27 = json.dumps(api("GET", f"/contracts/{k27}", None, c19)[1])
+psql(f"UPDATE job.contracts SET closed_at = closed_at - interval '366 days' WHERE id = '{k27}'")
+kept27 = restart_round(i27.get("id"), False)
+st_k, _, body_k, _ = http("GET", img_path, token=c19)
+check("27a. a party cannot place a hold (403); a moderator holds k27 (201, source moderator); the parties' contract view "
+      "never shows it; a year after k27 closed a restart's real retention round keeps the held image and the client still "
+      "downloads it",
+      st_hc == 403 and st_h == 201 and cdata(j_h).get("source") == "moderator" and hid and hid not in view27
+      and kept27 == "f" and st_k == 200 and body_k == img27,
+      (st_hc, st_h, j_h, kept27, st_k))
+
+st_same, j_same = api("POST", f"/moderation/jobs/holds/{hid}/release", {"reason": "tự gỡ"}, mod)
+st_party = api("POST", f"/moderation/jobs/holds/{hid}/release", {"reason": "gỡ giúp"}, c19)[0]
+st_list, j_list = api("GET", holds27, None, mod2)
+check("27b. the moderator who placed the hold cannot release it (403 SAME_MODERATOR), a party cannot (403), another "
+      "moderator lists it (one active hold)",
+      st_same == 403 and err(j_same).get("code") == "SAME_MODERATOR" and st_party == 403 and st_list == 200
+      and [x.get("id") for x in (j_list.get("data") or [])] == [hid] and (j_list.get("data") or [{}])[0].get("released_at") is None,
+      (st_same, j_same, st_party, st_list, j_list))
+
+st_rel, j_rel = api("POST", f"/moderation/jobs/holds/{hid}/release", {"reason": "Tranh chấp đã đóng"}, mod2)
+st_rel2 = api("POST", f"/moderation/jobs/holds/{hid}/release", {"reason": "lần hai"}, mod)[0]
+gone27 = restart_round(i27.get("id"), True)
+st_g, j_g = api("GET", f"/contracts/{k27}/milestones/1/files/{i27.get('id')}/content", None, c19)
+check("27c. a second moderator releases it (200, released_at set), a second release is 409; the next restart's round purges "
+      "the image and the client gets 410 FILE_EXPIRED",
+      st_rel == 200 and cdata(j_rel).get("released_at") and st_rel2 == 409 and gone27 == "t"
+      and st_g == 410 and err(j_g).get("code") == "FILE_EXPIRED",
+      (st_rel, j_rel, st_rel2, gone27, st_g, j_g))
+
+# 27d-27h. two-sided milestone payment record (ADR-062 G6-G10) on k26 (completed: C19 client, F2 freelancer); Prova moves
+# no money, it records what the parties say
+pay26 = f"/contracts/{k26}/milestones/1/payments"
+REF26 = f"FT{RUN}PAY"
+today_vn = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=7)).strftime("%Y-%m-%d")
+tomorrow_vn = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=31)).strftime("%Y-%m-%d")
+DECL = {"method": "bank_transfer", "reference": REF26, "paid_on": today_vn, "note": "Chuyển khoản Vietcombank"}
+pay_of = lambda j: (next((m_ for m_ in ((cdata(j).get("deliveries") or {}).get("milestones") or []) if m_["seq"] == 1), {}))  # noqa: E731
+st_pf = api("POST", pay26, DECL, f2)[0]
+st_pz, j_pz = api("POST", pay26, {**DECL, "paid_on": tomorrow_vn}, c19)
+st_pd, j_pd = api("POST", pay26, DECL, c19)
+m_pd = pay_of(j_pd)
+decl1 = (m_pd.get("payments") or [{}])[-1].get("id", "")
+n_pd, _ = notif_wait(f2, "job.payment_declared", lambda d: d.get("contract_id") == k26)
+check("27d. the freelancer cannot declare (403); a paid_on tomorrow is 400 fields.paid_on; the client declares milestone 1 paid "
+      "(201, payment declared, rights still with the freelancer); F2 is told job.payment_declared with the milestone only",
+      st_pf == 403 and st_pz == 400 and "paid_on" in ((err(j_pz).get("details") or {}).get("fields") or {}) and st_pd == 201
+      and m_pd.get("payment") == "declared" and m_pd.get("rights") == "with_freelancer" and decl1
+      and n_pd and n_pd["data"].get("milestone_seq") == "1" and REF26 not in json.dumps(n_pd),
+      (st_pf, st_pz, j_pz, st_pd, m_pd, n_pd))
+
+st_pc, j_pc = api("POST", f"{pay26}/{decl1}/contest", {"reason": "Chưa thấy tiền về tài khoản"}, f2)
+n_pc, _ = notif_wait(c19, "job.payment_contested", lambda d: d.get("contract_id") == k26)
+st_pd2, j_pd2 = api("POST", pay26, {**DECL, "reference": REF26 + "2"}, c19)
+st_open = api("POST", pay26, DECL, c19)[1]
+decl2 = (pay_of(j_pd2).get("payments") or [{}])[-1].get("id", "")
+check("27e. F2 contests the declaration with a reason (201, contested) and C19 is told job.payment_contested; C19 declares again "
+      "(201); a third declaration while that one waits is 409 DECLARATION_OPEN",
+      st_pc == 201 and pay_of(j_pc).get("payment") == "contested" and n_pc and st_pd2 == 201
+      and pay_of(j_pd2).get("payment") == "declared" and err(st_open).get("code") == "DECLARATION_OPEN" and decl2 != decl1,
+      (st_pc, j_pc, n_pc, st_pd2, st_open))
+
+st_ok, j_ok = api("POST", f"{pay26}/confirm", {"declaration_id": decl2}, f2)
+m_ok = pay_of(j_ok)
+n_ok, _ = notif_wait(c19, "job.payment_confirmed", lambda d: d.get("contract_id") == k26)
+st_ok2, j_ok2 = api("POST", f"{pay26}/confirm", {"declaration_id": decl2}, f2)
+st_x26 = api("POST", f"{pay26}/confirm", {"declaration_id": decl2}, f1)[0]
+m_c19 = pay_of(api("GET", f"/contracts/{k26}", None, c19)[1])
+want_rights = "transferred" if cdata(api("GET", f"/contracts/{k26}", None, c19)[1]).get("contract", {}).get("rights_kind") == "assignment" else "licensed"
+check("27f. F2 confirms the second declaration (201): payment confirmed, rights transferred (assignment) or licensed (licence), C19 is told "
+      "job.payment_confirmed and reads the same; confirming again is 409 PAYMENT_CLOSED; another freelancer is 404",
+      st_ok == 201 and m_ok.get("payment") == "confirmed" and m_ok.get("rights") == want_rights and m_ok.get("payment_confirmed_at")
+      and n_ok and st_ok2 == 409 and err(j_ok2).get("code") == "PAYMENT_CLOSED" and st_x26 == 404
+      and m_c19.get("rights") == want_rights and len(m_c19.get("payments") or []) == 4,
+      (st_ok, m_ok, n_ok, st_ok2, j_ok2, st_x26, m_c19))
+
+out26 = psql(f"SELECT string_agg(payload::text, ' ') FROM job.outbox WHERE routing_key LIKE 'job.payment_%' AND payload->>'contract_id' = '{k26}'")
+n_keys = psql(f"SELECT count(*) FROM job.outbox WHERE routing_key LIKE 'job.payment_%' AND payload->>'contract_id' = '{k26}'")
+check("27g. the four payment events in the outbox carry ids and the milestone only: no reference, method, amount or reason",
+      n_keys == "4" and REF26 not in out26 and "bank_transfer" not in out26 and "Chưa thấy" not in out26 and "amount" not in out26,
+      (n_keys, out26[:400]))
+
+subprocess.run(["docker", "restart", "p3e2e-job-service-1"], capture_output=True)
+end, evs, st_p, raw_p = time.time() + 90, [], 0, b""
+while time.time() < end:
+    st_p, jp, raw_p, _ = http("GET", f"{GW}/contracts/{k26}/proof")
+    evs = cdata(jp).get("events", []) if st_p == 200 else []
+    if anchored(evs) and sum(e["kind"] == "milestone_payment" for e in evs) == 4:
+        break
+    time.sleep(3)
+r = subprocess.run([sys.executable, VERIFY, "--api", GW.rsplit("/api/v1", 1)[0], k26, "--rpc", "http://localhost:8545", "--anchor-address", ANCHOR_ADDR],
+                   capture_output=True, text=True)
+refused = [psql_err(f"DELETE FROM job.milestone_payments WHERE contract_id='{k26}'"),
+           psql_err(f"UPDATE job.milestone_payments SET reference = 'x' WHERE contract_id='{k26}'")]
+check("27h. after an anchoring round k26's proof has 4 milestone_payment entries, all ANCHORED, without the reference or the "
+      "reason; verify_contract_proof.py -> VERIFIED; DELETE and UPDATE on milestone_payments are refused by the trigger",
+      st_p == 200 and anchored(evs) and sum(e["kind"] == "milestone_payment" for e in evs) == 4
+      and REF26 not in raw_p.decode() and "Chưa thấy" not in raw_p.decode() and r.returncode == 0 and "VERIFIED" in r.stdout
+      and all(code_ != 0 for code_, _ in refused),
+      (st_p, [e["kind"] for e in evs][-6:], r.returncode, (r.stdout + r.stderr)[-300:], refused))
+
+# 27i. a receipt the client never declared (ADR-062 G6 rev.): on k27 (terminated, milestone 1 delivered but never accepted)
+# F2 must give evidence; with it the payment is confirmed but the rights stay with the freelancer, because the
+# milestone was not accepted; a confirmation without declaration_id is 400; the client cannot record a receipt
+pay27 = f"/contracts/{k27}/milestones/1/payments"
+st_r0, j_r0 = api("POST", f"{pay27}/receipt", {"method": "cash", "reference": "", "paid_on": today_vn}, f2)
+st_rc = api("POST", f"{pay27}/receipt", {"method": "cash", "reference": "BN-27", "paid_on": today_vn}, c19)[0]
+st_c0, j_c0 = api("POST", f"{pay27}/confirm", {}, f2)
+st_r1, j_r1 = api("POST", f"{pay27}/receipt", {"method": "cash", "reference": "BN-27", "paid_on": today_vn, "note": "Nhận tiền mặt"}, f2)
+m27p = pay_of(j_r1)
+rec27 = (m27p.get("payments") or [{}])[-1]
+check("27i. F2 records a receipt the client never declared: without a reference 400 fields.reference, the client cannot (403), "
+      "confirm without declaration_id 400; with evidence 201 -> payment confirmed, the record carries method, reference and the "
+      "milestone amount, and rights stay with the freelancer because milestone 1 was never accepted",
+      st_r0 == 400 and "reference" in ((err(j_r0).get("details") or {}).get("fields") or {}) and st_rc == 403
+      and st_c0 == 400 and "declaration_id" in ((err(j_c0).get("details") or {}).get("fields") or {})
+      and st_r1 == 201 and m27p.get("payment") == "confirmed" and m27p.get("rights") == "with_freelancer"
+      and rec27.get("kind") == "confirmed" and rec27.get("declaration_id") is None and rec27.get("reference") == "BN-27"
+      and (rec27.get("amount_vnd") or 0) > 0,
+      (st_r0, j_r0, st_rc, st_c0, j_c0, st_r1, m27p))
+
+# 27j-27l. contract-v2 (ADR-062 G11-G13) is built but off: a new contract is still contract-v1, so this switches one draft
+# to contract-v2 by SQL (dev DB only). Criteria are required on v2 and refused on v1; a revision names unmet criteria;
+# an accepted milestone gets payment_due_at = 00:00 VN of acceptance day + 8. The reminder timing itself is covered by
+# the Go tests (no dev clock here): this only checks nothing is sent before the deadline.
+clear_write_limit()
+j28 = open_job(c19, "Contract v2 job")
+p28 = api("POST", f"/jobs/{j28}/proposals", proposal, f2)[1].get("data", {}).get("id", "")
+k28 = cdata(api("POST", f"/jobs/{j28}/contracts", {"proposal_id": p28}, c19)[1]).get("contract", {}).get("id", "")
+tmpl_new = psql(f"SELECT template FROM job.contracts WHERE id = '{k28}'")
+CRIT = ["Đủ 12 màn hình", "Có bản tối", "Có file Figma"]
+T28 = {**TERMS, "milestones": [{**TERMS["milestones"][0], "max_revisions": 1, "acceptance_criteria": CRIT}]}
+st_v1c, j_v1c = api("PUT", f"/contracts/{k28}", T28, c19)  # still contract-v1: criteria refused
+psql(f"UPDATE job.contracts SET template = 'contract-v2' WHERE id = '{k28}' AND status = 'draft'")
+st_v2n, j_v2n = api("PUT", f"/contracts/{k28}", {**TERMS, "milestones": [TERMS["milestones"][0]]}, c19)
+st_v2, j_v2 = api("PUT", f"/contracts/{k28}", T28, c19)
+v28 = cdata(j_v2)
+api("PUT", f"/contracts/{k28}/party", C_PARTY, c19)
+api("POST", f"/contracts/{k28}/send", None, c19)
+cv28 = cdata(api("PUT", f"/contracts/{k28}/party", F_PARTY, f2)[1])
+sign(f2, k28, cv28)
+sign(c19, k28, cv28)
+st28 = psql(f"SELECT status || ' ' || template FROM job.contracts WHERE id = '{k28}'")
+check("27j. a new contract is still contract-v1 (G11) and refuses acceptance criteria (400 fields.milestones.0.acceptance_criteria); "
+      "switched to contract-v2 by SQL it requires them (400) and stores three; both sign it",
+      tmpl_new == "contract-v1" and st_v1c == 400 and "milestones.0.acceptance_criteria" in ((err(j_v1c).get("details") or {}).get("fields") or {})
+      and st_v2n == 400 and "milestones.0.acceptance_criteria" in ((err(j_v2n).get("details") or {}).get("fields") or {})
+      and st_v2 == 200 and ((v28.get("milestones") or [{}])[0].get("acceptance_criteria")) == CRIT and st28 == "signed contract-v2",
+      (tmpl_new, st_v1c, j_v1c, st_v2n, j_v2n, st_v2, v28.get("milestones"), st28))
+
+ms28 = lambda: next((m_ for m_ in ((cdata(api("GET", f"/contracts/{k28}", None, c19)[1]).get("deliveries") or {}).get("milestones") or [])  # noqa: E731
+                     if m_["seq"] == 1), {})
+dl28 = {"note": DLV_NOTE, "links": ["https://www.figma.com/file/v2"]}
+api("POST", f"/contracts/{k28}/milestones/1/deliveries", dl28, f2)
+d28 = (ms28().get("deliveries") or [{}])[0]
+rev28 = f"/contracts/{k28}/deliveries/{d28.get('id')}/request-revision"
+st_k0, j_k0 = api("POST", rev28, {"reason": REV_REASON}, c19)
+st_k4, j_k4 = api("POST", rev28, {"reason": REV_REASON, "criteria_refs": [4]}, c19)
+st_k, j_k = api("POST", rev28, {"reason": REV_REASON, "criteria_refs": [2]}, c19)
+r28 = ((pay_of(j_k).get("deliveries") or [{}])[0]).get("review") or {}
+refs_db = psql(f"SELECT criteria_refs FROM job.delivery_reviews WHERE delivery_id = '{d28.get('id')}'")
+check("27k. a v2 revision without criteria_refs or with one out of range -> 400 fields.criteria_refs and nothing written; with [2] "
+      "-> 200, the review shows criteria_refs [2] and the database holds {2}",
+      st_k0 == 400 and "criteria_refs" in ((err(j_k0).get("details") or {}).get("fields") or {})
+      and st_k4 == 400 and "criteria_refs" in ((err(j_k4).get("details") or {}).get("fields") or {})
+      and st_k == 200 and r28.get("criteria_refs") == [2] and refs_db == "{2}",
+      (st_k0, j_k0, st_k4, j_k4, st_k, r28, refs_db))
+
+api("POST", f"/contracts/{k28}/milestones/1/deliveries", dl28, f2)
+d28b = (ms28().get("deliveries") or [{}])[0]
+st_a28, j_a28 = api("POST", f"/contracts/{k28}/deliveries/{d28b.get('id')}/accept", None, c19)
+m28 = pay_of(j_a28)
+acc_vn = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=7)).date()
+want_due = (datetime.datetime.combine(acc_vn + datetime.timedelta(days=8), datetime.time()) - datetime.timedelta(hours=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
+rem28 = psql(f"SELECT count(*) FROM job.contract_reminders WHERE contract_id = '{k28}' AND kind LIKE 'payment_%'")
+check("27l. accepting v2 milestone 1 completes the contract and shows payment_due_at = 00:00 VN of acceptance day + 8 "
+      "(stored UTC), not overdue, rights still with the freelancer (unpaid); no payment reminder yet",
+      st_a28 == 200 and cdata(j_a28).get("contract", {}).get("status") == "completed" and m28.get("payment_due_at") == want_due
+      and m28.get("payment_overdue") is False and m28.get("rights") == "with_freelancer" and rem28 == "0",
+      (st_a28, m28.get("payment_due_at"), want_due, m28.get("payment_overdue"), m28.get("rights"), rem28))
+
 # keep the persistent test DB tidy for the next run
-for tok, jid in ((client, lj), (client, nj), (client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22), (c19, j21), (c19, j26), (c19, j27), (bad, bj2)):
+for tok, jid in ((client, lj), (client, nj), (client, job), (bad, bj), (both, own), (client, nda_job), (client, tjob), (client, fjob), (nc, jn3), (nc, jn4), (c19, j19), (c19, j20), (c19, n20), (c19, j21b), (c19, j22), (c19, j21), (c19, j26), (c19, j27), (c19, j28), (bad, bj2)):
     api("POST", f"/jobs/{jid}/close", {"reason": "e2e cleanup"}, tok)
 
 print(f"\n{sum(results)}/{len(results)} passed")

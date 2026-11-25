@@ -37,8 +37,9 @@ func TestAutoAcceptBasis_ContractV1Never_UnknownNever(t *testing.T) {
 	}
 }
 
-func TestSchemaVersionFor_FourDeliveryKeysOnly(t *testing.T) {
-	two := []string{TopicDeliverySubmitted, TopicDeliveryRevisionRequested, TopicDeliveryAccepted, TopicContractCompleted}
+func TestSchemaVersionFor_DeliveryAndPaymentKeysOnly(t *testing.T) {
+	two := []string{TopicDeliverySubmitted, TopicDeliveryRevisionRequested, TopicDeliveryAccepted, TopicContractCompleted,
+		TopicPaymentDeclared, TopicPaymentConfirmed, TopicPaymentContested}
 	for _, k := range two {
 		if schemaVersionFor(k) != 2 {
 			t.Errorf("%s: want 2", k)
