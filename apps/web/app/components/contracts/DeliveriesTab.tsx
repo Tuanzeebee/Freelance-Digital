@@ -34,6 +34,8 @@ import {
 import { formatBytes, formatDate } from '../../../lib/format';
 import { CopyValue } from '../marketplace/ui';
 import { Dialog, DIALOG_BTN } from '../project-ui';
+import PaymentPanel from './PaymentPanel';
+import { PayeePanel } from './PayeePanel';
 
 type Lang = 'VN' | 'EN';
 type Errors = Record<string, string>;
@@ -98,11 +100,12 @@ export default function DeliveriesTab({ lang, v }: { lang: Lang; v: ContractView
         </p>
         <p className={WARN}>
           {t(
-            'Nghiệm thu không chuyển tiền. Theo hợp đồng, quyền chỉ chuyển khi đã nghiệm thu và thanh toán.',
-            'Acceptance moves no money. Under the contract, rights pass only once the work is accepted and paid for.',
+            'Nghiệm thu không chuyển tiền. Theo hợp đồng, quyền chỉ chuyển khi đã nghiệm thu và thanh toán; hai bên ghi nhận thanh toán ở từng milestone bên dưới.',
+            'Acceptance moves no money. Under the contract, rights pass only once the work is accepted and paid for; both parties record the payment on each milestone below.',
           )}
         </p>
       </section>
+      <PayeePanel lang={lang} v={v} />
       {d.milestones.map((md) => (
         <MilestoneCard key={md.seq} lang={lang} v={v} md={md} pending={d.pending_files.filter((f) => f.milestone_seq === md.seq)} />
       ))}
@@ -139,6 +142,7 @@ function MilestoneCard({ lang, v, md, pending }: { lang: Lang; v: ContractView; 
       {md.deliveries.map((x) => (
         <DeliveryItem key={x.id} lang={lang} contractId={v.contract.id} seq={md.seq} delivery={x} moderator={v.my_role === 'moderator'} />
       ))}
+      <PaymentPanel lang={lang} v={v} md={md} />
     </section>
   );
 }

@@ -192,13 +192,13 @@ func TestDelivery_RevisionThenVersionTwo_ExhaustedOldVersionAndTwiceRefused(t *t
 	ctx := context.Background()
 	c, f, jobID, id := e.hiredWith(2, 1)
 	v1 := milestoneOf(e.deliver(f, id, 1, e.file(f, id, 1, "v1.pdf", ndaPDF)), 1).Deliveries[0].ID
-	if _, err := e.cons.RequestRevision(ctx, c, id, v1, "  "); !errors.Is(err, ErrValidation) {
+	if _, err := e.cons.RequestRevision(ctx, c, id, v1, "  ", nil); !errors.Is(err, ErrValidation) {
 		t.Fatalf("empty reason: %v", err)
 	}
-	if _, err := e.cons.RequestRevision(ctx, f, id, v1, "sửa"); !errors.Is(err, ErrForbidden) {
+	if _, err := e.cons.RequestRevision(ctx, f, id, v1, "sửa", nil); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("freelancer reviewing: %v", err)
 	}
-	cv, err := e.cons.RequestRevision(ctx, c, id, v1, "Sửa màu nút")
+	cv, err := e.cons.RequestRevision(ctx, c, id, v1, "Sửa màu nút", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestDelivery_RevisionThenVersionTwo_ExhaustedOldVersionAndTwiceRefused(t *t
 	if _, err := e.cons.AcceptDelivery(ctx, c, id, v1); !errors.Is(err, ErrInvalidState) {
 		t.Fatalf("accept old version: %v", err)
 	}
-	if _, err := e.cons.RequestRevision(ctx, c, id, v2, "lại"); !errors.Is(err, ErrRevisionsExhausted) {
+	if _, err := e.cons.RequestRevision(ctx, c, id, v2, "lại", nil); !errors.Is(err, ErrRevisionsExhausted) {
 		t.Fatalf("second revision with max 1: %v", err)
 	}
 	if _, err := e.cons.AcceptDelivery(ctx, c, id, v2); err != nil {
@@ -478,7 +478,7 @@ func TestDelivery_AutoAcceptTemplate_DeadlineHard_TerminateCompletes(t *testing.
 	if _, err := e.cons.AcceptDelivery(ctx, c, id, d); !errors.Is(err, ErrReviewWindowClosed) {
 		t.Fatalf("accept after a hard deadline: %v", err)
 	}
-	if _, err := e.cons.RequestRevision(ctx, c, id, d, "sửa"); !errors.Is(err, ErrReviewWindowClosed) {
+	if _, err := e.cons.RequestRevision(ctx, c, id, d, "sửa", nil); !errors.Is(err, ErrReviewWindowClosed) {
 		t.Fatalf("revision after a hard deadline: %v", err)
 	}
 	if _, err := e.cons.Terminate(ctx, f, id, "personal", "Dừng"); !errors.Is(err, ErrContractCompleted) {
@@ -537,7 +537,7 @@ func TestDelivery_Concurrent_OneDecisionOneSubmission(t *testing.T) {
 		if i == 0 {
 			_, err = e.cons.AcceptDelivery(ctx, c, id, d)
 		} else {
-			_, err = e.cons.RequestRevision(ctx, c, id, d, "sửa")
+			_, err = e.cons.RequestRevision(ctx, c, id, d, "sửa", nil)
 		}
 		return err
 	})

@@ -11,20 +11,28 @@ import (
 
 // Sentinel errors. The handler maps each one to an HTTP status and error code.
 var (
-	ErrValidation         = errors.New("validation failed")
-	ErrForbidden          = errors.New("forbidden")
-	ErrNotFound           = errors.New("not found")
-	ErrInvalidState       = errors.New("invalid state")
-	ErrAttachmentsPending = errors.New("attachments still pending")
-	ErrAttachmentLimit    = errors.New("attachment limit reached")
-	ErrPostingBlocked     = errors.New("posting blocked")
-	ErrRateLimited        = errors.New("rate limited")
-	ErrScanUnavailable    = errors.New("scanner unavailable")
-	ErrUploadMismatch     = errors.New("uploaded object does not match declaration")
-	ErrOwnJob             = errors.New("cannot apply to own job")
-	ErrAlreadyApplied     = errors.New("already applied")
-	ErrNDARequired        = errors.New("nda not accepted")
-	ErrNDAChanged         = errors.New("nda changed")
+	ErrValidation   = errors.New("validation failed")
+	ErrForbidden    = errors.New("forbidden")
+	ErrNotFound     = errors.New("not found")
+	ErrInvalidState = errors.New("invalid state")
+	// ErrSameModerator: a moderator releasing a hold they placed themselves (ADR-062 G2).
+	ErrSameModerator = errors.New("same moderator")
+	// Payment record (ADR-062 G7): the milestone is confirmed or the contract cannot record payments; a
+	// declaration already has its answer; one is still waiting; three were made.
+	ErrPaymentClosed         = errors.New("payment closed")
+	ErrDeclarationAnswered   = errors.New("declaration answered")
+	ErrDeclarationOpen       = errors.New("declaration open")
+	ErrDeclarationsExhausted = errors.New("declarations exhausted")
+	ErrAttachmentsPending    = errors.New("attachments still pending")
+	ErrAttachmentLimit       = errors.New("attachment limit reached")
+	ErrPostingBlocked        = errors.New("posting blocked")
+	ErrRateLimited           = errors.New("rate limited")
+	ErrScanUnavailable       = errors.New("scanner unavailable")
+	ErrUploadMismatch        = errors.New("uploaded object does not match declaration")
+	ErrOwnJob                = errors.New("cannot apply to own job")
+	ErrAlreadyApplied        = errors.New("already applied")
+	ErrNDARequired           = errors.New("nda not accepted")
+	ErrNDAChanged            = errors.New("nda changed")
 	// ADR-014
 	ErrNDAFileScanning = errors.New("nda file still scanning")
 	ErrNDAFileRejected = errors.New("nda file rejected")

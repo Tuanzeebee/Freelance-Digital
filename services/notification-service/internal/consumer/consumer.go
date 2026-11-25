@@ -65,6 +65,10 @@ var bindings = []struct{ exchange, key string }{
 	{usecase.ExchangePlatformEvents, usecase.TopicDeliveryRevisionRequested},
 	{usecase.ExchangePlatformEvents, usecase.TopicDeliveryAccepted},
 	{usecase.ExchangePlatformEvents, usecase.TopicContractCompleted},
+	// milestone payment records (ADR-062 G10): bound before job-service emits them (rule 30)
+	{usecase.ExchangePlatformEvents, usecase.TopicPaymentDeclared},
+	{usecase.ExchangePlatformEvents, usecase.TopicPaymentConfirmed},
+	{usecase.ExchangePlatformEvents, usecase.TopicPaymentContested},
 	// dispute-service (ADR-006): disputes to their parties, violations to the seller. It publishes
 	// without mandatory, so nothing is held back while notification-service is not deployed.
 	{usecase.ExchangePlatformEvents, usecase.TopicDisputeOpened},

@@ -144,7 +144,8 @@ func contractInputOf(c *entity.Contract, ms []entity.Milestone) ContractInput {
 	in := ContractInput{RightsKind: c.RightsKind, LicenseTermMonths: c.LicenseTermMonths, Territory: c.Territory, Field: c.Field,
 		Portfolio: c.Portfolio, PortfolioDays: c.PortfolioDays, Milestones: make([]MilestoneInput, len(ms))}
 	for i, m := range ms {
-		in.Milestones[i] = MilestoneInput{Title: m.Title, AmountVND: m.AmountVND, DueDate: m.DueDate, ReviewDays: m.ReviewDays, MaxRevisions: m.MaxRevisions}
+		in.Milestones[i] = MilestoneInput{Title: m.Title, AmountVND: m.AmountVND, DueDate: m.DueDate, ReviewDays: m.ReviewDays,
+			MaxRevisions: m.MaxRevisions, AcceptanceCriteria: m.AcceptanceCriteria}
 	}
 	return in
 }
@@ -278,7 +279,7 @@ func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalI
 			portfolio = portfolioNone
 		}
 		c := &entity.Contract{ID: uuid.New(), JobID: jobID, ProposalID: p.ID, ClientID: j.ClientID, FreelancerID: p.FreelancerID,
-			Status: contractDraft, Template: contractTemplateV1, RightsKind: rightsAssignment,
+			Status: contractDraft, Template: newContractTemplate, RightsKind: rightsAssignment,
 			Territory: defaultTerritory, Field: categoryFieldLabels[j.Category], Portfolio: portfolio, CreatedAt: now, UpdatedAt: now}
 		if src != nil {
 			c.RightsKind, c.LicenseTermMonths, c.Territory = src.RightsKind, src.LicenseTermMonths, src.Territory
@@ -298,6 +299,11 @@ func (u *ContractUsecase) Create(ctx context.Context, v Viewer, jobID, proposalI
 			due := time.Date(y, m, d, 0, 0, 0, 0, vnLoc).AddDate(0, 0, p.Days).Format(time.DateOnly)
 			copied = []entity.Milestone{{ID: uuid.New(), Title: defaultMilestoneTitle,
 				AmountVND: p.PriceVND, DueDate: due, ReviewDays: defaultReviewDays, MaxRevisions: defaultMaxRevisions}}
+		}
+		if !templateCaps[c.Template].Criteria { // criteria copied from a contract-v2 never reach a v1 text
+			for i := range copied {
+				copied[i].AcceptanceCriteria = nil
+			}
 		}
 		if err := tx.ReplaceMilestones(ctx, c.ID, copied); err != nil {
 			return err
@@ -336,7 +342,7 @@ func (u *ContractUsecase) Update(ctx context.Context, v Viewer, id uuid.UUID, in
 			return ErrInvalidState
 		}
 		now := u.now()
-		if err := validateContract(in, now); err != nil {
+		if err := validateContract(in, c.Template, now); err != nil {
 			return err
 		}
 		c.RightsKind, c.LicenseTermMonths, c.Territory, c.Field = in.RightsKind, in.LicenseTermMonths, in.Territory, in.Field
@@ -344,7 +350,7 @@ func (u *ContractUsecase) Update(ctx context.Context, v Viewer, id uuid.UUID, in
 		ms := make([]entity.Milestone, len(in.Milestones))
 		for i, m := range in.Milestones {
 			ms[i] = entity.Milestone{ID: uuid.New(), Title: m.Title, AmountVND: m.AmountVND, DueDate: m.DueDate,
-				ReviewDays: m.ReviewDays, MaxRevisions: m.MaxRevisions}
+				ReviewDays: m.ReviewDays, MaxRevisions: m.MaxRevisions, AcceptanceCriteria: m.AcceptanceCriteria}
 		}
 		if err := tx.ReplaceMilestones(ctx, c.ID, ms); err != nil {
 			return err
@@ -429,7 +435,7 @@ func (u *ContractUsecase) Send(ctx context.Context, v Viewer, id uuid.UUID) (*Co
 			return err
 		}
 		now := u.now()
-		if err := validateContract(contractInputOf(c, ms), now); err != nil {
+		if err := validateContract(contractInputOf(c, ms), c.Template, now); err != nil {
 			return err
 		}
 		if _, err := revise(ctx, tx, j, c, partyClient, now); err != nil {

@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -143,15 +144,20 @@ type ReminderFacts struct {
 	LastResponse *time.Time
 	// Deliveries: the submissions and decisions (no files), never nil once read
 	Deliveries *DeliveryRecord
+	Payments   []entity.MilestonePayment // oldest first (ADR-062 payment reminders)
 }
 
 // SignedReminderFacts reads the facts of the signed contracts among ids (every signed contract when ids
-// is nil) with four queries, oldest signature first. It takes no lock: the reminder round re-reads a
-// contract under its locks before writing anything.
-func (s *Store) SignedReminderFacts(ctx context.Context, actions []string, ids []uuid.UUID) ([]ReminderFacts, error) {
+// is nil), plus the completed and terminated ones whose template is in ended (they still owe payments),
+// oldest signature first. It takes no lock: the reminder round re-reads a contract under its locks
+// before writing anything.
+// ponytail: ended contracts of a payment template are read every round forever; add "all paid" to
+// the filter once contract-v2 has many of them.
+func (s *Store) SignedReminderFacts(ctx context.Context, actions []string, ids []uuid.UUID, ended []string) ([]ReminderFacts, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+contractCols+`, j.title, `+responseSQL+`
 		FROM job.contracts c JOIN job.jobs j ON j.id = c.job_id
-		WHERE c.status = 'signed' AND ($2::uuid[] IS NULL OR c.id = ANY($2)) ORDER BY c.signed_at, c.id`, actions, ids)
+		WHERE (c.status = 'signed' OR (c.status IN ('completed','terminated') AND c.template = ANY($3::text[])))
+		  AND ($2::uuid[] IS NULL OR c.id = ANY($2)) ORDER BY c.signed_at, c.id`, actions, ids, ended)
 	if err != nil {
 		return nil, fmt.Errorf("Store.SignedReminderFacts: %w", err)
 	}
@@ -196,7 +202,7 @@ func (s *Store) SignedReminderFacts(ctx context.Context, actions []string, ids [
 	if _, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (struct{}, error) {
 		var id uuid.UUID
 		var m entity.Milestone
-		if err := r.Scan(&id, &m.ID, &m.Seq, &m.Title, &m.AmountVND, &m.DueDate, &m.ReviewDays, &m.MaxRevisions); err != nil {
+		if err := r.Scan(&id, &m.ID, &m.Seq, &m.Title, &m.AmountVND, &m.DueDate, &m.ReviewDays, &m.MaxRevisions, &m.AcceptanceCriteria); err != nil {
 			return struct{}{}, err
 		}
 		at[id].Milestones = append(at[id].Milestones, m)
@@ -233,6 +239,17 @@ func (s *Store) SignedReminderFacts(ctx context.Context, actions []string, ids [
 	for _, r := range rvs {
 		at[r.ContractID].Deliveries.Reviews = append(at[r.ContractID].Deliveries.Reviews, r)
 	}
+	rows, err = s.pool.Query(ctx, strings.Replace(paymentSQL, "contract_id = $1", "contract_id = ANY($1)", 1), ids)
+	if err != nil {
+		return nil, fmt.Errorf("Store.SignedReminderFacts: payments: %w", err)
+	}
+	ps, err := collectPayments(rows)
+	if err != nil {
+		return nil, fmt.Errorf("Store.SignedReminderFacts: payments: %w", err)
+	}
+	for _, p := range ps {
+		at[p.ContractID].Payments = append(at[p.ContractID].Payments, p)
+	}
 	return facts, nil
 }
 
@@ -260,6 +277,9 @@ func (t *Tx) ReminderFactsFor(ctx context.Context, c *entity.Contract, title str
 		return nil, fmt.Errorf("Tx.ReminderFactsFor: %w", err)
 	}
 	if f.Deliveries, err = deliveryRecord(ctx, t.tx, c.ID); err != nil {
+		return nil, fmt.Errorf("Tx.ReminderFactsFor: %w", err)
+	}
+	if f.Payments, err = t.PaymentsFor(ctx, c.ID); err != nil {
 		return nil, fmt.Errorf("Tx.ReminderFactsFor: %w", err)
 	}
 	return &f, nil

@@ -167,7 +167,7 @@ func (u *ContractUsecase) progressLevels(ctx context.Context, ids []uuid.UUID) (
 	if len(ids) == 0 {
 		return out, nil
 	}
-	facts, err := u.store.SignedReminderFacts(ctx, timelineActions, ids)
+	facts, err := u.store.SignedReminderFacts(ctx, timelineActions, ids, nil)
 	if err != nil {
 		return nil, err
 	}

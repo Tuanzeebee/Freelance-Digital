@@ -31,12 +31,12 @@ func (t *Tx) InsertDelivery(ctx context.Context, d *entity.Delivery) error {
 	return nil
 }
 
-const insertReviewSQL = `INSERT INTO job.delivery_reviews (id, delivery_id, contract_id, decision, reason, account_id, at)
-	VALUES ($1,$2,$3,$4,$5,$6,$7)`
+const insertReviewSQL = `INSERT INTO job.delivery_reviews (id, delivery_id, contract_id, decision, reason, account_id, at, criteria_refs)
+	VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`
 
 // InsertDeliveryReview appends a client's decision; a second decision on the same delivery is ErrReviewExists.
 func (t *Tx) InsertDeliveryReview(ctx context.Context, r *entity.DeliveryReview) error {
-	_, err := t.tx.Exec(ctx, insertReviewSQL, r.ID, r.DeliveryID, r.ContractID, r.Decision, r.Reason, r.AccountID, r.At)
+	_, err := t.tx.Exec(ctx, insertReviewSQL, r.ID, r.DeliveryID, r.ContractID, r.Decision, r.Reason, r.AccountID, r.At, orNull(r.CriteriaRefs))
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23505" {
 		return fmt.Errorf("Tx.InsertDeliveryReview: %w", ErrReviewExists)
@@ -51,7 +51,7 @@ func (t *Tx) InsertDeliveryReview(ctx context.Context, r *entity.DeliveryReview)
 // the row was written, so only a new decision is announced.
 func (t *Tx) InsertAutoReview(ctx context.Context, r *entity.DeliveryReview) (bool, error) {
 	tag, err := t.tx.Exec(ctx, insertReviewSQL+` ON CONFLICT (delivery_id) DO NOTHING`,
-		r.ID, r.DeliveryID, r.ContractID, r.Decision, r.Reason, r.AccountID, r.At)
+		r.ID, r.DeliveryID, r.ContractID, r.Decision, r.Reason, r.AccountID, r.At, nil)
 	if err != nil {
 		return false, fmt.Errorf("Tx.InsertAutoReview: %w", err)
 	}
@@ -131,13 +131,13 @@ func scanDeliveries(ctx context.Context, q querier, where string, arg any) ([]en
 
 // scanReviews reads the decisions matching where (one argument), oldest first.
 func scanReviews(ctx context.Context, q querier, where string, arg any) ([]entity.DeliveryReview, error) {
-	rows, err := q.Query(ctx, `SELECT id, delivery_id, contract_id, decision, reason, account_id, at
+	rows, err := q.Query(ctx, `SELECT id, delivery_id, contract_id, decision, reason, account_id, at, criteria_refs
 		FROM job.delivery_reviews `+where+` ORDER BY at, id`, arg)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (v entity.DeliveryReview, err error) {
-		err = r.Scan(&v.ID, &v.DeliveryID, &v.ContractID, &v.Decision, &v.Reason, &v.AccountID, &v.At)
+		err = r.Scan(&v.ID, &v.DeliveryID, &v.ContractID, &v.Decision, &v.Reason, &v.AccountID, &v.At, &v.CriteriaRefs)
 		return v, err
 	})
 }

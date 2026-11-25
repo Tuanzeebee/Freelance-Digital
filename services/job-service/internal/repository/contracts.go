@@ -308,12 +308,12 @@ func (s *Store) ContractsOf(ctx context.Context, accountID uuid.UUID, asClient b
 
 // --- milestones
 
-const milestoneCols = `id, seq, title, amount_vnd, to_char(due_date,'YYYY-MM-DD'), review_days, max_revisions`
+const milestoneCols = `id, seq, title, amount_vnd, to_char(due_date,'YYYY-MM-DD'), review_days, max_revisions, acceptance_criteria`
 
 func collectMilestones(rows pgx.Rows) ([]entity.Milestone, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (entity.Milestone, error) {
 		var m entity.Milestone
-		return m, r.Scan(&m.ID, &m.Seq, &m.Title, &m.AmountVND, &m.DueDate, &m.ReviewDays, &m.MaxRevisions)
+		return m, r.Scan(&m.ID, &m.Seq, &m.Title, &m.AmountVND, &m.DueDate, &m.ReviewDays, &m.MaxRevisions, &m.AcceptanceCriteria)
 	})
 }
 
@@ -325,13 +325,22 @@ func (t *Tx) ReplaceMilestones(ctx context.Context, contractID uuid.UUID, ms []e
 	for i := range ms {
 		ms[i].Seq = i + 1
 		if _, err := t.tx.Exec(ctx, `INSERT INTO job.contract_milestones
-				(id, contract_id, seq, title, amount_vnd, due_date, review_days, max_revisions)
-			VALUES ($1,$2,$3,$4,$5,$6::date,$7,$8)`,
-			ms[i].ID, contractID, ms[i].Seq, ms[i].Title, ms[i].AmountVND, ms[i].DueDate, ms[i].ReviewDays, ms[i].MaxRevisions); err != nil {
+				(id, contract_id, seq, title, amount_vnd, due_date, review_days, max_revisions, acceptance_criteria)
+			VALUES ($1,$2,$3,$4,$5,$6::date,$7,$8,$9)`,
+			ms[i].ID, contractID, ms[i].Seq, ms[i].Title, ms[i].AmountVND, ms[i].DueDate, ms[i].ReviewDays, ms[i].MaxRevisions,
+			orNull(ms[i].AcceptanceCriteria)); err != nil {
 			return fmt.Errorf("Tx.ReplaceMilestones: %w", err)
 		}
 	}
 	return nil
+}
+
+// orNull is v, or SQL NULL when v is empty (contract-v1 milestones and reviews store NULL, not []).
+func orNull[T any](v []T) any {
+	if len(v) == 0 {
+		return nil
+	}
+	return v
 }
 
 // Milestones reads a contract's milestones in order.

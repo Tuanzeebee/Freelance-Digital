@@ -196,6 +196,9 @@ func TestRun_FiveKeysRouted_TransientDeadLetteredOnce_PermanentDropped(t *testin
 		// deliveries: submission, revision, acceptance and completion (bound before job-service emits them)
 		{"fdasmart.events", "job.delivery_submitted"}, {"fdasmart.events", "job.delivery_revision_requested"},
 		{"fdasmart.events", "job.delivery_accepted"}, {"fdasmart.events", "job.contract_completed"},
+		// milestone payment records (ADR-062 G10, bound before job-service emits them)
+		{"fdasmart.events", "job.payment_declared"}, {"fdasmart.events", "job.payment_confirmed"},
+		{"fdasmart.events", "job.payment_contested"},
 		// dispute-service (ADR-006): disputes and violations
 		{"fdasmart.events", "dispute.opened"}, {"fdasmart.events", "dispute.seller_responded"},
 		{"fdasmart.events", "dispute.escalated"}, {"fdasmart.events", "dispute.decided"},

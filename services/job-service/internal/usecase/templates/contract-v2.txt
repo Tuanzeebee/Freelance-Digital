@@ -1,0 +1,83 @@
+HỢP ĐỒNG DỊCH VỤ VÀ QUYỀN ĐỐI VỚI SẢN PHẨM
+Mẫu: contract-v2
+BẢN NHÁP — CHỜ LUẬT SƯ DUYỆT: mẫu này chưa được luật sư xem và không được dùng với người dùng thật trước khi được duyệt.
+
+Mã hợp đồng: {{.ID}}
+Phiên bản: {{.Version}}
+
+1. CÁC BÊN
+Bên thuê (Bên A): {{.ClientName}}
+Địa chỉ: {{.ClientAddress}}
+Bên làm (Bên B): {{.FreelancerName}}
+Địa chỉ: {{.FreelancerAddress}}
+Hai bên giao kết hợp đồng này qua nền tảng Prova bằng thao tác bấm ký. Mỗi bên ký trên đúng phiên bản và mã SHA-256 của văn bản này.
+
+2. CĂN CỨ
+Job: {{.JobID}} ({{.JobTitle}})
+Đề xuất của Bên B: {{.ProposalID}}
+{{.NDALine}}
+
+3. PHẠM VI CÔNG VIỆC
+Mô tả:
+{{.Description}}
+Sản phẩm bàn giao:
+{{- range .Deliverables}}
+- {{.}}
+{{- else}}
+- (không liệt kê)
+{{- end}}
+
+4. MILESTONE VÀ GIÁ
+{{- range .Milestones}}
+Milestone {{.N}}: {{.Title}}
+  Giá trị: {{.Amount}}
+  Hạn bàn giao: {{.Due}}
+  Thời hạn nghiệm thu: {{.ReviewDays}} ngày kể từ khi bàn giao
+  Số lần yêu cầu sửa tối đa: {{.MaxRevisions}}
+  Tiêu chí nghiệm thu:
+{{- range $i, $c := .Criteria}}
+    {{inc $i}}. {{$c}}
+{{- end}}
+{{- end}}
+Tổng giá trị: {{.Total}}
+Bên A nghiệm thu từng milestone theo các tiêu chí nghiệm thu của milestone đó. Mỗi yêu cầu sửa phải nêu rõ tiêu chí nào chưa đạt; Bên A không được yêu cầu sửa ngoài các tiêu chí đã thoả thuận.
+
+5. THANH TOÁN
+Giá trị tính bằng đồng Việt Nam. Bên A thanh toán đủ giá trị của mỗi milestone trực tiếp cho Bên B trong vòng {{.PaymentDueDays}} ngày lịch kể từ ngày milestone đó được nghiệm thu trên Prova. Hạn thanh toán kết thúc lúc 00:00 giờ Việt Nam của ngày kế tiếp ngày thứ {{.PaymentDueDays}}.
+Bên A ghi nhận việc đã thanh toán trên Prova kèm phương thức, mã giao dịch và ngày thanh toán; Bên B xác nhận hoặc phản đối ghi nhận đó trên Prova. Bên B cũng có thể tự ghi nhận đã nhận tiền kèm mã giao dịch. Thanh toán chỉ được coi là đã xác nhận khi Bên B xác nhận trên Prova.
+Prova không thu, giữ hay chi tiền cho hợp đồng này.
+
+6. QUYỀN ĐỐI VỚI SẢN PHẨM
+{{- if eq .RightsKind "assignment"}}
+Bên B chuyển nhượng cho Bên A quyền tài sản đối với sản phẩm của từng milestone, có hiệu lực khi milestone đó đã được nghiệm thu và thanh toán của milestone đó đã được Bên B xác nhận trên Prova.
+{{- else}}
+Bên B cấp cho Bên A quyền sử dụng {{if eq .RightsKind "exclusive_license"}}độc quyền{{else}}không độc quyền{{end}} sản phẩm:
+  Thời hạn: {{.LicenseTerm}} tháng kể từ khi milestone tương ứng đã được nghiệm thu và thanh toán của milestone đó đã được Bên B xác nhận trên Prova
+  Lãnh thổ: {{.Territory}}
+  Lĩnh vực: {{.Field}}
+{{- end}}
+{{- if eq .RightsKind "assignment"}}
+Phạm vi: lãnh thổ {{.Territory}}; lĩnh vực {{.Field}}.
+{{- end}}
+Bên B luôn được ghi nhận là tác giả của sản phẩm.
+
+7. TÀI LIỆU ĐẦU VÀO VÀ THÀNH PHẦN CÓ SẴN
+Tài liệu, dữ liệu và tài sản thương hiệu do Bên A cung cấp luôn thuộc Bên A và chỉ được dùng cho công việc này.
+Các thành phần có sẵn sau đây vẫn thuộc chủ sở hữu của chúng; Bên A chỉ được cấp quyền sử dụng trong sản phẩm, không được chuyển nhượng:
+{{- range .Background}}
+- {{.Name}} ({{.LicenseOrOwner}})
+{{- else}}
+- (không có)
+{{- end}}
+
+8. PORTFOLIO
+{{.PortfolioLine}}
+
+9. BẢO MẬT
+Bên B giữ bí mật mọi thông tin Bên A cung cấp cho công việc này{{if .HasNDA}}, theo NDA nêu ở mục 2{{end}}.
+
+10. PHẠT VI PHẠM VÀ BỒI THƯỜNG
+Bên vi phạm nghĩa vụ trong hợp đồng phải bồi thường thiệt hại thực tế cho bên kia theo Điều 418 và Điều 419 Bộ luật Dân sự 2015. Mức phạt vi phạm (nếu có) do hai bên thoả thuận bằng phụ lục.
+
+11. GIẢI QUYẾT TRANH CHẤP
+Tranh chấp về nghiệm thu, thanh toán hoặc quyền đối với sản phẩm trước hết được giải quyết qua quy trình tranh chấp job của Prova, dựa trên các bản bàn giao, quyết định nghiệm thu và ghi nhận thanh toán lưu trên Prova. Prova không phán quyết thay toà án và không thu, giữ hay chi tiền. Nếu không thành, mỗi bên có quyền khởi kiện tại toà án có thẩm quyền tại Việt Nam.

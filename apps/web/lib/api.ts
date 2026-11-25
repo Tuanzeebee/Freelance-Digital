@@ -309,6 +309,11 @@ export function errorMessage(err: unknown, lang: 'VN' | 'EN' = 'VN'): string {
       REVIEW_WINDOW_CLOSED: 'Đã hết hạn nghiệm thu lần nộp này.',
       CONTRACT_COMPLETED: 'Mọi milestone đã được nghiệm thu, hợp đồng đã hoàn tất.',
       FILE_EXPIRED: 'File đã hết hạn lưu trữ; tên, dung lượng và mã băm vẫn còn để kiểm chứng.',
+      // milestone payment record (ADR-062 G7)
+      PAYMENT_CLOSED: 'Thanh toán của milestone này đã được xác nhận, hoặc hợp đồng chưa ký nên chưa ghi nhận được.',
+      DECLARATION_OPEN: 'Lần ghi nhận trước vẫn đang chờ freelancer xác nhận.',
+      DECLARATION_ANSWERED: 'Lần ghi nhận này đã được freelancer trả lời, hãy tải lại.',
+      DECLARATIONS_EXHAUSTED: 'Milestone này đã có 3 lần ghi nhận thanh toán. Nếu vẫn chưa thống nhất, hãy liên hệ Prova.',
       // dispute-service: EIP-712 signed rulings and arbiter wallets (docs/escrow/01_DESIGN.md §6)
       SIGNATURE_REQUIRED: 'Cần ký quyết định bằng ví trọng tài đã được duyệt.',
       BAD_SIGNATURE: 'Chữ ký không hợp lệ.',

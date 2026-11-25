@@ -19,10 +19,25 @@ import (
 // is rendered with it: signatures keep only the hash, so a wording change is contract-v2.
 const contractTemplateV1 = "contract-v1"
 
+// contractTemplateV2 adds acceptance criteria, a payment deadline and the Prova job dispute process
+// (ADR-062 G11). It is built but off: its text waits for the lawyer.
+const contractTemplateV2 = "contract-v2"
+
+// newContractTemplate is the template of every new contract. Switching to contract-v2 is this one line
+// plus the web criteria editor, after the lawyer approved templates/contract-v2.txt (G11).
+const newContractTemplate = contractTemplateV1
+
 //go:embed templates/contract-v1.txt
 var contractV1Source string
 
-var contractV1 = template.Must(template.New(contractTemplateV1).Parse(contractV1Source))
+//go:embed templates/contract-v2.txt
+var contractV2Source string
+
+var contractTexts = map[string]*template.Template{
+	contractTemplateV1: template.Must(template.New(contractTemplateV1).Parse(contractV1Source)),
+	contractTemplateV2: template.Must(template.New(contractTemplateV2).
+		Funcs(template.FuncMap{"inc": func(i int) int { return i + 1 }}).Parse(contractV2Source)),
+}
 
 // Contract enums (CHECK constraints of job.contracts and job.contract_parties).
 const (
@@ -64,6 +79,8 @@ const (
 	maxBackgroundItems   = 30
 	maxBackgroundField   = 120
 	maxMilestoneDays     = 730 // latest due date, from today
+	maxCriteria          = 10
+	maxCriterion         = 300
 )
 
 // MilestoneInput is one milestone as the client edits it.
@@ -73,6 +90,8 @@ type MilestoneInput struct {
 	DueDate      string `json:"due_date"`
 	ReviewDays   int    `json:"review_days"`
 	MaxRevisions int    `json:"max_revisions"`
+	// AcceptanceCriteria: required on contract-v2, refused on contract-v1 (ADR-062 G11).
+	AcceptanceCriteria []string `json:"acceptance_criteria,omitempty"`
 }
 
 // ContractInput is the terms the client edits (PUT /contracts/:id).
@@ -107,6 +126,13 @@ func tidyContract(in ContractInput) ContractInput {
 	ms := make([]MilestoneInput, len(in.Milestones))
 	for i, m := range in.Milestones {
 		m.Title, m.DueDate = strings.TrimSpace(m.Title), strings.TrimSpace(m.DueDate)
+		if m.AcceptanceCriteria != nil {
+			cs := make([]string, len(m.AcceptanceCriteria))
+			for j, c := range m.AcceptanceCriteria {
+				cs[j] = strings.TrimSpace(c)
+			}
+			m.AcceptanceCriteria = cs
+		}
 		ms[i] = m
 	}
 	in.Milestones = ms
@@ -137,8 +163,9 @@ func (c *checker) signed(field, v string, lo, hi int) {
 	}
 }
 
-// validateContract checks the terms against D5; today is the calendar day in Vietnam.
-func validateContract(in ContractInput, now time.Time) error {
+// validateContract checks the terms against D5 for the contract's template; today is the calendar day
+// in Vietnam.
+func validateContract(in ContractInput, tmpl string, now time.Time) error {
 	c := &checker{f: map[string]string{}, publish: true}
 	c.enum("rights_kind", in.RightsKind, rightsKinds)
 	if in.RightsKind == rightsExclusiveLicense || in.RightsKind == rightsNonExclusiveLicense {
@@ -176,6 +203,16 @@ func validateContract(in ContractInput, now time.Time) error {
 		}
 		if ms.MaxRevisions < 0 || ms.MaxRevisions > maxRevisionsLimit {
 			c.fail(key("max_revisions"), fmt.Sprintf("must be 0 to %d", maxRevisionsLimit))
+		}
+		switch n := len(ms.AcceptanceCriteria); {
+		case !templateCaps[tmpl].Criteria && n > 0:
+			c.fail(key("acceptance_criteria"), "this contract template has no acceptance criteria")
+		case templateCaps[tmpl].Criteria && (n < 1 || n > maxCriteria):
+			c.fail(key("acceptance_criteria"), fmt.Sprintf("1 to %d criteria", maxCriteria))
+		default:
+			for _, cr := range ms.AcceptanceCriteria {
+				c.signed(key("acceptance_criteria"), cr, 1, maxCriterion)
+			}
 		}
 	}
 	if len(c.f) == 0 {
@@ -239,14 +276,19 @@ func RenderContract(d contractDoc) (text string, hash []byte, err error) {
 		N                        int
 		Title, Amount, Due       string
 		ReviewDays, MaxRevisions int
+		Criteria                 []string
 	}
 	c := d.Contract
+	text0, ok := contractTexts[c.Template]
+	if !ok {
+		return "", nil, fmt.Errorf("RenderContract: unknown template %q", c.Template)
+	}
 	var total int64
 	ms := make([]milestone, len(d.Milestones))
 	for i, m := range d.Milestones {
 		total += m.AmountVND
 		ms[i] = milestone{N: i + 1, Title: m.Title, Amount: formatVND(m.AmountVND), Due: vnDate(m.DueDate),
-			ReviewDays: m.ReviewDays, MaxRevisions: m.MaxRevisions}
+			ReviewDays: m.ReviewDays, MaxRevisions: m.MaxRevisions, Criteria: m.AcceptanceCriteria}
 	}
 	party := func(p *entity.ContractParty) (string, string, []entity.BackgroundItem) {
 		if p == nil {
@@ -275,10 +317,10 @@ func RenderContract(d contractDoc) (text string, hash []byte, err error) {
 		"JobID": d.Job.ID.String(), "JobTitle": d.Job.Title, "ProposalID": d.Proposal.ID.String(), "NDALine": ndaLine, "HasNDA": hasNDA,
 		"Description": d.Job.Description, "Deliverables": d.Job.Deliverables, "Milestones": ms, "Total": formatVND(total),
 		"RightsKind": c.RightsKind, "LicenseTerm": c.LicenseTermMonths, "Territory": c.Territory, "Field": field,
-		"Background": background, "PortfolioLine": portfolio,
+		"Background": background, "PortfolioLine": portfolio, "PaymentDueDays": templateCaps[c.Template].PaymentDueDays,
 	}
 	var b strings.Builder
-	if err := contractV1.Execute(&b, data); err != nil {
+	if err := text0.Execute(&b, data); err != nil {
 		return "", nil, fmt.Errorf("RenderContract: %w", err)
 	}
 	text = canonicalText(b.String())

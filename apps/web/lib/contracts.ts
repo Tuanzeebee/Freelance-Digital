@@ -163,7 +163,9 @@ export type ReminderKind =
   | 'milestone_due_soon'
   | 'milestone_overdue'
   | 'review_due_soon'
-  | 'review_overdue';
+  | 'review_overdue'
+  | 'payment_due_soon'
+  | 'payment_overdue';
 
 export interface ContractReminder {
   kind: ReminderKind;
@@ -624,6 +626,8 @@ export function reminderText(r: Pick<ContractReminder, 'kind' | 'level' | 'miles
     milestone_overdue: [`Milestone ${n} đã quá hạn`, `Milestone ${n} is overdue`],
     review_due_soon: [`Milestone ${n} sắp hết hạn nghiệm thu`, `Milestone ${n}: the review period ends soon`],
     review_overdue: [`Milestone ${n} đã quá hạn nghiệm thu`, `Milestone ${n}: past the review period`],
+    payment_due_soon: [`Milestone ${n} sắp đến hạn thanh toán`, `Milestone ${n}: payment due soon`],
+    payment_overdue: [`Milestone ${n} quá hạn thanh toán`, `Milestone ${n}: payment overdue`],
   };
   const [vn, en] = m[r.kind] ?? [r.kind, r.kind];
   return lang === 'VN' ? `${vn} (cấp ${r.level})` : `${en} (level ${r.level})`;
