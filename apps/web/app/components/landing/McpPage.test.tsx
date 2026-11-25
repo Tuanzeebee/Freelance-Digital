@@ -1,10 +1,12 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-import McpPage, { clientFromHash, MCP_URL, tryHref } from './McpPage';
+import McpPage, { clientFromHash, MCP_URL, tryHref, X402_URL } from './McpPage';
 
 describe('McpPage', () => {
+  afterEach(cleanup);
+
   it('reads the client from the hash and falls back to Claude', () => {
     expect(clientFromHash('#chatgpt')).toBe('chatgpt');
     expect(clientFromHash('#claude-code')).toBe('claude-code');
@@ -31,5 +33,11 @@ describe('McpPage', () => {
     fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' });
     expect(window.location.hash).toBe('#other');
     expect(screen.getByText('npx @modelcontextprotocol/inspector')).toBeTruthy();
+  });
+  it('shows the x402 agent payment block as a Fuji testnet demo', () => {
+    render(<McpPage lang="EN" />);
+    expect(screen.getByRole('heading', { name: /Agents pay per check on Avalanche/ })).toBeTruthy();
+    expect(screen.getByText(`curl -i -X POST ${X402_URL}`)).toBeTruthy();
+    expect(screen.getByText(/Fuji testnet USDC only/)).toBeTruthy();
   });
 });

@@ -3,9 +3,11 @@ const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-toolbox/network-helpers");
 
 // Note on the project test checklist (CLAUDE.md): overflow is covered by
-// solc >=0.8 checked arithmetic (no unchecked blocks here); reentrancy has no
-// surface — the contract makes no external calls and holds no value. Access
-// control and the EIP-712 path are exercised explicitly below.
+// solc >=0.8 checked arithmetic (no unchecked blocks here); reentrancy: the
+// contract holds no value, register mints with _mint (no receiver callback),
+// and the only external call is OpenZeppelin's onERC721Received check in
+// safeTransferFrom, made after all state is written. Access control, the
+// EIP-712 path and the dispute freeze on transfers are exercised below.
 describe("AssetRegistry", function () {
   async function deploy() {
     const [admin, oracle, alice, bob] = await ethers.getSigners();
@@ -227,44 +229,91 @@ describe("AssetRegistry", function () {
     });
   });
 
-  describe("transfer", function () {
-    it("moves ownership and emits", async function () {
-      const { registry, alice, bob, contentHash, assetIdFor, registerAsOracle } =
-        await loadFixture(deploy);
-      await registerAsOracle(alice.address);
-      const assetId = assetIdFor(contentHash, alice.address);
-      await expect(registry.connect(alice).transfer(assetId, bob.address))
+  // ADR-063 D5: the registry is itself an ERC-721; tokenId = uint256(assetId).
+  describe("ERC-721 token", function () {
+    async function minted() {
+      const f = await loadFixture(deploy);
+      await f.registerAsOracle(f.alice.address);
+      const assetId = f.assetIdFor(f.contentHash, f.alice.address);
+      return { ...f, assetId, tokenId: BigInt(assetId) };
+    }
+
+    it("has the Prova name and symbol", async function () {
+      const { registry } = await loadFixture(deploy);
+      expect(await registry.name()).to.equal("Prova Asset");
+      expect(await registry.symbol()).to.equal("PROVA");
+    });
+
+    it("register mints the token to the owner", async function () {
+      const { registry, oracle, alice, contentHash, assetIdFor, registerAsOracle } = await loadFixture(deploy);
+      const tokenId = BigInt(assetIdFor(contentHash, alice.address));
+      await expect(registerAsOracle(alice.address))
+        .to.emit(registry, "Transfer")
+        .withArgs(ethers.ZeroAddress, alice.address, tokenId);
+      expect(await registry.ownerOf(tokenId)).to.equal(alice.address);
+      expect(await registry.balanceOf(alice.address)).to.equal(1n);
+      expect(await registry.balanceOf(oracle.address)).to.equal(0n);
+    });
+
+    it("transferFrom moves ownership and verifyOwnership follows", async function () {
+      const { registry, alice, bob, contentHash, assetId, tokenId } = await minted();
+      await expect(registry.connect(alice).transferFrom(alice.address, bob.address, tokenId))
         .to.emit(registry, "AssetTransferred")
         .withArgs(assetId, alice.address, bob.address);
+      expect(await registry.ownerOf(tokenId)).to.equal(bob.address);
       expect((await registry.getAsset(assetId)).owner).to.equal(bob.address);
+      const [owner] = await registry.verifyOwnership(assetId, contentHash);
+      expect(owner).to.equal(bob.address);
     });
 
-    it("rejects zero recipient / unknown asset / non-owner", async function () {
-      const { registry, alice, bob, contentHash, assetIdFor, registerAsOracle } =
-        await loadFixture(deploy);
-      await registerAsOracle(alice.address);
-      const assetId = assetIdFor(contentHash, alice.address);
-
-      await expect(
-        registry.connect(alice).transfer(assetId, ethers.ZeroAddress)
-      ).to.be.revertedWithCustomError(registry, "ZeroAddress");
-      await expect(
-        registry.connect(alice).transfer(ethers.id("nope"), bob.address)
-      ).to.be.revertedWithCustomError(registry, "AssetNotFound");
-      await expect(
-        registry.connect(bob).transfer(assetId, bob.address)
-      ).to.be.revertedWithCustomError(registry, "NotOwner");
+    it("safeTransferFrom works to an EOA", async function () {
+      const { registry, alice, bob, tokenId } = await minted();
+      await registry.connect(alice)["safeTransferFrom(address,address,uint256)"](alice.address, bob.address, tokenId);
+      expect(await registry.ownerOf(tokenId)).to.equal(bob.address);
     });
 
-    it("freezes transfers while disputed", async function () {
-      const { registry, oracle, alice, bob, contentHash, assetIdFor, registerAsOracle } =
-        await loadFixture(deploy);
-      await registerAsOracle(alice.address);
-      const assetId = assetIdFor(contentHash, alice.address);
+    it("an approved operator can transfer, a stranger cannot", async function () {
+      const { registry, admin, alice, bob, tokenId } = await minted();
+      await expect(registry.connect(bob).transferFrom(alice.address, bob.address, tokenId))
+        .to.be.revertedWithCustomError(registry, "ERC721InsufficientApproval");
+      await registry.connect(alice).approve(bob.address, tokenId);
+      await registry.connect(bob).transferFrom(alice.address, admin.address, tokenId);
+      expect(await registry.ownerOf(tokenId)).to.equal(admin.address);
+    });
+
+    it("rejects the zero recipient and unknown tokens", async function () {
+      const { registry, alice, tokenId } = await minted();
+      await expect(registry.connect(alice).transferFrom(alice.address, ethers.ZeroAddress, tokenId))
+        .to.be.revertedWithCustomError(registry, "ERC721InvalidReceiver");
+      await expect(registry.ownerOf(BigInt(ethers.id("nope"))))
+        .to.be.revertedWithCustomError(registry, "ERC721NonexistentToken");
+    });
+
+    it("freezes the token while disputed, thaws on ACTIVE, stays frozen when REVOKED", async function () {
+      const { registry, oracle, alice, bob, assetId, tokenId } = await minted();
       await registry.connect(oracle).flagDispute(assetId);
-      await expect(
-        registry.connect(alice).transfer(assetId, bob.address)
-      ).to.be.revertedWithCustomError(registry, "InvalidStatus");
+      await expect(registry.connect(alice).transferFrom(alice.address, bob.address, tokenId))
+        .to.be.revertedWithCustomError(registry, "InvalidStatus");
+      await registry.connect(oracle).resolveDispute(assetId, Status.ACTIVE);
+      await registry.connect(alice).transferFrom(alice.address, bob.address, tokenId);
+      expect(await registry.ownerOf(tokenId)).to.equal(bob.address);
+
+      await registry.connect(oracle).flagDispute(assetId);
+      await registry.connect(oracle).resolveDispute(assetId, Status.REVOKED);
+      await expect(registry.connect(bob).transferFrom(bob.address, alice.address, tokenId))
+        .to.be.revertedWithCustomError(registry, "InvalidStatus");
+    });
+
+    it("supports ERC-721 and AccessControl interfaces", async function () {
+      const { registry } = await loadFixture(deploy);
+      expect(await registry.supportsInterface("0x80ac58cd")).to.be.true; // ERC-721
+      expect(await registry.supportsInterface("0x7965db0b")).to.be.true; // AccessControl
+      expect(await registry.supportsInterface("0xffffffff")).to.be.false;
+    });
+
+    it("has no custom transfer(bytes32,address) left", async function () {
+      const { registry } = await loadFixture(deploy);
+      expect(registry.interface.getFunction("transfer(bytes32,address)")).to.equal(null);
     });
   });
 

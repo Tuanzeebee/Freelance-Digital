@@ -41,6 +41,36 @@ type Config struct {
 	FaucetMaxSend   *big.Int
 	FaucetRecipient *big.Int
 	FaucetFloor     *big.Int
+
+	// x402 facilitator (ADR-063 §x402): agents pay testnet USDC per call; the
+	// sandbox relayer pays the settle gas, so it needs the sandbox on.
+	X402Enabled bool
+	X402PayTo   common.Address
+	X402USDC    common.Address
+	X402Price   *big.Int // atomic USDC units (6 decimals)
+}
+
+func (c *Config) loadX402() error {
+	c.X402Enabled = os.Getenv("X402_ENABLED") == "true"
+	if !c.X402Enabled {
+		return nil
+	}
+	if !c.SandboxEnabled {
+		return fmt.Errorf("config.Load: X402_ENABLED=true needs CRYPTO_SANDBOX_ENABLED=true (the relayer pays settle gas)")
+	}
+	payTo, usdc := os.Getenv("X402_PAY_TO"), getEnv("X402_USDC", "0x5425890298aed601595a70AB815c96711a31Bc65")
+	if !common.IsHexAddress(payTo) || !common.IsHexAddress(usdc) {
+		return fmt.Errorf("config.Load: X402_PAY_TO and X402_USDC must be addresses")
+	}
+	c.X402PayTo, c.X402USDC = common.HexToAddress(payTo), common.HexToAddress(usdc)
+	var err error
+	if c.X402Price, err = weiEnv("X402_PRICE_ATOMIC", "10000"); err != nil { // 0.01 USDC
+		return err
+	}
+	if c.X402Price.Sign() == 0 {
+		return fmt.Errorf("config.Load: X402_PRICE_ATOMIC must be positive")
+	}
+	return nil
 }
 
 // AllowedSandboxChain reports whether the sandbox may run on a chain: testnets
@@ -126,6 +156,9 @@ func Load() (*Config, error) {
 		cfg.AnchorConfirmations = n
 	}
 	if err := cfg.loadSandbox(); err != nil {
+		return nil, err
+	}
+	if err := cfg.loadX402(); err != nil {
 		return nil, err
 	}
 	return cfg, nil

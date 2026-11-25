@@ -27,6 +27,7 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/relay"
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/txsend"
 	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/wallet"
+	"github.com/Tuanzeebee/Freelance-Digital/services/blockchain-service/internal/x402"
 )
 
 func main() {
@@ -45,6 +46,8 @@ func main() {
 	anchorsOn := cfg.AnchorPrivateKey != ""
 	sandboxOn := cfg.SandboxEnabled
 	registrarState, paymentsState, anchorsState, sandboxState := "disabled", "disabled", "disabled", "disabled"
+	x402State := "disabled"
+	var facilitator *x402.Service
 	var faucetState atomic.Value
 	faucetState.Store("disabled")
 	var consumers sync.WaitGroup
@@ -111,9 +114,19 @@ func main() {
 			log.Printf("evidence anchorer %s, %d confirmations (chain %s)", a.Address(), cfg.AnchorConfirmations, chainID)
 		}
 		if sandboxOn {
-			r, err := newSandboxRelay(cfg, client, chainID)
+			arbiter, err := txsend.New(client, cfg.RelayerKey, chainID, cfg.PaymentConfirmations)
+			if err != nil {
+				log.Fatalf("relayer: %v", err)
+			}
+			r, err := newSandboxRelay(cfg, client, chainID, arbiter)
 			if err != nil {
 				log.Fatalf("sandbox: %v", err)
+			}
+			if cfg.X402Enabled { // same Sender: one nonce sequence for the relayer key
+				facilitator = x402.New(client, arbiter, x402.Config{ChainID: chainID, USDC: cfg.X402USDC,
+					PayTo: cfg.X402PayTo, Price: cfg.X402Price, Name: "USD Coin", Version: "2"})
+				x402State = "enabled"
+				log.Printf("x402 facilitator: %s atomic USDC %s to %s (%s)", cfg.X402Price, cfg.X402USDC, cfg.X402PayTo, facilitator.Network())
 			}
 			consumers.Add(1)
 			go func() {
@@ -142,8 +155,11 @@ func main() {
 		// never confirmed. The service itself is still up.
 		return c.JSON(fiber.Map{"status": "ok", "service": "blockchain-service",
 			"registrar": registrarState, "payments": paymentsState, "anchors": anchorsState,
-			"escrow": sandboxState, "faucet": faucetState.Load()})
+			"escrow": sandboxState, "faucet": faucetState.Load(), "x402": x402State})
 	})
+	if facilitator != nil {
+		facilitator.Mount(app)
+	}
 
 	go func() {
 		log.Printf("blockchain-service listening on :%s", cfg.Port)
@@ -168,7 +184,7 @@ func main() {
 
 // newSandboxRelay builds the testnet wallet relay (ADR-054). It refuses any
 // chain that is not an allowed testnet, whatever the configuration says.
-func newSandboxRelay(cfg *config.Config, client *ethclient.Client, chainID *big.Int) (*relay.Relay, error) {
+func newSandboxRelay(cfg *config.Config, client *ethclient.Client, chainID *big.Int, arbiter *txsend.Sender) (*relay.Relay, error) {
 	if !cfg.AllowedSandboxChain(chainID.Int64()) {
 		return nil, fmt.Errorf("chain %s is not an allowed sandbox testnet", chainID)
 	}
@@ -179,10 +195,6 @@ func newSandboxRelay(cfg *config.Config, client *ethclient.Client, chainID *big.
 	signer, err := wallet.New(cfg.QuoteSignerKey)
 	if err != nil {
 		return nil, fmt.Errorf("quote signer: %w", err)
-	}
-	arbiter, err := txsend.New(client, cfg.RelayerKey, chainID, cfg.PaymentConfirmations)
-	if err != nil {
-		return nil, fmt.Errorf("relayer: %w", err)
 	}
 	var faucet *txsend.Sender
 	if cfg.FaucetKey != "" {

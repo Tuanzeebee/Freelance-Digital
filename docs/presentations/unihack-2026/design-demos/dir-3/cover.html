@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Prova · UNIHACK — Billboard · cover</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@500;700;900&family=Geist+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* === TOKENS: Neo-Swiss billboard, white + one UNIHACK red, strict 12-col grid === */
+:root{--bg:#FFFFFF;--ink:#0A0A0A;--muted:#55554F;--red:#E8212B;--rule:#0A0A0A;--hair:#E3E3DF}
+*{margin:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+section{position:relative;width:1920px;height:1080px;overflow:hidden;color:var(--ink);font-family:'Geist',sans-serif;padding:72px 120px}
+.head{display:flex;justify-content:space-between;font-family:'Geist Mono',monospace;font-weight:700;font-size:24px;letter-spacing:.06em;padding-bottom:22px;border-bottom:3px solid var(--rule)}
+h1{font-weight:900;font-size:440px;line-height:.8;letter-spacing:-.06em;margin-top:70px;margin-left:-16px}
+h1 i{font-style:normal;color:var(--red)}
+.claim{font-weight:700;font-size:84px;line-height:1.02;letter-spacing:-.03em;margin-top:40px;width:1300px}
+.side{position:absolute;right:120px;top:190px;width:430px;text-align:right;font-size:26px;line-height:1.45;color:var(--muted)}
+.side b{display:block;font-family:'Geist Mono',monospace;font-size:20px;letter-spacing:.08em;color:var(--ink);margin-bottom:10px}
+.strip{position:absolute;left:120px;right:120px;bottom:64px;display:grid;grid-template-columns:repeat(4,1fr);border-top:3px solid var(--rule)}
+.strip div{padding:24px 28px 0 0;border-right:1px solid var(--hair);margin-right:28px}
+.strip div:last-child{border:0}
+.strip small{display:block;font-family:'Geist Mono',monospace;font-size:18px;letter-spacing:.06em;color:var(--muted)}
+.strip strong{display:block;font-weight:900;font-size:56px;letter-spacing:-.04em;margin-top:8px;font-variant-numeric:tabular-nums}
+.strip strong.r{color:var(--red)}
+.strip span{font-size:24px;color:var(--muted)}
+</style></head><body>
+<section>
+  <div class="head"><span>UNIHACK 2026 — FINAL DEMO DAY</span><span>TUẤN NGUYỄN ĐÌNH, DTU</span></div>
+  <h1>Prova<i>.</i></h1>
+  <p class="claim">Proof you made it first, on Avalanche.</p>
+  <p class="side"><b>BUILT ON AVALANCHE FUJI</b>A marketplace where Vietnamese freelancers own their code and designs on-chain.</p>
+  <div class="strip">
+    <div><small>CHAIN</small><strong>43113</strong><span>Avalanche Fuji</span></div>
+    <div><small>OWNERSHIP</small><strong class="r">ERC-721</strong><span>one NFT per asset</span></div>
+    <div><small>REAL MONEY</small><strong>VND</strong><span>VietQR, by law</span></div>
+    <div><small>TRUST IN US</small><strong>0</strong><span>check it yourself</span></div>
+  </div>
+</section>
+</body></html>

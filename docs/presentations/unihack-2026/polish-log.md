@@ -1,0 +1,20 @@
+# Polish log
+
+## Round 1: three directions (25/11)
+- dir-1 avalanche: footer overlapped row 3 → tighter title/rows; anchor icon read as a medical cross → Merkle-tree pixel shape.
+- dir-1 cover: subtitle orphan "us." → wider measure.
+- dir-2 cover: empty lower half of the headline frame → frame 560→500px.
+- dir-3 avalanche: 360px number collided with the aside, comma descender cut the caption → 300px number, aside moved below, caption pushed down.
+- lint: mono headers 20–22px raised to 24px; "A · B · C" joins rewritten as commas/sentences. compare --brand: three apart; ledger: no clash.
+
+## Final deck, round 1 (25/11)
+- S9 numbers rendered at 30px: `.li p` beat `.n` on specificity → `.li .n`.
+- S6 "Live demo" ran into the red blocks → blocks moved to the right edge, title 300→270px.
+- S2 copy was a flat grey square → same pattern as the original, in grey (a copy looks identical).
+
+## Final deck, round 2
+- Removed eyebrow labels above headings on S2, S3, S6 (craft-floor ban).
+- S2 pixel pair overflowed the right edge → 46px cells, tighter gap.
+- S5 "EIP-712" broke across lines → nowrap.
+- Check script: every slide min text ≥24px (labels "verified/sender" 20px ≥16), nothing outside the stage.
+- PDF: print rule forces .reveal/.blk visible; 11 pages verified (p7 rendered).
