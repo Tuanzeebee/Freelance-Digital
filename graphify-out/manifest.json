@@ -4866,9 +4866,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/jobs.ts": {
-    "mtime": 1795194380.660125,
-    "seen": 1795615558.8010614,
-    "ast_hash": "c59c5f4aeee5392a61928d0cf57b83f0",
+    "mtime": 1795617032.6329975,
+    "seen": 1795618308.762582,
+    "ast_hash": "2f5d67ecd892866593e106d6a70c93bc",
     "semantic_hash": ""
   },
   "apps/web/lib/profile.ts": {
@@ -4986,9 +4986,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/handler.go": {
-    "mtime": 1795504339.510188,
-    "seen": 1795615558.8021057,
-    "ast_hash": "0eda66d7582171a9d4959f4a43f68c0c",
+    "mtime": 1795616631.3635025,
+    "seen": 1795618308.884285,
+    "ast_hash": "13aecb1766402df5315865ec3391ed6b",
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/handler_test.go": {
@@ -5178,9 +5178,9 @@
     "semantic_hash": ""
   },
   "services/job-service/HANDOVER.md": {
-    "mtime": 1795592074.2137437,
-    "seen": 1795615558.8047097,
-    "ast_hash": "7224a916533b5bb455b5c9009ec2c661",
+    "mtime": 1795617686.8594165,
+    "seen": 1795618309.0585952,
+    "ast_hash": "3b0f4b735e62f8c6cc8e702d3c35cc40",
     "semantic_hash": ""
   },
   "apps/web/app/components/client/MoneyInput.test.tsx": {
@@ -6366,9 +6366,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/entity/contract.go": {
-    "mtime": 1795591049.8761792,
-    "seen": 1795615558.8021057,
-    "ast_hash": "9b8de77d03832c25f20a7f7c8f959bb6",
+    "mtime": 1795616491.0843709,
+    "seen": 1795618308.8827467,
+    "ast_hash": "9134902b4fa0d357d01e2f56bdb149c2",
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/contracts.go": {
@@ -6396,9 +6396,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/repository/chain.go": {
-    "mtime": 1795591058.997161,
-    "seen": 1795615558.8021057,
-    "ast_hash": "74be746d0defedb73dbffc8c78629546",
+    "mtime": 1795616529.7509696,
+    "seen": 1795618308.886819,
+    "ast_hash": "05881ed80a261cc5a281be66776d2289",
     "semantic_hash": ""
   },
   "services/job-service/internal/repository/contracts.go": {
@@ -12048,9 +12048,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/DeliveriesTab.tsx": {
-    "mtime": 1795504895.0416906,
-    "seen": 1795615558.800107,
-    "ast_hash": "eebd55905f178b4295802a1fdbbcd371",
+    "mtime": 1795617178.8589077,
+    "seen": 1795618308.7164674,
+    "ast_hash": "8c539e28f1238e787666ea2dda97057a",
     "semantic_hash": ""
   },
   "apps/web/lib/deliveries-notifications.test.ts": {
@@ -12066,9 +12066,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/deliveries.ts": {
-    "mtime": 1795504895.0416906,
-    "seen": 1795615558.8010614,
-    "ast_hash": "39d29bd4c476a4aedad6021e67d23441",
+    "mtime": 1795617032.634508,
+    "seen": 1795618308.7581153,
+    "ast_hash": "1a4c69bc5852e070af3ab18dbd6ae1c4",
     "semantic_hash": ""
   },
   "scripts/seed_deliveries.py": {
@@ -12108,9 +12108,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/delivery.go": {
-    "mtime": 1795591239.5806508,
-    "seen": 1795615558.8021057,
-    "ast_hash": "f6606f72340326dbf1d281595a532f79",
+    "mtime": 1795616604.3059912,
+    "seen": 1795618308.8968835,
+    "ast_hash": "64a66460013ac5d88bd238b4c26cd5d0",
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/delivery_files.go": {
@@ -28392,27 +28392,27 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/PaymentPanel.test.tsx": {
-    "mtime": 1795507581.2959228,
-    "seen": 1795615558.800107,
-    "ast_hash": "4a0f3044f7690615d136ec66a05c920c",
+    "mtime": 1795617357.2143855,
+    "seen": 1795618308.7164674,
+    "ast_hash": "130fdfdb2b6edca37ef2839dec6e4721",
     "semantic_hash": ""
   },
   "apps/web/app/components/contracts/PaymentPanel.tsx": {
-    "mtime": 1795507832.660361,
-    "seen": 1795615558.800107,
-    "ast_hash": "71a7415092ae1fb63c34d7aad604595c",
+    "mtime": 1795617293.7387097,
+    "seen": 1795618308.7164674,
+    "ast_hash": "7cd290d5b3156f290b6da945b3b0d11a",
     "semantic_hash": ""
   },
   "apps/web/lib/payments.test.ts": {
-    "mtime": 1795504752.2097528,
-    "seen": 1795615558.8010614,
-    "ast_hash": "7eee132800c9a804522cbc290ef84125",
+    "mtime": 1795617628.7968328,
+    "seen": 1795618308.7681165,
+    "ast_hash": "423282a3cd8c225950a40ba7c617d38c",
     "semantic_hash": ""
   },
   "apps/web/lib/payments.ts": {
-    "mtime": 1795506682.751678,
-    "seen": 1795615558.8010614,
-    "ast_hash": "4ffe1f2866f6096f23681302e8c5e564",
+    "mtime": 1795617032.634508,
+    "seen": 1795618308.7681165,
+    "ast_hash": "c5cb27342c87315c17d3438b967a8b76",
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/uat_web_payments.cjs": {
@@ -28428,9 +28428,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/payments.go": {
-    "mtime": 1795506084.9358292,
-    "seen": 1795615558.8021057,
-    "ast_hash": "dd5ed23b08161e74c0d4feccd221a19a",
+    "mtime": 1795616631.473493,
+    "seen": 1795618308.8858106,
+    "ast_hash": "f1f84cc2237dd0d55154ccde6699864d",
     "semantic_hash": ""
   },
   "services/job-service/internal/handler/payments_test.go": {
@@ -28446,9 +28446,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/repository/payments.go": {
-    "mtime": 1795506019.583002,
-    "seen": 1795615558.8021057,
-    "ast_hash": "a036c2772ab1542948dd25f584840fd5",
+    "mtime": 1795616516.7246428,
+    "seen": 1795618308.8878193,
+    "ast_hash": "7d7846802a628e9eb5cacf5d65a07793",
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/contract_v2_integration_test.go": {
@@ -28482,9 +28482,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/payment.go": {
-    "mtime": 1795591239.6499376,
-    "seen": 1795615558.8021057,
-    "ast_hash": "f3174064833871482528ced091afd4dd",
+    "mtime": 1795616593.2321548,
+    "seen": 1795618308.9004543,
+    "ast_hash": "cf58521ab8c565f896f361cd95971713",
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/payment_integration_test.go": {
@@ -28500,9 +28500,9 @@
     "semantic_hash": ""
   },
   "services/job-service/internal/usecase/payment_test.go": {
-    "mtime": 1795504131.926394,
-    "seen": 1795615558.8021057,
-    "ast_hash": "134d083c288e92d5081c9127299f74b7",
+    "mtime": 1795616786.8444402,
+    "seen": 1795618308.9004543,
+    "ast_hash": "2f1b6ea193f6f6457d85ec4e3a269d0e",
     "semantic_hash": ""
   },
   "services/job-service/migrations/0025_retention_holds.down.sql": {
@@ -28554,9 +28554,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/062-job-dispute-payment-record-legal-hold.md": {
-    "mtime": 1795592330.5585198,
-    "seen": 1795615558.8047097,
-    "ast_hash": "d007c008b3684495f35f1d8dc3e18ad7",
+    "mtime": 1795617686.8574193,
+    "seen": 1795618309.0228276,
+    "ast_hash": "be47f7e859a31dac59edba0d1b8fd39e",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-11-24-job-dispute-gd1-legal-hold.md": {
@@ -28647,6 +28647,42 @@
     "mtime": 1795538552.1415467,
     "seen": 1795615558.808311,
     "ast_hash": "21b244b1a241eead538f1dd99c9f1fae",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/contracts/PayeePanel.test.tsx": {
+    "mtime": 1795617381.7548382,
+    "seen": 1795618308.7164674,
+    "ast_hash": "b47c4f352f86339ab7ae25617035ba28",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/contracts/PayeePanel.tsx": {
+    "mtime": 1795617717.2338707,
+    "seen": 1795618308.7164674,
+    "ast_hash": "02ead113a32613aba5baee7711019c4a",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/usecase/payment_files.go": {
+    "mtime": 1795616560.5553844,
+    "seen": 1795618308.9004543,
+    "ast_hash": "b0933c12eeedd21122f6e52fe23a6581",
+    "semantic_hash": ""
+  },
+  "services/job-service/internal/usecase/payment_proof_integration_test.go": {
+    "mtime": 1795616776.2059631,
+    "seen": 1795618308.9004543,
+    "ast_hash": "139d37ee7458f3b77284dd14ac54acbc",
+    "semantic_hash": ""
+  },
+  "services/job-service/migrations/0029_payment_proof_payee.down.sql": {
+    "mtime": 1795616889.972679,
+    "seen": 1795618308.9105656,
+    "ast_hash": "79db190f5c8c0c6aa6b077cce1a90097",
+    "semantic_hash": ""
+  },
+  "services/job-service/migrations/0029_payment_proof_payee.up.sql": {
+    "mtime": 1795616889.972679,
+    "seen": 1795618308.9105656,
+    "ast_hash": "c57a84ff455ad4c57cd1e2050af30fea",
     "semantic_hash": ""
   },
   "package-lock.json": {
