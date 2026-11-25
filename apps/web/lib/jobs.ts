@@ -1030,7 +1030,7 @@ export async function uploadFile<A extends Attachment = Attachment>(
   file: File,
   onState: (a: Partial<A> & { progress?: number }) => void,
   sleep: (ms: number) => Promise<void> = wait,
-  extra: Record<string, string> = {},
+  extra: Record<string, string | number> = {},
 ): Promise<A> {
   const sha256 = await sha256Hex(file);
   if (!sha256) throw new Error('Cannot hash this file in the browser');

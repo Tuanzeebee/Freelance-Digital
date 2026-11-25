@@ -116,7 +116,7 @@ func (h *Handler) Register(app *fiber.App, requireIdentity, optionalIdentity fib
 	api.Post("/me/proposals/:pid/reconfirm", requireIdentity, write, h.reconfirmProposal)
 	h.registerContracts(api, requireIdentity, optionalIdentity, read, write)
 	h.registerDeliveries(api, requireIdentity, read, write, upload)
-	h.registerPayments(api, requireIdentity, write)
+	h.registerPayments(api, requireIdentity, read, write, upload)
 	// dragging a card is one write per drop, so board writes get a budget of their own
 	h.registerBoards(api, requireIdentity, read, h.rateLimit("board", 120, time.Minute))
 

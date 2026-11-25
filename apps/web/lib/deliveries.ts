@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import { checker, contractKeys, httpsLinkOk, type ContractView } from './contracts';
 import { downloadFrom, uploadFile, type Attachment } from './jobs';
-import type { MilestonePayment, PaymentState, RightsState } from './payments';
+import type { MilestonePayment, Payee, PaymentState, RightsState } from './payments';
 
 type Lang = 'VN' | 'EN';
 
@@ -71,6 +71,8 @@ export interface DeliveriesView {
   milestones: MilestoneDelivery[];
   /** The freelancer's uploaded files not submitted yet; [] for everyone else. */
   pending_files: DeliveryFile[];
+  /** Where the freelancer asks to be paid (ADR-062 G16); null when none, absent from an older job-service. */
+  payee?: Payee | null;
 }
 
 // --- rules (mirror the server)

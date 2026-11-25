@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -39,12 +40,14 @@ const (
 
 var paymentMethods = []string{"bank_transfer", "cash", "other"}
 
-// PaymentInput is the client's declaration that it paid a milestone in full.
+// PaymentInput is the evidence of a payment record: a reference, a proof image (G15), or both.
 type PaymentInput struct {
 	Method    string `json:"method"`
 	Reference string `json:"reference"`
 	PaidOn    string `json:"paid_on"` // YYYY-MM-DD, Vietnam calendar
 	Note      string `json:"note"`
+	// ProofFileID is the recorder's own payment_proof image of this milestone (SubmitPaymentFile).
+	ProofFileID *uuid.UUID `json:"proof_file_id"`
 }
 
 // rightsStatus is who holds the rights to a milestone's work: they pass only once it is accepted and its
@@ -59,11 +62,16 @@ func rightsStatus(rightsKind, state, payment string) string {
 	return rightsLicensed
 }
 
-// validatePayment checks a declaration: paid on a day between signing and today (Vietnam).
+// validatePayment checks a declaration: paid on a day between signing and today (Vietnam); a reference
+// unless a proof image stands for it.
 func validatePayment(in PaymentInput, signedAt, now time.Time) error {
 	ch := &checker{f: map[string]string{}, publish: true}
 	ch.enum("method", in.Method, paymentMethods)
-	ch.signed("reference", in.Reference, 1, maxPaymentReference)
+	lo := 1
+	if in.ProofFileID != nil {
+		lo = 0
+	}
+	ch.signed("reference", in.Reference, lo, maxPaymentReference)
 	if in.Note != "" {
 		ch.signed("note", in.Note, 0, maxPaymentText)
 	}
@@ -156,7 +164,7 @@ func (u *ContractUsecase) lockedPayment(ctx context.Context, v Viewer, id uuid.U
 			return ErrNotFound
 		case got != role:
 			return ErrForbidden
-		case !slices.Contains([]string{contractSigned, contractCompleted, contractTerminated}, c.Status):
+		case !paymentOpen(c):
 			return ErrPaymentClosed
 		}
 		ms, err := tx.Milestones(ctx, c.ID)
@@ -192,7 +200,7 @@ func (u *ContractUsecase) DeclarePayment(ctx context.Context, v Viewer, id uuid.
 		if err != nil {
 			return err
 		}
-		if err := tx.InsertPayment(ctx, p); err != nil {
+		if err := insertEvidence(ctx, tx, p); err != nil {
 			return err
 		}
 		return enqueueJobEvent(ctx, tx, TopicPaymentDeclared, paymentEvent(c, j.Title, seq, c.FreelancerID))
@@ -238,7 +246,7 @@ func (u *ContractUsecase) RecordReceipt(ctx context.Context, v Viewer, id uuid.U
 		if err != nil {
 			return err
 		}
-		if err := tx.InsertPayment(ctx, p); err != nil {
+		if err := insertEvidence(ctx, tx, p); err != nil {
 			return err
 		}
 		return enqueueJobEvent(ctx, tx, TopicPaymentConfirmed, paymentEvent(c, j.Title, seq, c.ClientID))
@@ -258,13 +266,97 @@ func (u *ContractUsecase) evidenced(ctx context.Context, tx *repository.Tx, c *e
 	if err := validatePayment(in, *c.SignedAt, now); err != nil {
 		return nil, err
 	}
+	if in.ProofFileID != nil {
+		if err := usablePaymentFile(ctx, tx, c, *in.ProofFileID, purposePaymentProof, seq, by, "proof_file_id"); err != nil {
+			return nil, err
+		}
+	}
 	ms, err := tx.Milestones(ctx, c.ID)
 	if err != nil {
 		return nil, err
 	}
 	m := ms[slices.IndexFunc(ms, func(m entity.Milestone) bool { return m.Seq == seq })]
 	return &entity.MilestonePayment{ID: uuid.New(), ContractID: c.ID, MilestoneSeq: seq, Kind: kind, AccountID: by,
-		Method: in.Method, Reference: in.Reference, PaidOn: in.PaidOn, AmountVND: m.AmountVND, Note: in.Note, At: now}, nil
+		Method: in.Method, Reference: in.Reference, PaidOn: in.PaidOn, AmountVND: m.AmountVND, Note: in.Note,
+		ProofID: in.ProofFileID, At: now}, nil
+}
+
+// insertEvidence appends an evidence row; a proof image already behind another record is a field error.
+func insertEvidence(ctx context.Context, tx *repository.Tx, p *entity.MilestonePayment) error {
+	err := tx.InsertPayment(ctx, p)
+	if errors.Is(err, repository.ErrProofUsed) {
+		return &ValidationError{Fields: map[string]string{"proof_file_id": "this image already backs another record"}}
+	}
+	return err
+}
+
+// PayeeInput is where the freelancer asks to be paid (G16): a bank account (all three fields), a bank QR
+// image of its own (QRFileID, a payee_qr file), or both.
+type PayeeInput struct {
+	BankBIN     string     `json:"bank_bin"`
+	AccountNo   string     `json:"account_no"`
+	AccountName string     `json:"account_name"`
+	QRFileID    *uuid.UUID `json:"qr_file_id"`
+}
+
+const maxPayeeName = 50
+
+var (
+	bankBINPattern   = regexp.MustCompile(`^[0-9]{6}$`)
+	accountNoPattern = regexp.MustCompile(`^[0-9A-Za-z]{4,19}$`)
+)
+
+// validatePayee checks the account fields: all or none, and at least the account or a QR image.
+func validatePayee(in PayeeInput) error {
+	ch := &checker{f: map[string]string{}, publish: true}
+	bank := in.BankBIN != "" || in.AccountNo != "" || in.AccountName != ""
+	switch {
+	case bank:
+		if !bankBINPattern.MatchString(in.BankBIN) {
+			ch.fail("bank_bin", "choose a bank")
+		}
+		if !accountNoPattern.MatchString(in.AccountNo) {
+			ch.fail("account_no", "4 to 19 letters or digits")
+		}
+		ch.signed("account_name", in.AccountName, 1, maxPayeeName)
+	case in.QRFileID == nil:
+		ch.fail("account_no", "give a bank account or a QR image")
+	}
+	if len(ch.f) > 0 {
+		return &ValidationError{Fields: ch.f}
+	}
+	return nil
+}
+
+// SetPayee is the freelancer stating where to be paid (G16), while the contract records payments. Each
+// call appends a row; the client is shown the newest one, with its time.
+func (u *ContractUsecase) SetPayee(ctx context.Context, v Viewer, id uuid.UUID, in PayeeInput) (*ContractView, error) {
+	in.BankBIN, in.AccountNo = strings.TrimSpace(in.BankBIN), strings.ToUpper(strings.ReplaceAll(in.AccountNo, " ", ""))
+	in.AccountName = strings.ToUpper(strings.Join(strings.Fields(in.AccountName), " "))
+	if err := validatePayee(in); err != nil {
+		return nil, fmt.Errorf("ContractUsecase.SetPayee: %w", err)
+	}
+	err := u.locked(ctx, id, func(tx *repository.Tx, _ *entity.Job, c *entity.Contract) error {
+		switch role := contractRole(c, &v); {
+		case role == "":
+			return ErrNotFound
+		case role != partyFreelancer:
+			return ErrForbidden
+		case !paymentOpen(c):
+			return ErrPaymentClosed
+		}
+		if in.QRFileID != nil {
+			if err := usablePaymentFile(ctx, tx, c, *in.QRFileID, purposePayeeQR, 0, v.AccountID, "qr_file_id"); err != nil {
+				return err
+			}
+		}
+		return tx.InsertPayee(ctx, &entity.ContractPayee{ID: uuid.New(), ContractID: c.ID, AccountID: v.AccountID,
+			BankBIN: in.BankBIN, AccountNo: in.AccountNo, AccountName: in.AccountName, QRID: in.QRFileID, At: u.now()})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("ContractUsecase.SetPayee: %w", err)
+	}
+	return u.Get(ctx, &v, id)
 }
 
 // ContestPayment is the freelancer saying a declared payment did not arrive, with a reason (G6).

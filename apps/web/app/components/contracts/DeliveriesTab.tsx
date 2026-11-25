@@ -35,6 +35,7 @@ import { formatBytes, formatDate } from '../../../lib/format';
 import { CopyValue } from '../marketplace/ui';
 import { Dialog, DIALOG_BTN } from '../project-ui';
 import PaymentPanel from './PaymentPanel';
+import { PayeePanel } from './PayeePanel';
 
 type Lang = 'VN' | 'EN';
 type Errors = Record<string, string>;
@@ -104,6 +105,7 @@ export default function DeliveriesTab({ lang, v }: { lang: Lang; v: ContractView
           )}
         </p>
       </section>
+      <PayeePanel lang={lang} v={v} />
       {d.milestones.map((md) => (
         <MilestoneCard key={md.seq} lang={lang} v={v} md={md} pending={d.pending_files.filter((f) => f.milestone_seq === md.seq)} />
       ))}

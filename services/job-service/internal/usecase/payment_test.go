@@ -84,3 +84,46 @@ func TestApplyPayments_StateAndRights(t *testing.T) {
 		t.Error("milestone 4: Payments must be [] not null")
 	}
 }
+
+func TestValidatePayment_ProofStandsForReference(t *testing.T) {
+	signed := vnTime(2026, 11, 1, 9, 0)
+	now := vnTime(2026, 11, 25, 9, 0)
+	in := PaymentInput{Method: "bank_transfer", PaidOn: "2026-11-24"}
+	if _, ok := fieldsOf(t, validatePayment(in, signed, now))["reference"]; !ok {
+		t.Fatal("no reference, no proof: want an error on reference")
+	}
+	id := uuid.New()
+	in.ProofFileID = &id
+	if err := validatePayment(in, signed, now); err != nil {
+		t.Fatalf("proof without reference: %v", err)
+	}
+}
+
+func TestValidatePayee_Table(t *testing.T) {
+	qr := uuid.New()
+	for _, c := range []struct {
+		in    PayeeInput
+		field string // "" = valid
+	}{
+		{PayeeInput{BankBIN: "970436", AccountNo: "0123456789", AccountName: "NGUYEN VAN A"}, ""},
+		{PayeeInput{QRFileID: &qr}, ""},
+		{PayeeInput{BankBIN: "970436", AccountNo: "0123456789", AccountName: "A", QRFileID: &qr}, ""},
+		{PayeeInput{}, "account_no"},
+		{PayeeInput{BankBIN: "97043", AccountNo: "0123456789", AccountName: "A"}, "bank_bin"},
+		{PayeeInput{BankBIN: "970436", AccountNo: "012", AccountName: "A"}, "account_no"},
+		{PayeeInput{BankBIN: "970436", AccountNo: "0123-456", AccountName: "A"}, "account_no"},
+		{PayeeInput{BankBIN: "970436", AccountNo: "0123456789"}, "account_name"},
+		{PayeeInput{AccountName: "A", QRFileID: &qr}, "bank_bin"},
+	} {
+		err := validatePayee(c.in)
+		if c.field == "" {
+			if err != nil {
+				t.Errorf("%+v: %v", c.in, err)
+			}
+			continue
+		}
+		if _, ok := fieldsOf(t, err)[c.field]; !ok {
+			t.Errorf("%+v: want %s, got %v", c.in, c.field, err)
+		}
+	}
+}

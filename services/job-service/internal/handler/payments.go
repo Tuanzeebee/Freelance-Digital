@@ -10,7 +10,12 @@ import (
 // Milestone payment record (ADR-062 G6-G10): the client declares a payment, the freelancer confirms or
 // contests it. Responses are the ContractView, whose deliveries block carries payment and rights.
 
-func (h *Handler) registerPayments(api fiber.Router, requireIdentity, write fiber.Handler) {
+func (h *Handler) registerPayments(api fiber.Router, requireIdentity, read, write, upload fiber.Handler) {
+	// G15-G16: transfer screenshots, the payee's QR image and where to be paid
+	api.Post("/contracts/:id/payment-files", requireIdentity, upload, h.submitPaymentFile)
+	api.Post("/contracts/:id/payment-files/:fid/complete", requireIdentity, upload, h.completePaymentFile)
+	api.Get("/contracts/:id/payment-files/:fid/content", requireIdentity, read, h.paymentFileContent)
+	api.Put("/contracts/:id/payee", requireIdentity, write, h.setPayee)
 	api.Post("/contracts/:id/milestones/:seq/payments", requireIdentity, write, h.declarePayment)
 	api.Post("/contracts/:id/milestones/:seq/payments/confirm", requireIdentity, write, h.confirmPayment)
 	api.Post("/contracts/:id/milestones/:seq/payments/receipt", requireIdentity, write, h.recordReceipt)
@@ -87,5 +92,80 @@ func (h *Handler) contestPayment(c *fiber.Ctx) error {
 			return fail(c, "contest payment", err)
 		}
 		return Created(c, view)
+	})
+}
+
+// withPaymentFile parses :id and :fid of a payment file route.
+func withPaymentFile(c *fiber.Ctx, fn func(v usecase.Viewer, id, fid uuid.UUID) error) error {
+	return withContract(c, func(v usecase.Viewer, id uuid.UUID) error {
+		fid, ok := paramID(c, "fid")
+		if !ok {
+			return Fail(c, fiber.StatusNotFound, "NOT_FOUND", "file not found")
+		}
+		return fn(v, id, fid)
+	})
+}
+
+// submitPaymentFile: POST {filename, size, sha256, kind: proof|payee_qr, milestone_seq} → 201 with the PUT URL.
+func (h *Handler) submitPaymentFile(c *fiber.Ctx) error {
+	return withContract(c, func(v usecase.Viewer, id uuid.UUID) error {
+		var req usecase.PaymentFileRequest
+		if !parsed(c, &req) {
+			return nil
+		}
+		up, err := h.Files.SubmitPaymentFile(c.Context(), v, id, req)
+		if err != nil {
+			return fail(c, "submit payment file", err)
+		}
+		return Created(c, up)
+	})
+}
+
+// completePaymentFile verifies and scans an upload, in the scan slots of completeAttachment.
+func (h *Handler) completePaymentFile(c *fiber.Ctx) error {
+	return withPaymentFile(c, func(v usecase.Viewer, id, fid uuid.UUID) error {
+		select {
+		case h.scans <- struct{}{}:
+			defer func() { <-h.scans }()
+		default:
+			return Fail(c, fiber.StatusServiceUnavailable, "SCAN_UNAVAILABLE", "scan capacity busy; retry shortly")
+		}
+		a, err := h.Files.CompletePaymentFile(c.Context(), v, id, fid)
+		if err != nil {
+			return fail(c, "complete payment file", err)
+		}
+		return OK(c, a)
+	})
+}
+
+// paymentFileContent streams a payment image, in the download slots of attachmentContent.
+func (h *Handler) paymentFileContent(c *fiber.Ctx) error {
+	return withPaymentFile(c, func(v usecase.Viewer, id, fid uuid.UUID) error {
+		select {
+		case h.downloads <- struct{}{}:
+			defer func() { <-h.downloads }()
+		default:
+			return Fail(c, fiber.StatusServiceUnavailable, "SCAN_UNAVAILABLE", "download capacity busy; retry shortly")
+		}
+		a, data, err := h.Files.PaymentFileContent(c.Context(), &v, id, fid)
+		if err != nil {
+			return fail(c, "payment file content", err)
+		}
+		return sendAttachment(c, a, data)
+	})
+}
+
+// setPayee: PUT {bank_bin, account_no, account_name, qr_file_id} → 200; the freelancer says where to be paid.
+func (h *Handler) setPayee(c *fiber.Ctx) error {
+	return withContract(c, func(v usecase.Viewer, id uuid.UUID) error {
+		var req usecase.PayeeInput
+		if !parsed(c, &req) {
+			return nil
+		}
+		view, err := h.Contracts.SetPayee(c.Context(), v, id, req)
+		if err != nil {
+			return fail(c, "set payee", err)
+		}
+		return OK(c, view)
 	})
 }

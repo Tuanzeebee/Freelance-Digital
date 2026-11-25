@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { paymentLabel, rightsLabel, validateContest, validatePayment } from './payments';
+import { bankName, paymentLabel, rightsLabel, transferNote, validateContest, validatePayee, validatePayment, vietQrUrl } from './payments';
 
 // Milestone payment record (ADR-062 G6-G9): Prova only records what the parties say.
 
@@ -34,5 +34,30 @@ describe('payments', () => {
     expect(rightsLabel('transferred', 'VN')).toBe('Đã chuyển quyền cho Bên A');
     expect(rightsLabel('licensed', 'EN')).toBe('Client holds a licence');
     expect(rightsLabel(undefined, 'VN')).toBe('Quyền vẫn thuộc Bên B');
+  });
+});
+
+describe('payee and VietQR (G15-G16)', () => {
+  const ok = { bank_bin: '970436', account_no: '0123456789', account_name: 'NGUYEN VAN A', qr_file_id: null };
+  it('validatePayee wants the three account fields together, or a QR image', () => {
+    expect(validatePayee(ok, 'VN')).toEqual({});
+    expect(validatePayee({ bank_bin: '', account_no: '', account_name: '', qr_file_id: 'q' }, 'VN')).toEqual({});
+    expect(Object.keys(validatePayee({ bank_bin: '', account_no: '', account_name: '', qr_file_id: null }, 'VN'))).toEqual(['account_no']);
+    expect(Object.keys(validatePayee({ ...ok, bank_bin: '' }, 'VN'))).toEqual(['bank_bin']);
+    expect(Object.keys(validatePayee({ ...ok, account_no: '12-3' }, 'VN'))).toEqual(['account_no']);
+    expect(Object.keys(validatePayee({ ...ok, account_name: ' ' }, 'VN'))).toEqual(['account_name']);
+  });
+  it('a proof image stands for the reference', () => {
+    const p = { method: 'bank_transfer' as const, reference: '', paid_on: '2026-11-21', note: '' };
+    expect(Object.keys(validatePayment(p, null, new Date('2026-11-25T03:00:00Z'), 'VN'))).toEqual(['reference']);
+    expect(validatePayment({ ...p, proof_file_id: 'f' }, null, new Date('2026-11-25T03:00:00Z'), 'VN')).toEqual({});
+  });
+  it('vietQrUrl fills in the amount and the short note; none without an account', () => {
+    const u = new URL(vietQrUrl({ ...ok, qr_file_id: undefined, at: '' }, 5000000, transferNote('1a2b3c4d-0000', 2))!);
+    expect(u.host + u.pathname).toBe('img.vietqr.io/image/970436-0123456789-compact2.png');
+    expect(u.searchParams.get('amount')).toBe('5000000');
+    expect(u.searchParams.get('addInfo')).toBe('Prova 1a2b3c4d M2');
+    expect(vietQrUrl({ qr_file_id: 'q', at: '' }, 1, 'x')).toBeNull();
+    expect(bankName('970422')).toBe('MB Bank');
   });
 });

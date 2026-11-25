@@ -246,5 +246,20 @@ type MilestonePayment struct {
 	AmountVND     int64      `json:"amount_vnd,omitempty"`
 	Note          string     `json:"note,omitempty"`
 	Reason        string     `json:"reason,omitempty"` // contested
-	At            time.Time  `json:"at"`
+	// ProofID is the transfer screenshot of an evidence row (G15), a payment_proof file of the recorder.
+	ProofID *uuid.UUID `json:"proof_file_id,omitempty"`
+	At      time.Time  `json:"at"`
+}
+
+// ContractPayee is where the freelancer asks to be paid (ADR-062 G16): a bank account, a bank QR image
+// (QRID, a payee_qr file), or both. Append-only; the newest is current.
+type ContractPayee struct {
+	ID          uuid.UUID  `json:"-"`
+	ContractID  uuid.UUID  `json:"-"`
+	AccountID   uuid.UUID  `json:"-"`
+	BankBIN     string     `json:"bank_bin,omitempty"`
+	AccountNo   string     `json:"account_no,omitempty"`
+	AccountName string     `json:"account_name,omitempty"`
+	QRID        *uuid.UUID `json:"qr_file_id,omitempty"`
+	At          time.Time  `json:"at"`
 }

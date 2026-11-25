@@ -147,10 +147,13 @@ UNION ALL
 	ORDER BY v.at LIMIT $1)
 UNION ALL
 (SELECT 'contract', p.contract_id, 'milestone_payment', 'milestone_payment:' || p.id, p.at,
-	jsonb_build_object('id', p.id, 'milestone_seq', p.milestone_seq, 'kind', p.kind, 'account_id', p.account_id,
+	(jsonb_build_object('id', p.id, 'milestone_seq', p.milestone_seq, 'kind', p.kind, 'account_id', p.account_id,
 		'declaration_id', coalesce(p.declaration_id::text,''), 'method', coalesce(p.method,''), 'reference', coalesce(p.reference,''),
 		'paid_on', coalesce(to_char(p.paid_on,'YYYY-MM-DD'),''), 'amount_vnd', coalesce(p.amount_vnd,0), 'note', p.note,
-		'reason', coalesce(p.reason,''), 'at', to_char(p.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))::text
+		'reason', coalesce(p.reason,''), 'at', to_char(p.at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))
+		-- a proof image (0029) is chained by its hash; a row without one keeps its old payload
+		|| CASE WHEN p.proof_id IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('proof_id', p.proof_id,
+			'proof_sha256', (SELECT encode(a.content_hash,'hex') FROM job.attachments a WHERE a.id = p.proof_id)) END)::text
 	FROM job.milestone_payments p
 	WHERE NOT EXISTS (SELECT 1 FROM job.chain_events e WHERE e.source_key = 'milestone_payment:' || p.id)
 	ORDER BY p.at LIMIT $1)`

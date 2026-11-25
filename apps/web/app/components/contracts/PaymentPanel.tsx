@@ -25,7 +25,8 @@ import {
   type PaymentInput,
   type PaymentState,
 } from '../../../lib/payments';
-import { Dialog, DIALOG_BTN } from '../project-ui';
+import { Dialog, DIALOG_BTN, FilterTabs } from '../project-ui';
+import { PaymentImage, PaymentImagePicker, TransferBox } from './PayeePanel';
 
 type Lang = 'VN' | 'EN';
 
@@ -76,6 +77,10 @@ export default function PaymentPanel({ lang, v, md }: { lang: Lang; v: ContractV
         )}
       </p>
 
+      {live && v.my_role === 'client' && !open && (
+        <TransferBox lang={lang} v={v} seq={md.seq} amountVnd={v.milestones?.find((m) => m.seq === md.seq)?.amount_vnd ?? 0} />
+      )}
+
       {live && v.my_role === 'client' && (open ? (
         <p className={MUTED}>{t('Đang chờ freelancer xác nhận lần ghi nhận gần nhất.', 'Waiting for the freelancer to answer your latest record.')}</p>
       ) : form === 'declare' ? (
@@ -116,7 +121,7 @@ export default function PaymentPanel({ lang, v, md }: { lang: Lang; v: ContractV
       {payments.length > 0 && (
         <ul className="space-y-2" aria-label={t('Lịch sử thanh toán', 'Payment history')}>
           {[...payments].reverse().map((p) => (
-            <PaymentRow key={p.id} lang={lang} p={p} />
+            <PaymentRow key={p.id} lang={lang} contractId={v.contract.id} p={p} />
           ))}
         </ul>
       )}
@@ -124,7 +129,7 @@ export default function PaymentPanel({ lang, v, md }: { lang: Lang; v: ContractV
   );
 }
 
-function PaymentRow({ lang, p }: { lang: Lang; p: MilestonePayment }) {
+function PaymentRow({ lang, contractId, p }: { lang: Lang; contractId: string; p: MilestonePayment }) {
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const what = {
     declared: t('Client ghi nhận đã thanh toán', 'Client recorded a payment'),
@@ -136,13 +141,16 @@ function PaymentRow({ lang, p }: { lang: Lang; p: MilestonePayment }) {
       <p className="font-bold text-slate-900 dark:text-white">
         {what} · {formatDate(p.at, lang)}
       </p>
-      {p.reference && (
+      {(p.reference || p.proof_file_id) && (
         <p className="flex flex-wrap items-center gap-x-2">
           <span>{methodLabel(p.method, lang)}</span>
-          <span className="font-mono">{p.reference}</span>
+          {p.reference && <span className="font-mono">{p.reference}</span>}
           {p.paid_on && <span>{t('ngày', 'on')} {p.paid_on.split('-').reverse().join('/')}</span>}
           {p.amount_vnd ? <span className="font-semibold">{formatVND(p.amount_vnd)}</span> : null}
         </p>
+      )}
+      {p.proof_file_id && (
+        <PaymentImage lang={lang} contractId={contractId} fileId={p.proof_file_id} alt={t('Ảnh chuyển khoản', 'Transfer screenshot')} className="w-28 h-28 rounded-xl border border-slate-200 dark:border-slate-700 bg-white object-cover" />
       )}
       {p.note && <p className="whitespace-pre-wrap break-words">{p.note}</p>}
       {p.reason && <p className="whitespace-pre-wrap break-words">{p.reason}</p>}
@@ -159,17 +167,21 @@ function PaymentForm({ lang, v, md, mode, onDone }: { lang: Lang; v: ContractVie
   const seq = md.seq;
   const { declare, receipt } = usePaymentMutations(v.contract.id);
   const mutation = mode === 'declare' ? declare : receipt;
-  const [input, setInput] = useState<PaymentInput>({ method: 'bank_transfer', reference: '', paid_on: vnToday(new Date()), note: '' });
+  const [input, setInput] = useState<PaymentInput>({ method: 'bank_transfer', reference: '', paid_on: vnToday(new Date()), note: '', proof_file_id: null });
+  const [evidence, setEvidence] = useState<'code' | 'image'>('code');
+  const [proof, setProof] = useState<string | null>(null);
   const [stated, setStated] = useState(false);
   const [error, setError] = useState('');
-  const errors = validatePayment(input, v.contract.signed_at, new Date(), lang);
+  // the active tab decides the evidence: a code, or an uploaded screenshot standing for it
+  const sent: PaymentInput = evidence === 'code' ? { ...input, proof_file_id: null } : { ...input, reference: '', proof_file_id: proof };
+  const errors = validatePayment(sent, v.contract.signed_at, new Date(), lang);
   const touched = input.reference !== '';
   const set = (patch: Partial<PaymentInput>) => setInput({ ...input, ...patch });
   const accepted = md.state === 'accepted' || md.state === 'auto_accepted';
   const submit = async () => {
     setError('');
     try {
-      await mutation.mutateAsync({ seq, input: { ...input, reference: input.reference.trim(), note: input.note.trim() } });
+      await mutation.mutateAsync({ seq, input: { ...sent, reference: sent.reference.trim(), note: sent.note.trim() } });
       onDone();
     } catch (err) {
       setError(errorMessage(err, lang));
@@ -198,12 +210,34 @@ function PaymentForm({ lang, v, md, mode, onDone }: { lang: Lang; v: ContractVie
           {errors.paid_on && <p className={ERR}>{errors.paid_on}</p>}
         </div>
       </div>
-      <div>
-        <label htmlFor={`${id}-ref`} className={LABEL}>
-          {t('Mã giao dịch hoặc số biên nhận', 'Transaction or receipt number')} <span aria-hidden="true" className="text-red-600">*</span>
-        </label>
-        <input id={`${id}-ref`} aria-required value={input.reference} maxLength={MAX_PAYMENT_REFERENCE} onChange={(e) => set({ reference: e.target.value })} className={`${INPUT} font-mono`} />
-        {touched && errors.reference && <p className={ERR}>{errors.reference}</p>}
+      <div className="space-y-2">
+        <FilterTabs
+          ariaLabel={t('Bằng chứng thanh toán', 'Payment evidence')}
+          active={evidence}
+          onChange={setEvidence}
+          tabs={[
+            { id: 'code', label: t('Nhập mã giao dịch', 'Enter the transaction code') },
+            { id: 'image', label: t('Gửi ảnh chuyển khoản', 'Send a transfer screenshot') },
+          ]}
+        />
+        {evidence === 'code' ? (
+          <div>
+            <label htmlFor={`${id}-ref`} className={LABEL}>
+              {t('Mã giao dịch hoặc số biên nhận', 'Transaction or receipt number')} <span aria-hidden="true" className="text-red-600">*</span>
+            </label>
+            <input id={`${id}-ref`} aria-required value={input.reference} maxLength={MAX_PAYMENT_REFERENCE} onChange={(e) => set({ reference: e.target.value })} className={`${INPUT} font-mono`} />
+            {touched && errors.reference && <p className={ERR}>{errors.reference}</p>}
+          </div>
+        ) : (
+          <PaymentImagePicker
+            lang={lang}
+            contractId={v.contract.id}
+            kind="proof"
+            seq={seq}
+            label={t('Ảnh chụp màn hình giao dịch trong app ngân hàng', 'A screenshot of the transfer in your banking app')}
+            onReady={setProof}
+          />
+        )}
       </div>
       <div>
         <label htmlFor={`${id}-note`} className={LABEL}>

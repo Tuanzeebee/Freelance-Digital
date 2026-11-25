@@ -242,6 +242,8 @@ type DeliveriesView struct {
 	AutoAccept   bool                `json:"auto_accept"`
 	Milestones   []MilestoneDelivery `json:"milestones"`
 	PendingFiles []entity.Attachment `json:"pending_files"` // the freelancer's files not submitted yet; [] for others
+	// Payee is where the freelancer asks to be paid (ADR-062 G16), the newest statement; nil when none.
+	Payee *entity.ContractPayee `json:"payee"`
 }
 
 // milestoneStates derives every milestone's delivery state from the record (pure: tested on its own).
@@ -672,6 +674,9 @@ func (u *ContractUsecase) deliveriesView(ctx context.Context, c *entity.Contract
 		return nil, err
 	}
 	applyPayments(out.Milestones, c.RightsKind, ps)
+	if out.Payee, err = u.store.Payee(ctx, c.ID); err != nil {
+		return nil, err
+	}
 	if role == partyFreelancer {
 		for _, f := range rec.Files {
 			if f.DeliveryID == nil {
