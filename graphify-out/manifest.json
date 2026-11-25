@@ -1458,9 +1458,9 @@
     "semantic_hash": ""
   },
   "services/api-gateway/internal/proxy/proxy.go": {
-    "mtime": 1795505618.1959913,
-    "seen": 1795507437.1335094,
-    "ast_hash": "6fe0862e9e2f1cef98c4b87a124071ae",
+    "mtime": 1795546075.4619544,
+    "seen": 1795585307.6590285,
+    "ast_hash": "e671ce7932c19a110cc10ccad942c0f0",
     "semantic_hash": ""
   },
   "services/api-gateway/main.go": {
@@ -1578,9 +1578,9 @@
     "semantic_hash": ""
   },
   "services/blockchain-service/internal/config/config.go": {
-    "mtime": 1795505618.2956846,
-    "seen": 1795507437.1335094,
-    "ast_hash": "297643d9ce95e010ac9b03b93272db50",
+    "mtime": 1795545918.9246683,
+    "seen": 1795585307.7022755,
+    "ast_hash": "ed113e8612ac081fc5445d9c6fa915e5",
     "semantic_hash": ""
   },
   "services/blockchain-service/internal/contract/AssetRegistry.abi.json": {
@@ -1626,9 +1626,9 @@
     "semantic_hash": ""
   },
   "services/blockchain-service/main.go": {
-    "mtime": 1795505618.3020437,
-    "seen": 1795507437.1335094,
-    "ast_hash": "45f08bb012b23b7be3449d058eb7a454",
+    "mtime": 1795545918.9256828,
+    "seen": 1795585307.703285,
+    "ast_hash": "a7be176d20e3765c582045fe7129fcfb",
     "semantic_hash": ""
   },
   "services/notification-service/go.mod": {
@@ -2418,9 +2418,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/cd-staging.yml": {
-    "mtime": 1795505611.6159909,
-    "seen": 1795507437.131509,
-    "ast_hash": "65a814e4e5e5bfff8d682cfe5c287a2c",
+    "mtime": 1795540870.0389588,
+    "seen": 1795585307.5345907,
+    "ast_hash": "8156d38f9307793528eeda8d6f2e2d9c",
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
@@ -2496,9 +2496,9 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1795505612.407223,
-    "seen": 1795507437.1325343,
-    "ast_hash": "a6e21363c61e50ef2f47fdde700e4246",
+    "mtime": 1795546169.7799897,
+    "seen": 1795585307.621439,
+    "ast_hash": "f700bfe5a0c2c34ae8168637d78750e2",
     "semantic_hash": ""
   },
   "docs/FLOWCHART.md": {
@@ -25782,9 +25782,9 @@
     "semantic_hash": ""
   },
   "services/blockchain-service/internal/config/config_test.go": {
-    "mtime": 1795505618.2966778,
-    "seen": 1795507437.1335094,
-    "ast_hash": "472215b2e14b96fdbdd8a0fe8a312d9a",
+    "mtime": 1795545918.9246683,
+    "seen": 1795585307.7022755,
+    "ast_hash": "a04fe0bbb90180180409fb3e7a9f1c4b",
     "semantic_hash": ""
   },
   "services/blockchain-service/internal/contract/ProvaEscrow.abi.json": {
@@ -27654,15 +27654,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/McpPage.test.tsx": {
-    "mtime": 1795505611.9513016,
-    "seen": 1795507437.1325343,
-    "ast_hash": "2a3ca925f6ce2161c1c1f4984e52ba6a",
+    "mtime": 1795546330.753979,
+    "seen": 1795585307.577629,
+    "ast_hash": "56b8109c0757779b1c2c61b28ffd0442",
     "semantic_hash": ""
   },
   "apps/web/app/components/landing/McpPage.tsx": {
-    "mtime": 1795505611.9523046,
-    "seen": 1795507437.1325343,
-    "ast_hash": "95998096f96d652a73ff97bc51bffa2e",
+    "mtime": 1795546269.6509092,
+    "seen": 1795585307.577629,
+    "ast_hash": "1c58970da37c41590bf5fe472864b787",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardBlocks.tsx": {
@@ -27834,15 +27834,15 @@
     "semantic_hash": ""
   },
   "docs/decisions/063-unihack-avalanche-showcase.md": {
-    "mtime": 1795538582.0113394,
-    "seen": 1795538849.5627124,
-    "ast_hash": "fb942127fc95cde8b6f077578e779d65",
+    "mtime": 1795585106.8692155,
+    "seen": 1795585307.8376825,
+    "ast_hash": "ef0a4be84c05d67b795b7d33d7fe7baa",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-11-24-unihack-avalanche-showcase.md": {
-    "mtime": 1795505618.6669662,
-    "seen": 1795507437.134495,
-    "ast_hash": "d6aefbd113171a627109e8c4cb076bab",
+    "mtime": 1795585106.8682103,
+    "seen": 1795585307.8459868,
+    "ast_hash": "ba5973716ce67540fbf3022dfa796a49",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/AssetVerifyView.test.tsx": {
@@ -27876,9 +27876,9 @@
     "semantic_hash": ""
   },
   "docs/presentations/unihack-2026/demo-runbook.md": {
-    "mtime": 1795540366.839596,
-    "seen": 1795540590.8933172,
-    "ast_hash": "4f8678878226185207e6c18d3e413830",
+    "mtime": 1795544032.170938,
+    "seen": 1795585307.8402917,
+    "ast_hash": "dce89167cb4c79ab27b1e0c445b8b267",
     "semantic_hash": ""
   },
   "docs/presentations/unihack-2026/design-demos/dir-1/avalanche.html": {
@@ -28131,6 +28131,60 @@
     "mtime": 1795540273.274625,
     "seen": 1795540591.234568,
     "ast_hash": "a19bc35ea8210dfe563dd8cd302af651",
+    "semantic_hash": ""
+  },
+  "contracts/contracts/test/MockUSDC3009.sol": {
+    "mtime": 1795545632.0483003,
+    "seen": 1795585307.620465,
+    "ast_hash": "81ff8ca6fcc469c918985b10658294dc",
+    "semantic_hash": ""
+  },
+  "scripts/x402-agent/agent.mjs": {
+    "mtime": 1795546205.0996346,
+    "seen": 1795585307.6327646,
+    "ast_hash": "eb30eacb1e3e51969c884e492ba3abf1",
+    "semantic_hash": ""
+  },
+  "services/api-gateway/internal/proxy/x402.go": {
+    "mtime": 1795546136.34823,
+    "seen": 1795585307.6610718,
+    "ast_hash": "52e830428a21124676465f8538c9158b",
+    "semantic_hash": ""
+  },
+  "services/api-gateway/internal/proxy/x402_test.go": {
+    "mtime": 1795546089.9273088,
+    "seen": 1795585307.6610718,
+    "ast_hash": "b9172215a31a4c736f3bb806aa0d0e87",
+    "semantic_hash": ""
+  },
+  "services/blockchain-service/internal/x402/http.go": {
+    "mtime": 1795545772.2715554,
+    "seen": 1795585307.703285,
+    "ast_hash": "7615a6cf12659c2f9a48b61c87798655",
+    "semantic_hash": ""
+  },
+  "services/blockchain-service/internal/x402/testdata/MockUSDC3009.abi.json": {
+    "mtime": 1795545650.967507,
+    "seen": 1795585307.703285,
+    "ast_hash": "60453ae7ce04ca4e64099a04825924ff",
+    "semantic_hash": ""
+  },
+  "services/blockchain-service/internal/x402/x402.go": {
+    "mtime": 1795545848.2689714,
+    "seen": 1795585307.703285,
+    "ast_hash": "db371412fc564f429f443c76ab6a94f6",
+    "semantic_hash": ""
+  },
+  "services/blockchain-service/internal/x402/x402_test.go": {
+    "mtime": 1795545696.5744798,
+    "seen": 1795585307.703285,
+    "ast_hash": "85b8229fc043314e760ca7c18f1f1c16",
+    "semantic_hash": ""
+  },
+  "scripts/x402-agent/README.md": {
+    "mtime": 1795585106.86972,
+    "seen": 1795585307.8476942,
+    "ast_hash": "da43edd292544b670be50de325521584",
     "semantic_hash": ""
   },
   "package-lock.json": {

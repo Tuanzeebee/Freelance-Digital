@@ -13,6 +13,8 @@ import { SITE_URL } from '@/lib/site';
 import { Lang, t } from '../marketplace/ui';
 
 export const MCP_URL = `${SITE_URL.replace(/\/$/, '')}/mcp`;
+/** Pay-per-call similarity check for agents (x402, ADR-063). */
+export const X402_URL = `${SITE_URL.replace(/\/$/, '')}/api/v1/x402/similarity/check`;
 
 export type McpClient = 'claude' | 'chatgpt' | 'claude-code' | 'other';
 const CLIENTS: McpClient[] = ['claude', 'chatgpt', 'claude-code', 'other'];
@@ -166,6 +168,7 @@ export default function McpPage({ lang }: McpPageProps) {
         <ConnectSteps client={client} lang={lang} copied={copied} copy={copy} />
         <Prompts client={client} lang={lang} copied={copied} copy={copy} />
         <Tools lang={lang} />
+        <AgentPayments lang={lang} copied={copied} copy={copy} />
         <Safety lang={lang} />
       </main>
     </MotionConfig>
@@ -369,6 +372,25 @@ function Tools({ lang }: { lang: Lang }) {
           ))}
         </dl>
       </div>
+    </section>
+  );
+}
+
+/** x402: any agent buys one similarity check with testnet USDC, no Prova account (ADR-063). */
+function AgentPayments({ lang, copied, copy }: Omit<CopyProps, 'client'>) {
+  return (
+    <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-14 sm:pt-20">
+      <p className="text-sm font-semibold text-brand-cobalt">Avalanche Fuji · Testnet</p>
+      <h2 className="mt-2 text-2xl sm:text-[2rem] font-extrabold tracking-[-0.025em] max-w-2xl [text-wrap:balance]">
+        {t(lang, 'Agent trả tiền theo từng lượt kiểm tra trên Avalanche', 'Agents pay per check on Avalanche')}
+      </h2>
+      <p className="mt-3 text-text-muted max-w-2xl leading-relaxed">
+        {t(lang,
+          'Không cần tài khoản: agent gọi API kiểm trùng nội dung, nhận HTTP 402, ký một uỷ quyền EIP-3009 0,01 USDC rồi gọi lại theo chuẩn x402. Prova chỉ thu tiền sau khi trả kết quả. Chỉ USDC testnet trên Fuji, không quy đổi ra tiền thật.',
+          'No account needed: an agent calls the similarity check, gets HTTP 402, signs a 0.01 USDC EIP-3009 authorization and calls again, following x402. Prova settles only after it returns the result. Fuji testnet USDC only, never exchanged for real money.')}
+      </p>
+      <CodeLine id="x402-curl" value={`curl -i -X POST ${X402_URL}`} lang={lang} copied={copied} copy={copy} />
+      <CodeLine id="x402-agent" value={`AGENT_PRIVATE_KEY=0x… node scripts/x402-agent/agent.mjs main.py python ${X402_URL}`} lang={lang} copied={copied} copy={copy} />
     </section>
   );
 }

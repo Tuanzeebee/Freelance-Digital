@@ -106,6 +106,12 @@ services:
       BILLING_SERVICE_URL: http://billing-service:8089
       # ADR-060: MCP endpoint and the MCP tokens' issuer (OAuth server on user-service).
       MCP_SERVER_URL: http://mcp-server:8090
+      # x402 paywall on the similarity check (ADR-063); must match blockchain-service X402_*.
+      X402_ENABLED: ${X402_ENABLED:-false}
+      BLOCKCHAIN_SERVICE_URL: http://blockchain-service:8083
+      X402_PAY_TO: ${X402_PAY_TO:-}
+      X402_USDC: ${X402_USDC:-0x5425890298aed601595a70AB815c96711a31Bc65}
+      X402_PRICE_ATOMIC: ${X402_PRICE_ATOMIC:-10000}
       OAUTH_ISSUER: ${OAUTH_ISSUER:-http://localhost:8080}
       # D6: gateway signs forwarded X-User-* identity headers with this secret.
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
@@ -552,6 +558,11 @@ services:
       QUOTE_SIGNER_PRIVATE_KEY: ${QUOTE_SIGNER_PRIVATE_KEY:-}
       RELAYER_PRIVATE_KEY: ${RELAYER_PRIVATE_KEY:-}
       FAUCET_PRIVATE_KEY: ${FAUCET_PRIVATE_KEY:-}
+      # x402 facilitator (ADR-063): testnet USDC per similarity check; needs the sandbox relayer.
+      X402_ENABLED: ${X402_ENABLED:-false}
+      X402_PAY_TO: ${X402_PAY_TO:-}
+      X402_USDC: ${X402_USDC:-0x5425890298aed601595a70AB815c96711a31Bc65}
+      X402_PRICE_ATOMIC: ${X402_PRICE_ATOMIC:-10000}
     depends_on:
       rabbitmq:
         condition: service_healthy
