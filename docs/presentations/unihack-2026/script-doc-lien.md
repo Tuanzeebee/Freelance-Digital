@@ -1,7 +1,7 @@
 # Prova · kịch bản đọc liền (UNIHACK Final Demo Day)
 
 Thể lệ: **2 phút setup, 5 phút thuyết trình (không được vượt), 5 phút Q&A**. MC nhắc khi còn 1 phút. Ban giám khảo chấm ngay sau phần của đội.
-Kịch bản này dài khoảng **4:10**, chừa khoảng 50 giây cho lúc chờ giao dịch và lúc hồi hộp nói chậm lại.
+Kịch bản này dài khoảng **3:42**, chừa khoảng 1:18 cho lúc hồi hộp nói chậm lại hoặc sự cố.
 
 Đọc từ trên xuống. Mỗi slide có ba phần:
 - **[Bấm]**: thao tác.
@@ -20,10 +20,10 @@ Các bước demo chi tiết nằm ở `demo-runbook.md`.
 | Hết slide | Đồng hồ đã chạy |
 |---|---|
 | 4 Thesis | 1:02 |
-| 7 Live demo | 2:52 |
-| 9 Agents pay | 3:27 |
-| 11 Built for real | 3:54 |
-| 13 Close | khoảng 4:10 |
+| 7 Demo (video) | 2:24 |
+| 9 Agents pay | 2:59 |
+| 11 Built for real | 3:26 |
+| 13 Close | khoảng 3:42 |
 
 **Khi MC nhắc "còn 1 phút"** (tức đồng hồ ở 4:00):
 - Nếu bạn đang ở slide 11 trở đi: cứ nói tiếp bình thường.
@@ -91,33 +91,36 @@ Prova **không giữ key** của ai cả. / Và ai cũng kiểm lại được �
 
 ---
 
-## Slide 7 · Demo, video quay sẵn *(1:30, video tự phát; bạn nói theo màn hình)*
+## Slide 7 · Demo, video quay sẵn *(1:02, video tự phát; bạn nói theo màn hình)*
 
-*(Nhìn màn hình, nói khi thấy đúng cảnh. Thời điểm trong video ghi ở `demo-runbook.md`.)*
+*(Video đăng ký một tài sản mới rồi mở lại chính tài sản đó. Nhìn màn hình, nói khi thấy đúng cảnh. Số giây là thời điểm trong video; bảng cảnh ở `demo-runbook.md`.)*
 
-*(Cửa sổ ẩn danh, trang verify.)*
-Mình đóng vai **một người lạ**: / không đăng nhập, / không tài khoản.
+*(0:00, form đăng ký, rồi ba hộp thoại giấy phép tua nhanh.)*
+Mình đăng ký một tài sản mới: / một bộ dashboard React. / Người bán chọn ba mức giấy phép, / mỗi mức một giá.
 
-*(Chuột chỉ vào "Blockchain xác nhận quyền sở hữu".)*
-Trang này / trình duyệt tự đọc contract trên Avalanche, / **không hỏi server của tụi mình**.
+*(0:14, bước "Kiểm định" quét xong.)*
+AI so với toàn bộ kho. / Không trùng, / **đạt**.
 
-*(Snowtrace mở ra.)*
-Và đây là NFT của tài sản này trên Snowtrace, / ai cũng mở được. //
+*(0:24, ví mở "Transaction request", bấm Confirm.)*
+Bước cuối là lên chain. / **Chính người bán** ký từ ví của mình. / Prova không giữ key của ai.
 
-*(Trang tài sản mới, bấm đăng ký, ký ví.)*
-Giờ mình đăng ký một tài sản mới / vừa qua AI kiểm trùng, / ký từ ví của chính mình.
+*(0:32, đang chờ rồi hiện "Quyền sở hữu đã được ghi nhận".)*
+Vài giây trên **Avalanche**, / quyền sở hữu đã được ghi nhận. //
 
-*(Đang chờ xác nhận.)*
-Prova chỉ ký rằng nội dung đã qua kiểm tra. / Giao dịch là của người bán. / Xác nhận trên Avalanche / chỉ mất vài giây.
+*(0:37, trang chi tiết, rồi trang verify.)*
+Giờ mở lại chính tài sản đó. / Trang verify không cần đăng nhập: / trình duyệt tự đọc contract trên Avalanche, / **không hỏi server của tụi mình**.
 
-*(Hiện "đã đăng ký".)*
-Xong: / thêm một tài sản có bằng chứng trên chain. //
+*(0:49, Snowtrace, rồi trang token PROVA.)*
+Và trên Snowtrace: / giao dịch thành công, / gửi từ **đúng ví chủ sở hữu** lúc nãy, / mint ra một NFT. / Ai cũng mở được. //
+
+*(0:58, thẻ kết: block và mã giao dịch.)*
+Xong: / thêm một tài sản có bằng chứng trên chain.
 
 **→ Nối sang:** Đó là thứ thay cho tấm ảnh chụp màn hình lúc nãy.
 
 **[Bấm → slide 8]** *(bấm được cả khi video chưa chạy hết)*
 
-> **Video không phát:** bấm vào video một lần. Vẫn không được thì nói: *"Phần demo là bản quay trên provaspace.app: người lạ mở trang verify thấy chain xác nhận chủ sở hữu, rồi đăng ký một tài sản mới bằng ví của mình"*, rồi bấm sang slide 8.
+> **Video không phát:** bấm vào video một lần. Vẫn không được thì nói: *"Phần demo là bản quay trên provaspace.app: mình đăng ký một tài sản mới, ký từ ví của mình, rồi mở trang verify và Snowtrace thấy chain xác nhận đúng ví đó là chủ sở hữu"*, rồi bấm sang slide 8.
 
 ---
 

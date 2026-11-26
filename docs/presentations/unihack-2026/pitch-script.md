@@ -2,7 +2,7 @@
 
 Đọc liền mạch (có câu nối giữa các slide): `script-doc-lien.md`.
 Slide: `prova-unihack.html` (mở bằng Chrome, F11 toàn màn hình; mũi tên/Space để chuyển, phím E để sửa chữ). Dự phòng: `prova-unihack.pdf`.
-Thể lệ chung kết: 2 phút setup, **5 phút thuyết trình không được vượt**, 5 phút Q&A; MC nhắc khi còn 1 phút. Tổng khoảng **4:10** (bấm qua slide 5, demo 1:30), chừa 50 giây. Luật "còn 1 phút" và mốc giờ: xem `script-doc-lien.md`. Lời nói ngắn gọn theo đúng thời lượng nằm ở `script-doc-lien.md`; bảng dưới là bản đầy đủ để tham khảo.
+Thể lệ chung kết: 2 phút setup, **5 phút thuyết trình không được vượt**, 5 phút Q&A; MC nhắc khi còn 1 phút. Tổng khoảng **3:42** (bấm qua slide 5, video demo 1:02), chừa khoảng 1:18. Luật "còn 1 phút" và mốc giờ: xem `script-doc-lien.md`. Lời nói ngắn gọn theo đúng thời lượng nằm ở `script-doc-lien.md`; bảng dưới là bản đầy đủ để tham khảo.
 
 | # | Slide | Thời gian | Nói (tiếng Việt) |
 |---|---|---|---|
@@ -12,7 +12,7 @@ Thể lệ chung kết: 2 phút setup, **5 phút thuyết trình không được
 | 4 | Thesis | 0:20 | "Cái thiếu không phải thêm một chợ nữa, mà là một nơi ghi lại sự thật không ai sửa được. Nên tụi mình chọn **Avalanche**: **Avalanche là lớp niềm tin** của Prova. Ai làm ra sản phẩm, giao gì, lúc nào, đều nằm trên chain, ai cũng tự kiểm được trên Snowtrace. Giao dịch xác nhận trong vài giây, phí thấp, đủ để ghi cho từng đơn nhỏ. Còn tiền thật vẫn đi bằng VND." |
 | 5 | Solution | 0:00 (bấm qua) / 0:20 | "Prova có ba phần: một marketplace bán code, design và thuê freelancer; AI kiểm tra tính nguyên bản trước khi được đăng bán; và bằng chứng on-chain: tài sản thành một NFT nằm trong ví của chính người bán." |
 | 6 | How it works | 0:20 | "Upload, AI so với toàn bộ kho. Qua thì Prova ký một attestation EIP-712: 'nội dung này đã qua kiểm tra'. Người bán tự gửi giao dịch từ ví của họ, contract mint NFT. Prova **không giữ key** của người bán. Bất kỳ ai cũng kiểm lại được ở trang /verify." |
-| 7 | Live demo | 1:30 | Video quay sẵn tự phát (`assets/demo.mp4`, xem `demo-runbook.md`); bạn nói theo màn hình. Câu dẫn: "Giờ mình cho mọi người xem trực tiếp." |
+| 7 | Demo (video) | 1:02 | Video quay sẵn tự phát (`assets/demo.mp4`, xem `demo-runbook.md`): đăng ký một tài sản mới rồi mở lại chính nó trên trang verify và Snowtrace; bạn nói theo màn hình. Câu dẫn: "Nói thì dễ, nên mình cho mọi người xem bản quay trên provaspace.app." |
 | 8 | On Avalanche | 0:15 | "Nhớ mấy tấm ảnh chụp màn hình lúc nãy không? Đây là thứ thay cho nó. Trên Avalanche Fuji có ba thứ, cả ba đều verify trên Snowtrace: AssetRegistry là ERC-721, ProvaEscrow là escrow testnet, và anchor ghi Merkle root của lịch sử đơn hàng và tranh chấp. Sửa một sự kiện cũ là bằng chứng gãy." |
 | 9 | Agents pay | 0:20 | "Và không chỉ con người dùng Prova. Một AI agent, không tài khoản, gọi API kiểm trùng. Prova trả mã **402 Payment Required** kèm giá 0,01 USDC. Agent tự ký chuyển USDC, AI chạy xong Prova mới thu tiền, và tiền đi trên Avalanche. Đây là lượt chạy thật trên provaspace.app, block này trên Snowtrace. Gửi lại đúng payment cũ thì bị từ chối." |
 | 10 | Vietnam | 0:15 | "Vì sao làm vậy: theo Nghị định 52, giữ tiền của người mua cần giấy phép trung gian thanh toán. Nên tiền thật đi VietQR bằng VND, còn Fuji chỉ giữ bằng chứng, ghi rõ là testnet. Lên mainnet khi luật cho phép." |
