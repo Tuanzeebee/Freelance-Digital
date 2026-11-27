@@ -258,6 +258,29 @@ func TestApplyPayment_UpgradePlusToPro_Plus500OnceAndNewPeriod(t *testing.T) {
 	}
 }
 
+// The Plus intro price is once per account: an old intro invoice left expired (not voided) must
+// not buy a second intro-priced period after the first was paid and has lapsed.
+func TestApplyPayment_StaleIntroInvoiceAfterIntroUsed_Mismatch(t *testing.T) {
+	u, _, pool := newSubs(t, t0)
+	acct := uuid.New()
+	stale := checkout(t, u, acct, "plus", "new").Invoice
+	if _, err := pool.Exec(context.Background(), `UPDATE billing.invoices SET status='expired' WHERE id=$1`, stale.ID); err != nil {
+		t.Fatal(err)
+	}
+	first := checkout(t, u, acct, "plus", "new").Invoice
+	if !stale.IsIntro || !first.IsIntro {
+		t.Fatalf("fixture: both invoices must carry the intro price (%v %v)", stale.IsIntro, first.IsIntro)
+	}
+	pay(t, u, first, 26000, "T"+uuid.NewString()[:8], t0)
+	if _, err := pool.Exec(context.Background(), `UPDATE billing.subscriptions SET status='expired' WHERE account_id=$1`, acct); err != nil {
+		t.Fatal(err)
+	}
+	pay(t, u, stale, 26000, "T"+uuid.NewString()[:8], t0.Add(time.Minute))
+	if s := liveRow(t, pool, acct); s != nil || subtxKinds(t, pool, acct)["payment_mismatch"] != 1 {
+		t.Fatalf("second intro accepted: sub=%+v history=%v", s, subtxKinds(t, pool, acct))
+	}
+}
+
 func TestApplyPayment_IntroUsedSetOnlyForIntro(t *testing.T) {
 	u, _, pool := newSubs(t, t0)
 	acct := uuid.New()

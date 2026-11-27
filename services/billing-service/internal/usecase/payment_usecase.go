@@ -78,7 +78,8 @@ func (u *SubscriptionUsecase) ApplyPayment(ctx context.Context, p PaymentReceive
 		if inv == nil {
 			return mismatch(ctx, tx, nil, p, "no invoice for payment code")
 		}
-		if _, err := tx.LockAccount(ctx, inv.AccountID); err != nil {
+		acct, err := tx.LockAccount(ctx, inv.AccountID)
+		if err != nil {
 			return err
 		}
 		live, err := tx.LockLiveSubscription(ctx, inv.AccountID)
@@ -90,6 +91,9 @@ func (u *SubscriptionUsecase) ApplyPayment(ctx context.Context, p PaymentReceive
 			return mismatch(ctx, tx, inv, p, "invoice is "+inv.Status)
 		case p.AmountVND != inv.AmountVND:
 			return mismatch(ctx, tx, inv, p, "amount differs from the invoice")
+		// The intro price is once per account; an older intro invoice left expired must not buy it again.
+		case inv.IsIntro && acct.IntroUsedAt != nil:
+			return mismatch(ctx, tx, inv, p, "intro price already used")
 		case live != nil && !kindAllowed(inv.Kind, inv.PlanCode, live):
 			return mismatch(ctx, tx, inv, p, "purchase no longer matches the plan")
 		}
