@@ -14,6 +14,7 @@ import zipfile
 from dataclasses import dataclass
 from typing import Literal
 from xml.etree import ElementTree as ET
+from xml.parsers import expat
 
 MAX_FILE_BYTES = 4_000_000  # under the gateway's 4 MiB body limit with multipart overhead
 MAX_ENTRIES = 2_000
@@ -79,12 +80,36 @@ class _Zip:
         data = self.read(name)
         if data is None:
             return None
-        if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
+        if b"<!DOCTYPE" in data or b"<!ENTITY" in data or _has_dtd(data):
             raise _unsupported()
         try:
             return ET.fromstring(data)
         except ET.ParseError:
             raise _unsupported() from None
+
+
+class _DTD(Exception):
+    pass
+
+
+def _deny(*_):
+    raise _DTD
+
+
+def _has_dtd(data: bytes) -> bool:
+    """Whether the XML declares a DTD or an entity, in any encoding. The byte check above misses
+    UTF-16 parts (expat decodes them from the BOM), so expat itself is asked, and stops at the
+    declaration before anything is expanded. Malformed XML is left to ET.fromstring."""
+    p = expat.ParserCreate()
+    p.StartDoctypeDeclHandler = _deny
+    p.EntityDeclHandler = _deny
+    try:
+        p.Parse(data, True)
+    except _DTD:
+        return True
+    except expat.ExpatError:
+        return False
+    return False
 
 
 def _texts(el: ET.Element, tag: str) -> str:

@@ -86,7 +86,9 @@ def handle_asset_uploaded(
         )
     except Exception as exc:  # every failure must become an event
         log.exception("detection failed for asset %s", base["asset_id"])
-        return {**base, "verdict": "ERROR", "error": f"{type(exc).__name__}: {exc}"}
+        # Only the type: the message of an HTTP error quotes the presigned MinIO URL (internal host,
+        # access key id, signature), and asset-service shows this field to the seller.
+        return {**base, "verdict": "ERROR", "error": type(exc).__name__}
 
     top = matches[0] if matches else None
     verdict = policy.decide(
