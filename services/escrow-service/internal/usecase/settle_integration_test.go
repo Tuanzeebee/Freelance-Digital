@@ -176,6 +176,12 @@ func TestResolve_Outcomes_RefundOrComplete(t *testing.T) {
 	if _, err := s.Resolve(ctx, admin, o.ID, "split"); !errors.Is(err, ErrValidation) {
 		t.Fatalf("split outcome: %v", err)
 	}
+	// An admin who is the buyer or the seller never rules on their own order.
+	for _, party := range []uuid.UUID{o.BuyerID, o.SellerID} {
+		if _, err := s.Resolve(ctx, Viewer{AccountID: party, Admin: true}, o.ID, OutcomeFavorBuyer); !errors.Is(err, ErrPartyAdmin) {
+			t.Fatalf("party admin resolve: %v", err)
+		}
+	}
 	got, err := s.Resolve(ctx, admin, o.ID, OutcomeFavorBuyer)
 	if err != nil || got.Status != entity.StatusRefundPending {
 		t.Fatalf("favor buyer: %+v %v", got, err)
