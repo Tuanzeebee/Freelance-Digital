@@ -206,8 +206,8 @@ func (u *AttachmentUsecase) Complete(ctx context.Context, v Viewer, jobID, id uu
 	if err != nil {
 		return nil, fmt.Errorf(op+": %w", err)
 	}
-	// a delivery file is completed through its contract route only (CompleteDeliveryFile)
-	if j.ClientID != v.AccountID || a.Purpose == purposeDelivery {
+	// a contract's file is completed through its contract route only (CompleteDeliveryFile, …)
+	if j.ClientID != v.AccountID || contractFile(a.Purpose) {
 		return nil, ErrNotFound
 	}
 	return u.finish(ctx, a, op)
@@ -560,7 +560,7 @@ func (u *AttachmentUsecase) Remove(ctx context.Context, v Viewer, jobID, id uuid
 		if err != nil {
 			return err
 		}
-		if a.Purpose == purposeDelivery { // the freelancer's, removed through its contract route only
+		if contractFile(a.Purpose) { // the freelancer's, removed through its contract route only
 			return ErrNotFound
 		}
 		if a.Purpose == purposeNDA {
@@ -630,8 +630,8 @@ func (u *AttachmentUsecase) Content(ctx context.Context, v *Viewer, jobID, id uu
 	if err != nil {
 		return nil, nil, fmt.Errorf("AttachmentUsecase.Content: %w", err)
 	}
-	// the NDA file is served by NDAFile only, a delivery file by DeliveryFileContent only
-	if a.ScanStatus != scanClean || a.Purpose == purposeNDA || a.Purpose == purposeDelivery {
+	// the NDA file is served by NDAFile only, a contract's file by its contract route only
+	if a.ScanStatus != scanClean || a.Purpose == purposeNDA || contractFile(a.Purpose) {
 		return nil, nil, ErrNotFound
 	}
 	if access != AccessOwner && a.Moderation != "" && a.Moderation != moderationApproved {
@@ -839,4 +839,12 @@ func (u *AttachmentUsecase) NDAFile(ctx context.Context, v *Viewer, jobID uuid.U
 		}
 	}
 	return a, data, nil
+}
+
+// contractFile reports whether a file belongs to a contract (a delivery, a payment proof, a payee
+// QR) rather than to the job's brief. Those files have their own routes with uploader and sharing
+// rules, so the brief routes must neither serve, complete nor remove them: the job's client could
+// otherwise delete the freelancer's transfer proof or read their bank QR.
+func contractFile(purpose string) bool {
+	return purpose == purposeDelivery || purpose == purposePaymentProof || purpose == purposePayeeQR
 }

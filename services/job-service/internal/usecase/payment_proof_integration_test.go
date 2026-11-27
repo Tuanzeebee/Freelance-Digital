@@ -143,6 +143,31 @@ func TestPaymentFile_Submit_RulesAndRoles(t *testing.T) {
 	}
 }
 
+// Payment files belong to the contract: the job's client must not complete, read or delete the
+// freelancer's proof or payee QR through the generic brief attachment routes (only the contract's
+// payment-file routes, with their uploader and sharing rules, may touch them).
+func TestPaymentFile_BriefRoutes_NeverServeOrRemoveIt(t *testing.T) {
+	e := newDeliveryEnv(t)
+	ctx := context.Background()
+	c, f, jobID, id := e.acceptedMilestone()
+	qr := e.paymentFile(f, id, paymentFileQR, 0, true)
+	if _, err := e.cons.SetPayee(ctx, f, id, PayeeInput{BankBIN: "970436", AccountNo: "0123456789", AccountName: "NGUYEN VAN A", QRFileID: &qr.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.att.Content(ctx, &c, jobID, qr.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("brief content: %v", err)
+	}
+	if _, err := e.att.Complete(ctx, c, jobID, qr.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("brief complete: %v", err)
+	}
+	if err := e.att.Remove(ctx, c, jobID, qr.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("brief remove: %v", err)
+	}
+	if _, _, err := e.att.PaymentFileContent(ctx, &c, id, qr.ID); err != nil {
+		t.Fatalf("the shared QR must survive: %v", err)
+	}
+}
+
 func TestPayee_SetBankAndQR_NewestShownWithTime_QRVisibleToClient(t *testing.T) {
 	e := newDeliveryEnv(t)
 	ctx := context.Background()
