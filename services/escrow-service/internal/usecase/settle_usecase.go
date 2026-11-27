@@ -120,6 +120,11 @@ type escrowDisputed struct {
 	ParentCaseID string `json:"parent_case_id,omitempty"` // violation case behind a system dispute (R7)
 }
 
+// isParty: the admin is the order's buyer or seller, so it must not move the order's money.
+func isParty(admin Viewer, o *entity.Order) bool {
+	return admin.AccountID == o.BuyerID || admin.AccountID == o.SellerID
+}
+
 // Resolve applies an admin decision on a DISPUTED order. Since M06 this is
 // the break-glass seam (RUNBOOK); dispute.resolved is the normal path.
 func (u *SettleUsecase) Resolve(ctx context.Context, admin Viewer, id uuid.UUID, outcome string) (*entity.Order, error) {
@@ -130,6 +135,9 @@ func (u *SettleUsecase) Resolve(ctx context.Context, admin Viewer, id uuid.UUID,
 		return nil, fmt.Errorf("%w: outcome must be %q or %q", ErrValidation, OutcomeFavorBuyer, OutcomeFavorSeller)
 	}
 	return u.onOrder(ctx, id, func(tx *repository.Tx, o *entity.Order) error {
+		if isParty(admin, o) {
+			return ErrPartyAdmin
+		}
 		return u.resolve(ctx, tx, o, outcome, entity.ActorAdmin)
 	})
 }

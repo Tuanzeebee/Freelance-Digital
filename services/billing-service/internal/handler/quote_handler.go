@@ -137,6 +137,8 @@ func failQuote(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusBadRequest, "ACTION_UNAVAILABLE", "this AI action is not available over MCP")
 	case errors.Is(err, usecase.ErrBadConfirmation):
 		return Fail(c, fiber.StatusForbidden, "CONFIRMATION_REQUIRED", "the user has not confirmed this cost")
+	case errors.Is(err, usecase.ErrElicitationUntrusted):
+		return Fail(c, fiber.StatusForbidden, "WEB_CONFIRMATION_REQUIRED", "this app cannot confirm Credit spending itself: the user confirms on Prova Web")
 	case errors.As(err, &qe) && errors.Is(err, usecase.ErrQuoteNotConfirmable):
 		return FailWithDetails(c, fiber.StatusConflict, "QUOTE_NOT_OPEN", "this quote is no longer waiting", fiber.Map{"status": qe.Status})
 	case errors.As(err, &qe) && errors.Is(err, usecase.ErrQuoteNotRunnable):

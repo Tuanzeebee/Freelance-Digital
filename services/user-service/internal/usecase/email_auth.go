@@ -118,11 +118,20 @@ func (u *AuthUsecase) EmailVerify(ctx context.Context, emailAddr, code string, m
 }
 
 // activateEmail flips a pending_verification account to active — the same
-// writes VerifyEmail does, in one transaction.
+// writes VerifyEmail does, in one transaction. The password and any sessions were set by
+// whoever registered the address before its owner proved the mailbox, so both are dropped:
+// otherwise an attacker who pre-registered the victim's email keeps a working password
+// (account pre-hijacking). The owner signs in by email code or sets a password later.
 func (u *AuthUsecase) activateEmail(ctx context.Context, acct *entity.Account) error {
 	now := u.now()
 	err := u.tx.WithinTx(ctx, func(r repository.Repos) error {
 		if err := r.Accounts.MarkEmailVerified(ctx, acct.ID, now); err != nil {
+			return err
+		}
+		if err := r.Accounts.UpdatePasswordHash(ctx, acct.ID, ""); err != nil {
+			return err
+		}
+		if err := r.Refresh.RevokeAllForAccount(ctx, acct.ID); err != nil {
 			return err
 		}
 		if err := r.Profiles.SetEmailVerified(ctx, acct.ID, true); err != nil {
@@ -135,6 +144,7 @@ func (u *AuthUsecase) activateEmail(ctx context.Context, acct *entity.Account) e
 	}
 	acct.Status = entity.StatusActive
 	acct.EmailVerifiedAt = &now
+	acct.PasswordHash = ""
 	return nil
 }
 

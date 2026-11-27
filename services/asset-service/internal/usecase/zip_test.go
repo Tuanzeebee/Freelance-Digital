@@ -95,6 +95,39 @@ func TestInspectZip_TooManyFiles_Fails(t *testing.T) {
 	}
 }
 
+// A central directory with far more records than any limit (empty names, so the zip stays small)
+// must be refused before zip.NewReader allocates a File per record.
+func TestInspectZip_MillionRecordDirectory_RefusedWithoutAllocating(t *testing.T) {
+	const records = 200_000
+	data := makeZip(t, [][2]string{{"a.txt", "x"}}, time.Time{})
+	// Replace the real directory with `records` empty-name headers and point the end record at them.
+	end := bytes.LastIndex(data, []byte("PK\x05\x06"))
+	hdr := make([]byte, 46)
+	copy(hdr, "PK\x01\x02")
+	dir := bytes.Repeat(hdr, records)
+	out := append(append([]byte{}, data[:end]...), dir...)
+	eocd := make([]byte, 22)
+	copy(eocd, "PK\x05\x06")
+	putLE := func(b []byte, v uint64, n int) {
+		for i := 0; i < n; i++ {
+			b[i] = byte(v >> (8 * i))
+		}
+	}
+	putLE(eocd[10:], records%65536, 2)
+	putLE(eocd[8:], records%65536, 2)
+	putLE(eocd[12:], uint64(len(dir)), 4)
+	putLE(eocd[16:], uint64(end), 4)
+	out = append(out, eocd...)
+	var err error
+	allocs := testing.AllocsPerRun(1, func() { _, err = InspectZip(out, testLimits) })
+	if !errors.Is(err, ErrInvalidZip) || !strings.Contains(err.Error(), "entries") {
+		t.Fatalf("want an entry-count refusal, got %v", err)
+	}
+	if allocs > 100 {
+		t.Fatalf("%v allocations: the count must be checked before zip.NewReader", allocs)
+	}
+}
+
 func TestInspectZip_MemberTooBig_Fails(t *testing.T) {
 	big := bytes.Repeat([]byte("A"), int(testLimits.MaxMemberBytes)+1)
 	data := makeZip(t, [][2]string{{"big.bin", string(big)}}, time.Time{})

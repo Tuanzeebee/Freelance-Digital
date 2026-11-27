@@ -187,10 +187,25 @@ func isDirName(name string) bool { return strings.HasSuffix(name, "/") }
 // because it reads records until the signature stops matching and compares
 // only the low 16 bits with the declared count.
 func zipRecordBound(data []byte, limit int) string {
+	return ZipRecordBound(bytes.NewReader(data), int64(len(data)), limit)
+}
+
+// ZipRecordBound is zipRecordBound over an io.ReaderAt, for archives streamed from object storage:
+// call it before zip.NewReader, which allocates one File per central-directory record (a few
+// million tiny records fit in a bundle and exhaust memory before any entry limit applies).
+// It reads the end records (at most the last 65 KiB plus 76 bytes) and walks at most limit+1
+// headers from each start; nothing it allocates grows with the archive.
+func ZipRecordBound(r io.ReaderAt, size int64, limit int) string {
 	const eocdLen, locLen, eocd64Len = 22, 20, 56
-	le, size, end := binary.LittleEndian, int64(len(data)), int64(-1)
-	for i := size - eocdLen; i >= 0 && i >= size-65*1024; i-- { // archive/zip searches the last 65KiB
-		if string(data[i:i+4]) == "PK\x05\x06" {
+	le := binary.LittleEndian
+	tailLen := min(size, 65*1024+eocdLen)
+	tail := make([]byte, tailLen)
+	if _, err := r.ReadAt(tail, size-tailLen); err != nil && err != io.EOF {
+		return "unreadable end of central directory"
+	}
+	base, end := size-tailLen, int64(-1)      // tail[i] is byte base+i
+	for i := tailLen - eocdLen; i >= 0; i-- { // archive/zip searches the last 65KiB
+		if string(tail[i:i+4]) == "PK\x05\x06" {
 			end = i
 			break
 		}
@@ -198,21 +213,32 @@ func zipRecordBound(data []byte, limit int) string {
 	if end < 0 {
 		return "no end of central directory record"
 	}
-	if end+eocdLen+int64(le.Uint16(data[end+20:])) > size {
+	e := tail[end:]
+	if end+eocdLen+int64(le.Uint16(e[20:])) > tailLen {
 		return "truncated end of central directory comment"
 	}
-	count := uint64(le.Uint16(data[end+10:]))
-	dirSize, dirOff := uint64(le.Uint32(data[end+12:])), uint64(le.Uint32(data[end+16:]))
+	count := uint64(le.Uint16(e[10:]))
+	dirSize, dirOff := uint64(le.Uint32(e[12:])), uint64(le.Uint32(e[16:]))
+	endAbs := base + end
 	// archive/zip's own zip64 trigger includes dirSize == 0xffff.
 	if count == 0xffff || dirSize == 0xffff || dirSize == 0xffffffff || dirOff == 0xffffffff {
-		loc := end - locLen
+		var loc [locLen]byte
+		locOK := endAbs >= locLen
+		if locOK {
+			_, err := r.ReadAt(loc[:], endAbs-locLen)
+			locOK = err == nil
+		}
 		switch {
-		case loc >= 0 && string(data[loc:loc+4]) == "PK\x06\x07" && le.Uint32(data[loc+4:]) == 0 && le.Uint32(data[loc+16:]) == 1:
-			p := le.Uint64(data[loc+8:])
-			if size < eocd64Len || p > uint64(size-eocd64Len) || string(data[p:p+4]) != "PK\x06\x06" {
+		case locOK && string(loc[:4]) == "PK\x06\x07" && le.Uint32(loc[4:]) == 0 && le.Uint32(loc[16:]) == 1:
+			p := le.Uint64(loc[8:])
+			var rec [eocd64Len]byte
+			if size < eocd64Len || p > uint64(size-eocd64Len) {
 				return "unreadable zip64 end of central directory"
 			}
-			count, dirSize, dirOff, end = le.Uint64(data[p+32:]), le.Uint64(data[p+40:]), le.Uint64(data[p+48:]), int64(p)
+			if _, err := r.ReadAt(rec[:], int64(p)); err != nil || string(rec[:4]) != "PK\x06\x06" { // #nosec G115 -- p < size
+				return "unreadable zip64 end of central directory"
+			}
+			count, dirSize, dirOff, endAbs = le.Uint64(rec[32:]), le.Uint64(rec[40:]), le.Uint64(rec[48:]), int64(p) // #nosec G115 -- p < size
 		case count == 0xffff || dirSize == 0xffffffff || dirOff == 0xffffffff:
 			return "zip64 sentinel without a zip64 end of central directory"
 		}
@@ -220,9 +246,9 @@ func zipRecordBound(data []byte, limit int) string {
 	if count > uint64(limit) {
 		return fmt.Sprintf("%d entries exceed %d", count, limit)
 	}
-	n := countRecords(data, dirOff, limit)
-	if dirSize <= uint64(end) { // the reader's other start: a prefix implied by the end record
-		n = max(n, countRecords(data, uint64(end)-dirSize, limit))
+	n := countRecords(r, size, dirOff, limit)
+	if dirSize <= uint64(endAbs) { // the reader's other start: a prefix implied by the end record
+		n = max(n, countRecords(r, size, uint64(endAbs)-dirSize, limit))
 	}
 	if n > limit {
 		return fmt.Sprintf("central directory holds more than %d entries", limit)
@@ -232,10 +258,28 @@ func zipRecordBound(data []byte, limit int) string {
 
 // countRecords counts consecutive central-directory headers from off,
 // stopping once past limit.
-func countRecords(data []byte, off uint64, limit int) int {
-	size, n := uint64(len(data)), 0
-	for ; n <= limit && off < size && size-off >= 46 && string(data[off:off+4]) == "PK\x01\x02"; n++ {
-		h := data[off:]
+// Headers are read through one 64 KiB window, so an object-storage reader makes a handful of
+// range requests, not one per header.
+func countRecords(r io.ReaderAt, size int64, off uint64, limit int) int {
+	buf := make([]byte, 64*1024)
+	var start, filled uint64 // buf[:filled] holds bytes [start, start+filled)
+	n := 0
+	for ; n <= limit && off < uint64(size) && uint64(size)-off >= 46; n++ {
+		if off < start || off+46 > start+filled {
+			start = off
+			m, err := r.ReadAt(buf[:min(uint64(len(buf)), uint64(size)-off)], int64(off)) // #nosec G115 -- off < size
+			if err != nil && err != io.EOF {
+				break
+			}
+			filled = uint64(m) // #nosec G115 -- m >= 0
+			if filled < 46 {
+				break
+			}
+		}
+		h := buf[off-start:]
+		if string(h[:4]) != "PK\x01\x02" {
+			break
+		}
 		off += 46 + uint64(binary.LittleEndian.Uint16(h[28:])) + uint64(binary.LittleEndian.Uint16(h[30:])) +
 			uint64(binary.LittleEndian.Uint16(h[32:]))
 	}

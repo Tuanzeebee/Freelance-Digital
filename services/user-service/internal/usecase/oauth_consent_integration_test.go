@@ -64,7 +64,7 @@ func newConsentEnv(t *testing.T, totp bool) *consentEnv {
 	}
 	e.client += "?" + short
 	e.uc = &OAuthConsentUsecase{Repo: e.repo, Tx: repository.NewTx(pool), Accounts: repository.NewAccountRepository(pool),
-		MFA: e.mfa, Callback: func(id string) string { return "https://provaspace.app/oauth/authorize/callback?id=" + id },
+		Roles: repository.NewRBACRepository(pool), MFA: e.mfa, Callback: func(id string) string { return "https://provaspace.app/oauth/authorize/callback?id=" + id },
 		Now: func() time.Time { return e.now }}
 	return e
 }
@@ -206,6 +206,41 @@ func TestConsent_Deny_RedirectAccessDenied(t *testing.T) {
 func TestConsent_BannedAccount_Forbidden(t *testing.T) {
 	e := newConsentEnv(t, false)
 	if _, err := e.pool.Exec(context.Background(), `UPDATE accounts SET is_banned = TRUE, status = 'banned' WHERE id = $1`, e.account); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.uc.Decide(context.Background(), e.account, e.request(t), approve("search"), SessionMeta{}); !errors.Is(err, ErrConsentAccount) {
+		t.Fatalf("err %v", err)
+	}
+}
+
+// Owner rule: an AI app must never act under an admin or moderator identity, so staff
+// accounts cannot even see or approve the consent screen.
+func TestConsent_StaffAccount_Forbidden(t *testing.T) {
+	for _, code := range []string{"MODERATOR", "ADMIN", "SUPER_ADMIN"} {
+		t.Run(code, func(t *testing.T) {
+			e := newConsentEnv(t, false)
+			rbac := repository.NewRBACRepository(e.pool)
+			role, err := rbac.GetRoleByCode(context.Background(), code)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := rbac.AssignRole(context.Background(), e.account, role.ID, nil); err != nil {
+				t.Fatal(err)
+			}
+			id := e.request(t)
+			if _, err := e.uc.View(context.Background(), e.account, id); !errors.Is(err, ErrConsentStaff) {
+				t.Fatalf("view err %v", err)
+			}
+			if _, err := e.uc.Decide(context.Background(), e.account, id, approve("search"), SessionMeta{}); !errors.Is(err, ErrConsentStaff) {
+				t.Fatalf("decide err %v", err)
+			}
+		})
+	}
+}
+
+func TestConsent_DeletionRequested_Forbidden(t *testing.T) {
+	e := newConsentEnv(t, false)
+	if _, err := e.pool.Exec(context.Background(), `UPDATE accounts SET deletion_requested_at = NOW() WHERE id = $1`, e.account); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.uc.Decide(context.Background(), e.account, e.request(t), approve("search"), SessionMeta{}); !errors.Is(err, ErrConsentAccount) {

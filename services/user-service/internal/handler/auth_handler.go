@@ -118,11 +118,13 @@ func sessionMeta(c *fiber.Ctx) usecase.SessionMeta {
 }
 
 // allowKey enforces a per-key (email/account) rate limit inside the handler,
-// complementing the per-IP route middleware (spec §7 right-hand column).
+// complementing the per-IP route middleware (spec §7 right-hand column). Keys are
+// case-folded like the account lookup, so Victim@x.com and victim@x.com share one budget.
 func (h *AuthHandler) allowKey(c *fiber.Ctx, key string, limit int, window time.Duration) bool {
 	if h.limiter == nil {
 		return true
 	}
+	key = strings.ToLower(strings.Join(strings.Fields(key), "")) // emails hold no whitespace
 	allowed, _, err := h.limiter.Allow(c.Context(), key, limit, window)
 	if err != nil {
 		return true // fail open, consistent with middleware.RateLimit

@@ -22,6 +22,7 @@ var (
 	ErrConsentDone          = errors.New("authorization request already decided")
 	ErrConsentScopes        = errors.New("choose at least one of the requested permissions")
 	ErrConsentAccount       = errors.New("this account cannot connect apps")
+	ErrConsentStaff         = errors.New("staff and admin accounts cannot connect AI apps: use a regular account")
 	ErrMFAStepUpRequired    = errors.New("enter your authenticator code to connect this app")
 	ErrConnectedAppNotFound = errors.New("connected app not found")
 )
@@ -65,6 +66,8 @@ type OAuthConsentUsecase struct {
 	Accounts interface {
 		GetByID(ctx context.Context, id uuid.UUID) (*entity.Account, error)
 	}
+	// Roles refuses staff accounts (oauthsrv.StaffRoles): admins and moderators never connect apps.
+	Roles    oauthsrv.RoleReader
 	MFA      StepUpper
 	Callback func(authRequestID string) string
 	Now      func() time.Time
@@ -115,8 +118,18 @@ func (u *OAuthConsentUsecase) account(ctx context.Context, id uuid.UUID) (*entit
 	if err != nil {
 		return nil, fmt.Errorf("OAuthConsentUsecase.account: %w", err)
 	}
-	if !oauthsrv.AccountUsable(a) {
+	if !oauthsrv.AccountUsable(a, u.now()) {
 		return nil, ErrConsentAccount
+	}
+	if u.Roles == nil {
+		return nil, errors.New("OAuthConsentUsecase.account: no role reader")
+	}
+	roles, err := u.Roles.AccountRoles(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("OAuthConsentUsecase.account: %w", err)
+	}
+	if oauthsrv.HasStaffRole(roles) {
+		return nil, ErrConsentStaff
 	}
 	return a, nil
 }

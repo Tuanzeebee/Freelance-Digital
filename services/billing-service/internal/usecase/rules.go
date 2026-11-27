@@ -28,7 +28,22 @@ func CreditCost(a entity.AIAction, input string) (int, error) {
 	if strings.TrimSpace(input) == "" {
 		return 0, ErrInputEmpty
 	}
-	n := utf8.RuneCountInString(input)
+	return costForChars(a, utf8.RuneCountInString(input))
+}
+
+// CreditCostForChars prices a preview by length alone (GET /billing/ai/quote?chars=), without
+// building an input: chars comes from the client, so a string of that size could exhaust memory.
+func CreditCostForChars(a entity.AIAction, chars int) (int, error) {
+	if !a.Enabled {
+		return 0, ErrActionDisabled
+	}
+	if chars <= 0 {
+		return 0, ErrInputEmpty
+	}
+	return costForChars(a, chars)
+}
+
+func costForChars(a entity.AIAction, n int) (int, error) {
 	switch {
 	case n > a.MaxInputChars:
 		return 0, ErrInputTooLong
