@@ -76,6 +76,26 @@ func TestEmailVerify_PendingPasswordSignup_ActivatesAccount(t *testing.T) {
 	}
 }
 
+// A password set by whoever registered the address before its owner proved the mailbox must
+// not survive the owner's first email-code sign-in (account pre-hijacking).
+func TestEmailVerify_PendingPasswordSignup_DropsUnprovenPassword(t *testing.T) {
+	fx := newAuthFixture(t)
+	if err := fx.uc.Register(context.Background(), RegisterInput{Email: "victim@example.com", Password: testPassword}); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	code := fx.emailCode(t, "victim@example.com")
+	if _, err := fx.uc.EmailVerify(context.Background(), "victim@example.com", code, SessionMeta{}); err != nil {
+		t.Fatalf("verify: %v", err)
+	}
+	acct, _ := fx.accounts.GetByEmail(context.Background(), "victim@example.com")
+	if acct.PasswordHash != "" {
+		t.Fatal("the registrant's password must be dropped when the mailbox owner activates by email code")
+	}
+	if _, err := fx.uc.Login(context.Background(), "victim@example.com", testPassword, SessionMeta{}); err == nil {
+		t.Fatal("the pre-set password must no longer sign in")
+	}
+}
+
 func TestEmailVerify_WrongCode_ReturnsOTPInvalid(t *testing.T) {
 	fx := newAuthFixture(t)
 	code := fx.emailCode(t, "a@example.com")
