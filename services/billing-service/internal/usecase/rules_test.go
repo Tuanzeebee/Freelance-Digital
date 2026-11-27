@@ -11,6 +11,24 @@ import (
 var briefAction = entity.AIAction{Code: "job_brief_optimize", ShortCost: 10, LongCost: 15,
 	LongThresholdChars: 1000, MaxInputChars: 8000, Enabled: true}
 
+// The preview length comes from the query string: a huge value must price as too long without
+// allocating anything (it used to build strings.Repeat("x", chars) and could OOM the service).
+func TestCreditCostForChars_MatchesCreditCostAndNeverAllocates(t *testing.T) {
+	for _, c := range []struct {
+		chars int
+		cost  int
+		err   error
+	}{{1000, 10, nil}, {1001, 15, nil}, {8001, 0, ErrInputTooLong}, {1 << 62, 0, ErrInputTooLong}, {0, 0, ErrInputEmpty}, {-5, 0, ErrInputEmpty}} {
+		cost, err := CreditCostForChars(briefAction, c.chars)
+		if cost != c.cost || !errors.Is(err, c.err) {
+			t.Fatalf("chars %d: cost=%d err=%v", c.chars, cost, err)
+		}
+	}
+	if a := testing.AllocsPerRun(10, func() { _, _ = CreditCostForChars(briefAction, 1<<40) }); a != 0 {
+		t.Fatalf("allocs %v", a)
+	}
+}
+
 func TestCreditCost_1000Runes_Short(t *testing.T) {
 	cost, err := CreditCost(briefAction, strings.Repeat("ệ", 1000)) // 3 bytes each: runes, not bytes, are counted
 	if err != nil || cost != 10 {
