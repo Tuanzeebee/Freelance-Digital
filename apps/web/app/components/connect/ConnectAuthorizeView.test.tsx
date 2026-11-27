@@ -94,4 +94,10 @@ describe('ConnectAuthorizeView', () => {
     render(<ConnectAuthorizeView />);
     expect(await screen.findByText('This request has expired')).toBeTruthy();
   });
+
+  it('a staff account is told to use a regular account', async () => {
+    get.mockRejectedValue(new ApiError(403, 'STAFF_ACCOUNT_NOT_ALLOWED', 'staff'));
+    render(<ConnectAuthorizeView />);
+    expect(await screen.findByText('Admin and moderator accounts cannot connect AI apps. Use a regular account.')).toBeTruthy();
+  });
 });

@@ -41,6 +41,11 @@ export default function ConnectAuthorizeView() {
       } catch (e) {
         if (!live) return;
         if (e instanceof ApiError && (e.status === 404 || e.status === 409)) setPhase('gone');
+        else if (e instanceof ApiError && e.code === 'STAFF_ACCOUNT_NOT_ALLOWED') {
+          setErr(tr('Tài khoản quản trị viên hoặc kiểm duyệt viên không được kết nối ứng dụng AI. Hãy dùng một tài khoản thường.',
+            'Admin and moderator accounts cannot connect AI apps. Use a regular account.'));
+          setPhase('error');
+        }
         else { setErr(errorMessage(e, lang)); setPhase('error'); }
       }
     })();

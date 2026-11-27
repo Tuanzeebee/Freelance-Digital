@@ -137,6 +137,8 @@ func consentFail(c *fiber.Ctx, err error) error {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
 	case errors.Is(err, usecase.ErrConsentAccount):
 		return Fail(c, fiber.StatusForbidden, "ACCOUNT_NOT_ALLOWED", err.Error())
+	case errors.Is(err, usecase.ErrConsentStaff):
+		return Fail(c, fiber.StatusForbidden, "STAFF_ACCOUNT_NOT_ALLOWED", err.Error())
 	case errors.Is(err, usecase.ErrMFAStepUpRequired):
 		return Fail(c, fiber.StatusForbidden, "MFA_STEP_UP_REQUIRED", err.Error())
 	case errors.Is(err, usecase.ErrMFACodeInvalid):
