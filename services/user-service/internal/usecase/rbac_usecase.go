@@ -22,6 +22,7 @@ var (
 	ErrForbidden          = errors.New("forbidden")
 	ErrScopeViolation     = errors.New("scope violation (OWN-scope resource owned by another account)")
 	ErrRoleNotSelectable  = errors.New("role cannot be self-selected")
+	ErrStaffRoleForbidden = errors.New("only a higher-ranked admin can change staff roles, and never their own")
 )
 
 // PersonaRoles are the marketplace roles a user may pick for themselves
@@ -103,7 +104,52 @@ func (u *RBACUsecase) AccountPermissions(ctx context.Context, accountID uuid.UUI
 	return u.rbac.AccountPermissionCodes(ctx, accountID)
 }
 
-// AssignRole grants a role (by code) to an account.
+// staffRank orders the staff roles. Any other role ranks 0 and is not guarded here.
+var staffRank = map[string]int{"MODERATOR": 1, "ADMIN": 2, "SUPER_ADMIN": 3}
+
+func (u *RBACUsecase) rankOf(ctx context.Context, id uuid.UUID) (int, error) {
+	roles, err := u.rbac.AccountRoles(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	top := 0
+	for _, r := range roles {
+		top = max(top, staffRank[r.Code])
+	}
+	return top, nil
+}
+
+// checkStaffChange enforces the staff hierarchy on granting or revoking a staff role. The /admin/rbac
+// routes only require ADMIN_VIEW_ALL, which ADMIN holds, so without this an ADMIN could make itself
+// SUPER_ADMIN or strip every other admin. Ranks are read from the DB, not from the caller's token.
+// A SUPER_ADMIN manages any other account; anyone else must outrank both the role and the target.
+// Nobody changes their own staff roles (so the last SUPER_ADMIN cannot remove itself either).
+func (u *RBACUsecase) checkStaffChange(ctx context.Context, by *uuid.UUID, target uuid.UUID, roleCode string) error {
+	need := staffRank[roleCode]
+	if need == 0 {
+		return nil
+	}
+	if by == nil || *by == target {
+		return ErrStaffRoleForbidden
+	}
+	callerRank, err := u.rankOf(ctx, *by)
+	if err != nil {
+		return fmt.Errorf("RBACUsecase.checkStaffChange: %w", err)
+	}
+	if callerRank == staffRank["SUPER_ADMIN"] {
+		return nil
+	}
+	targetRank, err := u.rankOf(ctx, target)
+	if err != nil {
+		return fmt.Errorf("RBACUsecase.checkStaffChange: %w", err)
+	}
+	if callerRank <= need || callerRank <= targetRank {
+		return ErrStaffRoleForbidden
+	}
+	return nil
+}
+
+// AssignRole grants a role (by code) to an account. assignedBy is the caller.
 func (u *RBACUsecase) AssignRole(ctx context.Context, accountID uuid.UUID, roleCode string, assignedBy *uuid.UUID) error {
 	role, err := u.rbac.GetRoleByCode(ctx, strings.ToUpper(roleCode))
 	if errors.Is(err, repository.ErrNotFound) {
@@ -116,6 +162,9 @@ func (u *RBACUsecase) AssignRole(ctx context.Context, accountID uuid.UUID, roleC
 		return ErrAccountNotFound
 	} else if err != nil {
 		return fmt.Errorf("RBACUsecase.AssignRole: %w", err)
+	}
+	if err := u.checkStaffChange(ctx, assignedBy, accountID, role.Code); err != nil {
+		return err
 	}
 	if role.Code == RoleSandbox {
 		if err := u.setSandbox(ctx, accountID, role.ID, true, assignedBy); err != nil {
@@ -163,14 +212,17 @@ func (u *RBACUsecase) SelectPersona(ctx context.Context, accountID uuid.UUID, co
 	return nil
 }
 
-// RevokeRole deactivates an account_role link (soft-revoke; keeps audit trail).
-func (u *RBACUsecase) RevokeRole(ctx context.Context, accountID uuid.UUID, roleCode string) error {
+// RevokeRole deactivates an account_role link (soft-revoke; keeps audit trail). by is the caller.
+func (u *RBACUsecase) RevokeRole(ctx context.Context, accountID uuid.UUID, roleCode string, by *uuid.UUID) error {
 	role, err := u.rbac.GetRoleByCode(ctx, strings.ToUpper(roleCode))
 	if errors.Is(err, repository.ErrNotFound) {
 		return ErrRoleNotFound
 	}
 	if err != nil {
 		return fmt.Errorf("RBACUsecase.RevokeRole: %w", err)
+	}
+	if err := u.checkStaffChange(ctx, by, accountID, role.Code); err != nil {
+		return err
 	}
 	if role.Code == RoleSandbox {
 		if err := u.setSandbox(ctx, accountID, role.ID, false, nil); err != nil {

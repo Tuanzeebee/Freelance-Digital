@@ -111,6 +111,9 @@ func (d Deps) elicit(ctx context.Context, req *mcp.CallToolRequest, q quote) (st
 		}
 		hdr := http.Header{goauth.HeaderMCPConfirmation: {goauth.SignConfirmation(d.ConfirmSecret, qid, acct, d.now())}}
 		if err := readable(d.GW.DoWith(ctx, tok, http.MethodPost, path+"/confirm-elicited", nil, &r, hdr), d.WebBaseURL); err != nil {
+			if isCode(err, "WEB_CONFIRMATION_REQUIRED") {
+				return "", nil // this app's own prompt does not count: the quote waits for the web link
+			}
 			return "", err
 		}
 		return r.Status, nil
@@ -160,7 +163,11 @@ func registerAI(s *mcp.Server, d Deps) {
 		Description: "Status of a quote: pending (waiting for the user's confirmation), confirmed, consumed, expired or cancelled."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in quoteIDIn) (*mcp.CallToolResult, Out, error) {
 			var q quote
-			if err := d.call(ctx, req, http.MethodGet, "/billing/ai/quotes/"+pathEscape(in.QuoteID), nil, &q); err != nil {
+			id, err := uuidArg("quote_id", in.QuoteID)
+			if err != nil {
+				return nil, nil, err
+			}
+			if err := d.call(ctx, req, http.MethodGet, "/billing/ai/quotes/"+pathEscape(id), nil, &q); err != nil {
 				return nil, nil, err
 			}
 			return nil, d.quoteOut(q), nil
@@ -171,10 +178,14 @@ func registerAI(s *mcp.Server, d Deps) {
 			"(refunded on failure). Calling it again returns the same generation. Then poll get_ai_generation."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in quoteIDIn) (*mcp.CallToolResult, Out, error) {
 			var g Out
-			err := d.call(ctx, req, http.MethodPost, "/billing/ai/quotes/"+pathEscape(in.QuoteID)+"/run", nil, &g)
+			id, err := uuidArg("quote_id", in.QuoteID)
+			if err != nil {
+				return nil, nil, err
+			}
+			err = d.call(ctx, req, http.MethodPost, "/billing/ai/quotes/"+pathEscape(id)+"/run", nil, &g)
 			if isCode(err, "QUOTE_NOT_CONFIRMED") {
 				return nil, nil, fmt.Errorf("Người dùng chưa xác nhận chi phí, hoặc yêu cầu đã hết hạn. Mở %s/ai/confirm/%s để xác nhận, hoặc báo giá lại. / The user has not confirmed (or it expired): open the confirm link or quote again.",
-					d.WebBaseURL, in.QuoteID)
+					d.WebBaseURL, id)
 			}
 			if err != nil {
 				return nil, nil, err
@@ -186,7 +197,11 @@ func registerAI(s *mcp.Server, d Deps) {
 		Description: "Status and result of a Prova AI run: pending, succeeded (with the JSON output) or failed (refunded)."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in generationIn) (*mcp.CallToolResult, Out, error) {
 			var g Out
-			if err := d.call(ctx, req, http.MethodGet, "/billing/ai/generations/"+pathEscape(in.GenerationID), nil, &g); err != nil {
+			id, err := uuidArg("generation_id", in.GenerationID)
+			if err != nil {
+				return nil, nil, err
+			}
+			if err := d.call(ctx, req, http.MethodGet, "/billing/ai/generations/"+pathEscape(id), nil, &g); err != nil {
 				return nil, nil, err
 			}
 			delete(g, "receipt") // for the draft tools only; the model never handles it

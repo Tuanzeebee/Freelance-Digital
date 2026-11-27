@@ -110,17 +110,18 @@ func registerSearch(s *mcp.Server, d Deps) {
 
 	mcp.AddTool(s, &mcp.Tool{Name: "get_job", Annotations: readOnly, Description: "Read one open job on Prova."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in jobIn) (*mcp.CallToolResult, Out, error) {
-			if in.JobID == "" {
-				return nil, nil, errors.New("job_id is required")
+			id, err := uuidArg("job_id", in.JobID)
+			if err != nil {
+				return nil, nil, err
 			}
-			out, err := d.json(ctx, req, http.MethodGet, "/jobs/"+pathEscape(in.JobID), nil)
+			out, err := d.json(ctx, req, http.MethodGet, "/jobs/"+pathEscape(id), nil)
 			return nil, out, err
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "get_freelancer", Annotations: readOnly, Description: "Read a freelancer's public Prova profile."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in freelancerIn) (*mcp.CallToolResult, Out, error) {
-			if in.Username == "" || in.Username == "me" {
-				return nil, nil, errors.New("username is required")
+			if !usernameArgOK(in.Username) {
+				return nil, nil, errors.New("username must be a Prova username")
 			}
 			out, err := d.json(ctx, req, http.MethodGet, "/profiles/"+pathEscape(in.Username), nil)
 			return nil, out, err

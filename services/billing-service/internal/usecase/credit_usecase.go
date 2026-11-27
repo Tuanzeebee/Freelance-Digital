@@ -83,7 +83,7 @@ func (u *CreditUsecase) Quote(ctx context.Context, acct uuid.UUID, code string, 
 		if err != nil {
 			return err
 		}
-		if cost, err = CreditCost(a, strings.Repeat("x", max(chars, 0))); err != nil {
+		if cost, err = CreditCostForChars(a, chars); err != nil {
 			return err
 		}
 		if _, err := ensureAccount(ctx, tx, acct, u.at()); err != nil {

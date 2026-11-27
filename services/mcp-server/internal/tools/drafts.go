@@ -17,6 +17,10 @@ import (
 // picks which generation.
 // note, when set, adds facts from the AI output to the result (the asset tool's price hint).
 func (d Deps) createDraft(ctx context.Context, req *mcp.CallToolRequest, genID, action, path string, note func(output string, out Out)) (*mcp.CallToolResult, Out, error) {
+	genID, err := uuidArg("generation_id", genID)
+	if err != nil {
+		return nil, nil, err
+	}
 	var g struct {
 		Action  string `json:"action"`
 		Status  string `json:"status"`
@@ -37,7 +41,7 @@ func (d Deps) createDraft(ctx context.Context, req *mcp.CallToolRequest, genID, 
 		return nil, nil, errors.New("Kết quả AI đã quá 24 giờ nên không còn tạo được bản nháp: chạy lại AI. / The result is older than 24 hours: run the AI again.")
 	}
 	var r Out
-	err := d.call(ctx, req, http.MethodPost, path, map[string]string{"receipt": g.Receipt, "output": g.Output}, &r)
+	err = d.call(ctx, req, http.MethodPost, path, map[string]string{"receipt": g.Receipt, "output": g.Output}, &r)
 	var ge *gateway.Error
 	if errors.As(err, &ge) && ge.Code == "DRAFT_ALREADY_EXISTS" && len(ge.Data) > 0 {
 		var existing Out

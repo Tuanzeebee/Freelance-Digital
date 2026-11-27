@@ -170,6 +170,8 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "USE_POST_RELEASE_CLAIM", "the order is completed: report the problem as a post-release claim")
 	case errors.Is(err, usecase.ErrForbidden):
 		return Fail(c, fiber.StatusForbidden, "FORBIDDEN", "not allowed")
+	case errors.Is(err, usecase.ErrPartyAdmin):
+		return Fail(c, fiber.StatusForbidden, "PARTY_ADMIN", "an admin who is the buyer or seller cannot settle this order")
 	case errors.Is(err, usecase.ErrInvalidState), errors.Is(err, usecase.ErrInvalidTransition):
 		return Fail(c, fiber.StatusConflict, "INVALID_STATE", "the order is not in a state that allows this")
 	case errors.Is(err, usecase.ErrStepUpRequired):

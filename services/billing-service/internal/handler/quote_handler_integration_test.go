@@ -13,11 +13,16 @@ import (
 var testConfirmSecret = []byte("test-mcp-confirm-secret")
 
 // mcpSigned is the gateway's identity for an MCP access token of client dcr_test.
-func mcpSigned(account string) map[string]string {
+func mcpSigned(account string) map[string]string { return mcpSignedAs(account, "dcr_test") }
+
+// claudeClient is a CIMD client on a host whose in-app confirmation counts.
+const claudeClient = "https://claude.ai/oauth/mcp-oauth-client-metadata"
+
+func mcpSignedAs(account, client string) map[string]string {
 	h := signed(account)
 	ts := time.Now()
-	h[goauth.HeaderUserClient] = "dcr_test"
-	h[goauth.HeaderUserClientSignature] = goauth.NewHeaderSigner(testSecret).SignClient(account, "dcr_test", ts)
+	h[goauth.HeaderUserClient] = client
+	h[goauth.HeaderUserClientSignature] = goauth.NewHeaderSigner(testSecret).SignClient(account, client, ts)
 	h[goauth.HeaderInternalTimestamp] = strconv.FormatInt(ts.Unix(), 10)
 	return h
 }
@@ -51,12 +56,29 @@ func TestQuoteRoutes_MCPCreates_WebConfirms_MCPRuns(t *testing.T) {
 	}
 }
 
-func TestQuoteRoutes_ConfirmElicited_SignatureRequired(t *testing.T) {
+// A DCR client (name chosen by whoever registered it) cannot confirm by its own elicitation answer,
+// even with a valid mcp-server signature: the user confirms on Prova Web instead.
+func TestQuoteRoutes_ConfirmElicited_UntrustedClient_WebConfirmationRequired(t *testing.T) {
 	app, _ := newTestApp(t, nil)
 	acct := uuid.NewString()
 	_, env := send(t, app, "POST", "/api/v1/billing/ai/quotes", `{"action":"job_import","input":"Need a landing page"}`, mcpSigned(acct))
 	id := data(env)["quote_id"].(string)
 	h := mcpSigned(acct)
+	h[goauth.HeaderMCPConfirmation] = goauth.SignConfirmation(testConfirmSecret, uuid.MustParse(id), uuid.MustParse(acct), time.Now())
+	if st, env := send(t, app, "POST", "/api/v1/billing/ai/quotes/"+id+"/confirm-elicited", "", h); st != 403 || errCode(env) != "WEB_CONFIRMATION_REQUIRED" {
+		t.Fatalf("dcr elicitation %d %v", st, env)
+	}
+	if st, env := call(t, app, "/api/v1/billing/ai/quotes/"+id, signed(acct)); st != 200 || data(env)["status"] != "pending" {
+		t.Fatalf("quote must stay pending %d %v", st, env)
+	}
+}
+
+func TestQuoteRoutes_ConfirmElicited_SignatureRequired(t *testing.T) {
+	app, _ := newTestApp(t, nil)
+	acct := uuid.NewString()
+	_, env := send(t, app, "POST", "/api/v1/billing/ai/quotes", `{"action":"job_import","input":"Need a landing page"}`, mcpSignedAs(acct, claudeClient))
+	id := data(env)["quote_id"].(string)
+	h := mcpSignedAs(acct, claudeClient)
 	h[goauth.HeaderMCPConfirmation] = "1.deadbeef"
 	if st, env := send(t, app, "POST", "/api/v1/billing/ai/quotes/"+id+"/confirm-elicited", "", h); st != 403 || errCode(env) != "CONFIRMATION_REQUIRED" {
 		t.Fatalf("forged %d %v", st, env)

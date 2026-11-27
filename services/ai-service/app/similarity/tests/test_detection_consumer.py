@@ -96,8 +96,20 @@ def test_fetch_failure_becomes_error_verdict():
 
     out = handle_asset_uploaded(EVENT, FakeEngine(clean_scan()), fetch=fetch_boom)
     assert out["verdict"] == "ERROR"
-    assert "no cid" in out["error"]
+    assert out["error"] == "ValueError"
     assert out["asset_id"] == "a-1"
+
+
+def test_fetch_error_never_carries_the_presigned_url():
+    # asset-service shows this field to the seller; an HTTP error message quotes the request URL.
+    url = "http://minio:9000/assets/k?X-Amz-Credential=AKIAEXAMPLE%2F20261127&X-Amz-Signature=deadbeef"
+
+    def fetch_403(event, **_):
+        raise RuntimeError(f"Client error '403 Forbidden' for url '{url}'")
+
+    out = handle_asset_uploaded(EVENT, FakeEngine(clean_scan()), fetch=fetch_403)
+    assert out["verdict"] == "ERROR"
+    assert "minio" not in out["error"] and "X-Amz" not in out["error"]
 
 
 def test_scan_failure_becomes_error_verdict():
@@ -105,7 +117,7 @@ def test_scan_failure_becomes_error_verdict():
         EVENT, FakeEngine(exc=ValueError("not a zip")), fetch=fetch_ok
     )
     assert out["verdict"] == "ERROR"
-    assert "not a zip" in out["error"]
+    assert out["error"] == "ValueError"
 
 
 def test_missing_ids_rejected_without_fetch():

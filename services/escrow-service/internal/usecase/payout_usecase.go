@@ -380,6 +380,9 @@ func (u *PayoutUsecase) Clawback(ctx context.Context, admin Viewer, orderID uuid
 		if err != nil {
 			return err
 		}
+		if isParty(admin, o) {
+			return ErrPartyAdmin
+		}
 		if o.Status != entity.StatusCompleted {
 			return ErrInvalidState
 		}

@@ -17,6 +17,7 @@ var (
 	ErrAlreadyPurchased = errors.New("buyer already purchased this asset")
 	ErrNotFound         = errors.New("order not found")
 	ErrForbidden        = errors.New("not allowed for this order")
+	ErrPartyAdmin       = errors.New("an admin who is the buyer or seller cannot settle this order")
 	ErrInvalidState     = errors.New("order is not in a state that allows this operation")
 	ErrTxAlreadyUsed    = errors.New("transaction hash already reported for another order")
 	// Phase 5 — money out

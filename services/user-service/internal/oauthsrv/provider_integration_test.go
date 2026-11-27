@@ -295,8 +295,48 @@ func TestToken_WrongVerifier_InvalidGrant(t *testing.T) {
 	}
 }
 
+// Staff accounts get no MCP token at all (not a role-stripped one): the owner rule is that an
+// AI app never acts under an admin or moderator identity.
+func TestToken_StaffAccount_InvalidGrant(t *testing.T) {
+	for _, role := range StaffRoles {
+		t.Run(role, func(t *testing.T) {
+			e := newOAuthEnv(t, role, "CLIENT")
+			if tr := e.exchange(e.code([]string{"search"})); tr.status != 400 || tr.Access != "" {
+				t.Fatalf("%+v", tr)
+			}
+		})
+	}
+}
+
+// A user promoted to staff after connecting an app loses it at the next refresh.
+func TestRefresh_PromotedToStaff_InvalidGrant(t *testing.T) {
+	e := newOAuthEnv(t, "CLIENT")
+	first := e.exchange(e.code([]string{"search"}))
+	if first.status != 200 {
+		t.Fatalf("%+v", first)
+	}
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO account_roles (account_id, role_id)
+		SELECT $1, id FROM roles WHERE code = 'ADMIN'`, e.account); err != nil {
+		t.Fatal(err)
+	}
+	if tr := e.refresh(first.Refresh); tr.status != 400 {
+		t.Fatalf("%+v", tr)
+	}
+}
+
+func TestRefresh_DeletionRequested_InvalidGrant(t *testing.T) {
+	e := newOAuthEnv(t)
+	first := e.exchange(e.code([]string{"search"}))
+	if _, err := e.pool.Exec(context.Background(), `UPDATE accounts SET deletion_requested_at = NOW() WHERE id = $1`, e.account); err != nil {
+		t.Fatal(err)
+	}
+	if tr := e.refresh(first.Refresh); tr.status != 400 {
+		t.Fatalf("%+v", tr)
+	}
+}
+
 func TestToken_AccessTokenClaims_AudProvaMCPScopeNoAdmin(t *testing.T) {
-	e := newOAuthEnv(t, "ADMIN", "CLIENT")
+	e := newOAuthEnv(t, "CLIENT")
 	tr := e.exchange(e.code([]string{"search", "credits"}))
 	if tr.status != 200 || tr.Expires < 890 || tr.Expires > 900 {
 		t.Fatalf("%+v", tr)

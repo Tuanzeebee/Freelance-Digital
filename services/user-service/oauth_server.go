@@ -49,7 +49,7 @@ func mountOAuthServer(_ context.Context, app *fiber.App, api fiber.Router, cfg *
 	if err != nil {
 		log.Fatalf("oauth provider: %v", err)
 	}
-	consent := &usecase.OAuthConsentUsecase{Repo: repo, Tx: tx, Accounts: accounts, MFA: authUC, Callback: provider.CallbackURL}
+	consent := &usecase.OAuthConsentUsecase{Repo: repo, Tx: tx, Accounts: accounts, Roles: rbac, MFA: authUC, Callback: provider.CallbackURL}
 	salt := sha256.Sum256([]byte("oauth-dcr-ip:" + cfg.InternalHMACSecret))
 	reg := &oauthsrv.Registrar{Store: repo, Salt: salt[:], Now: time.Now}
 	handler.NewOAuthConsentHandler(consent, reg).Register(app, api, requireAuth, rl)

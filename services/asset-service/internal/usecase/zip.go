@@ -79,6 +79,13 @@ func InspectZipReader(r io.ReaderAt, size int64, limits ZipLimits) (*ZipInfo, er
 	if n, _ := r.ReadAt(head, 0); n < len(zipMagic) || !bytes.Equal(head, zipMagic) {
 		return nil, fmt.Errorf("InspectZip: %w: not a zip file", ErrInvalidZip)
 	}
+	// zip.NewReader allocates a File per central-directory record, reading records until the
+	// signature stops matching: a bundle of millions of tiny records OOM-kills the worker (and the
+	// unacked job kills it again on every redelivery) before MaxFiles below is ever checked. Bound
+	// the record count first, without allocating; directories are records too, hence the margin.
+	if detail := filescan.ZipRecordBound(r, size, 2*limits.MaxFiles+64); detail != "" {
+		return nil, fmt.Errorf("InspectZip: %w: %s", ErrInvalidZip, detail)
+	}
 	zr, err := zip.NewReader(r, size)
 	if err != nil {
 		return nil, fmt.Errorf("InspectZip: %w: %v", ErrInvalidZip, err)
