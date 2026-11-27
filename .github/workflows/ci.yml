@@ -118,7 +118,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-          package-manager-cache: false
       - run: npm install --no-audit --no-fund
       # Report-only until the Next.js major upgrade (ADR-057): Next 14.2.x keeps a critical
       # advisory fixed only in 15+/16. Drop continue-on-error once it passes.
@@ -409,7 +408,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-          package-manager-cache: false
       - run: npm install --no-audit --no-fund
       - run: npx hardhat compile
       - run: npx hardhat test
