@@ -162,10 +162,37 @@ func TestQuoteUsecase_Run_ConcurrentRunsGetOneGeneration(t *testing.T) {
 	}
 }
 
+const trustedClient = "https://claude.ai/oauth/mcp-oauth-client-metadata"
+
+// An elicitation "accept" is said by the MCP client itself, so it only counts for a client whose
+// identity Prova verified (a CIMD document on an allowlisted host). Any other client, e.g. one an
+// attacker registered by DCR, could script its own "accept": the user must confirm on Prova Web.
+func TestQuoteUsecase_ConfirmElicited_UntrustedClient_Refused(t *testing.T) {
+	u, clk, _ := newQuotes(t)
+	u.ElicitationHosts = []string{"claude.ai"}
+	ctx, acct := context.Background(), uuid.New()
+	for _, client := range []string{"dcr_x", "https://claude.ai.evil.example/meta", "http://claude.ai/meta", "https://evil.example/claude.ai", ""} {
+		q, _, err := u.Create(ctx, acct, QuoteInput{Action: "job_suggest_skills", Input: "Logo", Lang: "vi", ClientID: client})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := u.ConfirmElicited(ctx, acct, q.ID, goauth.SignConfirmation(quoteSecret, q.ID, acct, clk.now())); !errors.Is(err, ErrElicitationUntrusted) {
+			t.Fatalf("%q: %v", client, err)
+		}
+		if c, err := u.ConfirmWeb(ctx, acct, q.ID); err != nil || c.Status != entity.QuoteConfirmed {
+			t.Fatalf("%q: web confirm still works: %+v %v", client, c, err)
+		}
+	}
+}
+
 func TestQuoteUsecase_ConfirmElicited_NeedsServerSignature(t *testing.T) {
 	u, clk, _ := newQuotes(t)
+	u.ElicitationHosts = []string{"claude.ai"}
 	ctx, acct := context.Background(), uuid.New()
-	q := skillsQuote(t, u, acct)
+	q, _, err := u.Create(ctx, acct, QuoteInput{Action: "job_suggest_skills", Input: "Thiết kế logo quán cà phê", Lang: "vi", ClientID: trustedClient})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, sig := range map[string]string{
 		"none":          "",
 		"model-made":    "confirmed",

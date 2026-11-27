@@ -15,8 +15,8 @@ type Config struct {
 	DatabaseURL         string
 	RabbitURL           string
 	InternalHMACSecret  string
-	MCPConfirmSecret    string // MCP_CONFIRM_SECRET: mcp-server's elicitation signature (ADR-060); never logged
-	ReceiptSigningKey   string // GEN_RECEIPT_SIGNING_KEY: Ed25519 PKCS#8 (PEM or base64 DER); empty = no receipts; never logged
+	MCPConfirmSecret    string        // MCP_CONFIRM_SECRET: mcp-server's elicitation signature (ADR-060); never logged
+	ReceiptSigningKey   string        // GEN_RECEIPT_SIGNING_KEY: Ed25519 PKCS#8 (PEM or base64 DER); empty = no receipts; never logged
 	SweepInterval       time.Duration // lifecycle sweep (Part B)
 	StripeSecretKey     string        // empty = Stripe rail off (ADR-048 R1); test mode only; never logged
 	StripeWebhookSecret string        // whsec_…, required with StripeSecretKey
@@ -24,6 +24,19 @@ type Config struct {
 	StripeSuccessURL, StripeCancelURL string
 	// VietQR receiving account: must be escrow-service's account, which owns the bank webhook.
 	VietQRBankBIN, VietQRAccountNo, VietQRAccountName string
+	// ElicitationHosts (MCP_ELICITATION_HOSTS, comma-separated, default claude.ai): CIMD client hosts
+	// whose in-app Credit confirmation counts. Every other MCP client confirms on Prova Web.
+	ElicitationHosts []string
+}
+
+func hostList(raw string) []string {
+	out := []string{}
+	for _, h := range strings.Split(raw, ",") {
+		if h = strings.ToLower(strings.TrimSpace(h)); h != "" {
+			out = append(out, h)
+		}
+	}
+	return out
 }
 
 // Rails lists the payment rails this deployment accepts: VietQR always, Stripe only with a key.
@@ -51,6 +64,7 @@ func Load() (*Config, error) {
 		VietQRBankBIN:       getEnv("VIETQR_BANK_BIN", "970422"),
 		VietQRAccountNo:     strings.TrimSpace(getEnv("VIETQR_ACCOUNT_NO", "0000000000")),
 		VietQRAccountName:   getEnv("VIETQR_ACCOUNT_NAME", "FDASMART SANDBOX"),
+		ElicitationHosts:    hostList(getEnv("MCP_ELICITATION_HOSTS", "claude.ai")),
 	}
 	var err error
 	if cfg.SweepInterval, err = duration("BILLING_SWEEP_INTERVAL", "1m"); err != nil {

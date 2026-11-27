@@ -122,6 +122,22 @@ func TestQuoteTool_ElicitationCancel_PendingWithConfirmURL(t *testing.T) {
 	}
 }
 
+// Billing does not count an in-app accept from an unverified client: the quote stays pending and
+// the user gets the Prova Web link, never an error or a confirmed spend.
+func TestQuoteTool_ElicitationAccept_UntrustedClient_FallsBackToWebLink(t *testing.T) {
+	e := newEnv(t)
+	quoteRoute(e)
+	e.gw.routes["POST /api/v1/billing/ai/quotes/"+testQuoteID+"/confirm-elicited"] = func([]byte) (int, string) {
+		return 403, `{"success":false,"data":null,"error":{"code":"WEB_CONFIRMATION_REQUIRED","message":"confirm on Prova Web"}}`
+	}
+	s := e.session(t, elicitWith("accept", map[string]any{"confirm": true}, nil))
+	res := callTool(t, s, "quote_ai_generation", map[string]any{"action": "job_import", "input": "x"})
+	out := structured(t, res)
+	if res.IsError || out["status"] != "pending" || !strings.Contains(text(res), "/ai/confirm/"+testQuoteID) {
+		t.Fatalf("%s %v", text(res), out)
+	}
+}
+
 func TestQuoteTool_ClientWithoutElicitation_PendingWithConfirmURL(t *testing.T) {
 	e := newEnv(t)
 	quoteRoute(e)

@@ -111,6 +111,9 @@ func (d Deps) elicit(ctx context.Context, req *mcp.CallToolRequest, q quote) (st
 		}
 		hdr := http.Header{goauth.HeaderMCPConfirmation: {goauth.SignConfirmation(d.ConfirmSecret, qid, acct, d.now())}}
 		if err := readable(d.GW.DoWith(ctx, tok, http.MethodPost, path+"/confirm-elicited", nil, &r, hdr), d.WebBaseURL); err != nil {
+			if isCode(err, "WEB_CONFIRMATION_REQUIRED") {
+				return "", nil // this app's own prompt does not count: the quote waits for the web link
+			}
 			return "", err
 		}
 		return r.Status, nil

@@ -63,6 +63,7 @@ func main() {
 		log.Printf("billing-service: generation receipts on, kid %s", kid)
 	}
 	quotes := usecase.NewQuoteUsecase(store, credits, []byte(cfg.MCPConfirmSecret), time.Now)
+	quotes.ElicitationHosts = cfg.ElicitationHosts
 	go queue.RunConsumer(ctx, cfg.RabbitURL, map[string]queue.Handler{
 		queue.TopicPaymentReceived:     subs.HandlePaymentReceived,
 		usecase.TopicAICompleted:       credits.HandleCompleted,

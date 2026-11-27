@@ -449,6 +449,8 @@ services:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-dev-internal-secret}
       MCP_CONFIRM_SECRET: ${MCP_CONFIRM_SECRET:-dev-mcp-confirm-secret}
+      # CIMD hosts whose in-app Credit confirmation counts; other MCP apps confirm on Prova Web.
+      MCP_ELICITATION_HOSTS: ${MCP_ELICITATION_HOSTS:-claude.ai}
       # Generation receipts for MCP drafts (ADR-060): bash scripts/gen-receipt-key.sh writes it to .env.
       GEN_RECEIPT_SIGNING_KEY: ${GEN_RECEIPT_SIGNING_KEY:-}
       APP_ENV: development
