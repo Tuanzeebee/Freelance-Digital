@@ -31,7 +31,19 @@
     Có. Code được parse bằng tree-sitter rồi so bằng winnowing (vân tay theo cấu trúc), nên đổi tên biến hay format lại vẫn bị nhận ra.
 
 11. **x402 là gì, sao lại cần?**
-    Chuẩn thanh toán qua HTTP 402 cho AI agent: agent trả từng lượt kiểm tra bằng USDC testnet mà không cần tài khoản. Đây là bước tiếp theo, hiện chưa demo.
+    Chuẩn mở dùng mã HTTP 402 để máy trả tiền cho máy. Agent gọi API kiểm trùng, nhận giá 0,01 USDC, tự ký chuyển USDC (EIP-3009) rồi nhận kết quả trong cùng request, không tài khoản, không API key. Prova kiểm chữ ký, số dư, nonce trên Fuji, chạy AI xong mới thu; AI lỗi thì không thu, gửi lại payment cũ bị từ chối `nonce_used`. Đã chạy thật trên provaspace.app ngày 25/11 (tx 0x9dbed420…5ab3, block 61604989). Facilitator công khai chưa hỗ trợ Fuji nên Prova tự làm phần verify/settle; relayer của Prova trả gas.
 
 12. **Commit-reveal để làm gì?**
     Người bán khóa trước một mốc thời gian mà chưa lộ nội dung. Khi đăng ký thật, mốc sớm đó được giữ lại, nên chứng minh được "tôi có nó từ ngày X".
+
+13. **Agent trả tiền thì Prova có giữ key của agent không?**
+    Không. Agent chỉ gửi chữ ký uỷ quyền chuyển đúng 0,01 USDC tới ví Prova, có hạn 60 giây và nonce dùng một lần. Server không bao giờ thấy private key của agent.
+
+14. **Đây có phải thu tiền thật không, có vướng Nghị định 52 không?**
+    Không phải tiền thật: USDC testnet trên Fuji, không tỉ giá, tắt mặc định. Tiền thật của Prova vẫn chỉ đi VietQR. Kỹ thuật giống mainnet, chỉ bật khi luật cho phép.
+
+15. **Prova xử lý chuyện mua code về chạy không lên thế nào?**
+    AI chỉ kiểm tính nguyên bản, không đảm bảo code chạy. Người mua báo lỗi đơn hàng hoặc mở tranh chấp ngay trên Prova; mọi sự kiện của đơn (giao gì, lúc nào, ai trả lời gì) được neo Merkle root lên Avalanche, nên khi phân xử không ai sửa lại được lịch sử. Thay ảnh chụp màn hình bằng bằng chứng kiểm được.
+
+16. **Sao chọn Avalanche mà không phải chain khác?**
+    Xác nhận trong vài giây và phí thấp nên ghi được cho từng đơn nhỏ; tương thích EVM nên dùng chuẩn có sẵn (ERC-721, EIP-712, USDC với EIP-3009); Snowtrace cho bất kỳ ai tự kiểm. Và cộng đồng team1 Vietnam cho tụi mình 30 ngày build thật trên Fuji.

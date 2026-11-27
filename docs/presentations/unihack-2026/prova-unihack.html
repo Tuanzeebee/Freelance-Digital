@@ -78,6 +78,24 @@ img,video,canvas,svg{max-width:100%;max-height:100%}
 .slide:not(.visible) .blk{transform:translateX(60px);opacity:0}
 
 /* ===========================================
+   S0 EVENT COVER — the organiser's UNIHACK card (assets/brand, cut from team1 Vietnam's cards)
+   =========================================== */
+.s0 .blk{width:216px;height:216px}
+.s0 .col{position:absolute;left:0;top:58px;width:1920px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.s0 .col img{display:block;max-width:none;max-height:none}
+.s0 .t1{height:50px}
+.s0 .uh{height:122px;margin-top:22px}
+.s0 .fdd{font-family:var(--display);font-style:italic;font-weight:900;font-size:54px;letter-spacing:-.01em;margin-top:22px;line-height:1}
+.s0 .days{font-size:26px;letter-spacing:.06em;margin-top:16px}
+.s0 .team{font-size:26px;color:var(--muted);margin-top:22px}
+.s0 .team b{font-family:var(--display);font-style:italic;font-weight:900;font-size:34px;color:var(--red);letter-spacing:-.01em;margin-right:14px}
+.s0 .lab{font-size:20px;letter-spacing:.32em;color:var(--muted);margin-top:30px}
+.s0 .mexc{height:92px;margin-top:14px}
+.s0 .row{display:flex;align-items:center;justify-content:center;gap:56px;margin-top:30px}
+.s0 .ava{height:34px;margin-top:34px}
+.s0 .where{font-size:24px;line-height:1.25;letter-spacing:.04em;margin-top:18px}
+
+/* ===========================================
    S1 COVER
    =========================================== */
 .s1 .word{left:138px;top:250px;font-size:330px;line-height:.86;
@@ -99,7 +117,7 @@ img,video,canvas,svg{max-width:100%;max-height:100%}
 .s2 .pair{left:1130px;top:250px;display:flex;align-items:center;gap:40px}
 .s2 .pair .cells{grid-template-columns:repeat(5,46px)}
 .s2 .pair .cells i{width:46px;height:46px}
-.s2 .pair .copy i{background:#5C5C58}.s2 .pair .copy i.d{background:#363634}
+.s2 .pair .copy i{background:#5C5C58}.s2 .pair .copy i.d{background:#363634}.s2 .pair .copy i.n{background:transparent;outline:2px dashed #3A3A38;outline-offset:-6px}
 .s2 .pair p{font-size:24px;letter-spacing:.2em;color:var(--muted);margin-top:22px;text-transform:uppercase}
 .s2 .q{font-family:var(--display);font-style:italic;font-weight:900;font-size:180px;color:var(--red);line-height:1}
 
@@ -142,6 +160,11 @@ img,video,canvas,svg{max-width:100%;max-height:100%}
 .s6 .list li::before{content:"";position:absolute;left:0;top:20px;width:24px;height:24px;background:var(--red)}
 .s6 .url{left:156px;bottom:110px;font-size:28px;letter-spacing:.06em}
 .s6 .url b{color:var(--red)}
+/* recorded demo: assets/demo.mp4 fills the stage and plays when the slide opens; without the file the slide above shows */
+.s6 .demo{position:absolute;inset:0;width:1920px;height:1080px;max-width:none;max-height:none;object-fit:contain;background:#000}
+.s6 .cap{position:absolute;left:36px;top:30px;font-size:20px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink);background:rgba(0,0,0,.72);padding:10px 16px;border-left:4px solid var(--red)}
+.s6.novideo .demo,.s6.novideo .cap{display:none}
+@media print{.s6 .demo,.s6 .cap{display:none}}
 
 /* ===========================================
    S7 ON AVALANCHE — the contracts
@@ -158,6 +181,28 @@ img,video,canvas,svg{max-width:100%;max-height:100%}
 .s7 .addr small{display:block;font-size:20px;font-weight:500;color:var(--red);letter-spacing:.2em;margin-top:8px;text-transform:uppercase}
 .s7 .foot{left:150px;bottom:56px}
 .s7 .foot b{color:var(--ink)}
+
+/* ===========================================
+   SX AGENT PAYMENTS (x402) — four steps left, the real terminal run right
+   =========================================== */
+.sx .h{left:150px;top:80px;font-size:130px}
+.sx .lede{left:156px;top:240px;width:1620px}
+.sx .steps{left:150px;top:340px;width:860px}
+.sx .stp{display:grid;grid-template-columns:96px 1fr;column-gap:36px;align-items:center;padding:22px 0;border-top:1px solid var(--rule)}
+.sx .stp:last-child{border-bottom:1px solid var(--rule)}
+.sx .sq{width:96px;height:96px;background:#2A2A2A;display:grid;place-items:center;font-family:var(--display);font-style:italic;font-weight:900;font-size:40px;color:var(--ink)}
+.sx .stp.on .sq{background:var(--red);color:#070707}
+.sx .stp h3{font-family:var(--display);font-style:italic;font-weight:800;font-size:42px;line-height:1.05}
+.sx .stp p{font-size:24px;line-height:1.4;color:var(--muted);margin-top:8px}
+.sx .term{left:1090px;top:340px;width:680px;background:#0E0E0E;border:1px solid var(--rule);border-top:4px solid var(--red);padding:34px 36px;font-size:24px;line-height:1.75}
+.sx .term .c{color:var(--dim)}
+.sx .term .ok{color:var(--ink);font-weight:700}
+.sx .term .r{color:var(--red);font-weight:700}
+.sx .proof{left:1090px;top:740px;width:680px;border-top:4px solid var(--ink);padding-top:26px}
+.sx .proof .big{font-family:var(--display);font-style:italic;font-weight:900;font-size:76px;line-height:1;letter-spacing:-.02em;margin:14px 0 12px}
+.sx .proof p.body{font-size:24px}
+.sx .foot{left:150px;bottom:56px}
+.sx .foot b{color:var(--ink)}
 
 /* ===========================================
    S8 VIETNAM — two columns, money vs proof
@@ -222,6 +267,39 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
 <div class="deck-viewport">
 <main class="deck-stage" id="deckStage" aria-label="Prova UNIHACK 2026 pitch">
 
+<!-- S0 EVENT COVER — on screen while the MC introduces the team; thanks organiser, sponsor and partners -->
+<section class="slide s0" aria-label="UNIHACK Final Demo Day">
+  <div class="blk g2" style="left:1488px;top:0"></div><div class="blk g1" style="left:1272px;top:216px"></div>
+  <div class="blk g3" style="left:1488px;top:432px"></div><div class="blk g4" style="left:1704px;top:648px"></div>
+  <div class="blk g5" style="left:1488px;top:864px"></div>
+  <div class="col">
+    <img class="t1 reveal" src="assets/brand/team1-vietnam.png" alt="team1 Vietnam">
+    <img class="uh reveal" src="assets/brand/unihack.png" alt="UNIHACK">
+    <p class="fdd reveal r2">FINAL DEMO DAY</p>
+    <p class="days reveal r2">30 DAYS TO BUILD ON AVALANCHE</p>
+    <p class="team reveal r3" data-edit><b>PROVA</b>Tuấn Nguyễn Đình, Duy Tan University</p>
+    <p class="lab reveal r3">SPONSOR</p>
+    <img class="mexc reveal r3" src="assets/brand/mexc-ventures.png" alt="MEXC Ventures">
+    <div class="row reveal r4">
+      <img src="assets/brand/herond.png" alt="Herond" style="height:50px">
+      <img src="assets/brand/vnuhcm-innovation-hub.png" alt="VNUHCM Innovation Hub" style="height:46px">
+      <img src="assets/brand/greenwich.png" alt="University of Greenwich, alliance with FPT Education" style="height:70px">
+    </div>
+    <div class="row reveal r4">
+      <img src="assets/brand/duy-tan.png" alt="Duy Tan University" style="height:52px">
+      <img src="assets/brand/hust-idte.png" alt="Hanoi University of Science and Technology, Institute for Digital Technology and Economy" style="height:54px">
+      <img src="assets/brand/vku.png" alt="VKU" style="height:46px">
+    </div>
+    <div class="row reveal r4">
+      <img src="assets/brand/sqrdao.png" alt="SQRDAO" style="height:30px">
+      <img src="assets/brand/danang-fintech-lab.png" alt="Danang Fintech Lab" style="height:50px">
+      <img src="assets/brand/pixel-partner.png" alt="Media partner" style="height:44px">
+    </div>
+    <img class="ava reveal r5" src="assets/brand/avalanche.png" alt="Avalanche">
+    <p class="where reveal r5">HO CHI MINH CITY, VIETNAM<br>2-30 NOVEMBER 2026</p>
+  </div>
+</section>
+
 <!-- S1 COVER — "Xin chào, mình là Tuấn…" (script: pitch-script.md) -->
 <section class="slide s1" aria-label="Cover">
   <div class="blk g1" style="left:1380px;top:0"></div><div class="blk g2" style="left:1200px;top:180px"></div>
@@ -244,12 +322,12 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
 <!-- S2 PROBLEM -->
 <section class="slide s2" aria-label="Problem">
   <div class="blk g1" style="right:0;top:0"></div>
-  <h2 class="abs h reveal r2" data-edit>Copied.<br>Resold.<br><em>Unprovable.</em></h2>
-  <p class="abs body reveal r3" data-edit>A freelancer sells a template. A week later the same code shows up in another shop, cheaper. <b>Who made it first?</b> Today, nobody can prove it, and buyers can't tell the original from the copy.</p>
+  <h2 class="abs h reveal r2" data-edit>Scammed.<br>Broken.<br><em>No proof.</em></h2>
+  <p class="abs body reveal r3" data-edit>In Zalo groups, source code is sold for a bank transfer and a promise. Some buyers never get it. Some get code that won't run, then pay again for "support". The only evidence is <b>a screenshot, and screenshots can be edited.</b></p>
   <div class="abs pair reveal r4" aria-hidden="true">
-    <div><div class="cells"><i></i><i></i><i class="d"></i><i></i><i></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i class="d"></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i></i></div><p>Original</p></div>
+    <div><div class="cells"><i></i><i></i><i class="d"></i><i></i><i></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i class="d"></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i></i></div><p>Promised</p></div>
     <div class="q">?</div>
-    <div class="copy"><div class="cells"><i></i><i></i><i class="d"></i><i></i><i></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i class="d"></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i><i></i><i class="d"></i><i></i></div><p>Copy</p></div>
+    <div class="copy"><div class="cells"><i></i><i></i><i class="d"></i><i class="n"></i><i></i><i></i><i class="d"></i><i class="n"></i><i class="n"></i><i></i><i></i><i></i><i></i><i class="n"></i><i class="d"></i><i class="d"></i><i></i><i class="n"></i><i class="n"></i><i class="n"></i><i></i><i></i><i class="n"></i><i class="d"></i><i></i></div><p>Delivered</p></div>
   </div>
 </section>
 
@@ -307,6 +385,8 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
     <li data-edit>Follow the tx to Snowtrace</li>
   </ul>
   <p class="abs url reveal r4" data-edit><b>provaspace.app</b></p>
+  <video class="demo" src="assets/demo.mp4" muted playsinline preload="auto" aria-label="Recorded demo on provaspace.app"></video>
+  <p class="cap" data-edit>Recorded on provaspace.app, Avalanche Fuji testnet</p>
 </section>
 
 <!-- S7 ON AVALANCHE -->
@@ -332,6 +412,29 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
     </div>
   </div>
   <p class="abs kicker foot reveal r5" data-edit><b>182,541 gas</b> to register an asset and mint its NFT</p>
+</section>
+
+<!-- SX AGENT PAYMENTS (x402, ADR-063) — real staging run 25/11, tx 0x9dbed420…5ab3 -->
+<section class="slide sx" aria-label="Agent payments">
+  <div class="blk g1" style="right:0;top:0"></div>
+  <h2 class="abs h reveal" data-edit>Agents pay <em>per check.</em></h2>
+  <p class="abs body lede reveal r2" data-edit>An AI agent with no Prova account buys one originality check for <b>0.01 USDC on Fuji</b>, using the open x402 standard.</p>
+  <div class="abs steps reveal r2">
+    <div class="stp"><div class="sq">402</div><div><h3 data-edit>Price</h3><p data-edit>Prova answers HTTP 402 with the price.</p></div></div>
+    <div class="stp"><div class="sq">1</div><div><h3 data-edit>Sign</h3><p data-edit>Signed offline. No account, no API key, no AVAX.</p></div></div>
+    <div class="stp"><div class="sq">2</div><div><h3 data-edit>Check</h3><p data-edit>The AI runs. If it fails, nothing is charged.</p></div></div>
+    <div class="stp on"><div class="sq">3</div><div><h3 data-edit>Settle</h3><p data-edit>USDC moves on Avalanche. Prova pays the gas.</p></div></div>
+  </div>
+  <div class="abs term reveal r3" role="img" aria-label="Terminal output of the agent run on provaspace.app">
+    <div class="c">$ node agent.mjs main.py python</div>
+    <div><span class="r">402</span> pay 0.01 USDC, eip155:43113</div>
+    <div><span class="ok">200</span> score 0.11, level safe</div>
+    <div><span class="ok">settled</span> tx 0x9dbe…5ab3</div>
+    <div class="c">$ send the same payment again</div>
+    <div><span class="r">402</span> nonce_used</div>
+  </div>
+  <div class="abs proof reveal r4"><p class="kicker" data-edit>On Snowtrace</p><p class="big" data-edit>Block 61,604,989</p><p class="body" data-edit>Success. 0.01 USDC, agent to Prova.</p></div>
+  <p class="abs kicker foot reveal r4" data-edit><b>Live on provaspace.app.</b> Every check is a USDC transfer on Snowtrace.</p>
 </section>
 
 <!-- S8 WHY IT CAN SHIP IN VIETNAM -->
@@ -362,7 +465,7 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
   <h2 class="abs h reveal" data-edit>What's <em>next.</em></h2>
   <div class="abs road">
     <div class="st reveal r2"><div class="bar"></div><h3 data-edit>NFT metadata</h3><p data-edit>PROVA tokens readable in any wallet and marketplace.</p></div>
-    <div class="st reveal r3"><div class="bar"></div><h3 data-edit>x402 for AI agents</h3><p data-edit>Agents pay per originality check in testnet USDC.</p></div>
+    <div class="st reveal r3"><div class="bar"></div><h3 data-edit>x402 everywhere</h3><p data-edit>Matching and pricing, paid per call by agents.</p></div>
     <div class="st reveal r4"><div class="bar"></div><h3 data-edit>Mainnet</h3><p data-edit>The same contracts on C-Chain, once Vietnamese law allows it.</p></div>
   </div>
 </section>
@@ -411,11 +514,14 @@ class SlidePresentation{
   }
   go(n){
     this.i=Math.max(0,Math.min(n,this.slides.length-1));
-    this.slides.forEach((s,k)=>{s.classList.toggle('active',k===this.i);s.classList.toggle('visible',k===this.i)});
+    this.slides.forEach((s,k)=>{s.classList.toggle('active',k===this.i);s.classList.toggle('visible',k===this.i);
+      const v=s.querySelector('video');if(v){if(k===this.i){try{v.currentTime=0}catch(_){}v.play().catch(()=>{})}else v.pause()}});
     this.counter.textContent=`${this.i+1} / ${this.slides.length}`;
     try{localStorage.setItem(this.key,this.i+1)}catch(_){}
   }
 }
+document.querySelectorAll('video.demo').forEach(v=>{const no=()=>v.closest('.slide').classList.add('novideo');
+  v.addEventListener('error',no);if(v.error||v.networkState===3)no()});
 const deck=new SlidePresentation();
 
 /* ===========================================

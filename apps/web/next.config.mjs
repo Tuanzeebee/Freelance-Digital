@@ -28,11 +28,18 @@ const nextConfig = {
   // public/images are not content-hashed, so no `immutable`: a day fresh, then served from cache while
   // the browser revalidates in the background for a week (Next defaults public/ to max-age=0).
   async headers() {
-    return [{ source: "/images/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] }];
+    return [
+      { source: "/images/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+      // UNIHACK pitch deck (scripts/publish-pitch.sh): always revalidate so a re-published deck shows at once; not for search.
+      { source: "/pitch/:path*", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "X-Robots-Tag", value: "noindex" }] },
+    ];
   },
   async rewrites() {
     const gateway = process.env.API_PROXY_URL || "http://localhost:8080";
-    return [{ source: "/api/v1/:path*", destination: `${gateway}/api/v1/:path*` }];
+    return [
+      { source: "/api/v1/:path*", destination: `${gateway}/api/v1/:path*` },
+      { source: "/pitch", destination: "/pitch/index.html" },
+    ];
   },
   // wagmi connectors pull optional Node/React Native deps we never use
   // (https://wagmi.sh/react/guides/ssr). Same for Privy's optional
