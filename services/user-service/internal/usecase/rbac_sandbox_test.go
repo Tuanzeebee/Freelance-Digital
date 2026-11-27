@@ -82,7 +82,7 @@ func TestRBACUsecase_RevokeSandbox_EmitsSandboxChangedFalse(t *testing.T) {
 	o := &fakeOutboxRepo{}
 	uc, rbac, id := sandboxFixture(t, o)
 	rbac.accountRoles[id] = []string{RoleSandbox, "CLIENT"}
-	if err := uc.RevokeRole(context.Background(), id, RoleSandbox); err != nil {
+	if err := uc.RevokeRole(context.Background(), id, RoleSandbox, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, on := sandboxEvent(t, o); on {
