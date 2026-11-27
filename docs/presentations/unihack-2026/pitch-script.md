@@ -1,7 +1,7 @@
 # Kịch bản pitch Prova · UNIHACK Final (khoảng 5 phút)
 
 Đọc liền mạch (có câu nối giữa các slide): `script-doc-lien.md`.
-Slide: `prova-unihack.html` (mở bằng Chrome, F11 toàn màn hình; mũi tên/Space để chuyển, phím E để sửa chữ). Dự phòng: `prova-unihack.pdf`.
+Slide: `https://provaspace.app/pitch?s=1` (hoặc file `prova-unihack.html`). Toàn màn hình: F11 trên Windows, Ctrl+Cmd+F trên Mac, hoặc nút bắt đầu trình chiếu của clicker (gửi F5, deck chuyển sang toàn màn hình, không tải lại). Chuyển slide bằng clicker (PageDown/PageUp), mũi tên, Space, click chuột hoặc lăn chuột (một lần vuốt trackpad = một slide). Tải lại trang vẫn giữ slide đang chiếu. Phím E để sửa chữ chỉ dùng khi mở file trên máy (Esc để thoát); bản trên provaspace.app không sửa được. Dự phòng: `prova-unihack.pdf`.
 Thể lệ chung kết: 2 phút setup, **5 phút thuyết trình không được vượt**, 5 phút Q&A; MC nhắc khi còn 1 phút. Tổng khoảng **3:42** (bấm qua slide 5, video demo 1:02), chừa khoảng 1:18. Luật "còn 1 phút" và mốc giờ: xem `script-doc-lien.md`. Lời nói ngắn gọn theo đúng thời lượng nằm ở `script-doc-lien.md`; bảng dưới là bản đầy đủ để tham khảo.
 
 | # | Slide | Thời gian | Nói (tiếng Việt) |
