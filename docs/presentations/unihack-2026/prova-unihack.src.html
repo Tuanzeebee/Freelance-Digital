@@ -521,7 +521,7 @@ class SlidePresentation{
   }
 }
 document.querySelectorAll('video.demo').forEach(v=>{const no=()=>v.closest('.slide').classList.add('novideo');
-  v.addEventListener('error',no);if(v.error||v.networkState===3)no()});
+  v.addEventListener('error',no);if(v.error)no()});
 const deck=new SlidePresentation();
 
 /* ===========================================
