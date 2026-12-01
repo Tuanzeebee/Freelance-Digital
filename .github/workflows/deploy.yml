@@ -50,7 +50,7 @@ jobs:
             /*
             !/graphify-out/
             !/.agents/
-            !/docs/
+            !/docs/design/
           sparse-checkout-cone-mode: false
 
       # Production runs only what is on main (the input says so; this enforces it). The real

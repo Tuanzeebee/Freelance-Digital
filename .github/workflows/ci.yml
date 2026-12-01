@@ -40,7 +40,7 @@ jobs:
             /*
             !/graphify-out/
             !/.agents/
-            !/docs/
+            !/docs/design/
           sparse-checkout-cone-mode: false
       # A merge commit with the same tree as the PR head CI already passed on: nothing new to test.
       - name: Already tested in the pull request?

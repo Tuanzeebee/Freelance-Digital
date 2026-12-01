@@ -60,7 +60,7 @@ jobs:
             /*
             !/graphify-out/
             !/.agents/
-            !/docs/
+            !/docs/design/
           sparse-checkout-cone-mode: false
 
       # GHCR repository names must be lowercase
