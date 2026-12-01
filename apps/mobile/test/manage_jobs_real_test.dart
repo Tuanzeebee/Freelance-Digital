@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
+import 'package:freelance_digital_mobile/features/jobs/data/job_draft.dart';
 import 'package:freelance_digital_mobile/features/jobs/data/job_models.dart';
 
 import 'support/jobs_scope.dart';
@@ -111,7 +112,8 @@ void main() {
     await openJobsApp(tester, RouteNames.jobStatusPath('hired'), jobs: jobs);
     expect(find.text('Mở lại job'), findsOneWidget);
     await tapOn(tester, find.text('Mở lại job'));
-    final due = DateTime.now().add(const Duration(days: 20));
+    // The app counts in Vietnam days, whatever the machine's time zone (CI is UTC).
+    final due = vnToday(DateTime.now()).add(const Duration(days: 20));
     await tapOn(tester, find.text('Mở lại'));
     expect(jobs.calls, contains('reopen hired ${_ymd(due)}'));
   });
