@@ -83,3 +83,34 @@ Rollback = run CD - Production again with the earlier SHA.
   caught `'services/*/migrations'` matching no file in `git archive` (fixed: `/*`).
   Not run: the GitHub workflows themselves and the SSH hop (branch not pushed, no
   server yet).
+
+## Addendum 2026-12-01: cost of a run
+
+The pipeline above is unchanged (every deployed sha still has all 12 `:<sha>` images); how the
+images get there is not. Measured 2026-12-01, minutes billed per job and rounded up, without the deploy job:
+
+| | Before | After |
+|---|---|---|
+| CD, nothing cached | 69 min, 12 jobs | 18 min, 4 jobs (about 15 without the web cache export below) |
+| CD, one Go service changed | 20–42 min (November runs, warm cache) | 3 min |
+| CD, no image input changed | 20–42 min, as above | 1 min |
+| govulncheck, each night | 37 min, 13 jobs | 4 min, 1 job |
+
+- **Source hash.** `scripts/image-plan.py` hashes what each build reads (git trees of the
+  Dockerfile's COPY sources, Dockerfile, build arguments, platforms, digest of every base image)
+  and looks for `fdasmart-<c>:src-<hash>`. Found: copied to `:<sha>` inside the registry. Not
+  found: built and pushed under both tags. A new Go or OS patch changes the base digest, so it
+  still rebuilds. A `src-` tag must never be pushed by hand.
+- **One job per group** (Go services, web, ai-service) on the target's native CPU
+  (`ubuntu-24.04-arm` when `IMAGE_PLATFORMS=linux/arm64`): no QEMU, pip 710s → 66s.
+- **Layer cache**: ai-service reuses its own pushed image (`:buildcache`, inline). No GitHub
+  cache export: for web it took 150s and saved 18s.
+- **Sparse checkout** without `graphify-out/`, `.agents/`, `docs/design/` (>1 GB): 70–95s → about 5s
+  in every job.
+- **CI**: Go jobs run for the changed modules only (all 13 ran before); unit tests that
+  go-integration repeats run once; a push to main is skipped when its tree equals the PR head
+  and that head's CI passed; compose checks run when a file they read changes.
+- CD ignores pushes that only touch docs, mobile or graphify-out: such a commit has no images
+  and cannot be promoted to production (promote the last one that has).
+- A GHCR package first pushed by hand does not let the workflow in
+  (`denied: permission_denied: read_package`): see the runbook.
