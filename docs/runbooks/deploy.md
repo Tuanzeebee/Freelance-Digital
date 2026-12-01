@@ -5,7 +5,7 @@ images → staging), `cd-production.yml` (manual), `deploy.yml` (shared). Server
 `scripts/deploy.sh`.
 
 **Staging deploy is off** until the setup below is done: the deploy job runs only when
-repository variable `STAGING_DEPLOY_ENABLED` is `true` (images are still built on every push).
+repository variable `STAGING_DEPLOY_ENABLED` is `true` (images are still published on every push; only changed ones are built, ADR-031 addendum).
 
 ## One-time setup per environment (`staging`, `production`)
 
@@ -169,7 +169,7 @@ long `Cache-Control` headers from Next, so the gain is small for now.
 
 ## Normal flow
 
-1. Merge to `main` → CD - Staging builds the 10 images `:<sha>` and deploys staging.
+1. Merge to `main` → CD - Staging publishes the 12 images `:<sha>` (building the changed ones) and deploys staging.
 2. Check staging. Actions → CD - Production → Run workflow → the full SHA from step 1.
 3. A reviewer approves the `production` deployment → deploy → images tagged `:production`.
 
@@ -188,6 +188,14 @@ The job log ends with one of:
 - `ROLLBACK FAILED` — nothing healthy is running. Follow "Manual deploy" below with
   the last good sha (`current`), or fix forward with a new commit.
 - SSH/connection error — rerun the job (same sha); every step is idempotent.
+
+## Push to GHCR fails: `denied: permission_denied: read_package`
+
+The package was first pushed by hand, so this repository's workflows have no access to it
+(billing-service and mcp-server, 2026-12-01). Linking it to the repository is not enough.
+Package → Package settings → Manage Actions access → Add Repository → `Freelance-Digital`,
+role **Write** (there is no API for it), then re-run the failed jobs. Let CI do the first push
+of a new service and it never happens.
 
 ## Rollback / manual deploy
 
