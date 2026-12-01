@@ -170,9 +170,9 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                             AppText.body(
                               storeBuildOf(context)
                                   ? 'Mã nguồn, template, ứng dụng và workflow '
-                                        'từ người bán đã xác minh.'
+                                        'từ người bán trên Prova.'
                                   : 'Chợ tài sản số cho mã nguồn, template, ứng dụng và '
-                                        'workflow — xác thực on-chain, giao dịch an toàn.',
+                                        'workflow, có bản ghi on-chain (testnet).',
                               color: RefTokens.cardMeta,
                             ),
                             SizedBox(height: 10 * s),

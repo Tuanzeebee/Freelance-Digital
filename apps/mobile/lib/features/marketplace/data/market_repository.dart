@@ -73,7 +73,6 @@ MarketAsset marketAssetFromApi(
     fileCount: _i(j['file_count']),
     sizeBytes: _i(j['size_bytes']),
     version: _i(j['version']) == 0 ? 1 : _i(j['version']),
-    detectionLevel: _s(j['detection_level']),
     files: [
       for (final f in preview['tree'] as List? ?? const [])
         (path: _s(_map(f)['path']), size: _i(_map(f)['size'])),

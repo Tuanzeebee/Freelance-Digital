@@ -211,9 +211,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                   ],
                   const SizedBox(height: 12),
                   _SellerCard(asset: asset, reference: reference),
-                  if (asset.onchain || reference) ...[
+                  if (asset.onchain) ...[
                     const SizedBox(height: 11),
-                    _TrustPanel(onchain: asset.onchain, aiChecked: reference),
+                    const _TrustPanel(),
                   ],
                   const SizedBox(height: 5),
                   _ProductDescription(
@@ -519,28 +519,19 @@ class _SellerStat extends StatelessWidget {
 }
 
 class _TrustPanel extends StatelessWidget {
-  const _TrustPanel({required this.onchain, required this.aiChecked});
-
-  final bool onchain;
-  final bool aiChecked;
+  const _TrustPanel();
 
   @override
   Widget build(BuildContext context) {
-    final rows = [
-      if (onchain)
-        (
-          HomeIcons.shieldCheck,
-          'Đã đăng ký trên blockchain',
-          'Thông tin quyền sở hữu có thể xác minh on-chain.',
-          'Tài sản này đã có bản ghi đăng ký on-chain.',
-        ),
-      if (aiChecked)
-        (
-          HomeIcons.sparkles,
-          'Đã kiểm tra trùng lặp bằng AI',
-          'Xem kết quả kiểm tra trong hồ sơ tài sản.',
-          'Prova đã chạy kiểm tra trùng lặp cho tài sản này.',
-        ),
+    const rows = [
+      (
+        HomeIcons.shieldCheck,
+        'Đã đăng ký trên blockchain',
+        'Có bản ghi on-chain (testnet).',
+        'Tài sản này có bản ghi đăng ký on-chain trên mạng thử. Bản ghi '
+            'không chứng minh ai là tác giả, nội dung có nguyên bản hay mã có '
+            'vô hại không. Báo cáo kiểm tra từng mục nằm ở trang web Prova.',
+      ),
     ];
     return Material(
       color: Color.alphaBlend(
@@ -731,8 +722,6 @@ class PackagePreview extends StatelessWidget {
             if (asset.fileCount > 0) '${asset.fileCount} tệp',
             if (asset.sizeBytes > 0) _size(asset.sizeBytes),
             'phiên bản ${asset.version}',
-            if (asset.detectionLevel.isNotEmpty)
-              'kiểm tra trùng: ${asset.detectionLevel}',
           ].join(' · '),
         ),
         if (languages.isNotEmpty && total > 0) ...[

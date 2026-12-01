@@ -111,7 +111,6 @@ class MarketAsset {
     this.fileCount = 0,
     this.sizeBytes = 0,
     this.version = 1,
-    this.detectionLevel = '',
     this.files = const [],
     this.readme,
     this.languages = const {},
@@ -140,9 +139,6 @@ class MarketAsset {
   /// Approved preview images (ADR-035), large size, cover first.
   final List<String> imageUrls;
   final int fileCount, sizeBytes, version;
-
-  /// How far the duplicate check went (`detection_level`).
-  final String detectionLevel;
 
   /// The package's file tree (T8), README text and languages by bytes.
   final List<({String path, int size})> files;

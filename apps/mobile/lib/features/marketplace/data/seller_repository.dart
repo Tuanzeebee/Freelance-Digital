@@ -99,7 +99,7 @@ class SellerAsset {
   String get statusLabel => switch (status) {
     'REGISTERED' => listed ? 'Đang bán' : 'Tạm ngừng bán',
     'DRAFT' || 'PENDING' => 'Đang tải lên',
-    'DETECTING' => 'Đang kiểm tra trùng lặp',
+    'DETECTING' => 'Đang đối chiếu mã nguồn',
     'PASSED' || 'REGISTERING' => 'Chờ đăng ký on-chain',
     'HOLD' => 'Chờ duyệt',
     'REJECTED' => 'Bị từ chối',

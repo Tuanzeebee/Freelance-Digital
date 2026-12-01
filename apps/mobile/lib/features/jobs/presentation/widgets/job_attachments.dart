@@ -13,7 +13,7 @@ String fileSize(int bytes) => bytes >= 1 << 20
 
 const _scanLabels = {
   'pending': 'Đang quét',
-  'clean': 'An toàn',
+  'clean': 'Đã quét',
   'rejected': 'Bị từ chối',
 };
 

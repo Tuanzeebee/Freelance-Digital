@@ -71,14 +71,6 @@ class MarketAssetCard extends StatelessWidget {
                               color: RefTokens.ink,
                             ),
                           ),
-                          if (asset.onchain) ...[
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.verified_rounded,
-                              size: 15,
-                              color: RefTokens.blue,
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -119,7 +111,7 @@ class MarketAssetCard extends StatelessWidget {
                               Flexible(
                                 child: AppText.labelSM(
                                   storeBuildOf(context)
-                                      ? 'Đã xác minh'
+                                      ? 'Đã đăng ký'
                                       : 'Đã đăng ký on-chain',
                                   color: RefTokens.successInk,
                                 ),

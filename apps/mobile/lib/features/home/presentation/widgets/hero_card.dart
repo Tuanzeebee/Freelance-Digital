@@ -23,7 +23,7 @@ class _HeroCardState extends State<HeroCard> {
   static const _slides = [
     (
       'AI Matching\nSmart Escrow\nNFT Ownership',
-      'An toàn hơn. Công bằng hơn.\nGiá trị thật cho tài sản số.',
+      'Rõ ràng hơn. Công bằng hơn.\nGiá trị thật cho tài sản số.',
       'Khám phá ngay',
     ),
     (

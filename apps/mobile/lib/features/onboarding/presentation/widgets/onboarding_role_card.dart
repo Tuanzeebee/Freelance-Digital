@@ -15,7 +15,7 @@ enum OnboardingRole {
   client(
     'client',
     'Khách hàng',
-    'Mua tài sản số, thuê freelancer và giao dịch an toàn.',
+    'Mua tài sản số, thuê freelancer và theo dõi bàn giao.',
     OnboardingGlyph.bag,
   ),
   business(
@@ -94,7 +94,7 @@ class OnboardingRoleCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       storeBuildOf(context) && role == OnboardingRole.client
-                          ? 'Tìm tài sản số, thuê freelancer và làm việc an toàn.'
+                          ? 'Tìm tài sản số, thuê freelancer và theo dõi bàn giao.'
                           : role.description,
                       style: AppTypography.bodyMD.copyWith(height: 1.3),
                     ),
