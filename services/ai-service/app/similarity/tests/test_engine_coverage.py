@@ -85,7 +85,9 @@ def test_reference_names_the_corpus_and_excludes_prova():
 def test_check_without_match_is_very_low_not_safe():
     out = make_engine().check(JAVA, "java")
     assert out["level"] == "very_low"
-    assert out["coverage"]["status"] == "full"
+    # same word as the asset report: never "full" while the reference has no Prova asset
+    assert out["coverage"]["status"] == "partial"
+    assert out["not_checked"] == ["prova_catalogue"]
     assert out["coverage"]["reference"]["contains_prova_assets"] is False
     assert "originality" in out["does_not_prove"]
 
@@ -99,11 +101,13 @@ def test_check_that_compared_nothing_says_so():
         assert out["level"] == "not_compared"
         assert out["coverage"]["status"] == "none"
         assert out["coverage"]["reason"] == reason
+        assert out["not_checked"] == ["whole_check"]
 
 
 def test_check_truncated_is_partial():
     out = make_engine(FakeQE(truncated_input=True)).check(JAVA, "java")
     assert out["coverage"]["status"] == "partial"
+    assert out["not_checked"] == ["prova_catalogue", "input_over_limit"]
 
 
 def test_check_keeps_match_levels_and_fields():

@@ -58,6 +58,7 @@ func (u *MarketUsecase) uploadChecks(ctx context.Context, a *entity.Asset) ([]en
 	if at != nil && a.ContentHash != "" {
 		passed := func(c *entity.Check, cov entity.Coverage, evidence string, checked map[string]int64) {
 			c.Status, c.Coverage, c.Evidence, c.Checked, c.PerformedAt, c.Legacy = entity.CheckPassed, cov, evidence, checked, at, true
+			c.NotChecked = []string{}
 		}
 		passed(&archive, entity.CoverageFull, "status_history", map[string]int64{"files": int64(a.FileCount), "bytes": a.SizeBytes})
 		// Partial: the engine and signature versions of that scan were not stored.
@@ -111,6 +112,6 @@ func similarityCheck(report json.RawMessage) entity.Check {
 func newCheck(id string, doesNotProve ...string) entity.Check {
 	return entity.Check{
 		ID: id, Status: entity.CheckNotRun, Coverage: entity.CoverageNone, Evidence: "none",
-		Checked: map[string]int64{}, Skipped: map[string]int64{}, NotChecked: []string{}, DoesNotProve: doesNotProve,
+		Checked: map[string]int64{}, Skipped: map[string]int64{}, NotChecked: []string{"whole_check"}, DoesNotProve: doesNotProve,
 	}
 }

@@ -583,14 +583,14 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
             'contentHash: SHA-256 của gói tài sản đã chuẩn hoá.',
             'fingerprintRoot, cid, committedAt: có trong contract nhưng Prova chưa dùng, hiện để trống (0).',
             'registeredAt: thời điểm đăng ký.',
-            'status: ACTIVE, DISPUTED hoặc REVOKED.'
+            'status: ACTIVE, DISPUTED hoặc REVOKED. Prova chưa gửi lệnh đổi trạng thái, nên tranh chấp hiện chưa hiện trên chuỗi.'
           ],
           bulletPointsEN: [
             "owner: the owner's wallet address.",
             'contentHash: SHA-256 of the normalised asset bundle.',
             'fingerprintRoot, cid, committedAt: part of the contract but not used by Prova yet; empty (0) today.',
             'registeredAt: registration time.',
-            'status: ACTIVE, DISPUTED or REVOKED.'
+            'status: ACTIVE, DISPUTED or REVOKED. Prova does not send status changes yet, so a dispute does not show on-chain today.'
           ]
         },
         {

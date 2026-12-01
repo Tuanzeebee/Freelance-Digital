@@ -185,6 +185,28 @@ func TestVerification_AlwaysListsNotChecked(t *testing.T) {
 	}
 }
 
+// Anything short of full coverage names what it left out, in the API itself and not
+// only in the web page: an empty list next to "not_run" reads as "nothing was left out".
+func TestVerification_WithoutFullCoverage_SaysWhatWasNotChecked(t *testing.T) {
+	m, repo, _ := marketFixture(t)
+	owner := uuid.New()
+	ran, bypassed := processed(repo, owner), registered(repo, owner)
+	for _, id := range []uuid.UUID{ran.ID, bypassed.ID} {
+		v, err := m.Verification(context.Background(), &owner, false, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range v.Checks {
+			if c.Coverage != entity.CoverageFull && len(c.NotChecked) == 0 {
+				t.Errorf("%s is %s/%s with an empty not_checked", c.ID, c.Status, c.Coverage)
+			}
+			if c.Coverage == entity.CoverageFull && len(c.NotChecked) != 0 {
+				t.Errorf("%s has full coverage and not_checked %v", c.ID, c.NotChecked)
+			}
+		}
+	}
+}
+
 // The staging listings: 11 unsupported files, stored as PASS/safe before this change.
 func TestVerification_OldPassSafeListing_IsNotCovered(t *testing.T) {
 	m, repo, _ := marketFixture(t)

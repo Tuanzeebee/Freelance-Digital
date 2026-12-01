@@ -123,13 +123,22 @@ class DetectionEngine:
     def check(self, text: str, lang: str) -> dict:
         r = self.qe.check(text, lang)
         reason = self._not_compared(text, lang, r)
-        coverage = {
-            "status": "none" if reason else "partial" if _limited(r) else "full",
-            "reason": reason,
-            "reference": self.reference(),
+        # Same words as asset-service's report. "full" would need a reference that holds
+        # Prova assets (VS-1), so a comparison is partial at best today.
+        not_checked = ["whole_check"] if reason else ["prova_catalogue"]
+        if not reason and _limited(r):
+            not_checked.append("input_over_limit")
+        return {
+            **r,
+            "level": "not_compared" if reason else public_level(r["level"]),
+            "coverage": {
+                "status": "none" if reason else "partial",
+                "reason": reason,
+                "reference": self.reference(),
+            },
+            "not_checked": not_checked,
+            "does_not_prove": list(DOES_NOT_PROVE),
         }
-        level = "not_compared" if reason else public_level(r["level"])
-        return {**r, "level": level, "coverage": coverage, "does_not_prove": list(DOES_NOT_PROVE)}
 
     def _not_compared(self, text: str, lang: str, result: dict) -> str | None:
         """Why the engine had nothing to compare for this file, or None when it compared.

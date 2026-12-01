@@ -97,6 +97,7 @@ const CODE: Record<string, Pair> = {
   comparison_with_prova_assets: ['khác với tài sản của người bán khác trên Prova', 'that it differs from other sellers’ assets on Prova'],
   comparison_with_the_web: ['khác với mã trên GitHub hay web', 'that it differs from code on GitHub or the web'],
   // limits
+  whole_check: ['Toàn bộ mục này.', 'This whole check.'],
   sealed_file_not_rehashed: ['Tệp đã lưu chưa được tính lại mã băm để so với mã lúc tải lên.', 'The stored file has not been hashed again and compared with the hash recorded at upload.'],
   signature_version_not_recorded: ['Không ghi lại phiên bản ClamAV và bộ chữ ký của lần quét đó.', 'The ClamAV and signature versions of that scan were not recorded.'],
   prova_catalogue: ['Tài sản của người bán khác trên Prova không nằm trong kho tham chiếu. Bản đã sửa hoặc gần giống hiện chưa phát hiện được.', 'Other sellers’ assets on Prova are not in the reference. Modified or near-duplicate copies are not detected yet.'],
@@ -169,7 +170,7 @@ export function notCheckedLines(lang: Lang, c: Check): string[] {
   if (skipped.length || limits.length) return [...skipped, ...limits];
   return [checkTone(c) === 'good'
     ? say(lang, ['Không bỏ qua phần nào trong phạm vi của mục này.', 'Nothing was left out within the scope of this check.'])
-    : say(lang, ['Toàn bộ mục này.', 'This whole check.'])];
+    : codeLabel(lang, 'whole_check')];
 }
 
 const EVIDENCE: Record<string, Pair> = {
