@@ -23,7 +23,7 @@
 ::selection{background:var(--red);color:#fff}
 
 /* --- viewport-base.css (frontend-slides, mandatory, included in full) --- */
-html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--stage-bg,#000)}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--stage-bg,#000)}
 .deck-viewport{position:fixed;inset:0;overflow:hidden;background:var(--stage-bg,#000)}
 .deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:var(--slide-bg,#fff)}
 .slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;display:block;visibility:hidden;opacity:0;pointer-events:none;background:var(--slide-bg,#fff)}
@@ -499,7 +499,9 @@ class SlidePresentation{
     this.key='prova-unihack-slide';
     this.scale();addEventListener('resize',()=>this.scale());
     addEventListener('keydown',e=>this.onKey(e));
-    let lock=0;addEventListener('wheel',e=>{if(Date.now()<lock)return;lock=Date.now()+600;this.go(this.i+(e.deltaY>0?1:-1))},{passive:true});
+    // one flick = one slide: a Mac trackpad keeps firing momentum events for 1-2 s, so only a wheel event after 250 ms of quiet turns the page
+    let last=-1e9;addEventListener('wheel',e=>{const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY,quiet=e.timeStamp-last>250;last=e.timeStamp;if(quiet&&d)this.go(this.i+(d>0?1:-1))},{passive:true});
+    addEventListener('click',e=>{if(e.button||document.body.classList.contains('editing')||e.target.closest('button,a,.edit-hotzone'))return;this.go(this.i+1)});
     let x0=null;addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
     addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>40)this.go(this.i+(dx<0?1:-1));x0=null});
     let start=0;try{start=+(new URLSearchParams(location.search).get('s')||localStorage.getItem(this.key)||1)-1}catch(_){}
@@ -511,17 +513,19 @@ class SlidePresentation{
     if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){e.preventDefault();this.go(this.i+1)}
     else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();this.go(this.i-1)}
     else if(e.key==='Home')this.go(0);else if(e.key==='End')this.go(this.slides.length-1);
+    // a clicker's start button sends F5 / Shift+F5: go full screen, never reload
+    else if(e.key==='F5'){e.preventDefault();if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{})}
   }
   go(n){
     this.i=Math.max(0,Math.min(n,this.slides.length-1));
     this.slides.forEach((s,k)=>{s.classList.toggle('active',k===this.i);s.classList.toggle('visible',k===this.i);
       const v=s.querySelector('video');if(v){if(k===this.i){try{v.currentTime=0}catch(_){}v.play().catch(()=>{})}else v.pause()}});
     this.counter.textContent=`${this.i+1} / ${this.slides.length}`;
-    try{localStorage.setItem(this.key,this.i+1)}catch(_){}
+    try{localStorage.setItem(this.key,this.i+1);history.replaceState(null,'',location.pathname+'?s='+(this.i+1))}catch(_){}
   }
 }
 document.querySelectorAll('video.demo').forEach(v=>{const no=()=>v.closest('.slide').classList.add('novideo');
-  v.addEventListener('error',no);if(v.error||v.networkState===3)no()});
+  v.addEventListener('error',no);if(v.error)no()});
 const deck=new SlidePresentation();
 
 /* ===========================================
@@ -533,14 +537,18 @@ const editor={isActive:false,key:'prova-unihack-edits',
   save(){try{const s={};this.nodes().forEach((n,k)=>s[k]=n.innerHTML);localStorage.setItem(this.key,JSON.stringify(s))}catch(_){}},
   toggleEditMode(){this.isActive=!this.isActive;document.body.classList.toggle('editing',this.isActive);
     this.nodes().forEach(n=>n.contentEditable=this.isActive);document.getElementById('editToggle').classList.toggle('active',this.isActive);if(!this.isActive)this.save()}};
-editor.load();
+// editing is for drafting from the file; the served copy (/pitch) stays read-only, so a stray E or corner click cannot freeze the clicker
+const authoring=location.protocol==='file:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const hot=document.querySelector('.edit-hotzone'),tog=document.getElementById('editToggle');let hideT=null;
+if(!authoring){hot.remove();tog.remove()}else{
+editor.load();
 const hide=()=>{hideT=setTimeout(()=>{if(!editor.isActive)tog.classList.remove('show')},400)};
 hot.addEventListener('mouseenter',()=>{clearTimeout(hideT);tog.classList.add('show')});hot.addEventListener('mouseleave',hide);
 tog.addEventListener('mouseenter',()=>clearTimeout(hideT));tog.addEventListener('mouseleave',hide);
 hot.addEventListener('click',()=>editor.toggleEditMode());tog.addEventListener('click',()=>editor.toggleEditMode());
 addEventListener('keydown',e=>{if((e.key==='e'||e.key==='E')&&!e.target.isContentEditable)editor.toggleEditMode();
-  if(e.key==='s'&&(e.ctrlKey||e.metaKey)&&editor.isActive){e.preventDefault();editor.save()}});
+  if(e.key==='Escape'&&editor.isActive)editor.toggleEditMode();
+  if(e.key==='s'&&(e.ctrlKey||e.metaKey)&&editor.isActive){e.preventDefault();editor.save()}})}
 </script>
 </body>
 </html>
