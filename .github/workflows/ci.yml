@@ -21,26 +21,42 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read # gh run list
     outputs:
       web: ${{ steps.filter.outputs.web }}
       mobile: ${{ steps.filter.outputs.mobile }}
-      go-services: ${{ steps.filter.outputs.go-services }}
-      api-gateway: ${{ steps.filter.outputs.api-gateway }}
-      user-service: ${{ steps.filter.outputs.user-service }}
-      asset-service: ${{ steps.filter.outputs.asset-service }}
-      escrow-service: ${{ steps.filter.outputs.escrow-service }}
-      job-service: ${{ steps.filter.outputs.job-service }}
-      blockchain-service: ${{ steps.filter.outputs.blockchain-service }}
-      notification-service: ${{ steps.filter.outputs.notification-service }}
-      billing-service: ${{ steps.filter.outputs.billing-service }}
-      mcp-server: ${{ steps.filter.outputs.mcp-server }}
       ai-service: ${{ steps.filter.outputs.ai-service }}
       contracts: ${{ steps.filter.outputs.contracts }}
-      integration: ${{ steps.integration.outputs.changes }}
+      compose: ${{ steps.filter.outputs.compose }}
+      go: ${{ steps.go.outputs.changes || '[]' }}
+      integration: ${{ steps.integration.outputs.changes || '[]' }}
     steps:
-      - uses: actions/checkout@v4
+      # Without the >1 GB no job uses (graphify-out alone took 70-90s of every job).
+      - &checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # HEAD^2 below
+          sparse-checkout: |
+            /*
+            !/graphify-out/
+            !/.agents/
+            !/docs/
+          sparse-checkout-cone-mode: false
+      # A merge commit with the same tree as the PR head CI already passed on: nothing new to test.
+      - name: Already tested in the pull request?
+        id: tested
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(git rev-parse -q --verify "HEAD^2") || exit 0
+          [ "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$head^{tree}")" ] || exit 0
+          runs=$(gh run list --workflow ci.yml --commit "$head" --event pull_request --json conclusion --jq '[.[].conclusion] | unique | join(",")')
+          echo "CI of PR head $head: ${runs:-none}"
+          [ "$runs" != success ] || echo "skip=true" >> "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@v3
         id: filter
+        if: steps.tested.outputs.skip != 'true'
         with:
           filters: |
             web:
@@ -49,38 +65,6 @@ jobs:
             mobile:
               - 'apps/mobile/**'
               - '.github/workflows/ci.yml'
-            go-services:
-              - 'services/api-gateway/**'
-              - 'services/user-service/**'
-              - 'services/asset-service/**'
-              - 'services/escrow-service/**'
-              - 'services/dispute-service/**'
-              - 'services/job-service/**'
-              - 'services/blockchain-service/**'
-              - 'services/notification-service/**'
-              - 'services/billing-service/**'
-              - 'services/mcp-server/**'
-              - 'packages/**'
-              - '.github/workflows/ci.yml'
-            api-gateway:
-              - 'services/api-gateway/**'
-            user-service:
-              - 'services/user-service/**'
-            asset-service:
-              - 'services/asset-service/**'
-            escrow-service:
-              - 'services/escrow-service/**'
-            job-service:
-              - 'services/job-service/**'
-            blockchain-service:
-              - 'services/blockchain-service/**'
-            notification-service:
-              - 'services/notification-service/**'
-            billing-service:
-              - 'services/billing-service/**'
-            mcp-server:
-              - 'services/mcp-server/**'
-              - 'packages/**'
             ai-service:
               - 'services/ai-service/**'
               - 'scripts/ai-artifacts.sh'
@@ -88,10 +72,39 @@ jobs:
             contracts:
               - 'contracts/**'
               - '.github/workflows/ci.yml'
+            compose:
+              - 'docker-compose*.yml'
+              - '.env*'
+              - '**/Dockerfile'
+              - 'infrastructure/**'
+              - 'monitoring/**'
+              - 'scripts/image-plan.py'
+              - '.github/workflows/ci.yml'
+      # Go modules to check: the changed ones, and the services that use a changed package
+      # (the `replace` lines of their go.mod).
+      - uses: dorny/paths-filter@v3
+        id: go
+        if: steps.tested.outputs.skip != 'true'
+        with:
+          filters: |
+            api-gateway: ['services/api-gateway/**', 'packages/go-auth/**', '.github/workflows/ci.yml']
+            user-service: ['services/user-service/**', 'packages/go-auth/**', '.github/workflows/ci.yml']
+            asset-service: ['services/asset-service/**', 'packages/**', '.github/workflows/ci.yml']
+            escrow-service: ['services/escrow-service/**', 'packages/go-auth/**', '.github/workflows/ci.yml']
+            dispute-service: ['services/dispute-service/**', 'packages/go-auth/**', 'packages/go-filescan/**', '.github/workflows/ci.yml']
+            job-service: ['services/job-service/**', 'packages/**', '.github/workflows/ci.yml']
+            blockchain-service: ['services/blockchain-service/**', '.github/workflows/ci.yml']
+            notification-service: ['services/notification-service/**', 'packages/go-auth/**', 'packages/go-filescan/**', '.github/workflows/ci.yml']
+            billing-service: ['services/billing-service/**', 'packages/go-auth/**', '.github/workflows/ci.yml']
+            mcp-server: ['services/mcp-server/**', 'packages/go-auth/**', '.github/workflows/ci.yml']
+            go-filescan: ['packages/go-filescan/**', '.github/workflows/ci.yml']
+            go-auth: ['packages/go-auth/**', '.github/workflows/ci.yml']
+            go-imaging: ['packages/go-imaging/**', '.github/workflows/ci.yml']
       # Services with integration tests: one entry per changed service; a change
       # under packages/ (or to this file) runs them all.
       - uses: dorny/paths-filter@v3
         id: integration
+        if: steps.tested.outputs.skip != 'true'
         with:
           filters: |
             asset-service: ['services/asset-service/**', 'packages/**', '.github/workflows/ci.yml']
@@ -114,7 +127,7 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
+      - *checkout
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -140,7 +153,7 @@ jobs:
       run:
         working-directory: apps/mobile
     steps:
-      - uses: actions/checkout@v4
+      - *checkout
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.27.x"
@@ -157,61 +170,30 @@ jobs:
     name: Go — ${{ matrix.service }}
     runs-on: ubuntu-latest
     needs: changes
-    if: needs.changes.outputs.go-services == 'true'
+    if: needs.changes.outputs.go != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - service: api-gateway
-            changed: api-gateway
-          - service: user-service
-            changed: user-service
-          - service: asset-service
-            changed: asset-service
-          - service: escrow-service
-            changed: escrow-service
-          - service: dispute-service
-            changed: dispute-service
-          - service: job-service
-            changed: job-service
-          - service: blockchain-service
-            changed: blockchain-service
-          - service: notification-service
-            changed: notification-service
-          - service: billing-service
-            changed: billing-service
-          - service: mcp-server
-            changed: mcp-server
-          # Shared packages (stdlib-only go-filescan: no go.sum) live outside services/.
-          - service: go-filescan
-            changed: go-filescan
-            dir: packages/go-filescan
-          - service: go-auth
-            changed: go-auth
-            dir: packages/go-auth
-          - service: go-imaging
-            changed: go-imaging
-            dir: packages/go-imaging
-        # Filter: only run matrix entries whose service actually changed
-        # When go-services filter triggers, individual service filters
-        # determine which specific services to build
+        service: ${{ fromJSON(needs.changes.outputs.go) }}
     defaults:
       run:
-        working-directory: ${{ matrix.dir || format('services/{0}', matrix.service) }}
+        working-directory: ${{ startsWith(matrix.service, 'go-') && 'packages' || 'services' }}/${{ matrix.service }}
     steps:
-      - uses: actions/checkout@v4
+      - *checkout
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
           check-latest: true # newest 1.26.x patch, not the runner's cached one
-          cache-dependency-path: ${{ matrix.dir || format('services/{0}', matrix.service) }}/go.mod
+          cache-dependency-path: ${{ startsWith(matrix.service, 'go-') && 'packages' || 'services' }}/${{ matrix.service }}/go.mod
       - run: go mod tidy
       - run: go vet ./...
       # Hang guard, not a speed budget: user-service usecase runs ~55s under -race
       # (fixed-cost argon2id per test user), so 60s flaked on slower runners.
       # Integration tests skip here (no services): they run in go-integration,
-      # where CI=true turns a missing service into a failure.
+      # where CI=true turns a missing service into a failure. That job runs these same
+      # tests too, so a service listed there is not tested twice.
       - run: go test ./... -race -timeout 5m
+        if: ${{ !contains(fromJSON(needs.changes.outputs.integration), matrix.service) }}
         env:
           CI: ""
       - run: go build ./...
@@ -267,7 +249,7 @@ jobs:
         shell: bash
         working-directory: services/${{ matrix.service }}
     steps:
-      - uses: actions/checkout@v4
+      - *checkout
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
@@ -309,7 +291,8 @@ jobs:
     name: Go integration
     runs-on: ubuntu-latest
     needs: [changes, go-integration]
-    if: always()
+    # Skipped (counts as passed) when there was nothing to run.
+    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.integration != '[]')
     steps:
       - run: |
           echo "changes=${{ needs.changes.result }} go-integration=${{ needs.go-integration.result }}"
@@ -330,7 +313,7 @@ jobs:
       run:
         working-directory: services/ai-service
     steps:
-      - uses: actions/checkout@v4
+      - *checkout
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -374,19 +357,23 @@ jobs:
         continue-on-error: true
 
   # ─────────────────────────────────────────────
-  # Compose files — every PR: dev, release images (= cd-staging's bake targets),
+  # Compose files, when they change: dev, release images (= cd-staging's bake targets),
   # production overlay with every variable of .env.production.example set
   # ─────────────────────────────────────────────
   compose:
     name: Compose config
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.compose == 'true'
     env:
       IMAGE_REGISTRY: ghcr.io/ci
       IMAGE_TAG: ci
     steps:
-      - uses: actions/checkout@v4
+      - *checkout
       - run: docker compose --profile full config -q
       - run: docker buildx bake -f docker-compose.yml -f docker-compose.images.yml --print > /dev/null
+      # cd-staging's plan step must be able to read every Dockerfile.
+      - run: python3 scripts/image-plan.py --test && IMAGE_PLATFORMS=linux/arm64 python3 scripts/image-plan.py --dry-run
       - run: |
           sed 's/=$/=ci/' .env.production.example > "$RUNNER_TEMP/prod.env"
           docker compose -f docker-compose.yml -f docker-compose.images.yml -f docker-compose.prod.yml \
@@ -404,7 +391,7 @@ jobs:
       run:
         working-directory: contracts
     steps:
-      - uses: actions/checkout@v4
+      - *checkout
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
