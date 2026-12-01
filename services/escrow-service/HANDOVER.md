@@ -192,6 +192,7 @@ Số liệu lần cuối (2026-09-29, Go 1.26.8):
 
 ## 6. Bẫy đã gặp (đừng giẫm lại)
 
+- **Trong transaction chỉ đọc qua `tx`, không qua `store`:** `store.X` xin kết nối thứ hai từ pool; khi mọi kết nối đều đang giữ transaction thì treo vĩnh viễn (01/12/2026). Cần đọc thì thêm method trên `Tx`. Test mẫu: pool 1 kết nối, `one_connection_integration_test.go`.
 - **Down migration `0014`/`0015` cố ý từ chối khi đã có dữ liệu** (`provider_commands` / `provider_resolutions` có dòng): rollback sẽ mất "đã trả cho ai" và "ai đề xuất, ai duyệt". golang-migrate để version ở `13 dirty` (hoặc `14 dirty`) sau lần từ chối đó; khôi phục bằng `migrate ... force 14` (hoặc `force 15`), schema vẫn nguyên. Muốn rollback thật thì xuất dữ liệu ra trước, có owner duyệt.
 
 - **Kênh AMQP dùng chung giữa các consumer** gây lỗi 503 "unexpected command received" và message kẹt unacked. escrow và blockchain đã chuyển sang mỗi consumer một channel. asset-service vẫn còn lỗi này; lúc stack khởi động thấy log 503 rồi tự nối lại.

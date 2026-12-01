@@ -28,13 +28,22 @@ func (s *Store) SetSandbox(ctx context.Context, accountID uuid.UUID, sandbox boo
 
 // IsSandbox reports whether an account currently has the SANDBOX role.
 func (s *Store) IsSandbox(ctx context.Context, accountID uuid.UUID) (bool, error) {
+	return isSandbox(ctx, s.pool, accountID)
+}
+
+// IsSandbox is Store.IsSandbox on the transaction's own connection.
+func (t *Tx) IsSandbox(ctx context.Context, accountID uuid.UUID) (bool, error) {
+	return isSandbox(ctx, t.tx, accountID)
+}
+
+func isSandbox(ctx context.Context, q querier, accountID uuid.UUID) (bool, error) {
 	var on bool
-	err := s.pool.QueryRow(ctx, `SELECT sandbox FROM escrow.sandbox_accounts WHERE account_id = $1`, accountID).Scan(&on)
+	err := q.QueryRow(ctx, `SELECT sandbox FROM escrow.sandbox_accounts WHERE account_id = $1`, accountID).Scan(&on)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("Store.IsSandbox: %w", err)
+		return false, fmt.Errorf("repository.isSandbox: %w", err)
 	}
 	return on, nil
 }

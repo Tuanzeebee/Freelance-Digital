@@ -127,14 +127,19 @@ func (u *TopupUsecase) Get(ctx context.Context, v Viewer, id uuid.UUID) (*entity
 	return w, nil
 }
 
+type sandboxReader interface {
+	IsSandbox(ctx context.Context, accountID uuid.UUID) (bool, error)
+}
+
 // usable checks everything the public page may not learn apart: a wrong token,
-// an expired or used link, and a revoked account all look the same.
-func (u *TopupUsecase) usable(ctx context.Context, w *entity.WalletTopup, token string, now time.Time) error {
+// an expired or used link, and a revoked account all look the same. db is the open
+// transaction when there is one, so it needs no second connection.
+func (u *TopupUsecase) usable(ctx context.Context, db sandboxReader, w *entity.WalletTopup, token string, now time.Time) error {
 	if subtle.ConstantTimeCompare(w.TokenHash, hashToken(token)) != 1 ||
 		w.Status != entity.TopupCreated || !w.ExpiresAt.After(now) {
 		return ErrTopupInvalid
 	}
-	on, err := u.store.IsSandbox(ctx, w.AccountID)
+	on, err := db.IsSandbox(ctx, w.AccountID)
 	if err != nil {
 		return err
 	}
@@ -156,7 +161,7 @@ func (u *TopupUsecase) Preview(ctx context.Context, id uuid.UUID, token string) 
 	if err != nil {
 		return nil, fmt.Errorf("TopupUsecase.Preview: %w", err)
 	}
-	if err := u.usable(ctx, w, token, u.now().UTC()); err != nil {
+	if err := u.usable(ctx, u.store, w, token, u.now().UTC()); err != nil {
 		return nil, fmt.Errorf("TopupUsecase.Preview: %w", err)
 	}
 	return w, nil
@@ -177,7 +182,7 @@ func (u *TopupUsecase) Confirm(ctx context.Context, id uuid.UUID, token string) 
 		if err != nil {
 			return err
 		}
-		if err := u.usable(ctx, w, token, now); err != nil {
+		if err := u.usable(ctx, tx, w, token, now); err != nil {
 			return err
 		}
 		w.Status, w.ConfirmedAt, w.UpdatedAt = entity.TopupConfirmed, &now, now

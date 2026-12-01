@@ -108,13 +108,14 @@ func AccountUsable(a *entity.Account, now time.Time) bool {
 	return true
 }
 
-// accountAllowed loads an account and refuses unusable and staff accounts.
-func (s *Storage) accountAllowed(ctx context.Context, id uuid.UUID) (*entity.Account, []entity.Role, error) {
-	acct, err := s.Accounts.GetByID(ctx, id)
+// accountAllowed loads an account and refuses unusable and staff accounts. Inside a
+// transaction, pass its repositories: a second connection can deadlock the pool.
+func (s *Storage) accountAllowed(ctx context.Context, accounts AccountReader, rbac RoleReader, id uuid.UUID) (*entity.Account, []entity.Role, error) {
+	acct, err := accounts.GetByID(ctx, id)
 	if err != nil || !AccountUsable(acct, s.now()) {
 		return nil, nil, errInvalidGrant
 	}
-	roles, err := s.Roles.AccountRoles(ctx, id)
+	roles, err := rbac.AccountRoles(ctx, id)
 	if err != nil {
 		return nil, nil, fmt.Errorf("Storage.accountAllowed: %w", err)
 	}
@@ -291,12 +292,12 @@ func (s *Storage) reuse(ctx context.Context, r repository.Repos, tok *entity.OAu
 }
 
 // usableGrant loads the grant and checks it and its account are still allowed.
-func (s *Storage) usableGrant(ctx context.Context, r repository.OAuthServerRepository, id uuid.UUID) (*entity.OAuthGrant, error) {
+func (s *Storage) usableGrant(ctx context.Context, r repository.OAuthServerRepository, accounts AccountReader, rbac RoleReader, id uuid.UUID) (*entity.OAuthGrant, error) {
 	g, err := r.Grant(ctx, id)
 	if err != nil || g.RevokedAt != nil {
 		return nil, errInvalidGrant
 	}
-	if _, _, err := s.accountAllowed(ctx, g.AccountID); err != nil {
+	if _, _, err := s.accountAllowed(ctx, accounts, rbac, g.AccountID); err != nil {
 		return nil, err
 	}
 	return g, nil
@@ -316,7 +317,7 @@ func (s *Storage) TokenRequestByRefreshToken(ctx context.Context, raw string) (o
 	if tok.Status != entity.RefreshActive || !s.now().Before(tok.FamilyExpiresAt) {
 		return nil, errInvalidGrant
 	}
-	g, err := s.usableGrant(ctx, s.Repo, tok.GrantID)
+	g, err := s.usableGrant(ctx, s.Repo, s.Accounts, s.Roles, tok.GrantID)
 	if err != nil {
 		return nil, err
 	}
@@ -361,7 +362,7 @@ func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, req op.Token
 			if !used || r.e.GrantID == nil {
 				return oidc.ErrInvalidGrant().WithDescription("authorization code already used")
 			}
-			if _, err := s.usableGrant(ctx, tx.OAuthServer, *r.e.GrantID); err != nil {
+			if _, err := s.usableGrant(ctx, tx.OAuthServer, tx.Accounts, tx.RBAC, *r.e.GrantID); err != nil {
 				return oidc.ErrInvalidGrant()
 			}
 			if err := tx.OAuthServer.TouchGrant(ctx, *r.e.GrantID, now); err != nil {
@@ -389,7 +390,7 @@ func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, req op.Token
 			if !now.Before(tok.FamilyExpiresAt) {
 				return oidc.ErrInvalidGrant()
 			}
-			if _, err := s.usableGrant(ctx, tx.OAuthServer, tok.GrantID); err != nil {
+			if _, err := s.usableGrant(ctx, tx.OAuthServer, tx.Accounts, tx.RBAC, tok.GrantID); err != nil {
 				return oidc.ErrInvalidGrant()
 			}
 			if err := tx.OAuthServer.MarkRotated(ctx, tok.ID, now); err != nil {
@@ -549,7 +550,7 @@ func (s *Storage) GetPrivateClaimsFromRequest(ctx context.Context, req op.TokenR
 	if err != nil {
 		return nil, oidc.ErrInvalidGrant()
 	}
-	acct, roles, err := s.accountAllowed(ctx, id)
+	acct, roles, err := s.accountAllowed(ctx, s.Accounts, s.Roles, id)
 	if errors.Is(err, errInvalidGrant) {
 		return nil, oidc.ErrInvalidGrant()
 	}
