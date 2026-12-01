@@ -23,6 +23,7 @@ vi.mock('@/lib/assets', async original => ({
   sha256Hex: m.hash, uploadParts: m.upload, isZipFile: m.isZip,
 }));
 vi.mock('./ui', async original => ({ ...await original<typeof import('./ui')>(), WalletGate: ({ children }: { children: React.ReactNode }) => <>{children}</>, RegisterOnChain: ({ onSubmitted, render: renderContent }: { onSubmitted: () => void; render?: (controls: import('./ui').RegistrationControls) => React.ReactNode }) => <>{renderContent?.({ step: m.walletStep, address: '0x1111111111111111111111111111111111111111', onRegister: m.register })}<button onClick={onSubmitted}>Sign registration</button></> }));
+vi.mock('./VerificationReport', () => ({ default: ({ assetId }: { assetId: string }) => <div data-testid="verification-report">{assetId}</div> })); // has its own tests
 vi.mock('@/lib/assist', async original => ({ ...await original<typeof import('@/lib/assist')>(), suggestTags: async () => [] }));
 
 function renderView(parentAssetId?: string) {
@@ -147,6 +148,7 @@ describe('UploadAssetView', () => {
     expect(screen.getByText('abc123')).toBeTruthy();
     expect(screen.queryByText('68%')).toBeNull();
     expect(screen.queryByText('Verified', { exact: true })).toBeNull();
+    expect(screen.queryByTestId('verification-report')).toBeNull(); // nothing to report while it runs
     expect(screen.queryByRole('button', { name: 'Sign registration' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Back to marketplace' }));
     expect(back).toHaveBeenCalledOnce();
@@ -375,7 +377,9 @@ describe('UploadAssetView', () => {
       expect(screen.getByRole('region', { name: 'Tài sản đăng ký' })).toBeTruthy();
       step(3, 'Kiểm định');
       expect(screen.getByRole('region', { name: 'Kiểm định tài sản' })).toBeTruthy();
-      expect(screen.getAllByText('Đã xác minh').length).toBeGreaterThan(0);
+      expect(screen.getByText('Đã xử lý xong')).toBeTruthy();
+      expect(screen.getByTestId('verification-report').textContent).toBe('created'); // per-check results from the server
+      expect(screen.queryByText(/Đã xác minh|Đã kiểm định/)).toBeNull(); // no ticks made up by the page
       fireEvent.click(screen.getByRole('button', { name: /Tiếp tục đăng ký on-chain/ }));
       expect(screen.getByRole('region', { name: 'Tài sản đăng ký' })).toBeTruthy();
     });

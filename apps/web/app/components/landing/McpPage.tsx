@@ -386,8 +386,8 @@ function AgentPayments({ lang, copied, copy }: Omit<CopyProps, 'client'>) {
       </h2>
       <p className="mt-3 text-text-muted max-w-2xl leading-relaxed">
         {t(lang,
-          'Không cần tài khoản: agent gọi API kiểm trùng nội dung, nhận HTTP 402, ký một uỷ quyền EIP-3009 0,01 USDC rồi gọi lại theo chuẩn x402. Prova chỉ thu tiền sau khi trả kết quả. Chỉ USDC testnet trên Fuji, không quy đổi ra tiền thật.',
-          'No account needed: an agent calls the similarity check, gets HTTP 402, signs a 0.01 USDC EIP-3009 authorization and calls again, following x402. Prova settles only after it returns the result. Fuji testnet USDC only, never exchanged for real money.')}
+          'Không cần tài khoản: agent gọi API đối chiếu mã nguồn, nhận HTTP 402, ký một uỷ quyền EIP-3009 0,01 USDC rồi gọi lại theo chuẩn x402. Prova chỉ thu tiền sau khi trả kết quả. Mã được so với một kho tham chiếu, không so với tài sản trên Prova hay web; kết quả ghi rõ phạm vi. Chỉ USDC testnet trên Fuji, không quy đổi ra tiền thật.',
+          'No account needed: an agent calls the code comparison, gets HTTP 402, signs a 0.01 USDC EIP-3009 authorization and calls again, following x402. Prova settles only after it returns the result. Code is compared with one reference corpus, not with Prova assets or the web; the answer states its coverage. Fuji testnet USDC only, never exchanged for real money.')}
       </p>
       <CodeLine id="x402-curl" value={`curl -i -X POST ${X402_URL}`} lang={lang} copied={copied} copy={copy} />
       <CodeLine id="x402-agent" value={`AGENT_PRIVATE_KEY=0x… node scripts/x402-agent/agent.mjs main.py python ${X402_URL}`} lang={lang} copied={copied} copy={copy} />

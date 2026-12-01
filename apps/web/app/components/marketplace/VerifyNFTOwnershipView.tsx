@@ -60,14 +60,14 @@ export function OwnershipCard({ lang, assetId, publicLink = true }: { lang: Lang
   const v = verdictStyle[verdict];
   const title = {
     checking: t(lang, 'Đang đọc hợp đồng AssetRegistry…', 'Reading AssetRegistry…'),
-    match: t(lang, 'Blockchain xác nhận quyền sở hữu', 'Ownership confirmed on-chain'),
+    match: t(lang, 'Bản ghi trên chuỗi khớp với Prova', 'The on-chain record matches Prova’s'),
     mismatch: t(lang, 'Blockchain KHÔNG khớp', 'Chain does NOT match'),
     rpc: t(lang, 'Không đọc được blockchain', 'Could not reach the chain'),
     unsupported: t(lang, `Chuỗi ${o.chain_id} chưa hỗ trợ đối chiếu`, `Chain ${o.chain_id} not supported`),
   }[verdict];
   const body = {
     checking: t(lang, 'Trình duyệt của bạn đang truy vấn trực tiếp mạng Avalanche.', 'Your browser is querying Avalanche directly.'),
-    match: t(lang, 'Ví bên dưới sở hữu đúng nội dung có mã băm này.', 'The wallet below owns exactly the content with this hash.'),
+    match: t(lang, 'AssetRegistry ghi ví bên dưới gắn với mã băm này. Mã băm do Prova đưa ra: kết quả không kiểm tệp bạn đã tải, không nói ai là tác giả và không nói mã có nguyên bản hay không.', 'AssetRegistry ties the wallet below to this hash. Prova supplies the hash: this does not check a file you downloaded, who the author is or whether the code is original.'),
     mismatch: t(lang, 'Tài sản có thể đang tranh chấp, bị thu hồi hoặc nội dung đã khác.', 'The asset may be disputed, revoked, or the content differs.'),
     rpc: t(lang, 'Nút RPC công khai không phản hồi. Hãy thử lại sau ít phút.', 'The public RPC node did not respond. Try again shortly.'),
     unsupported: t(lang, 'Dữ liệu dưới đây là bản ghi của nền tảng.', 'The data below is the platform record.'),
@@ -117,7 +117,7 @@ export function OwnershipCard({ lang, assetId, publicLink = true }: { lang: Lang
       <div className="px-6 py-4 flex flex-wrap items-center gap-x-5 gap-y-2 bg-slate-50/70 dark:bg-white/[0.02] border-t border-slate-100 dark:border-white/[0.06]">
         <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 mr-auto">
           <CircleHelp className="w-3.5 h-3.5" strokeWidth={2} />
-          {t(lang, 'Kết quả đọc thẳng từ hợp đồng, không phụ thuộc máy chủ của chúng tôi.', 'Read straight from the contract, independent of our servers.')}
+          {t(lang, 'Trình duyệt của bạn đọc thẳng hợp đồng. Địa chỉ hợp đồng và mã băm lấy từ Prova.', 'Your browser reads the contract directly. The contract address and hash come from Prova.')}
         </span>
         {publicLink && (
           <Link href={`/verify?asset=${assetId}`} target="_blank" className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-cobalt hover:underline">
@@ -162,8 +162,8 @@ export default function VerifyNFTOwnershipView({ lang, assetId, onBack }: Verify
       <PageHeader
         back={<BackLink onClick={onBack}>{t(lang, 'Quay lại', 'Back')}</BackLink>}
         kicker={t(lang, 'Kiểm chứng độc lập', 'Independent check')}
-        title={t(lang, 'Xác minh quyền sở hữu', 'Verify ownership')}
-        subtitle={t(lang, 'Đối chiếu bản ghi của nền tảng với hợp đồng AssetRegistry trên Avalanche — không cần tin chúng tôi.', 'Cross-check our record against the AssetRegistry contract on Avalanche — no need to trust us.')}
+        title={t(lang, 'Đối chiếu bản ghi sở hữu', 'Check the ownership record')}
+        subtitle={t(lang, 'Đối chiếu bản ghi của Prova với hợp đồng AssetRegistry trên Avalanche Fuji (testnet).', 'Compare Prova’s record with the AssetRegistry contract on Avalanche Fuji (testnet).')}
       />
 
       <div className="grid md:grid-cols-[1.4fr_1fr] gap-6 items-start">

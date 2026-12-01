@@ -5,15 +5,16 @@ freelance marketplace backed by smart contracts, microservices, and ML.
 
 ## Built on Avalanche
 
-Avalanche is Prova's **trust layer**: anyone can check who owns an Asset, since when,
-and what happened to an order, straight from the chain, without trusting Prova.
+Avalanche is Prova's **trust layer**: anyone can read which wallet an Asset is registered to,
+since when, and what happened to an order, straight from the chain. A record is not proof of
+authorship, originality or safety.
 Real money (VND) moves only through VietQR, as Vietnamese law requires (ADR-011).
 Everything on-chain runs on **Fuji testnet (chain 43113)**, has no exchange rate and
 cannot be cashed out.
 
 | On-chain part | What it proves | Fuji address |
 |---|---|---|
-| `AssetRegistry` v3 (ERC-721 "Prova Asset / PROVA") | Ownership of an Asset: commit-reveal timestamp ("I had it first") + an EIP-712 attestation that the content passed Prova's AI similarity check. Registering mints the Asset as an NFT to the seller's own wallet (`tokenId = assetId`); the NFT cannot move while a Dispute is open. | [`0x0Cf7…E75A`](https://testnet.snowtrace.io/address/0x0Cf77B6B4F50a71F2b916A92728a0Ac209B1E75A#code) (v2 [`0x73a3…f8B5`](https://testnet.snowtrace.io/address/0x73a343aC31362fA33F752879f1DD7E69D795f8B5#code): earlier Assets, still verifiable) |
+| `AssetRegistry` v3 (ERC-721 "Prova Asset / PROVA") | Which wallet registered a bundle hash and when, with an EIP-712 attestation that the bundle went through Prova's upload process (hash, ClamAV, duplicate-bundle check; code comparison covers supported languages only and uses a reference corpus, not Prova's catalogue). The contract's commit-reveal, `fingerprintRoot` and `cid` fields are not used yet (empty). Registering mints the Asset as an NFT to the seller's own wallet (`tokenId = assetId`); the NFT cannot move while a Dispute is open. | [`0x0Cf7…E75A`](https://testnet.snowtrace.io/address/0x0Cf77B6B4F50a71F2b916A92728a0Ac209B1E75A#code) (v2 [`0x73a3…f8B5`](https://testnet.snowtrace.io/address/0x73a343aC31362fA33F752879f1DD7E69D795f8B5#code): earlier Assets, still verifiable) |
 | `ProvaEscrow` | Testnet escrow for SANDBOX accounts (ADR-054): signed quote, deposit, release/refund by the arbiter, buyer reclaim after 30 days. | [`0x25C8…ed93`](https://testnet.snowtrace.io/address/0x25C8fB6001B3Df9e4eC3a2897632317b63cbed93#code) |
 | Evidence anchor | Merkle root of every order/case history, sent as a 0-value transaction. Altering one past event breaks the proof. | [`0x53E4…E5B2`](https://testnet.snowtrace.io/address/0x53E42903e86acE6D6598DC6C3995D6DED1CaE5B2) (no contract) |
 
@@ -22,8 +23,8 @@ Sample transactions: [register an Asset + mint its NFT](https://testnet.snowtrac
 [escrow release](https://testnet.snowtrace.io/tx/0xdc3ebfa3decabbbb16fb34c8ff6c1f26662b0f5e49ec4e64d6fa64c124b83518) ·
 [anchor of an order history](https://testnet.snowtrace.io/tx/0x348a872ea0b28a09265b37f1a96172bd117d2205291b9e97c8b4500524811115).
 
-**Check it yourself:** `/verify?asset=<id>` reads the Asset's owner from
-`AssetRegistry` in your browser; `/verify?order=<id>` or `/verify?case=<id>`
+**Check it yourself:** `/verify?asset=<id>` compares Prova's record with
+`AssetRegistry` in your browser (it cannot check a file you downloaded yet); `/verify?order=<id>` or `/verify?case=<id>`
 re-hashes the history and reads the anchor tx from Fuji; `/verify?code=PRV-…`
 checks a license. All contracts are verified on Snowtrace. Design:
 [ADR-063](docs/decisions/063-unihack-avalanche-showcase.md).
@@ -38,7 +39,7 @@ Freelance-Digital/
 ├── services/
 │   ├── api-gateway/          Go + Fiber  (JWT, rate limit, CORS, reverse proxy)
 │   ├── user-service/         Go + Fiber + PostgreSQL
-│   ├── asset-service/        Go + Fiber + IPFS + RabbitMQ publisher
+│   ├── asset-service/        Go + Fiber + MinIO + RabbitMQ publisher
 │   ├── blockchain-service/   Go + Fiber (contract bindings, wallet, listener)
 │   ├── ai-service/           Python + FastAPI (matching / similarity / pricing)
 │   └── notification-service/ Go + Fiber (email, websocket, MQ consumer)

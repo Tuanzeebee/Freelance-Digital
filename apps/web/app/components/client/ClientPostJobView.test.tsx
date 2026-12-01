@@ -472,7 +472,7 @@ describe('ClientPostJobView', { timeout: 20_000 }, () => {
     fireEvent.change(fileInput(), {
       target: { files: [new File(['%PDF'], 'brief.pdf'), new File(['x'], 'eicar.png'), new File(['x'], 'tool.rar')] },
     });
-    expect(await screen.findByText('An toàn')).toBeTruthy();
+    expect(await screen.findByText('Đã quét')).toBeTruthy();
     expect(await screen.findByText('Bị từ chối')).toBeTruthy();
     expect(screen.getByText('Phát hiện mã độc')).toBeTruthy();
     const region = screen.getAllByRole('status').find((el) => el.textContent?.includes('eicar.png'));
@@ -570,7 +570,7 @@ describe('ClientPostJobView', { timeout: 20_000 }, () => {
     await waitFor(() => expect(m.removeAttachment).toHaveBeenCalledWith({ jobId: 'j1', attachmentId: 'a5' }));
     expect(m.removeAttachment).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('late.pdf')).toBeNull(); // later scan results don't resurrect the row
-    expect(screen.queryByText('An toàn')).toBeNull();
+    expect(screen.queryByText('Đã quét')).toBeNull();
   });
 
   it('TestPostJob_RemoveBeforeServerId_DeleteFails_RowComesBack', async () => {

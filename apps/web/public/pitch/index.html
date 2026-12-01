@@ -350,8 +350,8 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
     </div>
     <div class="row reveal r3">
       <div class="cells" aria-hidden="true"><i class="n"></i><i></i><i class="n"></i><i></i><i class="w"></i><i></i><i class="n"></i><i></i><i class="n"></i></div>
-      <p class="name" data-edit>AI originality check</p>
-      <p class="body" data-edit>tree-sitter + winnowing compare every upload against the catalogue before it can be listed.</p>
+      <p class="name" data-edit>Code comparison</p>
+      <p class="body" data-edit>tree-sitter + winnowing compare supported languages with a reference corpus. Identical bundles are blocked.</p>
     </div>
     <div class="row reveal r4">
       <div class="cells" aria-hidden="true"><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i><i class="d"></i><i></i></div>
@@ -366,13 +366,13 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
   <h2 class="abs h reveal" data-edit>How it <em>works.</em></h2>
   <div class="abs chain reveal r2">
     <div class="step dim"><div class="sq">1</div><h3 data-edit>Upload</h3><p data-edit>Hash and virus scan on the server.</p></div>
-    <div class="step dim"><div class="sq">2</div><h3 data-edit>AI check</h3><p data-edit>Similarity against every listed asset.</p></div>
-    <div class="step dim"><div class="sq">3</div><h3 data-edit>Attestation</h3><p data-edit>Prova signs <span style="white-space:nowrap">EIP-712</span>: "this passed".</p></div>
+    <div class="step dim"><div class="sq">2</div><h3 data-edit>Compare</h3><p data-edit>Code against a reference corpus.</p></div>
+    <div class="step dim"><div class="sq">3</div><h3 data-edit>Attestation</h3><p data-edit>Prova signs <span style="white-space:nowrap">EIP-712</span>: "processed".</p></div>
     <div class="step"><div class="sq">4</div><h3 data-edit>Register</h3><p data-edit>Seller sends the tx from their wallet.</p></div>
     <div class="step"><div class="sq">5</div><h3 data-edit>Mint</h3><p data-edit>ERC-721 PROVA to the seller.</p></div>
     <div class="step"><div class="sq">6</div><h3 data-edit>Verify</h3><p data-edit>Anyone reads the chain at /verify.</p></div>
   </div>
-  <p class="abs note reveal r3" data-edit>Red steps happen <b>on Avalanche</b>. Prova never holds the seller's key: it only signs that the content passed the check.</p>
+  <p class="abs note reveal r3" data-edit>Red steps happen <b>on Avalanche</b>. Prova never holds the seller's key: it only signs that the bundle went through the upload process.</p>
 </section>
 
 <!-- S6 LIVE DEMO -->
@@ -397,7 +397,7 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
   <div class="abs rows">
     <div class="row reveal r2">
       <div class="cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="d"></i><i></i><i></i><i></i><i></i></div>
-      <div><p class="name" data-edit>AssetRegistry (ERC-721)</p><p class="what" data-edit>Each Asset is an NFT in the seller's own wallet, proven first by commit time.</p></div>
+      <div><p class="name" data-edit>AssetRegistry (ERC-721)</p><p class="what" data-edit>Each Asset is an NFT in the seller's own wallet, with its registration time.</p></div>
       <p class="addr" data-edit>0x0Cf7…E75A<small>verified</small></p>
     </div>
     <div class="row reveal r3">
@@ -418,7 +418,7 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
 <section class="slide sx" aria-label="Agent payments">
   <div class="blk g1" style="right:0;top:0"></div>
   <h2 class="abs h reveal" data-edit>Agents pay <em>per check.</em></h2>
-  <p class="abs body lede reveal r2" data-edit>An AI agent with no Prova account buys one originality check for <b>0.01 USDC on Fuji</b>, using the open x402 standard.</p>
+  <p class="abs body lede reveal r2" data-edit>An AI agent with no Prova account buys one code comparison for <b>0.01 USDC on Fuji</b>, using the open x402 standard.</p>
   <div class="abs steps reveal r2">
     <div class="stp"><div class="sq">402</div><div><h3 data-edit>Price</h3><p data-edit>Prova answers HTTP 402 with the price.</p></div></div>
     <div class="stp"><div class="sq">1</div><div><h3 data-edit>Sign</h3><p data-edit>Signed offline. No account, no API key, no AVAX.</p></div></div>
@@ -428,7 +428,7 @@ body.editing [data-edit]{outline:2px dashed rgba(232,33,43,.6);outline-offset:6p
   <div class="abs term reveal r3" role="img" aria-label="Terminal output of the agent run on provaspace.app">
     <div class="c">$ node agent.mjs main.py python</div>
     <div><span class="r">402</span> pay 0.01 USDC, eip155:43113</div>
-    <div><span class="ok">200</span> score 0.11, level safe</div>
+    <div><span class="ok">200</span> score 0.11</div>
     <div><span class="ok">settled</span> tx 0x9dbe…5ab3</div>
     <div class="c">$ send the same payment again</div>
     <div><span class="r">402</span> nonce_used</div>

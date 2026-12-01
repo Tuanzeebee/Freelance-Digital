@@ -256,14 +256,14 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
           bulletPointsVN: [
             'AI Matching: xếp hạng freelancer phù hợp với job, hiểu cả tiếng Việt lẫn tiếng Anh.',
             'Thanh toán VND qua VietQR: tiền được giữ trong thời gian khiếu nại, rồi mới trả cho người bán.',
-            'Bản ghi sở hữu on-chain: hash nội dung, dấu vân tay và CID IPFS của tài sản được đăng ký trong contract AssetRegistry trên Avalanche.',
-            'Kiểm trùng lặp: tài sản mới được so dấu vân tay với kho có sẵn trước khi đăng.'
+            'Bản ghi sở hữu on-chain: hash SHA-256 của gói và ví của người bán được đăng ký trong contract AssetRegistry trên Avalanche Fuji (testnet).',
+            'Đối chiếu trùng lặp: gói giống hệt một tài sản khác bị chặn. Mã nguồn được so với một kho tham chiếu, chỉ với ngôn ngữ được hỗ trợ; báo cáo của từng tài sản ghi rõ phạm vi.'
           ],
           bulletPointsEN: [
             'AI Matching: ranks freelancers who fit a job, in Vietnamese or English.',
             'VND payments via VietQR: money is held through the claim window before the seller is paid.',
-            "On-chain ownership records: an asset's content hash, fingerprint and IPFS CID are registered in the AssetRegistry contract on Avalanche.",
-            'Duplicate check: new assets are fingerprinted and compared with existing ones before listing.'
+            "On-chain ownership records: the bundle's SHA-256 hash and the seller's wallet are registered in the AssetRegistry contract on Avalanche Fuji (testnet).",
+            'Duplicate comparison: a bundle identical to another asset is blocked. Source code is compared with one reference corpus, in supported languages only; each asset report states the scope.'
           ]
         }
       ]
@@ -350,18 +350,20 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
           paragraphsEN: ['When you list an asset, the system does the following in order:'],
           bulletPointsVN: [
             'Kiểm tra loại file thật từ nội dung, không tin phần đuôi hay header.',
-            'Tính hash SHA-256 của gói tài sản đã chuẩn hoá, và dấu vân tay nội dung (tree-sitter + winnowing với source code).',
-            'So dấu vân tay với kho có sẵn. Nếu quá giống một tài sản đã đăng, tài sản bị chặn hoặc chuyển cho người duyệt.',
-            'Mã hoá gói tài sản và lưu lên IPFS qua Pinata.',
-            'Đăng ký hash, gốc dấu vân tay và CID vào contract AssetRegistry trên Avalanche.',
+            'Tính hash SHA-256 của gói đã chuẩn hoá. Gói giống hệt một tài sản khác trên Prova bị từ chối.',
+            'Quét gói bằng ClamAV. Gói bị phát hiện mã độc bị từ chối; không phát hiện không có nghĩa là mã vô hại.',
+            'So mã nguồn (tree-sitter + winnowing) với một kho tham chiếu không chứa tài sản của Prova. Ngôn ngữ không được hỗ trợ thì không so, và báo cáo ghi là chưa kiểm. Khớp nhiều thì chuyển cho người duyệt. Bản đã sửa của tài sản khác trên Prova chưa phát hiện được.',
+            'Mã hoá gói (AES-256-GCM) và lưu trong kho riêng của Prova.',
+            'Bạn ký bằng ví để đăng ký hash của gói vào contract AssetRegistry trên Avalanche Fuji (testnet).',
             'Bạn đặt giá bằng VND và mở bán.'
           ],
           bulletPointsEN: [
             'Checks the real file type from its content, not the extension or header.',
-            "Computes a SHA-256 hash of the normalised asset bundle, plus a content fingerprint (tree-sitter + winnowing for source code).",
-            'Compares the fingerprint with existing assets. If it is too close to a listed one, it is blocked or sent to a reviewer.',
-            'Encrypts the bundle and stores it on IPFS through Pinata.',
-            'Registers the hash, fingerprint root and CID in the AssetRegistry contract on Avalanche.',
+            'Computes a SHA-256 hash of the normalised bundle. A bundle identical to another Prova asset is rejected.',
+            'Scans the bundle with ClamAV. A detected bundle is rejected; no detection does not mean the code is harmless.',
+            'Compares source code (tree-sitter + winnowing) with a reference corpus that holds no Prova assets. Unsupported languages are not compared, and the report says not checked. Close matches go to a reviewer. Modified copies of another Prova asset are not detected yet.',
+            'Encrypts the bundle (AES-256-GCM) and keeps it in Prova’s private storage.',
+            'You sign with your wallet to register the bundle hash in the AssetRegistry contract on Avalanche Fuji (testnet).',
             'You set a price in VND and publish.'
           ]
         }
@@ -527,10 +529,10 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
           sectionTitleVN: 'Báo cáo vi phạm bản quyền',
           sectionTitleEN: 'Copyright reports',
           paragraphsVN: [
-            'Nếu bạn thấy tài sản sao chép của mình, hãy gửi báo cáo vi phạm. Trong lúc xử lý, bản ghi on-chain của tài sản bị gắn trạng thái DISPUTED.'
+            'Nếu bạn thấy tài sản sao chép của mình, hãy gửi báo cáo vi phạm. Nhân viên Prova xem xét và có thể tạm gỡ tài sản khỏi chợ. Bản ghi on-chain hiện không tự đổi trạng thái theo báo cáo.'
           ],
           paragraphsEN: [
-            "If you find a copy of your work, file a violation report. While it is reviewed, the asset's on-chain record is marked DISPUTED."
+            'If you find a copy of your work, file a violation report. Prova staff review it and can take the asset off sale meanwhile. The on-chain record does not change with a report today.'
           ]
         }
       ]
@@ -571,36 +573,34 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
           sectionTitleVN: 'Các trường',
           sectionTitleEN: 'Fields',
           paragraphsVN: [
-            'Mỗi tài sản đã qua kiểm trùng lặp có một bản ghi trong AssetRegistry trên Avalanche. Bản ghi không chứa file hay điểm số, chỉ chứa:'
+            'Mỗi tài sản được người bán đăng ký có một bản ghi trong AssetRegistry trên Avalanche Fuji (testnet). Bản ghi không chứa file, điểm số hay kết quả kiểm tra, chỉ chứa:'
           ],
           paragraphsEN: [
-            'Every asset that passes the duplicate check gets a record in AssetRegistry on Avalanche. The record holds no files or scores, only:'
+            'Every asset its seller registers has a record in AssetRegistry on Avalanche Fuji (testnet). The record holds no files, scores or check results, only:'
           ],
           bulletPointsVN: [
             'owner: địa chỉ ví của chủ sở hữu.',
             'contentHash: SHA-256 của gói tài sản đã chuẩn hoá.',
-            'fingerprintRoot: gốc Merkle của tập dấu vân tay winnowing.',
-            'cid: đường dẫn IPFS tới gói tài sản đã mã hoá.',
-            'committedAt, registeredAt: thời điểm cam kết và thời điểm đăng ký.',
+            'fingerprintRoot, cid, committedAt: có trong contract nhưng Prova chưa dùng, hiện để trống (0).',
+            'registeredAt: thời điểm đăng ký.',
             'status: ACTIVE, DISPUTED hoặc REVOKED.'
           ],
           bulletPointsEN: [
             "owner: the owner's wallet address.",
             'contentHash: SHA-256 of the normalised asset bundle.',
-            'fingerprintRoot: Merkle root of the winnowing fingerprint set.',
-            'cid: IPFS pointer to the encrypted bundle.',
-            'committedAt, registeredAt: commit time and registration time.',
+            'fingerprintRoot, cid, committedAt: part of the contract but not used by Prova yet; empty (0) today.',
+            'registeredAt: registration time.',
             'status: ACTIVE, DISPUTED or REVOKED.'
           ]
         },
         {
-          sectionTitleVN: 'Vì sao có bước cam kết',
-          sectionTitleEN: 'Why there is a commit step',
+          sectionTitleVN: 'Bước cam kết (chưa bật)',
+          sectionTitleEN: 'The commit step (not in use yet)',
           paragraphsVN: [
-            'Trước khi công khai, Prova gửi một cam kết (commit) lên chuỗi để khoá mốc thời gian ưu tiên mà chưa lộ nội dung. Khi đăng ký, mốc thời gian này là bằng chứng sớm nhất bạn sở hữu tài sản.'
+            'Contract cho phép gửi một cam kết trước khi công khai để khoá mốc thời gian. Prova chưa gửi cam kết này, nên mốc thời gian trên chuỗi là lúc đăng ký. Mốc này cho biết ai đăng ký trên Prova lúc nào, không chứng minh ai là tác giả.'
           ],
           paragraphsEN: [
-            'Before anything is public, Prova sends a commitment on-chain to lock a priority timestamp without revealing the content. Once registered, that timestamp is the earliest proof that you owned the asset.'
+            'The contract allows a commitment before anything is public, to lock a timestamp. Prova does not send it yet, so the on-chain time is the registration time. It shows who registered on Prova and when, not who the author is.'
           ]
         }
       ]
@@ -610,24 +610,24 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
       category: 'ownership',
       titleVN: 'Tự kiểm chứng',
       titleEN: 'Verify It Yourself',
-      subVN: 'Kiểm tra một file có đúng là bản đã đăng ký hay không.',
-      subEN: 'Check whether a file is the registered copy.',
+      subVN: 'Đọc bản ghi của một tài sản thẳng từ blockchain.',
+      subEN: 'Read an asset’s record straight from the blockchain.',
       icon: Terminal,
       content: [
         {
           sectionTitleVN: 'Ba bước',
           sectionTitleEN: 'Three steps',
-          paragraphsVN: ['Bạn không cần tin Prova để kiểm tra quyền sở hữu:'],
-          paragraphsEN: ["You don't need to trust Prova to check ownership:"],
+          paragraphsVN: ['Mở /verify?asset=<mã tài sản>, không cần đăng nhập:'],
+          paragraphsEN: ['Open /verify?asset=<asset id>, no sign-in needed:'],
           bulletPointsVN: [
-            'Lấy gói tài sản từ người bán, hoặc từ IPFS theo CID.',
-            'Tính SHA-256 của gói.',
-            'Gọi verifyOwnership(assetId, contentHash) trên AssetRegistry. Nếu khớp, contract trả về chủ sở hữu và mốc thời gian sớm nhất. Nếu không khớp, contract trả về địa chỉ 0.'
+            'Trang lấy mã on-chain, contentHash và ví từ bản ghi của Prova.',
+            'Trình duyệt của bạn gọi verifyOwnership(assetId, contentHash) trên AssetRegistry. Nếu khớp, contract trả về chủ sở hữu và thời điểm đăng ký. Nếu không khớp, contract trả về địa chỉ 0.',
+            'Trang này chưa kiểm được file bạn đã tải: contentHash là SHA-256 của tên và nội dung từng file theo thứ tự, không phải SHA-256 của file .zip, và chưa có công cụ công khai để tính lại.'
           ],
           bulletPointsEN: [
-            'Get the asset bundle from the seller, or from IPFS using the CID.',
-            'Compute its SHA-256.',
-            'Call verifyOwnership(assetId, contentHash) on AssetRegistry. On a match it returns the owner and the earliest timestamp; otherwise it returns the zero address.'
+            'The page takes the on-chain id, contentHash and wallet from Prova’s record.',
+            'Your browser calls verifyOwnership(assetId, contentHash) on AssetRegistry. On a match it returns the owner and the registration time; otherwise it returns the zero address.',
+            'It cannot check a file you downloaded yet: contentHash is the SHA-256 of every file name and content in order, not of the .zip file, and there is no public tool to recompute it.'
           ]
         }
       ]
@@ -692,13 +692,13 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
       icon: HelpCircle,
       content: [
         {
-          sectionTitleVN: 'File của tôi có bị công khai trên IPFS không?',
-          sectionTitleEN: 'Is my file public on IPFS?',
+          sectionTitleVN: 'File của tôi có bị công khai không?',
+          sectionTitleEN: 'Is my file public?',
           paragraphsVN: [
-            'Không. Gói tài sản được mã hoá trước khi lưu lên IPFS. Trên chuỗi chỉ có hash và CID, không có nội dung.'
+            'Không. Gói tài sản được mã hoá và lưu trong kho riêng của Prova, không nằm trên IPFS. Trên chuỗi chỉ có hash, không có nội dung.'
           ],
           paragraphsEN: [
-            'No. The asset bundle is encrypted before it is stored on IPFS. Only the hash and CID are on-chain, never the content.'
+            'No. The bundle is encrypted and kept in Prova’s private storage, not on IPFS. Only the hash is on-chain, never the content.'
           ]
         },
         {

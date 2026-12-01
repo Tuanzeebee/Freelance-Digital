@@ -19,7 +19,7 @@ export default function HeroSection({ lang, onAction }: LandingActionsProps) {
         <HeroGallery lang={lang} sectionRef={section} />
         <div className={styles.copy}>
           <h1 id="hero-vietnam-headline">{vn ? <>Thuê freelancer.<br />Mua bán tài sản số.</> : <>Hire freelancers.<br />Trade digital assets.</>}</h1>
-          <p className={styles.brandLine}>{vn ? 'Minh bạch. An toàn. Sở hữu có bằng chứng.' : 'Transparent. Secure. Provable ownership.'}</p>
+          <p className={styles.brandLine}>{vn ? 'Minh bạch. Có ký quỹ. Sở hữu có bản ghi.' : 'Transparent. Held in escrow. Ownership on record.'}</p>
           <p className={styles.lead}>{vn ? 'Prova dành cho freelancer, khách hàng, doanh nghiệp và studio. Khám phá tài sản số, tìm người phù hợp với dự án và bàn giao trên cùng một nền tảng.' : 'For freelancers, clients, businesses and studios. Explore digital assets, find the right person for your project and manage delivery on one platform.'}</p>
           <div className={styles.actions}>
             <a id="btn-main-primary" className={styles.primary} href={landingActionHref('marketplace')} onClick={(e) => action(e, 'marketplace')}>{vn ? 'Khám phá Marketplace' : 'Explore Marketplace'}</a>
@@ -29,7 +29,7 @@ export default function HeroSection({ lang, onAction }: LandingActionsProps) {
           <div className={styles.audiences}><span>Freelancer</span><span>{vn ? 'Khách hàng' : 'Clients'}</span><span>{vn ? 'Doanh nghiệp & studio' : 'Businesses & studios'}</span></div>
         </div>
         <div className={styles.facts}>
-          <span><QrCode />VietQR · VND</span><span><ShieldCheck />{vn ? 'Ký quỹ đến khi nghiệm thu' : 'Escrow until acceptance'}</span><span><Network />Avalanche Fuji (testnet)</span><span><Fingerprint />SHA-256 + IPFS</span>
+          <span><QrCode />VietQR · VND</span><span><ShieldCheck />{vn ? 'Ký quỹ đến khi nghiệm thu' : 'Escrow until acceptance'}</span><span><Network />Avalanche Fuji (testnet)</span><span><Fingerprint />{vn ? 'Mã băm SHA-256 trên chuỗi' : 'SHA-256 hash on-chain'}</span>
         </div>
       </div>
     </section>
