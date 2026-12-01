@@ -22,6 +22,17 @@ MODULE3_DIR = Path(__file__).resolve().parent.parent / "module3_code"
 # Cap evidence payloads: spans per file kept in detection results.
 MAX_SPANS_PER_FILE = 20
 
+# What a similarity result never proves, whatever its level.
+DOES_NOT_PROVE = ("originality", "comparison_with_prova_assets", "comparison_with_the_web", "code_safety")
+
+# Module 3 names its lowest band "safe". The band only says that the similarity
+# score is small, so that word never leaves this service.
+_PUBLIC_LEVEL = {"safe": "very_low"}
+
+
+def public_level(level: str) -> str:
+    return _PUBLIC_LEVEL.get(level, level)
+
 
 def _bootstrap() -> None:
     p = str(MODULE3_DIR)
@@ -45,16 +56,21 @@ class FileResult:
 
 @dataclass
 class ScanResult:
-    files: list[FileResult]
-    skipped: dict[str, int]
+    files: list[FileResult]  # compared with the reference, and only those
+    skipped: dict[str, int]  # every other file of the bundle, by reason
     partial: bool
     elapsed_ms: int
+    files_limited: int = 0  # compared, but a token or time cap cut the comparison short
     # Rare-fingerprint sets backing project-level containment (ADR-002 §2.2b):
     # only computed for files at level >= medium — safe/low files contribute
     # no copying evidence and skipping them avoids a second normalize pass
     # over the whole bundle.
     query_rare_fps: dict[str, set[int]] = field(default_factory=dict)
     doc_rare_fps: dict[str, set[int]] = field(default_factory=dict)
+
+    @property
+    def files_total(self) -> int:
+        return len(self.files) + sum(self.skipped.values())
 
 
 def project_of(doc_id: str) -> str:
@@ -95,8 +111,37 @@ class DetectionEngine:
     def level_of(self, score: float) -> str:
         return self.config.similarity_level(score)
 
+    def reference(self) -> dict:
+        """What files are compared with. No Prova asset is ever indexed (the index is
+        the research corpus), so a clean result says nothing about other sellers (VS-1)."""
+        return {
+            "name": "research-corpus",
+            "documents": len(self.qe.docs),
+            "contains_prova_assets": False,
+        }
+
     def check(self, text: str, lang: str) -> dict:
-        return self.qe.check(text, lang)
+        r = self.qe.check(text, lang)
+        reason = self._not_compared(text, lang, r)
+        coverage = {
+            "status": "none" if reason else "partial" if _limited(r) else "full",
+            "reason": reason,
+            "reference": self.reference(),
+        }
+        level = "not_compared" if reason else public_level(r["level"])
+        return {**r, "level": level, "coverage": coverage, "does_not_prove": list(DOES_NOT_PROVE)}
+
+    def _not_compared(self, text: str, lang: str, result: dict) -> str | None:
+        """Why the engine had nothing to compare for this file, or None when it compared.
+        A found match is a comparison; only the "nothing found" answers need a look."""
+        if result["matched_source"] is not None:
+            return None
+        if not any(d["lang"] == lang for d in self.qe.docs.values()):
+            return "no_reference_for_language"
+        from src.frontend.normalize import normalize
+
+        # below one k-gram the engine only has a degenerate whole-file fingerprint
+        return "too_short" if len(normalize(text, lang)[0]) < self.config.WINNOW_K else None
 
     # -- bundle scan -----------------------------------------------------------
     def scan(self, data: bytes) -> ScanResult:
@@ -117,6 +162,7 @@ class DetectionEngine:
         query_fps: dict[str, set[int]] = {}
         doc_fps: dict[str, set[int]] = {}
         partial = False
+        limited = 0
 
         for i, sf in enumerate(files):
             if time.perf_counter() - t0 > budget_s:
@@ -124,6 +170,11 @@ class DetectionEngine:
                 skipped["job_budget_exhausted"] = len(files) - i
                 break
             r = self.qe.check(sf.text, sf.lang)
+            reason = self._not_compared(sf.text, sf.lang, r)
+            if reason:
+                skipped[reason] = skipped.get(reason, 0) + 1
+                continue
+            limited += _limited(r)
             matched = r["matched_source"]["id"] if r["matched_source"] else None
             results.append(
                 FileResult(
@@ -156,9 +207,14 @@ class DetectionEngine:
             skipped=dict(skipped),
             partial=partial,
             elapsed_ms=round((time.perf_counter() - t0) * 1000),
+            files_limited=limited,
             query_rare_fps=query_fps,
             doc_rare_fps=doc_fps,
         )
+
+
+def _limited(result: dict) -> bool:
+    return result["meta"]["truncated_input"] or result["meta"]["budget_exhausted"]
 
 
 _LEVELS = ("safe", "low", "medium", "high", "very_high")

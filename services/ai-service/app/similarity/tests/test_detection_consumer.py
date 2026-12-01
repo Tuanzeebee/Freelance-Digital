@@ -19,6 +19,9 @@ class FakeEngine:
     def level_of(self, score: float) -> str:
         return "very_high" if score >= 0.8 else "medium" if score >= 0.445 else "safe"
 
+    def reference(self) -> dict:
+        return {"name": "research-corpus", "documents": 15429, "contains_prova_assets": False}
+
 
 EVENT = {
     "asset_id": "a-1",
@@ -28,12 +31,13 @@ EVENT = {
 }
 
 
-def clean_scan(files=(), **fps):
+def clean_scan(files=(), skipped=None, partial=False, files_limited=0, **fps):
     return ScanResult(
         files=list(files),
-        skipped={},
-        partial=False,
+        skipped=dict(skipped or {}),
+        partial=partial,
         elapsed_ms=5,
+        files_limited=files_limited,
         query_rare_fps=fps.get("query_rare_fps", {}),
         doc_rare_fps=fps.get("doc_rare_fps", {}),
     )
@@ -43,14 +47,74 @@ def fetch_ok(event, **_):
     return b"PK\x03\x04fakezip"
 
 
+def compared(path="a.java", lang="java", level="safe", score=0.0):
+    return FileResult(
+        path=path, lang=lang, size=10, score=score, level=level, is_suspect=False, matched_doc=None,
+    )
+
+
+def run(scan):
+    return handle_asset_uploaded(EVENT, FakeEngine(scan), fetch=fetch_ok)
+
+
 def test_clean_bundle_passes():
-    out = handle_asset_uploaded(EVENT, FakeEngine(clean_scan()), fetch=fetch_ok)
+    out = run(clean_scan([compared()]))
     assert out["verdict"] == policy.PASS
-    assert out["level"] == "safe"
+    assert out["level"] == "very_low"
     assert out["asset_id"] == "a-1"
     assert out["cid"] == "QmX"  # passthrough for blockchain-service
     assert out["error"] is None
-    assert out["summary"]["files_scanned"] == 0
+    assert out["summary"]["files_scanned"] == 1
+
+
+# --- coverage: a result says what was compared (D-10, D-12) -------------------
+def test_zero_compared_is_not_covered_and_never_pass():
+    out = run(clean_scan(skipped={"not_source_ext": 11}))
+    assert (out["verdict"], out["level"]) == ("NOT_COVERED", "")
+    assert out["summary"]["coverage"] == {
+        "status": "none", "files_total": 11, "files_compared": 0, "files_limited": 0,
+        "skipped": {"not_source_ext": 11}, "languages": {},
+        "reference": {"name": "research-corpus", "documents": 15429, "contains_prova_assets": False},
+    }
+
+
+def test_empty_archive_is_not_covered():
+    assert run(clean_scan())["verdict"] == "NOT_COVERED"
+
+
+def test_all_files_compared_is_full():
+    out = run(clean_scan([compared(), compared("b.go", "go")]))
+    c = out["summary"]["coverage"]
+    assert (c["status"], c["files_total"], c["files_compared"]) == ("full", 2, 2)
+    assert c["languages"] == {"go": 1, "java": 1}
+
+
+def test_unsupported_files_make_partial():
+    c = run(clean_scan([compared()], skipped={"not_source_ext": 3}))["summary"]["coverage"]
+    assert (c["status"], c["files_total"], c["files_compared"]) == ("partial", 4, 1)
+
+
+def test_budget_spent_is_partial():
+    assert run(clean_scan([compared()], partial=True))["summary"]["coverage"]["status"] == "partial"
+
+
+def test_truncated_file_is_partial():
+    out = run(clean_scan([compared()], files_limited=1))
+    assert out["summary"]["coverage"]["status"] == "partial"
+
+
+def test_low_band_without_project_match_is_reported_as_low():
+    assert run(clean_scan([compared(level="low", score=0.35)]))["level"] == "low"
+
+
+def test_error_verdict_has_no_coverage():
+    out = handle_asset_uploaded(EVENT, FakeEngine(exc=ValueError("x")), fetch=fetch_ok)
+    assert out["verdict"] == "ERROR" and "summary" not in out
+
+
+def test_payload_never_says_safe():
+    for scan in (clean_scan(), clean_scan([compared()]), clean_scan([compared(level="low")])):
+        assert '"safe"' not in json.dumps(run(scan))
 
 
 def test_very_high_other_owner_goes_to_pending_review():
