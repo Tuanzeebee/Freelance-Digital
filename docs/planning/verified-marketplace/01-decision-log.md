@@ -1,0 +1,68 @@
+# Verified marketplace: decision log
+
+One row per decision. Do not re-ask a row marked Approved or Directed. Next free ADR number: 064.
+
+## Approved by the owner
+
+| # | Decision | Date |
+|---|---|---|
+| D-1 | No fixed deadline. Correctness, security and production quality first. PE-1 and PE-2 before anything else. | 01/12/2026 |
+| D-2 | Raw HTML/CSS/JS: screenshots or video by default; interactive only by explicit seller opt-in per asset, with a clear source-exposure warning; never promise complete source protection; preview origins isolated from Prova's login and application domains. | 01/12/2026 |
+| D-3 | No external sandbox provider now; extra infrastructure budget $0; no seller source to a third-party execution provider without explicit approval. PE-3 and PE-4 stay future phases. Before them: compare E2B, Cloudflare Sandbox and a second VM on security, ARM64, network isolation, source privacy and actual cost, then ask for a provider and a monthly cap. | 01/12/2026 |
+| D-4 | Preview domain: `provaspace.me`, **only after the owner confirms DNS ownership and access**. Untrusted seller content is never served from `provaspace.app`. | 01/12/2026 |
+| D-5 | PDF: server-side `go-pdfium` + `wazero`, subject to the validation in the PE-1 spec (ARM64, licences, memory/CPU, parsing security, isolation, failure handling). No dependency is added before the spec and plan are approved. | 01/12/2026 |
+| D-6 | Preview Engine design direction approved. **Not** implementation approval: decision log → PE-1 spec → separate plan → owner approval of both → code. | 01/12/2026 |
+| D-7 | Fix the false-positive verification issue before presenting verification as trustworthy. | 01/12/2026 |
+| D-8 | Preserve AssetRegistry, marketplace, MCP and x402. No contract change and no staging/production deploy without explicit approval. | 01/12/2026 |
+| D-9 | TEE and ZK stay out of the critical path until a concrete use case justifies them. | 01/12/2026 |
+| D-10 | Every verification result states what was checked, what was not checked, and what it does not prove. | 01/12/2026 |
+
+### Round 3 (01/12/2026): Part A approved, the rest of the plan is not
+
+| # | Decision |
+|---|---|
+| D-11 | **Part A approved. Parts B to E are not approved.** Stop after Part A with tests, changed files, evidence and deployment risks. |
+| S-1 | YES. Assets without similarity coverage stay listable; the report says clearly "Not checked". |
+| S-2 | YES. Byte-identical matches are warnings, never an automatic rejection; a hash match alone never implies copyright infringement. |
+| S-3 | YES, with signed and expiring tokens, rate limits, access logging, no shared authentication cookies. (Part C) |
+| S-4 | YES. Remove unsupported "Safe" claims; audit web, mobile, API, MCP and public documentation; state whether installed mobile binaries need an update. |
+| S-5 | DEFERRED. No PDF renderer until isolation, limits and VPS compatibility are approved. |
+| S-6 | DEFERRED. No Go upgrade and no dependency before the PDF phase is approved. |
+| S-7 | DEFERRED. No resource-intensive PDF test on production without a separate risk assessment and explicit approval; isolated staging validation first. |
+| S-8 | YES. VS-1 after PE-2; disclose that modified or near-duplicate copies are not detected yet. |
+| D-12 | A result is never PASS when no meaningful check ran. This **overrides** the plan line "verdicts unchanged": a detection that compared nothing is stored and reported as `NOT_COVERED`. The asset status and listing rules still do not change (S-1). |
+| D-13 | `provaspace.app` stays the primary site and login origin. `preview.provaspace.me` is reserved for the Live Preview Engine; `provaspace.me` is a separate security boundary for untrusted seller content. No cookie, credential or session token is shared between the two. Owner confirms ownership and DNS control. DNS and domain isolation are PE-2 work, after its security specification is approved; nothing is configured in PE-1. |
+
+## Directed by the preview module (01/12/2026)
+
+| # | Direction |
+|---|---|
+| M-1 | Live preview is a core feature: unified engine, strategy per asset type, not everything in Docker |
+| M-2 | Plain containers are not a security boundary; seller code never runs in the main environment |
+| M-3 | Evidence levels stay separate (integrity, build, execution, TEE, ZK); no single badge |
+| M-4 | Static previews are the low-cost default; measure before production limits; no Kubernetes |
+| M-5 | Integrated into the existing listing and detail pages |
+| M-6 | Watermark and download limits are described as deterrents |
+
+## Open: needs the owner
+
+| # | Question |
+|---|---|
+| A-1 | Approval of Part A after its report |
+| B…E | Approval of the remaining parts, one by one |
+
+## Fixed by earlier ADRs (not re-asked)
+
+| Source | Rule |
+|---|---|
+| ADR-011 | VietQR is the only real-money rail; crypto is Fuji demo |
+| ADR-060 Q3/Q5 | No MCP tool edits or publishes; Credit spending needs a human |
+| ADR-063 D1 | Avalanche is the trust layer, not the money layer |
+| ADR-003 | Seller signs `register()`; the backend never sends it |
+| ADR-050 | License tiers, slots, codes |
+
+## Parked for later rounds
+
+- Round 2: tool hosting model, tool payments, ownership semantics of the ERC-721 vs licence, new asset types and formats.
+- Round 3: TEE workload, ZK property, contract changes, scaling.
+- VS-1: near-duplicate index over Prova's own catalogue (see audit G12). Needs its own spec.
