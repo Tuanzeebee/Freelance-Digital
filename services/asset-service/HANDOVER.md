@@ -16,6 +16,7 @@ Nguyên tắc không được phá (DoD — grep để kiểm):
 3. File gốc chỉ ra ngoài qua `GET /downloads/:token` có kiểm quyền; bucket MinIO private; `asset-originals` 100% ciphertext (AES-256-GCM envelope).
 4. Identity chỉ từ header `X-User-*` do gateway ký HMAC (`goauth.InternalAuth`) — không đọc `c.Get("X-User-ID")` trần.
 5. Không bundle nào bỏ qua ClamAV; hạ tầng lỗi ⇒ retry/requeue, **không bao giờ** tự PASS.
+6. Không có "PASS" khi không so sánh gì: verdict lưu và trả ra luôn qua `entity.EffectiveVerdict`; báo cáo `GET /assets/:id/verification` nêu đã kiểm gì, chưa kiểm gì, không chứng minh gì. `status = PASSED` chỉ là trạng thái quy trình (được phép đăng ký), không phải kết luận an toàn hay nguyên bản. `detection_level` không rời service.
 
 ---
 
@@ -28,7 +29,7 @@ Seller ─POST /assets/:id/upload-complete─▶ PENDING + job asset.process
 asset-worker: size/sha256 → zip guards + canonical hash + preview → dup check → ClamAV
             → DETECTING + asset.uploaded{bundle_url presigned 15'} ──▶ ai-service
 ai-service ─detection.completed{verdict}─▶ asset-service:
-            PASS/REGISTER_FLAGGED→PASSED · PENDING_REVIEW/NEW_VERSION→HOLD (NEW_VERSION có parent → PASSED)
+            PASS/REGISTER_FLAGGED/NOT_COVERED→PASSED · PENDING_REVIEW/NEW_VERSION→HOLD (NEW_VERSION có parent → PASSED)
             REJECT/SELF_DUPLICATE→REJECTED · ERROR→FAILED (sweep retry sau 15')
             + job asset.finalize: PASSED/HOLD → mã hoá vào asset-originals; rejected → xoá staging
 PASSED → registry.attestation_requested ─▶ blockchain-service ký EIP-712 → registry.attestation_issued
@@ -57,6 +58,7 @@ payment.completed (tương lai, payment-service) → entitlements → POST /:id/
 | Pipeline worker (process / finalize / sweep / retry FAILED) | `internal/usecase/worker_usecase.go`, `cmd/asset-worker/main.go` |
 | Zip guards, canonical hash, preview README | `internal/usecase/zip.go` |
 | Verdict AI → trạng thái, registry.confirmed | `internal/usecase/status_usecase.go` |
+| Báo cáo xác minh từng mục (`GET /assets/:id/verification`), quy tắc "không so gì thì không PASS" | `internal/entity/evidence.go`, `internal/usecase/verification_usecase.go` |
 | register-params / register-tx / attestation | `internal/usecase/register_usecase.go` |
 | PATCH/ETag, list/unlist, browse, search, categories, search-sync, reindex | `internal/usecase/market_usecase.go` |
 | Ownership, entitlement, download token, track, analytics, rollup, moderation | `internal/usecase/commerce_usecase.go` |

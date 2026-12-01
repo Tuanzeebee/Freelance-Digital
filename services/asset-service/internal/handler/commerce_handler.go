@@ -112,10 +112,8 @@ func moderator(c *fiber.Ctx) (*goauth.Identity, error) {
 	if !ok {
 		return nil, Fail(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "authentication required")
 	}
-	for _, r := range ident.Roles {
-		if moderatorRoles[r] {
-			return ident, nil
-		}
+	if isModerator(c) {
+		return ident, nil
 	}
 	return nil, Fail(c, fiber.StatusForbidden, "FORBIDDEN", "moderator or admin role required")
 }

@@ -81,6 +81,7 @@ func (h *AssetHandler) Register(app *fiber.App, requireIdentity, optionalIdentit
 	api.Post("/:id/list", requireIdentity, write, h.saleStatus(true))
 	api.Post("/:id/unlist", requireIdentity, write, h.saleStatus(false))
 	api.Get("/:id/ownership", optionalIdentity, read, h.ownership)
+	api.Get("/:id/verification", optionalIdentity, read, h.verification)
 	api.Post("/:id/download", requireIdentity, write, h.issueDownload)
 	api.Post("/:id/track", optionalIdentity, h.rateLimit("track", 60, time.Minute), h.track)
 

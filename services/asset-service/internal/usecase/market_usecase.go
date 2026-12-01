@@ -347,26 +347,36 @@ func (u *MarketUsecase) Unlist(ctx context.Context, ownerID, id uuid.UUID) (*ent
 // buyer who still holds a right to it (an exclusive sale pauses the asset,
 // ADR-050 D3, and the page is where buyers download), and ErrNotFound otherwise.
 func (u *MarketUsecase) Detail(ctx context.Context, viewer *uuid.UUID, id uuid.UUID) (full *entity.Asset, public *entity.PublicAsset, err error) {
-	a, err := u.assets.GetByID(ctx, id)
+	a, err := u.viewable(ctx, viewer, id)
 	if err != nil {
 		return nil, nil, fmt.Errorf("MarketUsecase.Detail: %w", err)
 	}
 	if viewer != nil && *viewer == a.OwnerID {
 		return a, nil, nil
 	}
-	if a.SaleStatus != entity.SaleListed {
-		entitled := false
-		if viewer != nil {
-			if entitled, err = u.assets.HasEntitlement(ctx, id, *viewer); err != nil {
-				return nil, nil, fmt.Errorf("MarketUsecase.Detail: %w", err)
-			}
-		}
-		if !entitled {
-			return nil, nil, fmt.Errorf("MarketUsecase.Detail: %w", repository.ErrNotFound)
-		}
-	}
 	p := a.Public()
 	return nil, &p, nil
+}
+
+// viewable loads an asset the viewer may see (the rule of Detail).
+func (u *MarketUsecase) viewable(ctx context.Context, viewer *uuid.UUID, id uuid.UUID) (*entity.Asset, error) {
+	a, err := u.assets.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("viewable: %w", err)
+	}
+	if a.SaleStatus == entity.SaleListed || (viewer != nil && *viewer == a.OwnerID) {
+		return a, nil
+	}
+	if viewer != nil {
+		entitled, err := u.assets.HasEntitlement(ctx, id, *viewer)
+		if err != nil {
+			return nil, fmt.Errorf("viewable: %w", err)
+		}
+		if entitled {
+			return a, nil
+		}
+	}
+	return nil, fmt.Errorf("viewable: %w", repository.ErrNotFound)
 }
 
 // BrowseInput is GET /assets.

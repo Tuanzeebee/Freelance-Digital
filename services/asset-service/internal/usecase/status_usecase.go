@@ -38,11 +38,11 @@ type RegistryConfirmed struct {
 	Error          string `json:"error"`
 }
 
-// StatusForVerdict maps an ai-service verdict (policy.py, 7 values) onto the
+// StatusForVerdict maps an ai-service verdict (policy.py, 8 values) onto the
 // state machine. Unknown verdicts return "" so the caller rejects them.
 func StatusForVerdict(verdict string) string {
 	switch verdict {
-	case "PASS", "REGISTER_FLAGGED":
+	case entity.VerdictPass, "REGISTER_FLAGGED", entity.VerdictNotCovered: // not compared is not a reason to block
 		return entity.StatusPassed
 	case "PENDING_REVIEW", "NEW_VERSION":
 		return entity.StatusHold // needs owner/moderator action before registering
@@ -96,12 +96,16 @@ func (u *StatusUsecase) ApplyDetection(ctx context.Context, payload []byte) erro
 		metrics.Verdicts.Inc("unknown") // never an untrusted string as a label
 		return fmt.Errorf("StatusUsecase.ApplyDetection: %w: unknown verdict %q", queue.ErrPermanent, evt.Verdict)
 	}
-	metrics.Verdicts.Inc(evt.Verdict)
-	t := repository.Transition{
-		Cause: "ai", Detail: evt.Verdict,
-		DetectionVerdict: &evt.Verdict, DetectionReport: payload,
+	metrics.Verdicts.Inc(evt.Verdict) // as received
+	verdict := entity.EffectiveVerdict(evt.Verdict, payload)
+	if verdict == entity.VerdictNotCovered {
+		evt.Level = "" // no comparison, no similarity band
 	}
-	if evt.Level != "" {
+	t := repository.Transition{
+		Cause: "ai", Detail: verdict,
+		DetectionVerdict: &verdict, DetectionReport: payload,
+	}
+	if evt.Level != "" || verdict == entity.VerdictNotCovered {
 		t.DetectionLevel = &evt.Level
 	}
 	if evt.Error != "" {

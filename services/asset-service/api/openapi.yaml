@@ -235,6 +235,26 @@ paths:
                   - properties:
                       data: { $ref: "#/components/schemas/Ownership" }
 
+  /assets/{id}/verification:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    get:
+      security: [{}, { bearer: [] }]
+      summary: What was checked, what was not, and what each result does not prove
+      description: >-
+        Same visibility as GET /assets/{id}; moderators may read any asset. There is no total score.
+        A check may be shown as green only when status = passed and coverage = full.
+      responses:
+        "200":
+          description: Verification report
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { $ref: "#/components/schemas/Verification" }
+        "404": { description: Unknown asset, or not visible to the caller }
+
   /assets/{id}/download:
     parameters: [{ $ref: "#/components/parameters/AssetID" }]
     post:
@@ -627,6 +647,9 @@ components:
 
     Status:
       type: string
+      description: >-
+        Workflow state. PASSED means the upload pipeline ended and the asset may be registered. It is not
+        a statement about originality or safety; see GET /assets/{id}/verification.
       enum: [DRAFT, PENDING, DETECTING, PASSED, HOLD, REJECTED, FAILED, UPLOAD_FAILED,
              REGISTERING, REGISTERED, ABANDONED]
 
@@ -652,7 +675,13 @@ components:
         status: { $ref: "#/components/schemas/Status" }
         status_reason: { type: string, nullable: true, description: owner only }
         content_hash: { type: string, nullable: true }
-        detection_level: { type: string, nullable: true }
+        detection_verdict:
+          type: string
+          description: >-
+            Owner only. Outcome of the similarity detection, not of a safety or originality check.
+            NOT_COVERED = nothing was compared; PASS needs at least one compared file. Read
+            GET /assets/{id}/verification for what it covers.
+          enum: [PASS, NOT_COVERED, REGISTER_FLAGGED, PENDING_REVIEW, NEW_VERSION, REJECT, SELF_DUPLICATE, ERROR]
         preview: { $ref: "#/components/schemas/Preview" }
         size_bytes: { type: integer, format: int64 }
         file_count: { type: integer }
@@ -692,7 +721,6 @@ components:
         preview: { $ref: "#/components/schemas/Preview" }
         file_count: { type: integer }
         size_bytes: { type: integer, format: int64 }
-        detection_level: { type: string }
         seller_id: { type: string, format: uuid }
         seller_wallet: { type: string }
         onchain_asset_id: { type: string }
@@ -848,6 +876,46 @@ components:
         name_vi: { type: string }
         name_en: { type: string }
         parent_slug: { type: string, nullable: true }
+
+    Verification:
+      type: object
+      required: [asset_id, content_hash, file_count, evidence_status, checks, not_checked]
+      properties:
+        asset_id: { type: string, format: uuid }
+        content_hash: { type: string }
+        file_count: { type: integer }
+        evidence_status: { type: string, enum: [unavailable], description: "unavailable: no signed receipt exists for this asset" }
+        checks:
+          type: array
+          description: Always the same six checks, in this order; one without data is not_run
+          items: { $ref: "#/components/schemas/VerificationCheck" }
+        not_checked:
+          type: array
+          description: Never checked for any asset
+          items:
+            type: string
+            enum: [build, runtime_behaviour, dependency_vulnerabilities, dependency_licences, secrets,
+                   image_originality, document_originality, authorship]
+
+    VerificationCheck:
+      type: object
+      required: [id, status, coverage, checked, skipped, not_checked, evidence, does_not_prove, legacy]
+      properties:
+        id: { type: string, enum: [integrity, archive, malware, catalogue_bundle, catalogue_files, similarity_reference] }
+        status: { type: string, enum: [passed, attention, failed, not_covered, not_run] }
+        coverage: { type: string, enum: [full, partial, none] }
+        checked: { type: object, additionalProperties: { type: integer }, description: "e.g. {files: 2, of_files: 11}" }
+        skipped: { type: object, additionalProperties: { type: integer }, description: "not looked at, by reason" }
+        not_checked: { type: array, items: { type: string } }
+        reference:
+          type: object
+          nullable: true
+          description: What files were compared with; contains_prova_assets is false today, so the similarity check is never full
+        tool: { type: object, nullable: true, additionalProperties: { type: string } }
+        evidence: { type: string, enum: [status_history, database_constraint, detection_report, none] }
+        performed_at: { type: string, format: date-time, nullable: true }
+        does_not_prove: { type: array, items: { type: string } }
+        legacy: { type: boolean, description: Derived from older records instead of a signed receipt }
 
     LicenseVerification:
       type: object
