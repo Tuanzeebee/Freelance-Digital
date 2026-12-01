@@ -116,15 +116,13 @@ def build_group(name, members, platforms):
     lines = [f"*.platform={platforms}"]
     for component, (repo, tag, digest) in members.items():
         lines += [f"{component}.tags={repo}:{tag}", f"{component}.tags={repo}:src-{digest}"]
-        if component == "web":
-            # Multi-stage: node_modules is not in the final image, so it needs a real cache.
-            lines += ["web.cache-from=type=gha,scope=web", "web.cache-to=type=gha,mode=max,scope=web"]
-        elif name != "go":
+        if name not in ("go", "web"):
             # One stage: the pushed image is its own layer cache (nothing extra to export).
             lines += [f"{component}.tags={repo}:buildcache", f"{component}.cache-to=type=inline",
                       f"{component}.cache-from=type=registry,ref={repo}:buildcache"]
-        # Go: compiles live in RUN cache mounts, which no cache exporter saves. The gain is
-        # one shared builder: std and common modules compile once for all the services.
+        # No cache export for the rest (measured 2026-12-01). Go: compiles live in RUN cache
+        # mounts, which no exporter saves; the gain is one builder shared by all services.
+        # web: exporting node_modules took 150s, restoring it saved 18s over `npm ci`.
     return {"name": name, "targets": ",".join(members), "set": "\n".join(lines)}
 
 
