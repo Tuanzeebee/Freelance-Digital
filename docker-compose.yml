@@ -216,6 +216,8 @@ services:
       EVIDENCE_PUBLIC_KEYS: ${EVIDENCE_PUBLIC_KEYS:-}
       # PE-1 Part C watermarked previews, default off (every preview route 404).
       PREVIEW_ENABLED: ${PREVIEW_ENABLED:-false}
+      # PE-1 Part D PDF previews (needs PREVIEW_ENABLED too), default off; pdf-renderer below.
+      PREVIEW_PDF_ENABLED: ${PREVIEW_PDF_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy
@@ -254,6 +256,27 @@ services:
         condition: service_started
       migrate:
         condition: service_completed_successfully
+    # default: the stack; render: the only way to pdf-renderer (PE-1 Part D)
+    networks: [default, render]
+
+  pdf-renderer:
+    # PE-1 Part D (spec §9.5): parses seller PDFs into page JPEGs for previews. Same image, third
+    # entrypoint. No secret and no env but its own, read-only, no capability, and only on the
+    # internal "render" network shared with asset-worker: no route to the database, broker,
+    # storage, the Internet or DNS. Check: scripts/test-pdf-renderer-isolation.sh
+    profiles: ["worker", "full"]
+    build:
+      context: .
+      dockerfile: services/asset-service/Dockerfile
+    entrypoint: ["/pdf-renderer"]
+    read_only: true
+    tmpfs: ["/cache:size=256m,mode=0700,uid=65532,gid=65532"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 768m
+    cpus: 0.5
+    networks: [render]
 
   # ---------- Module 05 escrow (orders, QR + wallet payments, ADR-004) ----------
   escrow-service:
@@ -721,6 +744,12 @@ services:
     volumes:
       - ./monitoring/loki/loki-config.yml:/etc/loki/config.yml:ro
     ports: ["3100:3100"]
+
+networks:
+  default: {}
+  # PE-1 Part D: asset-worker <-> pdf-renderer only; internal = no gateway, no egress.
+  render:
+    internal: true
 
 volumes:
   postgres-data:

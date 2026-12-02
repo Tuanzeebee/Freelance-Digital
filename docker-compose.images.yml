@@ -18,6 +18,9 @@ services:
   asset-worker:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-asset-service:${IMAGE_TAG:?set IMAGE_TAG}
     build: !reset null
+  pdf-renderer:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-asset-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: !reset null
   escrow-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-escrow-service:${IMAGE_TAG:?set IMAGE_TAG}
   escrow-worker:
