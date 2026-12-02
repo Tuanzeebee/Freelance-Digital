@@ -32,6 +32,9 @@ func TestConfig_EvidenceOffByDefault(t *testing.T) {
 	if cfg.EvidenceEnabled || len(cfg.EvidencePublicKeys) != 0 {
 		t.Fatalf("evidence on by default: %+v", cfg.EvidencePublicKeys)
 	}
+	if cfg.PreviewEnabled {
+		t.Fatal("previews on by default")
+	}
 }
 
 func TestConfig_EvidenceEnabledWithoutPublicKeys_Fails(t *testing.T) {

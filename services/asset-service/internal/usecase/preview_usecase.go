@@ -1,0 +1,204 @@
+package usecase
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
+)
+
+// TopicAssetPreview carries preview work to asset-worker (queue asset-worker.preview). The
+// payload names the action: scan, render, receipt or supersede.
+const TopicAssetPreview = "asset.preview"
+
+// Preview actions.
+const (
+	PreviewActionScan      = "scan"
+	PreviewActionRender    = "render"
+	PreviewActionReceipt   = "receipt"
+	PreviewActionSupersede = "supersede"
+)
+
+const previewDailyQuota = 20
+
+var (
+	// ErrNotPreviewable: the asset is not sealed, or its bundle has nothing to preview (422).
+	ErrNotPreviewable = errors.New("asset cannot be previewed")
+	// ErrSelectionInvalid: the chosen files are not candidates, or not 1–12 of them (422).
+	ErrSelectionInvalid = errors.New("invalid preview selection")
+	// ErrPreviewExists: a live preview of that strategy exists (409).
+	ErrPreviewExists = errors.New("a preview of this kind exists")
+	// ErrPreviewQuota: the seller asked for 20 previews in the last 24 hours (429).
+	ErrPreviewQuota = errors.New("preview quota reached")
+)
+
+// PreviewUsecase is the API side of previews (PE-1 Part C): options, requests and the seller's
+// confirmations. Rendering, moderation and receipts run in asset-worker (PreviewJob).
+type PreviewUsecase struct {
+	assets   repository.AssetRepository
+	previews repository.PreviewRepository
+	enabled  bool
+	now      func() time.Time
+}
+
+// NewPreviewUsecase constructs a PreviewUsecase; with enabled false every call is ErrNotFound.
+func NewPreviewUsecase(assets repository.AssetRepository, previews repository.PreviewRepository, enabled bool) *PreviewUsecase {
+	return &PreviewUsecase{assets: assets, previews: previews, enabled: enabled, now: time.Now}
+}
+
+func previewEvent(action string, p *entity.Preview) repository.OutboxEvent {
+	return repository.OutboxEvent{Exchange: repository.ExchangeAssetEvents, RoutingKey: TopicAssetPreview, Payload: map[string]any{
+		"event_id": uuid.NewString(), "preview_id": p.ID.String(), "asset_id": p.AssetID.String(), "action": action, "attempt": p.Attempt,
+	}}
+}
+
+// previewable: sealed, live and past detection (spec §8: listing never needs a preview).
+func previewable(a *entity.Asset) bool {
+	return a.DeletedAt == nil && a.OriginalKey != "" && a.ContentHash != "" &&
+		slices.Contains([]string{entity.StatusPassed, entity.StatusRegistering, entity.StatusRegistered}, a.Status)
+}
+
+func storedTree(a *entity.Asset) []PreviewEntry {
+	var p Preview
+	if len(a.Preview) == 0 || json.Unmarshal(a.Preview, &p) != nil {
+		return nil
+	}
+	return p.Tree
+}
+
+func findOption(opts []PreviewOption, strategy string) PreviewOption {
+	for _, o := range opts {
+		if o.Strategy == strategy {
+			return o
+		}
+	}
+	return PreviewOption{}
+}
+
+// ownedPreviewable loads an asset the owner may preview and its options.
+func (u *PreviewUsecase) ownedPreviewable(ctx context.Context, owner, assetID uuid.UUID) (*entity.Asset, []PreviewOption, error) {
+	if !u.enabled {
+		return nil, nil, repository.ErrNotFound
+	}
+	a, err := ownedAsset(ctx, u.assets, owner, assetID)
+	if err != nil {
+		return nil, nil, err
+	}
+	tree := storedTree(a)
+	if !previewable(a) || len(tree) == 0 {
+		return nil, nil, ErrNotPreviewable
+	}
+	return a, DetectOptions(tree), nil
+}
+
+// Options lists what the owner's bundle can be previewed as, from the stored tree.
+func (u *PreviewUsecase) Options(ctx context.Context, owner, assetID uuid.UUID) ([]PreviewOption, error) {
+	_, opts, err := u.ownedPreviewable(ctx, owner, assetID)
+	if err != nil {
+		return nil, fmt.Errorf("PreviewUsecase.Options: %w", err)
+	}
+	return opts, nil
+}
+
+// Create records a preview request. Images start at SCANNING with nothing selected (D-17
+// C-3); a workflow names its one JSON file and goes straight to the render queue.
+func (u *PreviewUsecase) Create(ctx context.Context, owner, assetID uuid.UUID, strategy, sourcePath string) (*entity.Preview, error) {
+	const op = "PreviewUsecase.Create"
+	a, opts, err := u.ownedPreviewable(ctx, owner, assetID)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	p := &entity.Preview{ID: uuid.New(), AssetID: a.ID, ContentHash: a.ContentHash, BundleVersion: max(a.Version, 1),
+		Strategy: strategy, Labels: entity.LabelsNames, RequestedBy: owner}
+	action := PreviewActionScan
+	switch strategy {
+	case entity.PreviewImages:
+		if findOption(opts, strategy).Count == 0 {
+			return nil, fmt.Errorf("%s: %w: no image in the bundle", op, ErrNotPreviewable)
+		}
+		p.Status = entity.PreviewScanning
+	case entity.PreviewWorkflow:
+		name, ok := NormalizeEntry(sourcePath)
+		if !ok || !slices.Contains(findOption(opts, strategy).SourcePaths, name) {
+			return nil, fmt.Errorf("%s: %w: not a workflow candidate", op, ErrSelectionInvalid)
+		}
+		p.Status, p.Selection, action = entity.PreviewQueued, []string{name}, PreviewActionRender
+	default:
+		return nil, fmt.Errorf("%s: %w: strategy %q", op, ErrNotPreviewable, strategy)
+	}
+	n, err := u.previews.CountCreatedSince(ctx, owner, u.now().Add(-24*time.Hour))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	if n >= previewDailyQuota {
+		return nil, fmt.Errorf("%s: %w", op, ErrPreviewQuota)
+	}
+	err = u.previews.Create(ctx, p, previewEvent(action, p))
+	if errors.Is(err, repository.ErrPreviewExists) {
+		return nil, fmt.Errorf("%s: %w", op, ErrPreviewExists)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	return p, nil
+}
+
+// ownedPreview loads a preview of an asset the caller owns.
+func (u *PreviewUsecase) ownedPreview(ctx context.Context, owner, assetID, previewID uuid.UUID) (*entity.Preview, error) {
+	if !u.enabled {
+		return nil, repository.ErrNotFound
+	}
+	if _, err := ownedAsset(ctx, u.assets, owner, assetID); err != nil {
+		return nil, err
+	}
+	p, err := u.previews.Get(ctx, previewID)
+	if err != nil {
+		return nil, err
+	}
+	if p.AssetID != assetID {
+		return nil, repository.ErrNotFound
+	}
+	return p, nil
+}
+
+// Select confirms 1–12 of the candidate images (D-17 C-3) and queues the render.
+func (u *PreviewUsecase) Select(ctx context.Context, owner, assetID, previewID uuid.UUID, paths []string) (*entity.Preview, error) {
+	const op = "PreviewUsecase.Select"
+	p, err := u.ownedPreview(ctx, owner, assetID, previewID)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	if p.Status != entity.PreviewSelecting {
+		return nil, fmt.Errorf("%s: %w: preview is %s", op, ErrInvalidState, p.Status)
+	}
+	if len(paths) == 0 || len(paths) > entity.MaxPreviewImages {
+		return nil, fmt.Errorf("%s: %w: %d files", op, ErrSelectionInvalid, len(paths))
+	}
+	seen := map[string]bool{}
+	for _, path := range paths {
+		isCandidate := slices.ContainsFunc(p.Candidates, func(c entity.PreviewCandidate) bool { return c.SourcePath == path })
+		if !isCandidate || seen[path] {
+			return nil, fmt.Errorf("%s: %w: %q", op, ErrSelectionInvalid, path)
+		}
+		seen[path] = true
+	}
+	ok, err := u.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewSelecting}, Attempt: p.Attempt,
+		To: entity.PreviewQueued, Selection: slices.Clone(paths), Events: []repository.OutboxEvent{previewEvent(PreviewActionRender, p)}})
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	if !ok {
+		return nil, fmt.Errorf("%s: %w: preview changed", op, ErrInvalidState)
+	}
+	if p, err = u.previews.Get(ctx, p.ID); err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	return p, nil
+}

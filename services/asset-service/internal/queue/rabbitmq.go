@@ -65,7 +65,7 @@ func (p *rabbitPublisher) channel() (*amqp.Channel, error) {
 			return nil, fmt.Errorf("queue.rabbitPublisher: declare exchange %s: %w", ex, err)
 		}
 	}
-	for q, keys := range map[string][]string{JobsQueue: JobRoutingKeys, EvidenceQueue: EvidenceRoutingKeys} {
+	for q, keys := range map[string][]string{JobsQueue: JobRoutingKeys, EvidenceQueue: EvidenceRoutingKeys, PreviewQueue: PreviewRoutingKeys} {
 		if _, err := ch.QueueDeclare(q, true, false, false, false, nil); err != nil {
 			_ = ch.Close()
 			return nil, fmt.Errorf("queue.rabbitPublisher: declare %s: %w", q, err)

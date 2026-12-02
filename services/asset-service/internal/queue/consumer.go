@@ -22,6 +22,8 @@ const (
 	IntegrityQueue = "asset-worker.integrity"
 	// EvidenceQueue: PE-1 receipts (decrypt, re-hash, rescan, sign), apart from uploads.
 	EvidenceQueue = "asset-worker.evidence"
+	// PreviewQueue: PE-1 Part C preview work (scan, render, receipt, supersede).
+	PreviewQueue = "asset-worker.preview"
 	// deadLetterQueue parks messages that still fail after one redelivery.
 	// Published explicitly (not via x-dead-letter-exchange) so the existing
 	// durable status queue keeps its arguments and redeclares cleanly.
@@ -38,6 +40,10 @@ var JobRoutingKeys = []string{"asset.process", "asset.finalize"}
 // EvidenceRoutingKeys are the asset.events keys served by EvidenceQueue (mirrors
 // usecase.TopicAssetEvidence), declared and bound by every connection like JobRoutingKeys.
 var EvidenceRoutingKeys = []string{"asset.evidence"}
+
+// PreviewRoutingKeys are the asset.events keys served by PreviewQueue (mirrors
+// usecase.TopicAssetPreview), declared and bound by every connection like JobRoutingKeys.
+var PreviewRoutingKeys = []string{"asset.preview"}
 
 // Handler processes one event payload for a routing key.
 type Handler func(ctx context.Context, payload []byte) error

@@ -71,6 +71,9 @@ type Config struct {
 	EvidenceAnchorInterval time.Duration // how often unanchored receipts become one batch
 	EvidenceAnchorRetry    time.Duration // a batch not anchored after this is requested again
 	BuildSHA               string        // written into receipts as runner.build
+
+	// PreviewEnabled turns on PE-1 Part C previews (PREVIEW_ENABLED, default false).
+	PreviewEnabled bool
 }
 
 // Load reads configuration from the environment and returns it.
@@ -130,6 +133,7 @@ func Load() (*Config, error) {
 
 func loadEvidence(cfg *Config) error {
 	cfg.EvidenceEnabled = os.Getenv("EVIDENCE_ENABLED") == "true"
+	cfg.PreviewEnabled = os.Getenv("PREVIEW_ENABLED") == "true"
 	cfg.BuildSHA = getEnv("BUILD_SHA", "dev")
 	var err error
 	if cfg.EvidenceAnchorInterval, err = time.ParseDuration(getEnv("EVIDENCE_ANCHOR_INTERVAL", "10m")); err != nil || cfg.EvidenceAnchorInterval <= 0 {
