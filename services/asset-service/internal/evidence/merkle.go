@@ -72,8 +72,8 @@ func RootAndProofs(hashes [][]byte) ([]byte, [][]Step) {
 	return level[0], proofs
 }
 
-// Verify checks that hash is a leaf of root.
-func Verify(hash []byte, proof []Step, root []byte) bool {
+// VerifyProof checks that hash is a leaf of root.
+func VerifyProof(hash []byte, proof []Step, root []byte) bool {
 	h := leafHash(hash)
 	for _, s := range proof {
 		if s.Left {

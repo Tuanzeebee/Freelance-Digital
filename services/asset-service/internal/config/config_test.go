@@ -1,0 +1,125 @@
+package config
+
+import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/base64"
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+)
+
+func evidenceKeys(t *testing.T) (priv, public string) {
+	t.Helper()
+	pub, k, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, _ := x509.MarshalPKCS8PrivateKey(k)
+	return base64.StdEncoding.EncodeToString(der),
+		fmt.Sprintf(`{%q:%q}`, goauth.ReceiptKeyID(pub), base64.StdEncoding.EncodeToString(pub))
+}
+
+func TestConfig_EvidenceOffByDefault(t *testing.T) {
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.EvidenceEnabled || len(cfg.EvidencePublicKeys) != 0 {
+		t.Fatalf("evidence on by default: %+v", cfg.EvidencePublicKeys)
+	}
+}
+
+func TestConfig_EvidenceEnabledWithoutPublicKeys_Fails(t *testing.T) {
+	t.Setenv("EVIDENCE_ENABLED", "true")
+	if _, err := Load(); err == nil {
+		t.Fatal("evidence on without EVIDENCE_PUBLIC_KEYS")
+	}
+	t.Setenv("EVIDENCE_PUBLIC_KEYS", `{"k":"bm90IGEga2V5"}`)
+	if _, err := Load(); err == nil {
+		t.Fatal("malformed EVIDENCE_PUBLIC_KEYS accepted")
+	}
+}
+
+// The API process (and any code reading Config) never sees the private key.
+func TestConfig_APIProcessHasNoSigningKey(t *testing.T) {
+	priv, pub := evidenceKeys(t)
+	t.Setenv("EVIDENCE_ENABLED", "true")
+	t.Setenv("EVIDENCE_PUBLIC_KEYS", pub)
+	t.Setenv("EVIDENCE_SIGNING_KEY", priv)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(fmt.Sprintf("%+v", *cfg), priv) {
+		t.Fatal("signing key reachable from Config")
+	}
+	v := reflect.ValueOf(*cfg)
+	for i := 0; i < v.NumField(); i++ {
+		if v.Field(i).Type() == reflect.TypeOf(ed25519.PrivateKey{}) {
+			t.Fatalf("Config.%s holds a private key", v.Type().Field(i).Name)
+		}
+	}
+}
+
+func TestEvidenceSigner_EnabledWithoutKey_Fails(t *testing.T) {
+	_, pub := evidenceKeys(t)
+	t.Setenv("EVIDENCE_ENABLED", "true")
+	t.Setenv("EVIDENCE_PUBLIC_KEYS", pub)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := LoadEvidenceSigner(cfg); err == nil {
+		t.Fatal("worker started with evidence on and no signing key")
+	}
+	t.Setenv("EVIDENCE_SIGNING_KEY", "garbage")
+	if _, _, err := LoadEvidenceSigner(cfg); err == nil {
+		t.Fatal("malformed signing key accepted")
+	}
+}
+
+// A key whose kid is not published would sign receipts nobody can verify.
+func TestEvidenceSigner_KeyNotPublished_Fails(t *testing.T) {
+	priv, _ := evidenceKeys(t)
+	_, otherPub := evidenceKeys(t)
+	t.Setenv("EVIDENCE_ENABLED", "true")
+	t.Setenv("EVIDENCE_PUBLIC_KEYS", otherPub)
+	t.Setenv("EVIDENCE_SIGNING_KEY", priv)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := LoadEvidenceSigner(cfg); err == nil {
+		t.Fatal("signing key whose kid is not in EVIDENCE_PUBLIC_KEYS accepted")
+	}
+}
+
+func TestEvidenceSigner_Valid_ReturnsKeyAndKid(t *testing.T) {
+	priv, pub := evidenceKeys(t)
+	t.Setenv("EVIDENCE_ENABLED", "true")
+	t.Setenv("EVIDENCE_PUBLIC_KEYS", pub)
+	t.Setenv("EVIDENCE_SIGNING_KEY", priv)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, kid, err := LoadEvidenceSigner(cfg)
+	if err != nil || k == nil || cfg.EvidencePublicKeys[kid] == nil {
+		t.Fatalf("%v %q", err, kid)
+	}
+}
+
+func TestEvidenceSigner_FlagOff_NoKeyNeeded(t *testing.T) {
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k, _, err := LoadEvidenceSigner(cfg); err != nil || k != nil {
+		t.Fatalf("flag off: %v %v", k, err)
+	}
+}

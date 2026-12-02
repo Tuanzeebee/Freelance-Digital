@@ -39,7 +39,7 @@ func TestMerkle_MatchesJobServiceVectors(t *testing.T) {
 			t.Fatalf("n=%d: root differs from job-service", v.N)
 		}
 		for i, leaf := range leaves {
-			if !Verify(leaf, proofs[i], root) {
+			if !VerifyProof(leaf, proofs[i], root) {
 				t.Fatalf("n=%d leaf %d: own proof does not verify", v.N, i)
 			}
 		}
@@ -62,10 +62,10 @@ func TestMerkle_MatchesJobServiceVectors(t *testing.T) {
 func TestMerkle_WrongLeafOrRoot_Refused(t *testing.T) {
 	a, b, c := sum([]byte("a")), sum([]byte("b")), sum([]byte("c"))
 	root, proofs := RootAndProofs([][]byte{a[:], b[:], c[:]})
-	if Verify(b[:], proofs[0], root) {
+	if VerifyProof(b[:], proofs[0], root) {
 		t.Fatal("leaf b verified with a's proof")
 	}
-	if Verify(a[:], proofs[0], c[:]) {
+	if VerifyProof(a[:], proofs[0], c[:]) {
 		t.Fatal("verified against a wrong root")
 	}
 	if r, p := RootAndProofs(nil); r != nil || p != nil {
