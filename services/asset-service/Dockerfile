@@ -15,10 +15,13 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY services/asset-service/ ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/app ./ \
-    && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/asset-worker ./cmd/asset-worker
+    && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/asset-worker ./cmd/asset-worker \
+    && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/pdf-renderer ./cmd/pdf-renderer
 
-# One image, two entrypoints: /app (HTTP API) and /asset-worker (pipeline).
+# One image, three entrypoints: /app (HTTP API), /asset-worker (pipeline) and /pdf-renderer
+# (PE-1 Part D: its own container, no secrets, internal network only).
 FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=builder /out/app /out/asset-worker /
+COPY --from=builder /out/app /out/asset-worker /out/pdf-renderer /
+COPY services/asset-service/NOTICE /NOTICE
 EXPOSE 8082
 ENTRYPOINT ["/app"]

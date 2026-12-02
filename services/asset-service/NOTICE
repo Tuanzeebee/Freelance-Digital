@@ -1,0 +1,19 @@
+asset-service image: third-party notices for pdf-renderer (PE-1 Part D)
+
+pdf-renderer (cmd/pdf-renderer) embeds and links:
+
+- go-pdfium v1.21.5 (github.com/klippa-app/go-pdfium), MIT License, Copyright (c) Klippa App B.V.
+  It embeds a prebuilt pdfium.wasm (PDFium compiled to WebAssembly), which contains:
+  - PDFium, BSD-3-Clause / Apache-2.0, Copyright The PDFium Authors
+  - FreeType, FreeType License (FTL), Copyright The FreeType Project
+  - libjpeg-turbo, IJG License and BSD-3-Clause, Copyright libjpeg-turbo authors
+  - OpenJPEG, BSD-2-Clause, Copyright Université catholique de Louvain and others
+  - Little CMS (lcms2), MIT License, Copyright Marti Maria Saguer
+  - zlib, zlib License, Copyright Jean-loup Gailly and Mark Adler
+- wazero v1.12.0 (github.com/tetratelabs/wazero), Apache License 2.0, Copyright The wazero Authors
+- go-commons-pool v2.1.2 (github.com/jolestar/go-commons-pool), Apache License 2.0
+- google/uuid v1.6.0, BSD-3-Clause, Copyright Google Inc.
+- golang.org/x/sys, golang.org/x/text, BSD-3-Clause, Copyright The Go Authors
+
+The full licence texts are in each module's source (Go module cache, `go mod download -json`).
+The prebuilt pdfium.wasm cannot be reproduced here; it is pinned by go.sum.
