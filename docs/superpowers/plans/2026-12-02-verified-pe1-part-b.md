@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans (native, in this session; the owner does not want subagents). Steps use checkbox (`- [ ]`) syntax.
 >
-> **Status: Proposed 02/12/2026. Not approved.** Part A is approved (D-14, PR #134). This file replaces Tasks 5–11 of `2026-12-01-verified-pe1.md` and records what Part A changed. Parts C–E stay unapproved.
+> **Status: Approved 02/12/2026 (D-15) with B-1…B-6 as recommended.** Part A is approved (D-14, PR #134). This file replaces Tasks 5–11 of `2026-12-01-verified-pe1.md` and records what Part A changed. Parts C–E stay unapproved.
 
 **Goal:** Every check in the report is backed by a receipt that Prova's worker signed, chained and anchored on Avalanche, and a buyer can check a downloaded bundle against it without trusting Prova.
 
