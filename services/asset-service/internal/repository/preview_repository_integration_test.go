@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -153,5 +154,54 @@ func TestPreviewRepo_TerminalRowsNeverChange(t *testing.T) {
 	}
 	if _, err := pool.Exec(context.Background(), `UPDATE asset_previews SET status = 'READY' WHERE id = $1`, p.ID); err == nil {
 		t.Fatal("a DISABLED preview was revived by SQL")
+	}
+}
+
+func TestPreviewRepo_MoveWithChildren_StoredUnderNewAttempt(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	pr := NewPreviewRepository(pool)
+	a := sealedAsset(t, repo, uuid.New())
+	p := newPreview(a, entity.PreviewImages)
+	if err := pr.Create(context.Background(), p); err != nil {
+		t.Fatal(err)
+	}
+	cands := []entity.PreviewCandidate{{K: 0, SourcePath: "a.png", W: 10, H: 5}, {K: 1, SourcePath: "b.png", W: 3, H: 4}}
+	ok, err := pr.Move(context.Background(), PreviewMove{ID: p.ID, From: []string{entity.PreviewScanning}, To: entity.PreviewSelecting,
+		NextAttempt: true, Candidates: &cands, Skipped: map[string]int{"not_image": 2}})
+	if err != nil || !ok {
+		t.Fatalf("%v %v", ok, err)
+	}
+	got, _ := pr.Get(context.Background(), p.ID)
+	if got.Attempt != 1 || len(got.Candidates) != 2 || got.Candidates[1].SourcePath != "b.png" || got.Skipped["not_image"] != 2 {
+		t.Fatalf("%+v", got)
+	}
+	ok, _ = pr.Move(context.Background(), PreviewMove{ID: p.ID, From: []string{entity.PreviewSelecting}, Attempt: 1, To: entity.PreviewQueued, Selection: []string{"a.png"}})
+	ok2, _ := pr.Move(context.Background(), PreviewMove{ID: p.ID, From: []string{entity.PreviewQueued}, Attempt: 1, To: entity.PreviewRendering, NextAttempt: true})
+	h := strings.Repeat("ab", 32)
+	page := entity.PreviewPage{ID: uuid.New(), N: 1, SourcePath: "a.png", SourceSize: 9, SourceSHA256: h, W: 10, H: 5,
+		Status: entity.PagePending, RequestedAt: time.Now().UTC(), ThumbSHA256: h, LgSHA256: h}
+	ok3, err := pr.Move(context.Background(), PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: 2, To: entity.PreviewModerating, Pages: []entity.PreviewPage{page}})
+	if !ok || !ok2 || !ok3 || err != nil {
+		t.Fatalf("%v %v %v %v", ok, ok2, ok3, err)
+	}
+	got, _ = pr.Get(context.Background(), p.ID)
+	if got.Status != entity.PreviewModerating || len(got.Pages) != 1 || got.Pages[0].Attempt != 2 || got.Pages[0].ThumbSHA256 != h {
+		t.Fatalf("%+v", got)
+	}
+	// A later attempt hides the pages of the earlier one.
+	if ok, _ := pr.Move(context.Background(), PreviewMove{ID: p.ID, From: []string{entity.PreviewModerating}, Attempt: 2, To: entity.PreviewReady}); !ok {
+		t.Fatal("ready")
+	}
+	graph := []byte(`{"nodes":[],"edges":[]}`)
+	w := newPreview(a, entity.PreviewWorkflow)
+	w.Status = entity.PreviewRendering
+	_ = pr.Create(context.Background(), w)
+	if ok, err := pr.Move(context.Background(), PreviewMove{ID: w.ID, From: []string{entity.PreviewRendering}, To: entity.PreviewReady, Graph: graph, OutputHash: h}); !ok || err != nil {
+		t.Fatalf("%v %v", ok, err)
+	}
+	gw, _ := pr.Get(context.Background(), w.ID)
+	if string(gw.Graph) != string(graph) || gw.OutputHash != h {
+		t.Fatalf("%+v", gw)
 	}
 }

@@ -12,6 +12,7 @@ CREATE TABLE asset_previews (
   error_code      TEXT NOT NULL DEFAULT '',
   error_detail    TEXT NOT NULL DEFAULT '' CHECK (char_length(error_detail) <= 2000),
   selection       TEXT[] NOT NULL DEFAULT '{}' CHECK (cardinality(selection) <= 12),
+  skipped         JSONB NOT NULL DEFAULT '{}',        -- files left out, by reason (not_image, too_large, ...)
   labels          TEXT NOT NULL DEFAULT 'names' CHECK (labels IN ('names','generic')),
   graph           TEXT,                              -- workflow review graph, exact bytes
   public_graph    TEXT,                              -- published graph, exact bytes

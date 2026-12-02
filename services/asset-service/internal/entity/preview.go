@@ -89,7 +89,8 @@ type Preview struct {
 	Attempt        int // fencing counter: every claim increments it, every write checks it
 	ErrorCode      string
 	ErrorDetail    string
-	Selection      []string // confirmed entry names (normalised)
+	Selection      []string       // confirmed entry names (normalised)
+	Skipped        map[string]int // files left out by the worker, by reason
 	Labels         string
 	Graph          []byte // workflow review graph, exact bytes
 	PublicGraph    []byte // published graph, exact bytes

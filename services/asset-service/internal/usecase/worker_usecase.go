@@ -45,6 +45,8 @@ type WorkerUsecase struct {
 	EvidenceEnabled bool
 	// Backoff between in-process retries of transient failures.
 	Backoff []time.Duration
+	// TempDir holds decrypted originals while they are read ("" = the OS default).
+	TempDir string
 }
 
 // NewWorkerUsecase constructs a WorkerUsecase.

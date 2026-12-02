@@ -43,6 +43,11 @@ type PreviewMove struct {
 	Selection   []string // nil = unchanged
 	ErrorCode   string   // with To = FAILED
 	ErrorDetail string
+	Skipped     map[string]int             // nil = unchanged
+	Candidates  *[]entity.PreviewCandidate // non-nil = replace them
+	Pages       []entity.PreviewPage       // added under the new attempt
+	Graph       []byte                     // nil = unchanged
+	OutputHash  string                     // "" = unchanged
 	Events      []OutboxEvent
 }
 
@@ -54,14 +59,14 @@ func NewPreviewRepository(pool *pgxpool.Pool) PreviewRepository {
 }
 
 const previewCols = `id, asset_id, content_hash, bundle_version, strategy, status, attempt, error_code, error_detail,
-  selection, labels, graph, public_graph, output_hash, preview_hash, published, published_at, requested_by,
+  selection, skipped, labels, graph, public_graph, output_hash, preview_hash, published, published_at, requested_by,
   disabled_by, disabled_at, disabled_reason, created_at, updated_at`
 
 func scanPreview(row pgx.Row) (*entity.Preview, error) {
 	var p entity.Preview
 	var graph, public, output, previewHash *string
 	err := row.Scan(&p.ID, &p.AssetID, &p.ContentHash, &p.BundleVersion, &p.Strategy, &p.Status, &p.Attempt, &p.ErrorCode,
-		&p.ErrorDetail, &p.Selection, &p.Labels, &graph, &public, &output, &previewHash, &p.Published, &p.PublishedAt,
+		&p.ErrorDetail, &p.Selection, &p.Skipped, &p.Labels, &graph, &public, &output, &previewHash, &p.Published, &p.PublishedAt,
 		&p.RequestedBy, &p.DisabledBy, &p.DisabledAt, &p.DisabledReason, &p.CreatedAt, &p.UpdatedAt)
 	if err != nil {
 		return nil, err
@@ -206,21 +211,57 @@ func (r *pgPreviewRepository) Move(ctx context.Context, m PreviewMove) (bool, er
 			return false, fmt.Errorf("pgPreviewRepository.Move: %s -> %s: %w", from, m.To, ErrStaleState)
 		}
 	}
+	var graph *string
+	if m.Graph != nil {
+		g := string(m.Graph)
+		graph = &g
+	}
+	var output *string
+	if m.OutputHash != "" {
+		output = &m.OutputHash
+	}
 	moved := false
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE asset_previews SET status = $4,
+		var attempt int
+		err := tx.QueryRow(ctx, `UPDATE asset_previews SET status = $4,
 		    attempt = attempt + CASE WHEN $5 THEN 1 ELSE 0 END,
 		    selection = COALESCE($6, selection),
 		    error_code = CASE WHEN $4 = 'FAILED' THEN $7 ELSE error_code END,
 		    error_detail = CASE WHEN $4 = 'FAILED' THEN $8 ELSE error_detail END,
 		    published = CASE WHEN $4 IN ('FAILED','DISABLED') THEN FALSE ELSE published END,
+		    skipped = COALESCE($9, skipped),
+		    graph = COALESCE($10, graph),
+		    output_hash = COALESCE($11, output_hash),
 		    updated_at = NOW()
-		  WHERE id = $1 AND status = ANY($2) AND attempt = $3`,
-			m.ID, m.From, m.Attempt, m.To, m.NextAttempt, m.Selection, m.ErrorCode, truncate(m.ErrorDetail, 2000))
-		if err != nil || tag.RowsAffected() == 0 {
+		  WHERE id = $1 AND status = ANY($2) AND attempt = $3 RETURNING attempt`,
+			m.ID, m.From, m.Attempt, m.To, m.NextAttempt, m.Selection, m.ErrorCode, truncate(m.ErrorDetail, 2000),
+			m.Skipped, graph, output).Scan(&attempt)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
 			return err
 		}
 		moved = true
+		if m.Candidates != nil {
+			if _, err := tx.Exec(ctx, `DELETE FROM preview_candidates WHERE preview_id = $1`, m.ID); err != nil {
+				return err
+			}
+			for _, c := range *m.Candidates {
+				if _, err := tx.Exec(ctx, `INSERT INTO preview_candidates (preview_id, k, source_path, w, h) VALUES ($1,$2,$3,$4,$5)`,
+					m.ID, c.K, c.SourcePath, c.W, c.H); err != nil {
+					return err
+				}
+			}
+		}
+		for _, g := range m.Pages {
+			if _, err := tx.Exec(ctx, `INSERT INTO preview_pages (id, preview_id, attempt, n, source_path, source_size, source_sha256, w, h,
+			    status, requested_at, thumb_sha256, lg_sha256) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+				g.ID, m.ID, attempt, g.N, g.SourcePath, g.SourceSize, g.SourceSHA256, g.W, g.H, g.Status, g.RequestedAt,
+				g.ThumbSHA256, g.LgSHA256); err != nil {
+				return err
+			}
+		}
 		return insertEvents(ctx, sqlcdb.New(tx), m.Events)
 	})
 	if err != nil {

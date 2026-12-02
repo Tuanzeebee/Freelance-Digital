@@ -1,0 +1,400 @@
+package usecase
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"path"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	filescan "github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan"
+	imaging "github.com/Tuanzeebee/Freelance-Digital/packages/go-imaging"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
+)
+
+// previewModerationTTL: how long ai-service may fetch a page thumbnail for moderation.
+const previewModerationTTL = time.Hour
+
+// PreviewJob is the asset-worker side of previews (PE-1 Part C): candidate scan, render,
+// moderation results, the publish receipt, supersede and the sweep. Every write is a
+// compare-and-set on the attempt this job claimed, so a stale or re-queued job writes nothing.
+type PreviewJob struct {
+	worker   *WorkerUsecase // decrypts sealed originals (withOriginal) with its limits
+	assets   repository.AssetRepository
+	previews repository.PreviewRepository
+	store    ObjectStore
+	media    string // asset-media bucket
+	enabled  bool
+	now      func() time.Time
+}
+
+// NewPreviewJob constructs a PreviewJob; with enabled false every message is acked unread.
+func NewPreviewJob(w *WorkerUsecase, assets repository.AssetRepository, previews repository.PreviewRepository, store ObjectStore, mediaBucket string, enabled bool) *PreviewJob {
+	return &PreviewJob{worker: w, assets: assets, previews: previews, store: store, media: mediaBucket, enabled: enabled, now: time.Now}
+}
+
+func previewObject(previewID uuid.UUID, attempt int, name string) string {
+	return fmt.Sprintf("previews/%s/%d/%s", previewID, attempt, name)
+}
+
+func previewLabel(assetID uuid.UUID) string { return "PROVA PREVIEW · " + assetID.String()[:8] }
+
+func sha256Hex(b []byte) string {
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])
+}
+
+// previewHashGraph is spec §6's preview_hash of a workflow: the exact graph bytes.
+func previewHashGraph(graph []byte) string {
+	h := sha256.New()
+	h.Write([]byte("prova-preview-v1\x00"))
+	h.Write(graph)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// previewHashPages is spec §6's preview_hash of images: uint32be(n) ‖ thumb ‖ lg per page, in n order.
+func previewHashPages(pages []entity.PreviewPage) string {
+	h := sha256.New()
+	h.Write([]byte("prova-preview-v1\x00"))
+	sorted := slices.Clone(pages)
+	slices.SortFunc(sorted, func(a, b entity.PreviewPage) int { return a.N - b.N })
+	for _, g := range sorted {
+		var n [4]byte
+		binary.BigEndian.PutUint32(n[:], uint32(g.N))
+		h.Write(n[:])
+		for _, x := range []string{g.ThumbSHA256, g.LgSHA256} {
+			b, _ := hex.DecodeString(x)
+			h.Write(b)
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+type previewMessage struct {
+	PreviewID string `json:"preview_id"`
+	AssetID   string `json:"asset_id"`
+	Action    string `json:"action"`
+}
+
+// Handle runs one asset.preview message. Missing previews, stale actions and lost claims are
+// acked; infrastructure errors are returned (retry); content problems end the preview FAILED.
+func (j *PreviewJob) Handle(ctx context.Context, payload []byte) error {
+	const op = "PreviewJob.Handle"
+	if !j.enabled {
+		return nil
+	}
+	var m previewMessage
+	if err := json.Unmarshal(payload, &m); err != nil {
+		return fmt.Errorf("%s: %w: %w", op, queue.ErrPermanent, err)
+	}
+	id, err := uuid.Parse(m.PreviewID)
+	if err != nil {
+		return fmt.Errorf("%s: %w: preview_id", op, queue.ErrPermanent)
+	}
+	p, err := j.previews.Get(ctx, id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	switch m.Action {
+	case PreviewActionScan:
+		err = j.scan(ctx, p)
+	case PreviewActionRender:
+		err = j.render(ctx, p)
+	default:
+		return fmt.Errorf("%s: %w: action %q", op, queue.ErrPermanent, m.Action)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return nil
+}
+
+// claim moves p from one of from to the working state with the next attempt; false when another
+// worker or a seller/moderator action got there first.
+func (j *PreviewJob) claim(ctx context.Context, p *entity.Preview, from []string, working string) (int, bool, error) {
+	if !slices.Contains(from, p.Status) {
+		return 0, false, nil
+	}
+	ok, err := j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: from, Attempt: p.Attempt, To: working, NextAttempt: true})
+	return p.Attempt + 1, ok, err
+}
+
+// fail ends the claimed attempt with a code; a lost CAS means someone else decided first.
+func (j *PreviewJob) fail(ctx context.Context, p *entity.Preview, attempt int, code, detail string) error {
+	_, err := j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{p.Status, entity.PreviewScanning, entity.PreviewRendering},
+		Attempt: attempt, To: entity.PreviewFailed, ErrorCode: code, ErrorDetail: detail})
+	return err
+}
+
+// bundleEntries opens the decrypted bundle and maps normalised names to entries: raw byte order,
+// the first of two names equal but for case wins (same rule as DetectOptions).
+func bundleEntries(tmp *os.File, size int64) ([]string, map[string]*zip.File, error) {
+	zr, err := zip.NewReader(tmp, size)
+	if err != nil {
+		return nil, nil, err
+	}
+	files := slices.Clone(zr.File)
+	slices.SortFunc(files, func(a, b *zip.File) int { return strings.Compare(a.Name, b.Name) })
+	byName, seen := map[string]*zip.File{}, map[string]bool{}
+	var order []string
+	for _, f := range files {
+		name, ok := NormalizeEntry(filescan.StripFormat(f.Name))
+		if !ok || seen[strings.ToLower(name)] {
+			continue
+		}
+		seen[strings.ToLower(name)] = true
+		byName[name] = f
+		order = append(order, name)
+	}
+	return order, byName, nil
+}
+
+// readMember reads at most limit bytes of f, whatever its header claims; errTooBig past that.
+func readMember(f *zip.File, limit int64) ([]byte, error) {
+	if f.UncompressedSize64 > uint64(limit) {
+		return nil, errTooBig
+	}
+	rc, err := f.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	b, err := io.ReadAll(io.LimitReader(rc, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > limit {
+		return nil, errTooBig
+	}
+	return b, nil
+}
+
+var errTooBig = errors.New("member over the preview limit")
+
+// skipReason maps an image failure to the reason the seller sees.
+func skipReason(err error) string {
+	switch {
+	case errors.Is(err, errTooBig), errors.Is(err, imaging.ErrTooLarge):
+		return "too_large"
+	case errors.Is(err, imaging.ErrUnsupported):
+		return "not_image"
+	default:
+		return "unreadable"
+	}
+}
+
+// withBundle decrypts the asset's original and checks it is still the bundle the preview was
+// asked for. done = true means the preview was failed here (no further work).
+func (j *PreviewJob) withBundle(ctx context.Context, p *entity.Preview, attempt int, fn func(order []string, byName map[string]*zip.File) error) (bool, error) {
+	a, err := j.assets.GetByID(ctx, p.AssetID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return true, j.fail(ctx, p, attempt, entity.PreviewErrNotPreviewable, "asset gone")
+	}
+	if err != nil {
+		return false, err
+	}
+	if a.ContentHash != p.ContentHash || a.OriginalKey == "" {
+		return true, j.fail(ctx, p, attempt, entity.PreviewErrHashMismatch, "asset bundle changed")
+	}
+	mismatch := false
+	err = j.worker.withOriginal(ctx, a, func(tmp *os.File, size int64) error {
+		info, err := InspectZipReader(tmp, size, j.worker.limits)
+		if errors.Is(err, ErrInvalidZip) || (err == nil && info.ContentHash != p.ContentHash) {
+			mismatch = true
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		order, byName, err := bundleEntries(tmp, size)
+		if err != nil {
+			return err
+		}
+		return fn(order, byName)
+	})
+	if errors.Is(err, errOriginalModified) || (err == nil && mismatch) {
+		log.Printf("SECURITY: sealed original of asset %s does not match preview %s", a.ID, p.ID)
+		return true, j.fail(ctx, p, attempt, entity.PreviewErrHashMismatch, "")
+	}
+	return false, err
+}
+
+// scan renders owner-only candidate thumbnails of the bundle's images (D-17 C-3). Nothing is
+// selected and nothing is sent to moderation: only the owner sees them.
+func (j *PreviewJob) scan(ctx context.Context, p *entity.Preview) error {
+	attempt, ok, err := j.claim(ctx, p, []string{entity.PreviewScanning}, entity.PreviewScanning)
+	if err != nil || !ok {
+		return err
+	}
+	p.Status = entity.PreviewScanning
+	label := previewLabel(p.AssetID)
+	var cands []entity.PreviewCandidate
+	skipped := map[string]int{}
+	done, err := j.withBundle(ctx, p, attempt, func(order []string, byName map[string]*zip.File) error {
+		for _, name := range order {
+			if !slices.Contains(imageExts, strings.ToLower(path.Ext(name))) {
+				continue
+			}
+			if len(cands) == entity.MaxPreviewCandidates {
+				skipped["over_limit"]++
+				continue
+			}
+			data, err := readMember(byName[name], imaging.MaxBytes)
+			var v imaging.Variant
+			if err == nil {
+				v, err = imaging.WatermarkedThumb(data, label)
+			}
+			if err != nil {
+				skipped[skipReason(err)]++
+				continue
+			}
+			k := len(cands)
+			if err := j.store.Put(ctx, j.media, previewObject(p.ID, attempt, fmt.Sprintf("cand-%02d.jpg", k)), bytes.NewReader(v.Data)); err != nil {
+				return err
+			}
+			cands = append(cands, entity.PreviewCandidate{K: k, SourcePath: name, W: v.W, H: v.H})
+		}
+		return nil
+	})
+	if done || err != nil {
+		return err
+	}
+	if len(cands) == 0 {
+		return j.fail(ctx, p, attempt, entity.PreviewErrNoUsableImage, "")
+	}
+	_, err = j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewScanning}, Attempt: attempt,
+		To: entity.PreviewSelecting, Candidates: &cands, Skipped: skipped})
+	return err
+}
+
+// render makes the confirmed pages (images, then moderation) or the workflow graph (READY).
+func (j *PreviewJob) render(ctx context.Context, p *entity.Preview) error {
+	attempt, ok, err := j.claim(ctx, p, []string{entity.PreviewQueued, entity.PreviewRendering}, entity.PreviewRendering)
+	if err != nil || !ok {
+		return err
+	}
+	p.Status = entity.PreviewRendering
+	if p.Strategy == entity.PreviewWorkflow {
+		return j.renderWorkflow(ctx, p, attempt)
+	}
+	label := previewLabel(p.AssetID)
+	var pages []entity.PreviewPage
+	var events []repository.OutboxEvent
+	skipped := map[string]int{}
+	done, err := j.withBundle(ctx, p, attempt, func(_ []string, byName map[string]*zip.File) error {
+		for _, name := range p.Selection {
+			f, ok := byName[name]
+			if !ok {
+				skipped["missing"]++
+				continue
+			}
+			data, err := readMember(f, imaging.MaxBytes)
+			var thumb, large imaging.Variant
+			if err == nil {
+				thumb, large, err = imaging.Watermarked(data, label)
+			}
+			if err != nil {
+				skipped[skipReason(err)]++
+				continue
+			}
+			n := len(pages) + 1
+			thumbKey := previewObject(p.ID, attempt, fmt.Sprintf("%02d-thumb.jpg", n))
+			for key, v := range map[string]imaging.Variant{thumbKey: thumb, previewObject(p.ID, attempt, fmt.Sprintf("%02d-lg.jpg", n)): large} {
+				if err := j.store.Put(ctx, j.media, key, bytes.NewReader(v.Data)); err != nil {
+					return err
+				}
+			}
+			url, err := j.store.PresignGetInternal(ctx, j.media, thumbKey, previewModerationTTL)
+			if err != nil {
+				return err
+			}
+			page := entity.PreviewPage{ID: uuid.New(), N: n, SourcePath: name, SourceSize: int64(len(data)), SourceSHA256: sha256Hex(data),
+				W: large.W, H: large.H, Status: entity.PagePending, RequestedAt: j.now().UTC(), ThumbSHA256: sha256Hex(thumb.Data), LgSHA256: sha256Hex(large.Data)}
+			pages = append(pages, page)
+			events = append(events, platformEvent(TopicImageModerate, map[string]any{
+				"event_id": uuid.NewString(), "kind": "preview", "ref_id": page.ID, "parent_id": p.ID, "image_url": url, "occurred_at": j.now().UTC(),
+			}))
+		}
+		return nil
+	})
+	if done || err != nil {
+		return err
+	}
+	if len(pages) == 0 {
+		code := entity.PreviewErrNoUsableImage
+		if skipped["too_large"] > 0 && len(skipped) == 1 {
+			code = entity.PreviewErrImageTooLarge
+		}
+		return j.fail(ctx, p, attempt, code, "")
+	}
+	_, err = j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: attempt,
+		To: entity.PreviewModerating, Pages: pages, Skipped: skipped, Events: events})
+	return err
+}
+
+func (j *PreviewJob) renderWorkflow(ctx context.Context, p *entity.Preview, attempt int) error {
+	var graph Graph
+	code := ""
+	done, err := j.withBundle(ctx, p, attempt, func(_ []string, byName map[string]*zip.File) error {
+		f, ok := byName[firstOf(p.Selection)]
+		if !ok {
+			code = entity.PreviewErrNotPreviewable
+			return nil
+		}
+		data, err := readMember(f, entity.MaxWorkflowBytes)
+		if errors.Is(err, errTooBig) {
+			code = entity.PreviewErrWorkflowTooLarge
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		graph, err = ProjectWorkflow(data)
+		switch {
+		case errors.Is(err, ErrWorkflowTooLarge):
+			code = entity.PreviewErrWorkflowTooLarge
+		case err != nil:
+			code = entity.PreviewErrWorkflowInvalid
+		}
+		return nil
+	})
+	if done || err != nil {
+		return err
+	}
+	if code != "" {
+		return j.fail(ctx, p, attempt, code, "")
+	}
+	b, err := json.Marshal(graph)
+	if err != nil {
+		return err
+	}
+	_, err = j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: attempt,
+		To: entity.PreviewReady, Graph: b, OutputHash: previewHashGraph(b)})
+	return err
+}
+
+func firstOf(s []string) string {
+	if len(s) == 0 {
+		return ""
+	}
+	return s[0]
+}

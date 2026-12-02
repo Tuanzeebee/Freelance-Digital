@@ -99,6 +99,28 @@ func (f *fakePreviewRepo) Move(_ context.Context, m repository.PreviewMove) (boo
 	if m.To == entity.PreviewFailed {
 		p.ErrorCode, p.ErrorDetail = m.ErrorCode, m.ErrorDetail
 	}
+	if m.To == entity.PreviewFailed || m.To == entity.PreviewDisabled {
+		p.Published = false
+	}
+	if m.Skipped != nil {
+		p.Skipped = m.Skipped
+	}
+	if m.Candidates != nil {
+		p.Candidates = slices.Clone(*m.Candidates)
+	}
+	if m.Pages != nil {
+		p.Pages = nil // Get returns the current attempt's pages only
+		for _, g := range m.Pages {
+			g.Attempt = p.Attempt
+			p.Pages = append(p.Pages, g)
+		}
+	}
+	if m.Graph != nil {
+		p.Graph = slices.Clone(m.Graph)
+	}
+	if m.OutputHash != "" {
+		p.OutputHash = m.OutputHash
+	}
 	p.UpdatedAt = time.Now().UTC()
 	f.events = append(f.events, m.Events...)
 	return true, nil

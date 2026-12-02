@@ -191,6 +191,14 @@ func main() {
 		})
 	}
 
+	// Previews (PE-1 Part C) on their own queue: a render never delays uploads or receipts.
+	if cfg.PreviewEnabled {
+		previewJob := usecase.NewPreviewJob(worker, assets, repository.NewPreviewRepository(pool), store, cfg.BucketMedia, true)
+		go rabbit.ConsumeForever(ctx, queue.PreviewQueue, []queue.Binding{
+			{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAssetPreview, Handle: previewJob.Handle},
+		})
+	}
+
 	// Prometheus scrape endpoint (the worker has no other HTTP surface).
 	metricsSrv := &http.Server{Addr: ":" + cfg.WorkerMetricsPort, Handler: metrics.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
