@@ -276,7 +276,46 @@ func TestPreviewJob_StaleAttempt_WritesNothing(t *testing.T) {
 	if err != nil || got.Status != entity.PreviewRendering || got.Attempt != 2 || len(got.Pages) != 0 || len(f.moderateEvents()) != 0 {
 		t.Fatalf("stale worker wrote: %+v %v", got, err)
 	}
+	// The sweep may already have purged attempt 1 (purged_below = 2) before these uploads landed:
+	// the worker that lost its claim removes its own objects, or nothing ever would (E2E 02/12).
+	if left := f.objectsOf(p.ID, 1); len(left) != 0 {
+		t.Fatalf("stale attempt left objects: %v", left)
+	}
 	f.tmpEmpty(t)
+}
+
+func TestPreviewJob_StaleScan_RemovesItsCandidates(t *testing.T) {
+	f := newPreviewJobFixture(t)
+	a := f.sealedBundle(t, imageEntries(t, 3))
+	p := f.preview(a, entity.PreviewImages, entity.PreviewScanning)
+	once := false
+	f.store.beforePut = func() {
+		if !once {
+			once = true
+			f.previews.mu.Lock()
+			f.previews.byID[p.ID].Attempt++
+			f.previews.mu.Unlock()
+		}
+	}
+	got, err := f.run(t, p, PreviewActionScan)
+	if err != nil || got.Status != entity.PreviewScanning || len(got.Candidates) != 0 {
+		t.Fatalf("stale scan wrote: %+v %v", got, err)
+	}
+	if left := f.objectsOf(p.ID, 1); len(left) != 0 {
+		t.Fatalf("stale scan left candidates: %v", left)
+	}
+}
+
+// objectsOf lists the media objects of one attempt of a preview.
+func (f *previewJobFixture) objectsOf(id uuid.UUID, attempt int) []string {
+	var out []string
+	prefix := fmt.Sprintf("%s/previews/%s/%d/", mediaBucket, id, attempt)
+	for k := range f.pipeline.store.objects {
+		if strings.HasPrefix(k, prefix) {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 func TestPreviewJob_Disabled_WhileRendering_StaysDisabled(t *testing.T) {

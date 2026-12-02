@@ -305,8 +305,11 @@ func (j *PreviewJob) scan(ctx context.Context, p *entity.Preview) error {
 	if len(cands) == 0 {
 		return j.fail(ctx, p, attempt, entity.PreviewErrNoUsableImage, "")
 	}
-	_, err = j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewScanning}, Attempt: attempt,
+	moved, err := j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewScanning}, Attempt: attempt,
 		To: entity.PreviewSelecting, Candidates: &cands, Skipped: skipped})
+	if err == nil && !moved {
+		j.lostClaim(ctx, p.ID, attempt)
+	}
 	return err
 }
 
@@ -370,9 +373,22 @@ func (j *PreviewJob) render(ctx context.Context, p *entity.Preview) error {
 		}
 		return j.fail(ctx, p, attempt, code, "")
 	}
-	_, err = j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: attempt,
+	moved, err := j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: attempt,
 		To: entity.PreviewModerating, Pages: pages, Skipped: skipped, Events: events})
+	if err == nil && !moved {
+		j.lostClaim(ctx, p.ID, attempt)
+	}
 	return err
+}
+
+// lostClaim: another worker, the seller or a moderator owns the preview now. The sweep may have
+// purged this attempt (purged_below moved past it) before these uploads landed, and it never looks
+// back, so the worker removes its own objects. ponytail: a worker that crashes after that purge still
+// leaves its objects; a bucket lifecycle rule on previews/ if that ever shows up.
+func (j *PreviewJob) lostClaim(ctx context.Context, id uuid.UUID, attempt int) {
+	if err := j.purgeAttempt(ctx, id, attempt); err != nil {
+		log.Printf("preview %s: attempt %d lost its claim, objects not removed: %v", id, attempt, err)
+	}
 }
 
 func (j *PreviewJob) renderWorkflow(ctx context.Context, p *entity.Preview, attempt int) error {
