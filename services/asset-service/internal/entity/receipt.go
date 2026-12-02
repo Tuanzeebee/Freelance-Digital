@@ -39,3 +39,24 @@ type CatalogueStats struct {
 	AssetsCompared int64 // other sellers' live assets with a file list
 	MatchedAssets  []uuid.UUID
 }
+
+// AnchorBatch is one Merkle root over receipt event hashes, written on chain by blockchain-service.
+type AnchorBatch struct {
+	ID          uuid.UUID
+	MerkleRoot  []byte
+	LeafCount   int
+	Status      string // PENDING | ANCHORED | FAILED
+	RequestedAt time.Time
+	ChainID     int64
+	TxHash      string
+	BlockNumber int64
+	AnchoredBy  string
+	AnchoredAt  *time.Time
+}
+
+// ReceiptAnchor is where one receipt's event hash sits: its batch and its position in it.
+type ReceiptAnchor struct {
+	Batch     AnchorBatch
+	LeafIndex int
+	Leaves    [][]byte // every event hash of the batch, in leaf order (to rebuild the proof)
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -29,6 +30,21 @@ type EvidenceRepository interface {
 	// MissingEvidence lists sealed, live assets without an L1 receipt for their current content hash
 	// and on-chain id (a registration after the first receipt needs a new L1 that names it).
 	MissingEvidence(ctx context.Context, limit int) ([]uuid.UUID, error)
+
+	// CreateAnchorBatch batches up to limit unanchored receipts (creation order) under
+	// root(event hashes), stores it and queues msg(batch) in the same transaction, one batcher at
+	// a time. false when nothing was unanchored.
+	CreateAnchorBatch(ctx context.Context, limit int, now time.Time, root func([][]byte) []byte, msg func(entity.AnchorBatch) OutboxEvent) (bool, error)
+	// StaleAnchorBatches lists batches not anchored and last requested before the cutoff.
+	StaleAnchorBatches(ctx context.Context, before time.Time, limit int) ([]uuid.UUID, error)
+	// RerequestAnchorBatch marks a batch requested again and queues msg; ErrNotFound when anchored meanwhile.
+	RerequestAnchorBatch(ctx context.Context, id uuid.UUID, now time.Time, msg func(entity.AnchorBatch) OutboxEvent) error
+	// MarkAnchored records the anchor tx; false for another service's batch, a wrong root or a duplicate.
+	MarkAnchored(ctx context.Context, b entity.AnchorBatch) (bool, error)
+	// MarkAnchorFailed records why a pending batch was not anchored; false when not ours or not pending.
+	MarkAnchorFailed(ctx context.Context, id uuid.UUID, reason string) (bool, error)
+	// ReceiptAnchors returns, per receipt of the asset that is in a batch, the batch and its leaves.
+	ReceiptAnchors(ctx context.Context, assetID uuid.UUID) (map[uuid.UUID]*entity.ReceiptAnchor, error)
 }
 
 // ReceiptKey identifies a receipt for idempotency: one per (level, content hash, dedupe).

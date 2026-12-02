@@ -27,6 +27,8 @@ type fakeEvidenceRepo struct {
 	stats    entity.CatalogueStats
 	missing  []uuid.UUID
 	limit    int
+	batches  []*fakeBatch
+	sent     []repository.OutboxEvent // anchor.requested queued with a batch
 }
 
 func newFakeEvidenceRepo() *fakeEvidenceRepo {

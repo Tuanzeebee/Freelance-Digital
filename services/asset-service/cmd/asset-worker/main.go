@@ -171,6 +171,21 @@ func main() {
 	})
 	// Evidence receipts on their own queue: a 500 MB rescan never delays uploads.
 	if evidenceUC != nil {
+		anchor := usecase.NewEvidenceAnchor(repository.NewEvidenceRepository(pool), cfg.EvidenceAnchorRetry)
+		go func() { // one Merkle root of new receipts per interval (spec §6)
+			t := time.NewTicker(cfg.EvidenceAnchorInterval)
+			defer t.Stop()
+			for {
+				if _, err := anchor.Run(ctx); err != nil {
+					log.Printf("evidence anchor: %v", err)
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+				}
+			}
+		}()
 		go rabbit.ConsumeForever(ctx, queue.EvidenceQueue, []queue.Binding{
 			{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAssetEvidence, Handle: evidenceUC.Handle},
 		})
