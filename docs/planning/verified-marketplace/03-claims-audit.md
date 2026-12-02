@@ -33,7 +33,7 @@ Guards that keep the removed wording out: `apps/web/lib/claims.test.ts` (web + `
 | "Verified ownership", "SIWE-verified wallet" chips | `AssetDetailsView` | A database flag | Removed; the registration record and its explorer link stay |
 | "AI verification", "Passed", "Verification error", "AI detected copied content" | `ui.tsx` | Overstated | "Comparing code", "Ready to register", "above the similarity threshold, not a copyright finding" |
 | "SHA-256 + IPFS", IPFS tile in "Built with" | `HeroSection`, `LandingContent`, `StatTicker`, `PartnersSection` | Not on IPFS | Removed |
-| Record holds fingerprint root + CID; "encrypt and store on IPFS"; commit is "earliest proof"; "asset is marked DISPUTED"; "compute SHA-256 of the bundle" | `DocsView` | False | Rewritten: the fields exist but are empty, commit and dispute status are not sent, a downloaded file cannot be checked yet |
+| Record holds fingerprint root + CID; "encrypt and store on IPFS"; commit is "earliest proof"; "asset is marked DISPUTED"; "compute SHA-256 of the bundle" | `DocsView` | False | Rewritten: the fields exist but are empty, commit and dispute status are not sent, a downloaded file cannot be checked yet. Part B (B7): a downloaded file is checked against the signed integrity receipt, in the browser up to 200 MB or with `scripts/verify_asset.mjs`; only once the asset has receipts |
 | "Proof of ownership / bằng chứng sở hữu" | landing, SEO pages, tours, footer, `layout.tsx` | The chain holds a registration record, not proof of authorship | "Ownership record / bản ghi sở hữu" |
 | "On-chain copyright protection / chống sao chép" | onboarding, `ClientLayout`, SEO | False | Removed |
 | "Resold code is detected" | `seo-pages.ts` | Only identical bundles | Rewritten, with the limit |

@@ -93,6 +93,17 @@ describe('VerificationReport', () => {
     expect(await screen.findByText(/No signed receipt/)).toBeTruthy();
   });
 
+  it('a receipt-backed line links to the receipt on /verify; sealed without receipts says pending', async () => {
+    api.mockResolvedValue({ ...report([check('integrity', { status: 'passed', coverage: 'full', checked: { files: 11, bytes: 2048 }, evidence: 'rescan', receipt_id: 'r1' })]), evidence_status: 'available' });
+    show();
+    const link = within(await row(/Stored file integrity/)).getByRole('link', { name: 'Check the receipt yourself' });
+    expect(link.getAttribute('href')).toBe('/verify?asset=a1#receipt-r1');
+    cleanup();
+    api.mockResolvedValue({ ...report(), evidence_status: 'pending' });
+    show();
+    expect(await screen.findByText(/Signed receipts are being made/)).toBeTruthy();
+  });
+
   it('an empty or malformed report shows Not checked rows, not a pass', async () => {
     api.mockResolvedValue({ asset_id: 'a1' });
     show();
