@@ -88,6 +88,7 @@ return fmt.Errorf("usecase.CreateAsset: %w", err)
 - **Thanh toán (ADR-011):** tiền thật chỉ đi qua VietQR, giá tính bằng VND. Rail ví crypto (`ONCHAIN_WALLET`) vẫn giữ và vẫn làm tiếp, nhưng chỉ là demo trên Fuji 43113: gắn nhãn demo, không quy đổi ra VND, tắt ở môi trường có người dùng thật. Chỉ bật với tiền thật khi có ADR mới sau khi luật cho phép
 - **Ví testnet (ADR-054):** tài khoản role `SANDBOX` (admin cấp) trả tài sản demo qua contract `ProvaEscrow` (`evm_escrow`) và nạp token qua QR tới trang Sandbox Bank. Chỉ Fuji/Sepolia, tắt mặc định bằng `CRYPTO_SANDBOX_ENABLED`, không tỉ giá, không đổi ra tiền; asset của seller sandbox không nhận rail tiền thật. Key chỉ ở blockchain-service. Demo: `docs/runbooks/wallet-sandbox-demo.md`
 - **Avalanche showcase (ADR-063):** Avalanche là lớp niềm tin, không phải lớp tiền. Contract Fuji đã verify trên Snowtrace (`contracts/hardhat.config.cjs`); địa chỉ, tx mẫu và cách tự kiểm ở mục "Built on Avalanche" của `README.md`
+- **Biên nhận bằng chứng (ADR-064):** asset-worker ký L1/L2 sau khi seal, anchor theo lô; khoá chỉ ở asset-worker, tắt bằng `EVIDENCE_ENABLED`.
 
 ### API response — chuẩn cố định, không thay đổi
 ```json
