@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -31,6 +32,7 @@ type fakePDF struct {
 	got   []byte
 	pages int
 	hook  func()
+	seq   []error // consumed one per call before err/res apply: a busy renderer that frees up
 }
 
 func (r *fakePDF) Render(_ context.Context, pdf []byte, pages int) (*pdfclient.Result, error) {
@@ -38,6 +40,14 @@ func (r *fakePDF) Render(_ context.Context, pdf []byte, pages int) (*pdfclient.R
 	r.calls++
 	r.got, r.pages = pdf, pages
 	hook := r.hook
+	if len(r.seq) > 0 {
+		e := r.seq[0]
+		r.seq = r.seq[1:]
+		if e != nil {
+			r.mu.Unlock()
+			return nil, e
+		}
+	}
 	r.mu.Unlock()
 	if hook != nil {
 		hook()
@@ -187,6 +197,19 @@ func TestPDF_FewerPagesThanAsked_StoresThose(t *testing.T) {
 	_, p := f.pdfPreview(t, &fakePDF{res: renderedPages(t, 1, 3)}, pdfBody)
 	if got, err := f.run(t, p, PreviewActionRender); err != nil || got.Status != entity.PreviewModerating || len(got.Pages) != 1 {
 		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+// Another document is rendering (spec §9.5: one at a time): wait and ask again in the same job,
+// with the worker's backoff, instead of handing the message back at once.
+func TestPDF_BusyThenFree_RetriedWithBackoffInTheSameJob(t *testing.T) {
+	f := newPreviewJobFixture(t)
+	f.worker.Backoff = []time.Duration{time.Millisecond, time.Millisecond, time.Hour}
+	r := &fakePDF{res: renderedPages(t, 1, 3), seq: []error{pdfclient.ErrBusy, pdfclient.ErrDown}}
+	_, p := f.pdfPreview(t, r, pdfBody)
+	got, err := f.run(t, p, PreviewActionRender)
+	if err != nil || got.Status != entity.PreviewModerating || r.calls != 3 || got.Attempt != 1 {
+		t.Fatalf("%+v %v (%d calls)", got, err, r.calls)
 	}
 }
 

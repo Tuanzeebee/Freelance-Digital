@@ -443,6 +443,19 @@ func (j *PreviewJob) renderPDF(ctx context.Context, p *entity.Preview, attempt i
 		return j.fail(ctx, p, attempt, code, "")
 	}
 	res, err := j.pdf.Render(ctx, data, pdfclient.MaxPages)
+	// one document at a time (spec section 9.5): a busy or restarting renderer is asked again after
+	// the worker's first two backoff waits before the message goes back to the queue
+	for _, d := range j.worker.Backoff[:min(2, len(j.worker.Backoff))] {
+		if !errors.Is(err, pdfclient.ErrBusy) && !errors.Is(err, pdfclient.ErrDown) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("renderPDF: %w", ctx.Err())
+		case <-time.After(d):
+		}
+		res, err = j.pdf.Render(ctx, data, pdfclient.MaxPages)
+	}
 	switch {
 	case errors.Is(err, pdfclient.ErrBusy), errors.Is(err, pdfclient.ErrDown):
 		if attempt >= previewMaxAttempts {

@@ -6,6 +6,9 @@ asset-service, asset-worker, api-gateway rebuilt from this branch. compose.e2e.y
 re-queues renders stuck for 30 s. Run from this directory: python e2e_preview.py
 
 It runs a second asset-worker (p3e2e-asset-worker-2, removed after) for the stale-job section and stops/starts p3e2e-ai-service-1.
+With PREVIEW_PDF_ENABLED=true it also runs section D (Part D): pdf-renderer up (profile worker), stops/starts
+p3e2e-pdf-renderer-1, recreates asset-service + asset-worker with the PDF flag off and on, and runs
+scripts/test-pdf-renderer-isolation.sh.
 """
 import base64
 import struct
@@ -464,6 +467,139 @@ st, k = session(chh(), cid, spid)
 st2, b2, _ = page(cid, spid, 12, "lg", k)
 check("stale: the owner's review key serves the newest page", st == 201 and st2 == 200 and b2[:3] == b"\xff\xd8\xff", (st, st2))
 subprocess.run(["docker", "rm", "-f", "p3e2e-asset-worker-2"], capture_output=True)
+
+# ================================================================ D: PDF pages (Part D, D-18), PREVIEW_PDF_ENABLED=true only
+ROOT = os.path.abspath(os.path.join("..", "..", "..", ".."))
+
+
+def pdfdoc(objs, extra=b""):
+    """mkpdf.py's writer: numbered objects, xref, trailer."""
+    out, off = b"%PDF-1.7\n", []
+    for i, o in enumerate(objs, 1):
+        off.append(len(out))
+        out += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    x = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % o for o in off)
+    return out + b"trailer\n<< /Size %d /Root 1 0 R %s>>\nstartxref\n%d\n%%%%EOF" % (len(objs) + 1, extra, x)
+
+
+def recreate(pdf_flag):
+    """asset-service + asset-worker again with PREVIEW_PDF_ENABLED set; waits until the API answers."""
+    env = {**os.environ, "PREVIEW_PDF_ENABLED": pdf_flag}
+    subprocess.run(["docker", "compose", "-p", "p3e2e", "-f", os.path.join(ROOT, "docker-compose.yml"), "-f", "compose.e2e.yml",
+                    "up", "-d", "--no-build", "--force-recreate", "asset-service", "asset-worker"], env=env, capture_output=True, check=True)
+    end = time.time() + 120
+    while time.time() < end:
+        try:
+            if req("GET", f"{API}/{did}/previews", None, dh())[0] == 200:
+                return
+        except Exception:
+            pass
+        time.sleep(2)
+
+
+if os.environ.get("PREVIEW_PDF_ENABLED") == "true":
+    DECK = open(os.path.join(ROOT, "docs", "presentations", "unihack-2026", "prova-unihack.pdf"), "rb").read()  # a real 13-page deck
+    LOCKED = pdfdoc([b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [] /Count 0 >>"],
+                    b"/Encrypt << /Filter /Standard /V 2 /R 3 /Length 128 /P -4 /O <" + b"41" * 32 + b"> /U <" + b"42" * 32 + b"> >> /ID [<00><00>] ")
+    ONE = pdfdoc([b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                  b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>"])
+    owner_d = str(uuid.uuid4())
+
+    def dh():
+        return owner_h(owner_d)
+
+    did = listed(owner_d, SELLER[0], SELLER[1], windows_zip_of([("Docs\\deck.pdf", DECK), ("Docs\\huge.pdf", b"%PDF-1.7\n" + os.urandom(12 << 20)),
+                                                                ("README.md", "# Deck " + RUN)]), "Deck " + RUN)
+    end = time.time() + 60
+    while req("GET", f"{API}/{did}/preview-options", None, dh())[0] != 200 and time.time() < end:
+        time.sleep(1)
+    st, b, _ = req("GET", f"{API}/{did}/preview-options", None, dh())
+    po = {o["strategy"]: o for o in (body(b).get("data") or {}).get("options", [])}.get("pdf", {})
+    check("D: options list the PDF under 10 MB, the 12 MB one skipped too_large", st == 200 and po.get("source_paths") == ["Docs/deck.pdf"]
+          and po.get("skipped", {}).get("too_large") == 1, (st, po))
+    stop = threading.Event()
+    rpeak, rs = peak_sampler("p3e2e-pdf-renderer-1", stop)
+    t0 = time.time()
+    st, b, _ = req("POST", f"{API}/{did}/previews", {"strategy": "pdf", "source_path": "Docs\\deck.pdf"}, dh())
+    dpid = (body(b).get("data") or {}).get("id")
+    check("D: create pdf -> 202 QUEUED", st == 202 and body(b)["data"]["status"] == "QUEUED", b)
+    p = wait_status(dh(), did, dpid, {"READY", "FAILED"}, timeout=240)
+    took = time.time() - t0
+    stop.set()
+    rs.join(5)
+    check("D: READY with 2 pages (20 % of 13), all approved by the NSFW model", p and p["status"] == "READY" and len(p["pages"]) == 2
+          and all(g["status"] == "approved" for g in p["pages"]), p and (p["status"], p.get("error_code"), p["pages"]))
+    logline = next((l for l in subprocess.run(["docker", "logs", "p3e2e-asset-worker-1"], capture_output=True, text=True).stderr.splitlines()
+                    if f"preview {dpid}: pdf rendered" in l), "")
+    check("D: asset-worker logs the renderer's metrics (D18-7), no content", "cpu_ms=" in logline and "peak_rss_kb=" in logline, logline)
+    print(f"PDF: 13-page deck -> 2 pages READY in {took:.1f}s, pdf-renderer container peak {rpeak[0]:.0f} MiB; {logline.split(': pdf rendered ')[-1]}")
+    check("D: publish with a hash not reviewed -> 409", req("POST", f"{API}/{did}/previews/{dpid}/publish", {"output_hash": "0" * 64}, dh())[0] == 409)
+    st, b, _ = req("POST", f"{API}/{did}/previews/{dpid}/publish", {"output_hash": p["output_hash"]}, dh())
+    check("D: publish with the reviewed hash -> 200", st == 200 and body(b)["data"]["published"] is True, b)
+    r = p1(owner_d, SELLER[0], did, dpid)
+    rend = claims(r["jws"]).get("render", {}) if r else {}
+    check("D: P1_RENDER anchored, names pdf-renderer/pdfium-wasm and its go-pdfium build", r is not None and r["anchor"]["tx_hash"]
+          and rend.get("renderer", {}).get("name") == "pdf-renderer/pdfium-wasm" and "go-pdfium v1.21.5" in rend.get("renderer", {}).get("build", ""),
+          rend.get("renderer"))
+    check("D: P1 source is the PDF itself (path, size, sha256); 2 outputs; watermark prova-wm-v1",
+          rend.get("sources") == [{"path": "Docs/deck.pdf", "size": len(DECK), "sha256": sha(DECK)}] and len(rend.get("outputs", [])) == 2
+          and rend.get("watermark", {}).get("policy") == "prova-wm-v1", (rend.get("sources"), rend.get("watermark")))
+    code, out = script(did)
+    check("D: scripts/verify_asset.mjs VERIFIED with the PDF's P1 receipt", code == 0 and "VERIFIED" in out, out[-600:])
+    st, dkey = session({}, did, dpid, GATEWAY)
+    st2, lg, h = page(did, dpid, 2, "lg", dkey, GATEWAY)
+    outs = {o["n"]: o for o in rend.get("outputs", [])}
+    check("D: guest page 2 through the gateway is the JPEG the receipt names, same headers as images", st == 201 and st2 == 200
+          and sha(lg) == outs.get(2, {}).get("lg_sha256") and h.get("Cache-Control") == "private, no-store"
+          and h.get("Content-Security-Policy") == "default-src 'none'", (st, st2))
+    gl = previews({}, did, GATEWAY)[1] or []
+    check("D: guests list it as a pdf preview with a watermark flag", [(v["strategy"], v["watermark"], len(v["pages"])) for v in gl] == [("pdf", True, 2)], gl)
+
+    # failures on a second bundle: encrypted, not a PDF, renderer down (images unaffected)
+    eid = sealed(owner_d, SELLER[0], windows_zip_of([("Docs\\locked.pdf", LOCKED), ("Docs\\fake.pdf", b"MZ" + os.urandom(900)), ("Docs\\one.pdf", ONE),
+                                                     ("Shots\\a.png", png(600, 400, 1)), ("README.md", "# Fail " + RUN)]), "Fail " + RUN)
+    end = time.time() + 60
+    while req("GET", f"{API}/{eid}/preview-options", None, dh())[0] != 200 and time.time() < end:
+        time.sleep(1)
+    for path, want in (("Docs/locked.pdf", "PDF_ENCRYPTED"), ("Docs/fake.pdf", "PDF_CORRUPT")):
+        st, b, _ = req("POST", f"{API}/{eid}/previews", {"strategy": "pdf", "source_path": path}, dh())
+        fp = wait_status(dh(), eid, (body(b).get("data") or {}).get("id"), {"FAILED", "READY"}, timeout=120)
+        check(f"D: {path} -> FAILED {want}", st == 202 and fp and fp["status"] == "FAILED" and fp.get("error_code") == want, fp and (fp["status"], fp.get("error_code")))
+    subprocess.run(["docker", "stop", "p3e2e-pdf-renderer-1"], capture_output=True)
+    st, b, _ = req("POST", f"{API}/{eid}/previews", {"strategy": "pdf", "source_path": "Docs/one.pdf"}, dh())
+    opid = (body(b).get("data") or {}).get("id")
+    st, b, _ = req("POST", f"{API}/{eid}/previews", {"strategy": "images"}, dh())
+    ipid = (body(b).get("data") or {}).get("id")
+    ip = wait_status(dh(), eid, ipid, {"SELECTING", "FAILED"}, timeout=120)
+    check("D: renderer down: an image preview still scans to SELECTING", ip and ip["status"] == "SELECTING", ip and ip["status"])
+    op = wait_status(dh(), eid, opid, {"FAILED", "READY"}, timeout=300)
+    check("D: renderer down: the PDF preview is retried, then FAILED RENDERER_OFF", op and op["status"] == "FAILED"
+          and op.get("error_code") == "RENDERER_OFF" and int(psql(f"select attempt from asset_previews where id='{opid}'") or 0) >= 3,
+          op and (op["status"], op.get("error_code")))
+    subprocess.run(["docker", "start", "p3e2e-pdf-renderer-1"], capture_output=True)
+
+    # isolation (spec §9.5)
+    iso = subprocess.run(["bash", os.path.join(ROOT, "scripts", "test-pdf-renderer-isolation.sh"), "p3e2e"], capture_output=True, text=True)
+    print(iso.stdout)
+    check("D: scripts/test-pdf-renderer-isolation.sh ISOLATED", iso.returncode == 0 and "ISOLATED" in iso.stdout, iso.stdout[-400:])
+
+    # flag off: published PDF hidden at once, old key 403, image previews unchanged (D18-8)
+    st, okey2 = session({}, did, dpid, GATEWAY)
+    recreate("false")
+    check("D: flag off: guests no longer list the PDF preview", previews({}, did, GATEWAY)[1] == [], previews({}, did, GATEWAY)[1])
+    check("D: flag off: a key from before is 403, a new session 404", page(did, dpid, 1, "thumb", okey2, GATEWAY)[0] == 403
+          and session({}, did, dpid, GATEWAY)[0] == 404)
+    opts_off = {o["strategy"] for o in (body(req("GET", f"{API}/{eid}/preview-options", None, dh())[1]).get("data") or {}).get("options", [])}
+    check("D: flag off: pdf not offered, create 422 NOT_PREVIEWABLE", "pdf" not in opts_off
+          and req("POST", f"{API}/{eid}/previews", {"strategy": "pdf", "source_path": "Docs/one.pdf"}, dh())[0] == 422, opts_off)
+    check("D: flag off: the image preview of the same bundle is still listed for its owner",
+          any(v["id"] == ipid for v in previews(dh(), eid)[1] or []))
+    recreate("true")
+    st, k3 = session({}, did, dpid, GATEWAY)
+    check("D: flag on again: the published PDF preview is back with a new key", st == 201 and page(did, dpid, 1, "thumb", k3, GATEWAY)[0] == 200, st)
+else:
+    print("D: skipped (PREVIEW_PDF_ENABLED is not true)")
 
 # ================================================================ guest key rate limit (gateway, 30/min)
 codes = [req("POST", f"{GATEWAY}/{aid}/preview-sessions", {"preview_id": npid}, {"Content-Type": "application/json"})[0] for _ in range(40)]
