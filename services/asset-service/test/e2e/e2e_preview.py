@@ -469,7 +469,7 @@ check("stale: the owner's review key serves the newest page", st == 201 and st2 
 subprocess.run(["docker", "rm", "-f", "p3e2e-asset-worker-2"], capture_output=True)
 
 # ================================================================ D: PDF pages (Part D, D-18), PREVIEW_PDF_ENABLED=true only
-ROOT = os.path.abspath(os.path.join("..", "..", "..", ".."))
+REPO = os.path.abspath(os.path.join("..", "..", "..", ".."))
 
 
 def pdfdoc(objs, extra=b""):
@@ -486,12 +486,15 @@ def pdfdoc(objs, extra=b""):
 def recreate(pdf_flag):
     """asset-service + asset-worker again with PREVIEW_PDF_ENABLED set; waits until the API answers."""
     env = {**os.environ, "PREVIEW_PDF_ENABLED": pdf_flag}
-    subprocess.run(["docker", "compose", "-p", "p3e2e", "-f", os.path.join(ROOT, "docker-compose.yml"), "-f", "compose.e2e.yml",
+    subprocess.run(["docker", "compose", "-p", "p3e2e", "-f", os.path.join(REPO, "docker-compose.yml"), "-f", "compose.e2e.yml",
                     "up", "-d", "--no-build", "--force-recreate", "asset-service", "asset-worker"], env=env, capture_output=True, check=True)
+    # the gateway proxy keeps the old asset-service address (DNS cache): restart it as a deploy would recreate it
+    subprocess.run(["docker", "restart", "p3e2e-api-gateway-1"], capture_output=True)
     end = time.time() + 120
     while time.time() < end:
         try:
-            if req("GET", f"{API}/{did}/previews", None, dh())[0] == 200:
+            # the gateway too: its proxy keeps the old container address for a while (DNS cache)
+            if req("GET", f"{API}/{did}/previews", None, dh())[0] == 200 and req("GET", f"{GATEWAY}/{did}/previews", None, {})[0] == 200:
                 return
         except Exception:
             pass
@@ -499,7 +502,7 @@ def recreate(pdf_flag):
 
 
 if os.environ.get("PREVIEW_PDF_ENABLED") == "true":
-    DECK = open(os.path.join(ROOT, "docs", "presentations", "unihack-2026", "prova-unihack.pdf"), "rb").read()  # a real 13-page deck
+    DECK = open(os.path.join(REPO, "docs", "presentations", "unihack-2026", "prova-unihack.pdf"), "rb").read()  # a real 13-page deck
     LOCKED = pdfdoc([b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [] /Count 0 >>"],
                     b"/Encrypt << /Filter /Standard /V 2 /R 3 /Length 128 /P -4 /O <" + b"41" * 32 + b"> /U <" + b"42" * 32 + b"> >> /ID [<00><00>] ")
     ONE = pdfdoc([b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -509,15 +512,14 @@ if os.environ.get("PREVIEW_PDF_ENABLED") == "true":
     def dh():
         return owner_h(owner_d)
 
-    did = listed(owner_d, SELLER[0], SELLER[1], windows_zip_of([("Docs\\deck.pdf", DECK), ("Docs\\huge.pdf", b"%PDF-1.7\n" + os.urandom(12 << 20)),
-                                                                ("README.md", "# Deck " + RUN)]), "Deck " + RUN)
+    # (a PDF over 10 MiB never reaches a bundle: InspectZip refuses members above 10 MiB)
+    did = listed(owner_d, SELLER[0], SELLER[1], windows_zip_of([("Docs\\deck.pdf", DECK), ("README.md", "# Deck " + RUN)]), "Deck " + RUN)
     end = time.time() + 60
     while req("GET", f"{API}/{did}/preview-options", None, dh())[0] != 200 and time.time() < end:
         time.sleep(1)
     st, b, _ = req("GET", f"{API}/{did}/preview-options", None, dh())
     po = {o["strategy"]: o for o in (body(b).get("data") or {}).get("options", [])}.get("pdf", {})
-    check("D: options list the PDF under 10 MB, the 12 MB one skipped too_large", st == 200 and po.get("source_paths") == ["Docs/deck.pdf"]
-          and po.get("skipped", {}).get("too_large") == 1, (st, po))
+    check("D: options list the bundled PDF (Windows backslash name normalised)", st == 200 and po.get("source_paths") == ["Docs/deck.pdf"], (st, po))
     stop = threading.Event()
     rpeak, rs = peak_sampler("p3e2e-pdf-renderer-1", stop)
     t0 = time.time()
@@ -556,13 +558,21 @@ if os.environ.get("PREVIEW_PDF_ENABLED") == "true":
     gl = previews({}, did, GATEWAY)[1] or []
     check("D: guests list it as a pdf preview with a watermark flag", [(v["strategy"], v["watermark"], len(v["pages"])) for v in gl] == [("pdf", True, 2)], gl)
 
-    # failures on a second bundle: encrypted, not a PDF, renderer down (images unaffected)
-    eid = sealed(owner_d, SELLER[0], windows_zip_of([("Docs\\locked.pdf", LOCKED), ("Docs\\fake.pdf", b"MZ" + os.urandom(900)), ("Docs\\one.pdf", ONE),
+    # an encrypted PDF never reaches a sealed bundle: ClamAV (AlertEncrypted yes) refuses the upload
+    try:
+        sealed(owner_d, SELLER[0], windows_zip_of([("Docs\\locked.pdf", LOCKED), ("README.md", "# Locked " + RUN)]), "Locked " + RUN)
+        enc = "sealed"
+    except AssertionError as e:
+        enc = str(e)
+    check("D: a bundle with an encrypted PDF is refused at upload (Heuristics.Encrypted.PDF), before any preview", "Encrypted.PDF" in enc, enc)
+
+    # failures on a second bundle: not a PDF, renderer down (images unaffected)
+    eid = sealed(owner_d, SELLER[0], windows_zip_of([("Docs\\fake.pdf", b"MZ" + os.urandom(900)), ("Docs\\one.pdf", ONE),
                                                      ("Shots\\a.png", png(600, 400, 1)), ("README.md", "# Fail " + RUN)]), "Fail " + RUN)
     end = time.time() + 60
     while req("GET", f"{API}/{eid}/preview-options", None, dh())[0] != 200 and time.time() < end:
         time.sleep(1)
-    for path, want in (("Docs/locked.pdf", "PDF_ENCRYPTED"), ("Docs/fake.pdf", "PDF_CORRUPT")):
+    for path, want in (("Docs/fake.pdf", "PDF_CORRUPT"),):
         st, b, _ = req("POST", f"{API}/{eid}/previews", {"strategy": "pdf", "source_path": path}, dh())
         fp = wait_status(dh(), eid, (body(b).get("data") or {}).get("id"), {"FAILED", "READY"}, timeout=120)
         check(f"D: {path} -> FAILED {want}", st == 202 and fp and fp["status"] == "FAILED" and fp.get("error_code") == want, fp and (fp["status"], fp.get("error_code")))
@@ -578,9 +588,13 @@ if os.environ.get("PREVIEW_PDF_ENABLED") == "true":
           and op.get("error_code") == "RENDERER_OFF" and int(psql(f"select attempt from asset_previews where id='{opid}'") or 0) >= 3,
           op and (op["status"], op.get("error_code")))
     subprocess.run(["docker", "start", "p3e2e-pdf-renderer-1"], capture_output=True)
+    end = time.time() + 120  # it rebuilds its compilation cache first: /health is 503 until then
+    while time.time() < end and "ready in" not in subprocess.run(["docker", "logs", "--since", "3m", "p3e2e-pdf-renderer-1"], capture_output=True, text=True).stderr:
+        time.sleep(2)
 
     # isolation (spec §9.5)
-    iso = subprocess.run(["bash", os.path.join(ROOT, "scripts", "test-pdf-renderer-isolation.sh"), "p3e2e"], capture_output=True, text=True)
+    gitbash = r"C:\Program Files\Git\bin\bash.exe"  # on Windows plain "bash" is WSL's, which has no docker
+    iso = subprocess.run([gitbash if os.path.exists(gitbash) else "bash", os.path.join(REPO, "scripts", "test-pdf-renderer-isolation.sh"), "p3e2e"], capture_output=True, text=True)
     print(iso.stdout)
     check("D: scripts/test-pdf-renderer-isolation.sh ISOLATED", iso.returncode == 0 and "ISOLATED" in iso.stdout, iso.stdout[-400:])
 
