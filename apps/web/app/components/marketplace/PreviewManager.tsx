@@ -218,7 +218,7 @@ function CandidatePicker({ lang, asset, p, onDone }: { lang: Lang; asset: Asset;
           })}
         </ul>
       )}
-      <p role="status" className="text-[13px] text-amber-700 dark:text-amber-300 min-h-[1lh]">
+      <p role="status" className="text-[13px] text-amber-700 dark:text-amber-300">
         {refused && t(lang, `Chỉ chọn được tối đa ${MAX_PREVIEW_IMAGES} ảnh. Bỏ chọn một ảnh trước.`, `You can tick at most ${MAX_PREVIEW_IMAGES} images. Untick one first.`)}
       </p>
       {p.skipped && Object.keys(p.skipped).length > 0 && (
