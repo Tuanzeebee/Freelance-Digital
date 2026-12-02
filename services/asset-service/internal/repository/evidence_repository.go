@@ -26,7 +26,8 @@ type EvidenceRepository interface {
 	List(ctx context.Context, assetID uuid.UUID) ([]entity.Receipt, error)
 	// CatalogueMatches compares the asset's files (size >= minSize) with other sellers' live assets.
 	CatalogueMatches(ctx context.Context, assetID, ownerID uuid.UUID, minSize int64, commonOwners int) (entity.CatalogueStats, error)
-	// MissingEvidence lists sealed, live assets without an L1 receipt for their current content hash.
+	// MissingEvidence lists sealed, live assets without an L1 receipt for their current content hash
+	// and on-chain id (a registration after the first receipt needs a new L1 that names it).
 	MissingEvidence(ctx context.Context, limit int) ([]uuid.UUID, error)
 }
 
@@ -178,7 +179,8 @@ func (r *pgEvidenceRepository) MissingEvidence(ctx context.Context, limit int) (
 		SELECT a.id FROM assets a
 		WHERE a.deleted_at IS NULL AND a.original_key IS NOT NULL AND a.content_hash IS NOT NULL
 		  AND NOT EXISTS (SELECT 1 FROM evidence_receipts e
-		                  WHERE e.asset_id = a.id AND e.level = 'L1_INTEGRITY' AND e.content_hash = a.content_hash)
+		                  WHERE e.asset_id = a.id AND e.level = 'L1_INTEGRITY' AND e.content_hash = a.content_hash
+		                    AND e.dedupe = coalesce(a.onchain_asset_id, ''))
 		ORDER BY a.created_at, a.id LIMIT $1`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("pgEvidenceRepository.MissingEvidence: %w", err)

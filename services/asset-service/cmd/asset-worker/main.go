@@ -60,6 +60,17 @@ func main() {
 		usecase.Buckets{Staging: cfg.BucketStaging, Originals: cfg.BucketOriginals},
 		usecase.ZipLimits{MaxDeclaredBytes: cfg.MaxDeclaredBytes, MaxMemberBytes: cfg.MaxMemberBytes, MaxFiles: cfg.MaxFiles},
 		cfg.KEK)
+	// PE-1 evidence receipts (EVIDENCE_ENABLED): only this process holds the signing key.
+	signingKey, kid, err := config.LoadEvidenceSigner(cfg)
+	if err != nil {
+		log.Fatalf("evidence: %v", err)
+	}
+	var evidenceUC *usecase.EvidenceUsecase
+	if signingKey != nil {
+		evidenceUC = usecase.NewEvidenceUsecase(worker, assets, repository.NewEvidenceRepository(pool), signingKey, cfg.BuildSHA)
+		worker.EvidenceEnabled = true
+		log.Printf("evidence receipts on (key %s)", kid)
+	}
 
 	index := search.New(cfg.MeiliURL, cfg.MeiliKey)
 	searchSync := usecase.NewSearchSync(assets, index)
@@ -100,6 +111,11 @@ func main() {
 		for {
 			if err := worker.Sweep(ctx, time.Now()); err != nil {
 				log.Printf("sweep: %v", err)
+			}
+			if evidenceUC != nil { // backfill: 20 sealed assets without receipts per tick (B-5)
+				if _, err := evidenceUC.Sweep(ctx); err != nil {
+					log.Printf("evidence sweep: %v", err)
+				}
 			}
 			select {
 			case <-ctx.Done():
@@ -153,6 +169,12 @@ func main() {
 	go rabbit.ConsumeForever(ctx, queue.IntegrityQueue, []queue.Binding{
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicDisputeAnalysisRequested, Handle: worker.CheckIntegrity},
 	})
+	// Evidence receipts on their own queue: a 500 MB rescan never delays uploads.
+	if evidenceUC != nil {
+		go rabbit.ConsumeForever(ctx, queue.EvidenceQueue, []queue.Binding{
+			{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAssetEvidence, Handle: evidenceUC.Handle},
+		})
+	}
 
 	// Prometheus scrape endpoint (the worker has no other HTTP surface).
 	metricsSrv := &http.Server{Addr: ":" + cfg.WorkerMetricsPort, Handler: metrics.Handler(), ReadHeaderTimeout: 5 * time.Second}

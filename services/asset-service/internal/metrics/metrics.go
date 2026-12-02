@@ -195,3 +195,7 @@ var (
 	HTTPRequests    = NewCounter("http_requests_total", "HTTP requests by route template and status.", "method", "route", "status")
 	HTTPDuration    = NewHistogram("http_request_duration_seconds", "HTTP latency by route template.", DurationBuckets, "method", "route")
 )
+
+// EvidenceIntegrityFailed counts sealed originals that no longer decrypt or re-hash to their
+// content hash on the evidence re-check (PE-1 Part B).
+var EvidenceIntegrityFailed = NewCounter("asset_evidence_integrity_failed_total", "Sealed originals that failed the evidence re-check.")

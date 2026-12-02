@@ -237,6 +237,12 @@ func TestMissingEvidence_SkipsDraftsDeletedAndDone(t *testing.T) {
 	if err := repo.Create(ctx, draft, "user"); err != nil {
 		t.Fatal(err)
 	}
+	// registered after its first L1: needs a new L1 naming the on-chain record
+	registered := sealedAsset(t, repo, uuid.New())
+	if _, _, err := appendReceipt(ev, registered, entity.LevelIntegrity, ""); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = pool.Exec(ctx, `UPDATE assets SET onchain_asset_id = '0xabc' WHERE id = $1`, registered.ID)
 	ids, err := ev.MissingEvidence(ctx, 10000)
 	if err != nil {
 		t.Fatal(err)
@@ -244,6 +250,9 @@ func TestMissingEvidence_SkipsDraftsDeletedAndDone(t *testing.T) {
 	seen := map[uuid.UUID]bool{}
 	for _, id := range ids {
 		seen[id] = true
+	}
+	if !seen[registered.ID] {
+		t.Fatal("registered asset without an L1 for its on-chain id was not listed")
 	}
 	if !seen[todo.ID] || seen[done.ID] || seen[deleted.ID] || seen[draft.ID] {
 		t.Fatalf("todo %v done %v deleted %v draft %v", seen[todo.ID], seen[done.ID], seen[deleted.ID], seen[draft.ID])

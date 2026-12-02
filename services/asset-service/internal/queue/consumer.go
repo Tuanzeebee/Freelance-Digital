@@ -20,6 +20,8 @@ const (
 	SearchQueue = "asset-worker.search"
 	// IntegrityQueue: dispute-service asks for a re-check of a sealed original (ADR-006 Q11).
 	IntegrityQueue = "asset-worker.integrity"
+	// EvidenceQueue: PE-1 receipts (decrypt, re-hash, rescan, sign), apart from uploads.
+	EvidenceQueue = "asset-worker.evidence"
 	// deadLetterQueue parks messages that still fail after one redelivery.
 	// Published explicitly (not via x-dead-letter-exchange) so the existing
 	// durable status queue keeps its arguments and redeclares cleanly.
@@ -32,6 +34,10 @@ const (
 // publishing side — so a job can never be published while its queue is
 // missing (fresh broker, first start): unroutable messages are dropped.
 var JobRoutingKeys = []string{"asset.process", "asset.finalize"}
+
+// EvidenceRoutingKeys are the asset.events keys served by EvidenceQueue (mirrors
+// usecase.TopicAssetEvidence), declared and bound by every connection like JobRoutingKeys.
+var EvidenceRoutingKeys = []string{"asset.evidence"}
 
 // Handler processes one event payload for a routing key.
 type Handler func(ctx context.Context, payload []byte) error

@@ -66,6 +66,7 @@ func main() {
 		uploadUC.WebBaseURL = cfg.WebBaseURL
 	}
 	statusUC := usecase.NewStatusUsecase(assetRepo)
+	statusUC.EvidenceEnabled = cfg.EvidenceEnabled
 	registrationUC := usecase.NewRegistrationUsecase(assetRepo, cfg.ExplorerBase)
 
 	rdb, err := redisx.New(ctx, cfg.RedisURL)

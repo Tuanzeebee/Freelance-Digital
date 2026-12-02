@@ -41,6 +41,8 @@ type WorkerUsecase struct {
 	buckets Buckets
 	limits  ZipLimits
 	kek     []byte
+	// EvidenceEnabled: after sealing, enqueue asset.evidence (PE-1 Part B, EVIDENCE_ENABLED).
+	EvidenceEnabled bool
 	// Backoff between in-process retries of transient failures.
 	Backoff []time.Duration
 }
@@ -258,7 +260,13 @@ func (w *WorkerUsecase) finalize(ctx context.Context, a *entity.Asset) error {
 		if a.OriginalKey != "" || a.StagingKey == "" {
 			return nil // already sealed
 		}
-		return w.seal(ctx, a)
+		if err := w.seal(ctx, a); err != nil {
+			return err
+		}
+		if w.EvidenceEnabled { // a duplicate (another attempt sealed) is harmless: receipts are idempotent
+			return w.assets.Enqueue(ctx, jobEvent(TopicAssetEvidence, a.ID))
+		}
+		return nil
 	default:
 		return nil
 	}
