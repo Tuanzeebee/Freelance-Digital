@@ -214,6 +214,8 @@ services:
       # PE-1 evidence receipts, default off: public half of scripts/gen-receipt-key.sh --evidence.
       EVIDENCE_ENABLED: ${EVIDENCE_ENABLED:-false}
       EVIDENCE_PUBLIC_KEYS: ${EVIDENCE_PUBLIC_KEYS:-}
+      # PE-1 Part C watermarked previews, default off (every preview route 404).
+      PREVIEW_ENABLED: ${PREVIEW_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy

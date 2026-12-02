@@ -33,6 +33,10 @@ services:
       # PE-1 Part B: anchor evidence receipts quickly on Anvil (flag and keys come from the shell / .env)
       EVIDENCE_ANCHOR_INTERVAL: 15s
       EVIDENCE_ANCHOR_RETRY: 30s
+      # PE-1 Part C (e2e_preview.py): quick sweep, re-ask and stuck-render re-queue (flag from the shell)
+      MODERATION_RETRY_AFTER: 10s
+      PREVIEW_SWEEP_INTERVAL: 10s
+      PREVIEW_STUCK_AFTER: 30s
   blockchain-service:
     ports: !override ["28083:8083"]
     environment:
