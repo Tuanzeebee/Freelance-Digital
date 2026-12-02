@@ -67,7 +67,7 @@ export function PreviewManager({ lang, asset }: { lang: Lang; asset: Asset }) {
       </div>
       {opts.error ? <Problem lang={lang} error={opts.error} /> : (
         <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
-          {(['images', 'workflow'] as const).map((s) => (
+          {(['images', 'workflow', 'pdf'] as const).filter((s) => s !== 'pdf' || opts.data?.some((o) => o.strategy === 'pdf')).map((s) => (
             <StrategyBlock key={s} lang={lang} asset={asset} strategy={s} option={opts.data?.find((o) => o.strategy === s)}
               previews={(list.data ?? []).filter((p) => p.strategy === s)} />
           ))}
@@ -85,7 +85,8 @@ function StrategyBlock({ lang, asset, strategy, option, previews }: {
   return (
     <div className="py-5 first:pt-0 last:pb-0 space-y-3">
       <h3 className={`text-sm font-bold ${heading}`}>
-        {strategy === 'images' ? t(lang, 'Trang ảnh từ gói', 'Pages from bundled images') : t(lang, 'Sơ đồ workflow n8n', 'n8n workflow diagram')}
+        {strategy === 'images' ? t(lang, 'Trang ảnh từ gói', 'Pages from bundled images')
+          : strategy === 'pdf' ? t(lang, 'Trang PDF', 'PDF pages') : t(lang, 'Sơ đồ workflow n8n', 'n8n workflow diagram')}
       </h3>
       {live ? <LivePreview lang={lang} asset={asset} p={live} /> : (
         <>
@@ -117,7 +118,7 @@ function Starter({ lang, asset, strategy, option }: { lang: Lang; asset: Asset; 
   const paths = option?.source_paths ?? [];
   const [path, setPath] = useState(paths[0] ?? '');
   const create = useMutation({
-    mutationFn: () => createPreview(asset.id, strategy, strategy === 'workflow' ? path : undefined),
+    mutationFn: () => createPreview(asset.id, strategy, strategy === 'images' ? undefined : path),
     onSettled: () => qc.invalidateQueries({ queryKey: previewKeys.list(asset.id) }),
   });
   if (!option?.count) {
@@ -126,7 +127,9 @@ function Starter({ lang, asset, strategy, option }: { lang: Lang; asset: Asset; 
       <p className="text-[13px] text-slate-500">
         {strategy === 'images'
           ? t(lang, 'Gói không có ảnh PNG, JPEG hoặc WebP dùng được.', 'The bundle has no usable PNG, JPEG or WebP image.')
-          : t(lang, 'Gói không có file .json nào.', 'The bundle has no .json file.')}
+          : strategy === 'pdf'
+            ? t(lang, 'Gói không có file PDF dùng được (tối đa 10 MB).', 'The bundle has no usable PDF (10 MB at most).')
+            : t(lang, 'Gói không có file .json nào.', 'The bundle has no .json file.')}
         {why && <> {t(lang, 'Bỏ qua: ', 'Skipped: ')}{why}.</>}
       </p>
     );
@@ -134,10 +137,11 @@ function Starter({ lang, asset, strategy, option }: { lang: Lang; asset: Asset; 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-3">
-        {strategy === 'workflow' && paths.length > 1 && (
+        {strategy !== 'images' && paths.length > 1 && (
           <label className="flex items-center gap-2 text-[13px]">
-            <span className="text-slate-500">{t(lang, 'File workflow', 'Workflow file')}</span>
+            <span className="text-slate-500">{strategy === 'pdf' ? t(lang, 'File PDF', 'PDF file') : t(lang, 'File workflow', 'Workflow file')}</span>
             <select value={path} onChange={(e) => setPath(e.target.value)}
+              aria-label={strategy === 'pdf' ? t(lang, 'File PDF', 'PDF file') : t(lang, 'File workflow', 'Workflow file')}
               className="h-9 rounded-xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-white/[0.04] px-2 font-mono text-[12px] max-w-[18rem]">
               {paths.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
@@ -146,11 +150,19 @@ function Starter({ lang, asset, strategy, option }: { lang: Lang; asset: Asset; 
         <Button size="sm" variant="secondary" loading={create.isPending} onClick={() => create.mutate()}>
           {strategy === 'images'
             ? t(lang, `Chọn từ ${option.count} ảnh trong gói`, `Choose from ${option.count} bundled image${option.count > 1 ? 's' : ''}`)
+            : strategy === 'pdf'
+              ? paths.length === 1 ? t(lang, `Dựng trang từ ${paths[0]}`, `Render pages from ${paths[0]}`) : t(lang, 'Dựng trang', 'Render pages')
             : paths.length === 1
               ? t(lang, `Dựng sơ đồ từ ${paths[0]}`, `Build the diagram from ${paths[0]}`)
               : t(lang, 'Dựng sơ đồ', 'Build the diagram')}
         </Button>
       </div>
+      {strategy === 'pdf' && (
+        <p className="text-[12px] text-slate-500">
+          {t(lang, 'Prova dựng 20 % số trang đầu, ít nhất 1 và nhiều nhất 5 trang, trong một môi trường tách biệt. Bạn xem lại từng trang trước khi công khai.',
+            'Prova renders the first 20 % of the pages, at least 1 and at most 5, in an isolated sandbox. You review every page before publishing.')}
+        </p>
+      )}
       {option.skipped && <p className="text-[12px] text-slate-500">{t(lang, 'Bỏ qua: ', 'Skipped: ')}{skippedText(lang, option.skipped)}.</p>}
       <Problem lang={lang} error={create.error} />
     </div>

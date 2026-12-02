@@ -81,6 +81,18 @@ describe('published previews', () => {
     expect(publishedPreviews([list[1]])).toEqual({});
   });
 
+  it('a published PDF preview is its own document tab, never mixed with image pages (D18-6)', () => {
+    const list = [
+      v({ id: 'img', published_at: '2026-12-02T10:00:00Z', pages: [{ n: 1, w: 1, h: 1 }] }),
+      v({ id: 'doc', strategy: 'pdf', published_at: '2026-12-02T10:00:00Z', pages: [{ n: 1, w: 1, h: 1 }, { n: 2, w: 1, h: 1 }] }),
+    ];
+    const got = publishedPreviews(list);
+    expect(got.pages?.id).toBe('img');
+    expect(got.pdf?.id).toBe('doc');
+    expect(publishedPreviews([list[1]]).pages).toBeUndefined();
+    expect(publishedPreviews([v({ id: 'empty', strategy: 'pdf', published_at: '2026-12-02T10:00:00Z' })]).pdf).toBeUndefined();
+  });
+
   it('the note is permanent wording in both languages', () => {
     expect(PREVIEW_NOTE.VN).toBe('Bản xem trước có đóng dấu. Dấu chìm và giới hạn tải không ngăn được chụp hoặc quay màn hình.');
     expect(PREVIEW_NOTE.EN).toBe('This preview is watermarked. Watermarks and download limits cannot stop screenshots or screen recording.');
