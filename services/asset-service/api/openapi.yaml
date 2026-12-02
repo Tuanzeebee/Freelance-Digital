@@ -255,6 +255,57 @@ paths:
                       data: { $ref: "#/components/schemas/Verification" }
         "404": { description: Unknown asset, or not visible to the caller }
 
+  /assets/{id}/receipts:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    get:
+      security: [{}, { bearer: [] }]
+      summary: The asset's signed evidence receipts with their anchoring proofs
+      description: >-
+        Same visibility as the verification report. scheme says how to check each receipt with nothing but this
+        response and GET /assets/receipt-keys. Empty receipts while evidence is off.
+      responses:
+        "200":
+          description: Receipts in chain order
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          scheme: { type: string }
+                          receipts: { type: array, items: { $ref: "#/components/schemas/PublicReceipt" } }
+        "404": { description: Unknown asset, or not visible to the caller }
+
+  /assets/receipt-keys:
+    get:
+      security: [{}]
+      summary: Published receipt keys (Ed25519 JWK), rotated-out keys included
+      responses:
+        "200":
+          description: Keys; an empty list while evidence is off
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          keys:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                kid: { type: string }
+                                kty: { type: string, enum: [OKP] }
+                                crv: { type: string, enum: [Ed25519] }
+                                x: { type: string, description: base64url public key }
+        "429": { description: Rate limited }
+
   /assets/{id}/download:
     parameters: [{ $ref: "#/components/parameters/AssetID" }]
     post:
@@ -884,7 +935,21 @@ components:
         asset_id: { type: string, format: uuid }
         content_hash: { type: string }
         file_count: { type: integer }
-        evidence_status: { type: string, enum: [unavailable], description: "unavailable: no signed receipt exists for this asset" }
+        evidence_status:
+          type: string
+          enum: [available, pending, unavailable]
+          description: >-
+            available: the lines come from signed receipts for the current content_hash; pending: the bundle is
+            sealed and its receipts are not issued yet; unavailable: evidence is off or there is no sealed bundle
+        file_root: { type: string, description: "hex SHA-256 file root from the L1 receipt; absent without one" }
+        receipts:
+          type: array
+          description: Every receipt of the asset in chain order; the full signed form is at GET /assets/{id}/receipts
+          items: { $ref: "#/components/schemas/ReceiptSummary" }
+        catalogue_matches:
+          type: array
+          description: Moderators only. Assets of other owners holding a file of this bundle; never shown to anyone else
+          items: { type: string, format: uuid }
         checks:
           type: array
           description: Always the same six checks, in this order; one without data is not_run
@@ -912,10 +977,55 @@ components:
           nullable: true
           description: What files were compared with; contains_prova_assets is false today, so the similarity check is never full
         tool: { type: object, nullable: true, additionalProperties: { type: string } }
-        evidence: { type: string, enum: [status_history, database_constraint, detection_report, none] }
+        evidence: { type: string, enum: [status_history, database_constraint, detection_report, rescan, none] }
+        receipt_id: { type: string, format: uuid, description: "The signed receipt this line comes from; absent when derived" }
         performed_at: { type: string, format: date-time, nullable: true }
         does_not_prove: { type: array, items: { type: string } }
         legacy: { type: boolean, description: Derived from older records instead of a signed receipt }
+
+    ReceiptSummary:
+      type: object
+      required: [id, level, seq, created_at, anchor_status]
+      properties:
+        id: { type: string, format: uuid }
+        level: { type: string, enum: [L1_INTEGRITY, L2_CHECKS, P1_RENDER] }
+        seq: { type: integer }
+        created_at: { type: string, format: date-time }
+        anchor_status: { type: string, enum: [unanchored, pending, anchored, failed] }
+        tx_hash: { type: string }
+
+    PublicReceipt:
+      type: object
+      required: [id, level, seq, jws, prev_hash, event_hash, created_at, anchor]
+      properties:
+        id: { type: string, format: uuid }
+        level: { type: string }
+        seq: { type: integer }
+        jws: { type: string, description: "compact EdDSA JWS, typ prova-evidence+jwt; the payload never names an account or a file hash" }
+        prev_hash: { type: string, description: "hex; empty for the first receipt" }
+        event_hash: { type: string, description: "hex sha256(prev_hash || sha256(jws))" }
+        created_at: { type: string, format: date-time }
+        anchor:
+          type: object
+          nullable: true
+          description: null until the receipt is in a batch
+          properties:
+            status: { type: string, enum: [pending, anchored, failed] }
+            merkle_root: { type: string }
+            leaf_index: { type: integer }
+            leaf_count: { type: integer }
+            proof:
+              type: array
+              items:
+                type: object
+                properties:
+                  hash: { type: string }
+                  side: { type: string, enum: [left, right] }
+            chain_id: { type: integer }
+            tx_hash: { type: string }
+            block_number: { type: integer }
+            anchored_by: { type: string }
+            explorer_url: { type: string }
 
     LicenseVerification:
       type: object

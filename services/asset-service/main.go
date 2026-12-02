@@ -110,6 +110,7 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicImageModeratedAsset, Handle: imageUC.HandleModerated},
 	}
 	if cfg.EvidenceEnabled { // PE-1: anchor results of evidence batches (other services' batches are ignored)
+		marketUC.SetEvidence(repository.NewEvidenceRepository(pool), cfg.EvidencePublicKeys, cfg.ExplorerBase)
 		anchorUC := usecase.NewEvidenceAnchor(repository.NewEvidenceRepository(pool), cfg.EvidenceAnchorRetry)
 		statusBindings = append(statusBindings,
 			queue.Binding{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorConfirmed, Handle: anchorUC.ApplyConfirmed},
