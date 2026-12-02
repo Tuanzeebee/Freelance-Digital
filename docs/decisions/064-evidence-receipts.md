@@ -70,3 +70,4 @@ Consequences: a watermark and short keys do not stop screenshots or screen recor
 - Revocation: a buyer's key is bound to the publication it was issued for (`published_at`), so if Redis fails between unpublish and revoke, publishing again does not bring the old key back.
 - Generic labels also renumber node ids (`n1…nN`): n8n ids are free text and could carry step names. `names` keeps the ids (C-6).
 - Seller UI: deleting a preview asks first; a published one says buyers lose it and open links are revoked.
+- Checks: asset-service (with Redis) and api-gateway Go suites, web 2273/2273 + tsc + eslint, the Caddy script clean, `e2e_preview.py` 63/63 on the rebuilt image (free-text node ids in the fixture, republish keeps the old key 403).
