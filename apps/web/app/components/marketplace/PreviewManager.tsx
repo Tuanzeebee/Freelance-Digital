@@ -160,19 +160,39 @@ function Starter({ lang, asset, strategy, option }: { lang: Lang; asset: Asset; 
 function LivePreview({ lang, asset, p }: { lang: Lang; asset: Asset; p: PreviewView }) {
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: previewKeys.list(asset.id) });
-  const remove = useMutation({ mutationFn: () => deletePreview(asset.id, p.id), onSettled: refresh });
+  const remove = useMutation({ mutationFn: () => deletePreview(asset.id, p.id), onSettled: () => { setAsking(false); refresh(); } });
+  const [asking, setAsking] = useState(false);
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
   return (
     <div className="space-y-3">
       {WORKING.includes(p.status!) && <Chip tone="progress" live>{workingText(lang, p.status)}</Chip>}
       {p.status === 'SELECTING' && <CandidatePicker lang={lang} asset={asset} p={p} onDone={refresh} />}
       {p.status === 'READY' && <Review lang={lang} asset={asset} p={p} onDone={refresh} />}
       <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" variant="ghost" loading={remove.isPending} onClick={() => remove.mutate()}>
+        <Button size="sm" variant="ghost" loading={remove.isPending} onClick={(e) => { setOpener(e.currentTarget); setAsking(true); }}>
           <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
           {p.published ? t(lang, 'Gỡ và xoá bản xem trước', 'Take down and delete') : t(lang, 'Xoá bản xem trước', 'Delete this preview')}
         </Button>
         <Problem lang={lang} error={remove.error} />
       </div>
+      {asking && (
+        <Dialog
+          title={p.published ? t(lang, 'Gỡ và xoá bản xem trước này?', 'Take down and delete this preview?') : t(lang, 'Xoá bản xem trước này?', 'Delete this preview?')}
+          onClose={() => setAsking(false)}
+          returnFocusTo={opener}
+          actions={<>
+            <button type="button" className={DIALOG_BTN.cancel} onClick={() => setAsking(false)}>{t(lang, 'Huỷ', 'Cancel')}</button>
+            <button type="button" className={DIALOG_BTN.danger} disabled={remove.isPending} onClick={() => remove.mutate()}>{t(lang, 'Xoá', 'Delete')}</button>
+          </>}
+        >
+          <p className="text-[13px] text-slate-600 dark:text-slate-300">
+            {p.published
+              ? t(lang, 'Người mua không còn thấy bản xem trước này, liên kết đang mở bị thu hồi ngay. Ảnh đã dựng bị xoá; muốn có lại phải tạo bản mới.',
+                'Buyers stop seeing this preview and open links are revoked at once. The rendered pages are deleted; to show a preview again you create a new one.')
+              : t(lang, 'Ảnh đã dựng bị xoá; muốn có lại phải tạo bản mới.', 'The rendered pages are deleted; to show a preview again you create a new one.')}
+          </p>
+        </Dialog>
+      )}
     </div>
   );
 }

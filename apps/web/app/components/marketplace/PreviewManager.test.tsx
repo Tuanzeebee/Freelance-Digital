@@ -116,6 +116,21 @@ describe('PreviewManager', () => {
     expect(screen.getByRole('button', { name: /Hide from buyers/ })).toBeTruthy();
   });
 
+  it('deleting asks first, says a published preview goes away for buyers, and Cancel deletes nothing', async () => {
+    const calls = server([{ ...readyFlow, published: true, labels: 'generic' }]);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /Take down and delete/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toMatch(/buyers/i);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: /Take down and delete/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/previews/p2'))).toBe(true));
+  });
+
   it('explains raw HTML bundles (D-2)', async () => {
     server([]);
     mount();
