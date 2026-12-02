@@ -136,11 +136,13 @@ describe('PreviewManager', () => {
     mount();
     await screen.findByText('n8n workflow diagram');
     expect(screen.queryByText('PDF pages')).toBeNull(); // PREVIEW_PDF_ENABLED off: no pdf option
+    expect(screen.getByText(/watermarked image pages, or an n8n workflow diagram/)).toBeTruthy();
     cleanup();
 
     const calls = server([], [...options, { strategy: 'pdf', count: 2, source_paths: ['docs/guide.pdf', 'docs/spec.pdf'] }]);
     mount();
     expect(await screen.findByText('PDF pages')).toBeTruthy();
+    expect(screen.getByText(/watermarked image pages, pages of a PDF, or an n8n workflow diagram/)).toBeTruthy();
     expect(screen.getByText(/first 20 % of the pages/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('PDF file'), { target: { value: 'docs/spec.pdf' } });
     fireEvent.click(screen.getByRole('button', { name: 'Render pages' }));

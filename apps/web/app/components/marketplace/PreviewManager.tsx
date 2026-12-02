@@ -54,9 +54,13 @@ export function PreviewManager({ lang, asset }: { lang: Lang; asset: Asset }) {
       <div className="space-y-1">
         <h2 id="preview-manager-title" className={`text-base font-bold ${heading}`}>{t(lang, 'Bản xem trước có đóng dấu', 'Watermarked previews')}</h2>
         <p className="text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed max-w-prose">
-          {t(lang,
-            'Prova dựng bản xem trước từ chính gói đã niêm phong: trang ảnh có đóng dấu, hoặc sơ đồ workflow n8n. Không có gì được công khai cho tới khi bạn xem lại và xác nhận.',
-            'Prova builds previews from the sealed bundle itself: watermarked image pages, or an n8n workflow diagram. Nothing becomes public until you review it and confirm.')}
+          {opts.data?.some((o) => o.strategy === 'pdf')
+            ? t(lang,
+              'Prova dựng bản xem trước từ chính gói đã niêm phong: trang ảnh có đóng dấu, các trang của một file PDF, hoặc sơ đồ workflow n8n. Không có gì được công khai cho tới khi bạn xem lại và xác nhận.',
+              'Prova builds previews from the sealed bundle itself: watermarked image pages, pages of a PDF, or an n8n workflow diagram. Nothing becomes public until you review it and confirm.')
+            : t(lang,
+              'Prova dựng bản xem trước từ chính gói đã niêm phong: trang ảnh có đóng dấu, hoặc sơ đồ workflow n8n. Không có gì được công khai cho tới khi bạn xem lại và xác nhận.',
+              'Prova builds previews from the sealed bundle itself: watermarked image pages, or an n8n workflow diagram. Nothing becomes public until you review it and confirm.')}
         </p>
         <p className="flex items-start gap-2 text-[12px] text-slate-500 leading-relaxed max-w-prose">
           <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" strokeWidth={2} aria-hidden />
