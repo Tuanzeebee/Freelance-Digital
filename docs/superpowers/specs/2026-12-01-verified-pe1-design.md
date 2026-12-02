@@ -299,6 +299,15 @@ Pages: `min(5, max(1, floor(20 % of page_count)))`, 20 s per document.
 
 **G0 (needs your OK, blocks Part D only):** run the same probe once on the VPS, at a quiet time, under `systemd-run` with 768 MB and half a CPU, no network, about two minutes, files removed after. Pass when: warm init ≤ 0.5 s, 5-page deck ≤ 8 s, cold init ≤ 30 s, peak ≤ 700 MB, gateway P99 unaffected. Fail ⇒ Part D is dropped and I report alternatives.
 
+### 9.7 Part D decisions (D-18, 02/12/2026)
+
+- Pages: the renderer renders the first `min(N, max(1, floor(page_count / 5)))` pages with `N = 5`; there is no page picker. The seller reviews every rendered page before publishing, as for images.
+- A PDF preview names one `.pdf` member of the sealed zip (≤ 10 MiB, `%PDF-` magic checked by the worker before the renderer sees it) and goes straight to `QUEUED`; then `RENDERING → MODERATING → READY` like images.
+- Migration `0020`: `strategy` also allows `pdf`; `renderer_build` (text) records the renderer build that produced the pages, and `P1_RENDER.renderer` for a PDF is `{name: "pdf-renderer/pdfium-wasm", build: renderer_build}`. Down is refused while a `pdf` row exists.
+- Buyers see a published PDF preview in its own tab "Tài liệu / Document", next to "Pages" and "Workflow".
+- Renderer metrics (`cpu_ms`, `peak_rss_kb`, `wall_ms`, pages) go to the asset-worker log only.
+- `PREVIEW_PDF_ENABLED=false` (default): no `pdf` option, create refused (`NOT_PREVIEWABLE`), a queued PDF preview fails `RENDERER_OFF`, and published PDF previews are hidden at once (list, session and page; old keys 403). Images and workflow do not change.
+
 ## 10. UI flows
 
 **Buyer, asset page** (`AssetDetailsView`): "Verification report" becomes a list of checks from `/verification`. Each row: name, status chip with text (never colour alone), one-line coverage ("0 of 11 files compared"), expandable *Checked / Not checked / Does not prove*. A "Not checked" block follows. Below: content hash, receipts with anchor status, link to `/verify?asset=`. Loading skeleton, error with retry, and "Evidence is being prepared" when pending.
