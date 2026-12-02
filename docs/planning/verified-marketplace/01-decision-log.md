@@ -44,11 +44,16 @@ One row per decision. Do not re-ask a row marked Approved or Directed. Next free
 | M-5 | Integrated into the existing listing and detail pages |
 | M-6 | Watermark and download limits are described as deterrents |
 
+### Round 4 (02/12/2026)
+
+| # | Decision |
+|---|---|
+| D-14 | **Part A approved** after its report (branch `feature/verified-marketplace`, HEAD `3442749f`). Parts B to E stay unapproved. |
+
 ## Open: needs the owner
 
 | # | Question |
 |---|---|
-| A-1 | Approval of Part A after its report |
 | B…E | Approval of the remaining parts, one by one |
 
 ## Fixed by earlier ADRs (not re-asked)
