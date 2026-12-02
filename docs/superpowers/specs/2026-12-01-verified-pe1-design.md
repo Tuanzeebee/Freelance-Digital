@@ -307,7 +307,7 @@ Pages: `min(5, max(1, floor(20 % of page_count)))`, 20 s per document.
 | 5 pages of the deck | ≤ 8 s | 4.03–4.22 s | pass |
 | cold init (empty compilation cache) | ≤ 30 s | 24.0 s, 24.4 s | pass |
 | peak memory | ≤ 700 MB | cgroup `memory.peak` 605 MB (flate bomb); per process ≤ 577 MB; tuned deck 187 MB; `oom_kill 0` | pass |
-| gateway `/health` P99 (300 / 3,000 requests, loopback) | "unaffected" | before 1.0 / 1.5 ms, during 3.4 ms (p95 1.9 ms, max 37.6 ms), after 1.1 / 1.1 ms | owner's call: 2.3× in relative terms, 3.4 ms absolute (ADR-057 target < 50 ms) |
+| gateway `/health` P99 (300 / 3,000 requests, loopback) | P99 during < 10 ms and under ADR-057 (D-19) | before 1.0 / 1.5 ms, during 3.4 ms (p95 1.9 ms, max 37.6 ms), after 1.1 / 1.1 ms | pass (owner, D-19) |
 
 Other: default settings (no cache, no tuning) 478 MB and 9.1 s init; all 13 pages 6.8 s; `many_pages` 5 of 20,000 in 0.7 s; encrypted, corrupt, truncated, not-a-PDF refused at open in ≤ 23 ms; billion laughs, flate bomb, many ops and recursive forms trapped inside WASM in 2.6–8.5 s at ≤ 577 MB; the 20000 × 20000 image hit the 20 s deadline (19.7 s, 257 MB); `/etc/hostname` not readable with the empty `FSConfig`. CPU: 58 s of CPU over 116 s for the whole set (the 50 % quota held).
 
