@@ -352,3 +352,14 @@ func TestPDF_P1Render_NamesTheRendererAndTheFile(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+// MinIO down while the pages are stored: an infrastructure error, retried, never a finding.
+func TestPDF_StorageDown_Retried_NotFailed(t *testing.T) {
+	f := newPreviewJobFixture(t)
+	_, p := f.pdfPreview(t, &fakePDF{res: renderedPages(t, 2, 13)}, pdfBody)
+	f.store.putErr = errStorage // reading the bundle works, storing a page fails
+	got, err := f.run(t, p, PreviewActionRender)
+	if err == nil || got.Status != entity.PreviewRendering || len(got.Pages) != 0 {
+		t.Fatalf("storage error became a finding: %+v %v", got, err)
+	}
+}

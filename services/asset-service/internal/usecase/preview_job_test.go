@@ -61,11 +61,15 @@ func bombPNG() string {
 type hookStore struct {
 	ObjectStore
 	beforePut func()
+	putErr    error // every Put fails with it (storage down while pages are stored)
 }
 
 func (h *hookStore) Put(ctx context.Context, bucket, key string, r io.Reader) error {
 	if h.beforePut != nil {
 		h.beforePut()
+	}
+	if h.putErr != nil {
+		return h.putErr
 	}
 	return h.ObjectStore.Put(ctx, bucket, key, r)
 }
