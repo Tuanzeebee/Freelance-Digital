@@ -1,9 +1,12 @@
 package proxy
 
 import (
+	"bytes"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -599,6 +602,36 @@ func TestRegister_PreviewSessions_GuestLimited30PerMinute(t *testing.T) {
 		}
 		if want := map[bool]int{true: 200, false: 429}[i <= 30]; resp.StatusCode != want {
 			t.Fatalf("call %d = %d, want %d", i, resp.StatusCode, want)
+		}
+	}
+}
+
+// Preview keys, download tokens and other bearer secrets travel in URLs. The gateway keeps no
+// access log; this guards that a failing upstream (the one error path that knows the URL) puts
+// the secret neither in a log line nor in the error body sent back.
+func TestForward_DeadUpstream_URLSecretNotLoggedOrEchoed(t *testing.T) {
+	dead := httptest.NewServer(http.NotFoundHandler())
+	dead.Close()
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	defer log.SetOutput(os.Stderr)
+	app := fiber.New()
+	Register(app, Config{AssetServiceURL: dead.URL, RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+	const secret = "LEAKCHECKpreviewKey0123456789abcdefghijklmn"
+	for _, u := range []string{
+		"/api/v1/assets/11111111-2222-4333-8444-555555555555/previews/66666666-7777-4888-8999-000000000000/pages/1/lg?s=" + secret,
+		"/api/v1/downloads/" + secret,
+	} {
+		resp, err := app.Test(httptest.NewRequest("GET", u, nil), 5000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode < 500 {
+			t.Fatalf("%s reached no failing upstream: %d", u, resp.StatusCode)
+		}
+		if bytes.Contains(body, []byte(secret)) || bytes.Contains(logs.Bytes(), []byte(secret)) {
+			t.Fatalf("secret leaked: body %q log %q", body, logs.String())
 		}
 	}
 }
