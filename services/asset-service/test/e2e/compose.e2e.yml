@@ -30,6 +30,9 @@ services:
     ports: ["29090:9090"]
     environment:
       MINIO_PUBLIC_ENDPOINT: localhost:29000
+      # PE-1 Part B: anchor evidence receipts quickly on Anvil (flag and keys come from the shell / .env)
+      EVIDENCE_ANCHOR_INTERVAL: 15s
+      EVIDENCE_ANCHOR_RETRY: 30s
   blockchain-service:
     ports: !override ["28083:8083"]
     environment:

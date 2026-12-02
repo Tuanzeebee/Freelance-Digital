@@ -238,6 +238,7 @@ Quirk máy dev Windows: `export GOPATH="$USERPROFILE/go"` trước lệnh `go`; 
 |---|---|---|
 | Giỏ hàng | ADR-047: `cart_items`, `/me/cart`, web giỏ + trả lần lượt từng món (13/11/2026); `e2e_cart.py` 23/23 | xong, chờ duyệt |
 | Giấy phép | ADR-050: 3 gói/tài sản, suất Extended + độc quyền, mã giấy phép + `/verify`, web bán/chọn/chứng nhận (16/11/2026); `e2e_licenses.py` | xong, chờ duyệt |
+| PE-1 B | ADR-064: biên nhận bằng chứng ký Ed25519 (L1/L2), chuỗi `event_hash`, anchor theo lô trên Anvil, `/assets/:id/receipts`, `/receipt-keys`, `/verify?asset=` kiểm biên nhận + gói đã tải, `scripts/verify_asset.mjs` (02/12/2026); `e2e_evidence.py` 32/32 | xong, chờ duyệt (STOP B) |
 | 0 | Spec v2 + ADR-003 (EIP-712 non-custodial, giá VND+AVAX, chỉ ZIP, MinIO/Meili/ClamAV/sqlc) | duyệt |
 | 1 | go-auth InternalAuth, gateway route, bảng migration riêng, compose infra | duyệt |
 | 2 | Migration 0003, sqlc, state machine CAS + history, outbox, DLQ | duyệt |
