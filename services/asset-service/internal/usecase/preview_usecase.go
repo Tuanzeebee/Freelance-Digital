@@ -190,7 +190,7 @@ func (u *PreviewUsecase) Select(ctx context.Context, owner, assetID, previewID u
 		seen[path] = true
 	}
 	ok, err := u.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewSelecting}, Attempt: p.Attempt,
-		To: entity.PreviewQueued, Selection: slices.Clone(paths), Events: []repository.OutboxEvent{previewEvent(PreviewActionRender, p)}})
+		To: entity.PreviewQueued, Selection: slices.Clone(paths), Candidates: &[]entity.PreviewCandidate{}, Events: []repository.OutboxEvent{previewEvent(PreviewActionRender, p)}})
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}

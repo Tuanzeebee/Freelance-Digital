@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -204,4 +205,157 @@ func TestPreviewRepo_MoveWithChildren_StoredUnderNewAttempt(t *testing.T) {
 	if string(gw.Graph) != string(graph) || gw.OutputHash != h {
 		t.Fatalf("%+v", gw)
 	}
+}
+
+// moderatingPreview stores a MODERATING preview at attempt 1 with n pending pages.
+func moderatingPreview(t *testing.T, pr PreviewRepository, a *entity.Asset, n int, asked time.Time) (*entity.Preview, []entity.PreviewPage) {
+	t.Helper()
+	p := newPreview(a, entity.PreviewImages)
+	p.Status = entity.PreviewQueued
+	if err := pr.Create(context.Background(), p); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := pr.Move(context.Background(), PreviewMove{ID: p.ID, From: []string{entity.PreviewQueued}, To: entity.PreviewRendering, NextAttempt: true}); !ok || err != nil {
+		t.Fatalf("claim %v %v", ok, err)
+	}
+	h := strings.Repeat("cd", 32)
+	var pages []entity.PreviewPage
+	for i := 1; i <= n; i++ {
+		pages = append(pages, entity.PreviewPage{ID: uuid.New(), N: i, SourcePath: fmt.Sprintf("%d.png", i), SourceSize: 1, SourceSHA256: h,
+			W: 1, H: 1, Status: entity.PagePending, RequestedAt: asked, ThumbSHA256: h, LgSHA256: h})
+	}
+	if ok, err := pr.Move(context.Background(), PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: 1, To: entity.PreviewModerating, Pages: pages}); !ok || err != nil {
+		t.Fatalf("render %v %v", ok, err)
+	}
+	return p, pages
+}
+
+func TestPreviewRepo_DecidePage_ConcurrentLastVerdicts_FinishOnce(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	pr := NewPreviewRepository(pool)
+	a := sealedAsset(t, repo, uuid.New())
+	p, pages := moderatingPreview(t, pr, a, 8, time.Now())
+	var mu sync.Mutex
+	finishes := 0
+	var wg sync.WaitGroup
+	for _, g := range pages {
+		wg.Add(1)
+		go func(g entity.PreviewPage) {
+			defer wg.Done()
+			_, err := pr.DecidePage(context.Background(), p.ID, 1, g.ID, entity.PageApproved, func(all []entity.PreviewPage) PreviewFinish {
+				mu.Lock()
+				finishes++
+				mu.Unlock()
+				return PreviewFinish{To: entity.PreviewReady, OutputHash: strings.Repeat("ef", 32)}
+			})
+			if err != nil {
+				t.Error(err)
+			}
+		}(g)
+	}
+	wg.Wait()
+	got, _ := pr.Get(context.Background(), p.ID)
+	if finishes != 1 || got.Status != entity.PreviewReady || got.OutputHash != strings.Repeat("ef", 32) {
+		t.Fatalf("finishes %d, %+v", finishes, got)
+	}
+	// Late or wrong-attempt verdicts change nothing.
+	if ok, _ := pr.DecidePage(context.Background(), p.ID, 1, pages[0].ID, entity.PageRejected, nil); ok {
+		t.Fatal("a decided page changed again")
+	}
+}
+
+func TestPreviewRepo_RequeuePages_StampsAndQueuesOnce(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	pr := NewPreviewRepository(pool)
+	a := sealedAsset(t, repo, uuid.New())
+	p, _ := moderatingPreview(t, pr, a, 2, time.Now().Add(-time.Hour))
+	key := uuid.NewString()
+	msg := func(pp PendingPage) (OutboxEvent, error) {
+		return OutboxEvent{Exchange: ExchangePlatformEvents, RoutingKey: "image.moderate", Payload: map[string]string{"k": key, "page": pp.Page.ID.String()}}, nil
+	}
+	now := time.Now()
+	n, err := pr.RequeuePages(context.Background(), now.Add(-time.Minute), now, 100, msg)
+	if err != nil || n < 2 || pendingOutbox(t, pool, key) < 2 {
+		t.Fatalf("n %d, outbox %d, %v", n, pendingOutbox(t, pool, key), err)
+	}
+	before := pendingOutbox(t, pool, key)
+	if _, err := pr.RequeuePages(context.Background(), now.Add(-time.Minute), now, 100, msg); err != nil || pendingOutbox(t, pool, key) != before {
+		t.Fatalf("asked again right away: %v", err)
+	}
+	_ = p
+}
+
+func TestPreviewRepo_StaleTouchPurgeViews(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	pr := NewPreviewRepository(pool)
+	a := sealedAsset(t, repo, uuid.New())
+	p := newPreview(a, entity.PreviewImages)
+	if err := pr.Create(context.Background(), p); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), `UPDATE asset_previews SET updated_at = NOW() - interval '1 hour', attempt = 3 WHERE id = $1`, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	stale, err := pr.Stale(context.Background(), []string{entity.PreviewScanning}, time.Now().Add(-time.Minute), 1000)
+	if err != nil || !slices.ContainsFunc(stale, func(s *entity.Preview) bool { return s.ID == p.ID }) {
+		t.Fatalf("stale %v %v", stale, err)
+	}
+	if ok, _ := pr.Touch(context.Background(), p.ID, entity.PreviewScanning, 2); ok {
+		t.Fatal("touched with a wrong attempt")
+	}
+	if ok, err := pr.Touch(context.Background(), p.ID, entity.PreviewScanning, 3); !ok || err != nil {
+		t.Fatalf("touch %v %v", ok, err)
+	}
+	stale, _ = pr.Stale(context.Background(), []string{entity.PreviewScanning}, time.Now().Add(-time.Minute), 1000)
+	if slices.ContainsFunc(stale, func(s *entity.Preview) bool { return s.ID == p.ID }) {
+		t.Fatal("still stale after touch")
+	}
+	// Live at attempt 3: attempts 1..2 can go. Deleted asset: all 3.
+	jobs, _ := pr.PurgeJobs(context.Background(), 1000)
+	if j := findPurge(jobs, p.ID); j == nil || j.From != 1 || j.To != 2 {
+		t.Fatalf("live purge %+v", j)
+	}
+	_ = pr.MarkPurged(context.Background(), p.ID, 3)
+	jobs, _ = pr.PurgeJobs(context.Background(), 1000)
+	if findPurge(jobs, p.ID) != nil {
+		t.Fatal("purged attempts listed again")
+	}
+	if _, err := pool.Exec(context.Background(), `UPDATE assets SET deleted_at = NOW() WHERE id = $1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	jobs, _ = pr.PurgeJobs(context.Background(), 1000)
+	if j := findPurge(jobs, p.ID); j == nil || j.From != 3 || j.To != 3 {
+		t.Fatalf("deleted asset purge %+v", j)
+	}
+	old, fresh := uuid.New(), uuid.New()
+	if _, err := pool.Exec(context.Background(), `INSERT INTO preview_views (id, preview_id, account_id, viewed_at) VALUES
+	    ($1, $3, $4, NOW() - interval '91 days'), ($2, $3, NULL, NOW() - interval '89 days')`, old, fresh, p.ID, uuid.New()); err == nil {
+		t.Fatal("a view row without account or guest session was accepted")
+	}
+	if _, err := pool.Exec(context.Background(), `INSERT INTO preview_views (id, preview_id, account_id, viewed_at) VALUES ($1, $2, $3, NOW() - interval '91 days')`, old, p.ID, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), `INSERT INTO preview_views (id, preview_id, guest_session, viewed_at) VALUES ($1, $2, $3, NOW() - interval '89 days')`, fresh, p.ID, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := pr.DeleteViewsBefore(context.Background(), time.Now().Add(-90*24*time.Hour)); err != nil || n < 1 {
+		t.Fatalf("deleted %d %v", n, err)
+	}
+	var left int
+	_ = pool.QueryRow(context.Background(), `SELECT count(*) FROM preview_views WHERE id = ANY($1)`, []uuid.UUID{old, fresh}).Scan(&left)
+	if left != 1 {
+		t.Fatalf("%d of the two views left", left)
+	}
+}
+
+func findPurge(jobs []PreviewPurge, id uuid.UUID) *PreviewPurge {
+	for i := range jobs {
+		if jobs[i].ID == id {
+			return &jobs[i]
+		}
+	}
+	return nil
 }

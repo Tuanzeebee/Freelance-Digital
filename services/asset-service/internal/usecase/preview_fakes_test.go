@@ -18,6 +18,7 @@ type fakePreviewRepo struct {
 	mu     sync.Mutex
 	byID   map[uuid.UUID]*entity.Preview
 	events []repository.OutboxEvent
+	views  map[uuid.UUID]time.Time
 }
 
 func newFakePreviewRepo() *fakePreviewRepo {
@@ -89,6 +90,10 @@ func (f *fakePreviewRepo) Move(_ context.Context, m repository.PreviewMove) (boo
 	if !ok || !slices.Contains(m.From, p.Status) || p.Attempt != m.Attempt {
 		return false, nil
 	}
+	if p.Status == entity.PreviewRendering && (m.To == entity.PreviewModerating || m.To == entity.PreviewReady) {
+		now := time.Now().UTC()
+		p.RenderedAt = &now
+	}
 	p.Status = m.To
 	if m.NextAttempt {
 		p.Attempt++
@@ -121,6 +126,9 @@ func (f *fakePreviewRepo) Move(_ context.Context, m repository.PreviewMove) (boo
 	if m.OutputHash != "" {
 		p.OutputHash = m.OutputHash
 	}
+	if m.Source != nil {
+		p.SourceSHA256, p.SourceSize = m.Source.SourceSHA256, m.Source.SourceSize
+	}
 	p.UpdatedAt = time.Now().UTC()
 	f.events = append(f.events, m.Events...)
 	return true, nil
@@ -137,4 +145,112 @@ func (f *fakePreviewRepo) previewEvents() []string {
 		}
 	}
 	return out
+}
+
+func (f *fakePreviewRepo) DecidePage(_ context.Context, previewID uuid.UUID, attempt int, pageID uuid.UUID, status string,
+	finish func([]entity.PreviewPage) repository.PreviewFinish) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p, ok := f.byID[previewID]
+	if !ok || p.Status != entity.PreviewModerating || p.Attempt != attempt {
+		return false, nil
+	}
+	i := slices.IndexFunc(p.Pages, func(g entity.PreviewPage) bool { return g.ID == pageID && g.Status == entity.PagePending })
+	if i < 0 {
+		return false, nil
+	}
+	p.Pages[i].Status = status
+	if slices.ContainsFunc(p.Pages, func(g entity.PreviewPage) bool { return g.Status == entity.PagePending }) {
+		return true, nil
+	}
+	fin := finish(slices.Clone(p.Pages))
+	p.Status, p.ErrorCode, p.OutputHash = fin.To, fin.ErrorCode, fin.OutputHash
+	return true, nil
+}
+
+func (f *fakePreviewRepo) RequeuePages(_ context.Context, olderThan, now time.Time, limit int,
+	msg func(repository.PendingPage) (repository.OutboxEvent, error)) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, p := range f.byID {
+		if p.Status != entity.PreviewModerating {
+			continue
+		}
+		for i := range p.Pages {
+			if p.Pages[i].Status == entity.PagePending && p.Pages[i].RequestedAt.Before(olderThan) && n < limit {
+				p.Pages[i].RequestedAt = now
+				e, err := msg(repository.PendingPage{PreviewID: p.ID, Page: p.Pages[i]})
+				if err != nil {
+					return n, err
+				}
+				f.events = append(f.events, e)
+				n++
+			}
+		}
+	}
+	return n, nil
+}
+
+func (f *fakePreviewRepo) Stale(_ context.Context, statuses []string, before time.Time, limit int) ([]*entity.Preview, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []*entity.Preview
+	for _, p := range f.byID {
+		if slices.Contains(statuses, p.Status) && p.UpdatedAt.Before(before) && len(out) < limit {
+			out = append(out, clonePreview(p))
+		}
+	}
+	return out, nil
+}
+
+func (f *fakePreviewRepo) Touch(_ context.Context, id uuid.UUID, status string, attempt int, events ...repository.OutboxEvent) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p, ok := f.byID[id]
+	if !ok || p.Status != status || p.Attempt != attempt {
+		return false, nil
+	}
+	p.UpdatedAt = time.Now().UTC()
+	f.events = append(f.events, events...)
+	return true, nil
+}
+
+func (f *fakePreviewRepo) PurgeJobs(_ context.Context, limit int) ([]repository.PreviewPurge, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []repository.PreviewPurge
+	for _, p := range f.byID {
+		upto := p.Attempt - 1
+		if p.Status == entity.PreviewFailed || p.Status == entity.PreviewDisabled {
+			upto = p.Attempt
+		}
+		below := max(p.PurgedBelow, 1)
+		if below <= upto && len(out) < limit {
+			out = append(out, repository.PreviewPurge{ID: p.ID, From: below, To: upto})
+		}
+	}
+	return out, nil
+}
+
+func (f *fakePreviewRepo) MarkPurged(_ context.Context, id uuid.UUID, below int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if p, ok := f.byID[id]; ok {
+		p.PurgedBelow = max(p.PurgedBelow, below)
+	}
+	return nil
+}
+
+func (f *fakePreviewRepo) DeleteViewsBefore(_ context.Context, t time.Time) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var n int64
+	for id, at := range f.views {
+		if at.Before(t) {
+			delete(f.views, id)
+			n++
+		}
+	}
+	return n, nil
 }

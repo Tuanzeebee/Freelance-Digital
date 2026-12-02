@@ -73,7 +73,9 @@ type Config struct {
 	BuildSHA               string        // written into receipts as runner.build
 
 	// PreviewEnabled turns on PE-1 Part C previews (PREVIEW_ENABLED, default false).
-	PreviewEnabled bool
+	PreviewEnabled       bool
+	PreviewSweepInterval time.Duration // how often asset-worker runs the preview sweep
+	PreviewStuckAfter    time.Duration // a scan or render not finished after this is queued again
 }
 
 // Load reads configuration from the environment and returns it.
@@ -134,6 +136,13 @@ func Load() (*Config, error) {
 func loadEvidence(cfg *Config) error {
 	cfg.EvidenceEnabled = os.Getenv("EVIDENCE_ENABLED") == "true"
 	cfg.PreviewEnabled = os.Getenv("PREVIEW_ENABLED") == "true"
+	var perr error
+	if cfg.PreviewSweepInterval, perr = time.ParseDuration(getEnv("PREVIEW_SWEEP_INTERVAL", "5m")); perr != nil || cfg.PreviewSweepInterval <= 0 {
+		return fmt.Errorf("config.Load: PREVIEW_SWEEP_INTERVAL must be a positive duration")
+	}
+	if cfg.PreviewStuckAfter, perr = time.ParseDuration(getEnv("PREVIEW_STUCK_AFTER", "15m")); perr != nil || cfg.PreviewStuckAfter <= 0 {
+		return fmt.Errorf("config.Load: PREVIEW_STUCK_AFTER must be a positive duration")
+	}
 	cfg.BuildSHA = getEnv("BUILD_SHA", "dev")
 	var err error
 	if cfg.EvidenceAnchorInterval, err = time.ParseDuration(getEnv("EVIDENCE_ANCHOR_INTERVAL", "10m")); err != nil || cfg.EvidenceAnchorInterval <= 0 {

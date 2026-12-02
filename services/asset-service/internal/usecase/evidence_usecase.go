@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+	imaging "github.com/Tuanzeebee/Freelance-Digital/packages/go-imaging"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/evidence"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/metrics"
@@ -130,7 +131,7 @@ func (u *EvidenceUsecase) issue(ctx context.Context, id uuid.UUID) error {
 		log.Printf("SECURITY: sealed original of asset %s no longer matches its content hash (decrypt %v, hash %v)",
 			a.ID, res.DecryptOK, res.HashMatches)
 		if needL1 {
-			_, err := u.append(ctx, a, entity.LevelIntegrity, a.OnchainAssetID, nil, sub, []entity.Check{integrity})
+			_, err := u.append(ctx, a, entity.LevelIntegrity, a.OnchainAssetID, nil, sub, []entity.Check{integrity}, nil)
 			return err
 		}
 		return nil
@@ -144,7 +145,7 @@ func (u *EvidenceUsecase) issue(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	if needL1 {
-		if _, err := u.append(ctx, a, entity.LevelIntegrity, a.OnchainAssetID, root[:], sub, []entity.Check{integrity}); err != nil {
+		if _, err := u.append(ctx, a, entity.LevelIntegrity, a.OnchainAssetID, root[:], sub, []entity.Check{integrity}, nil); err != nil {
 			return err
 		}
 	}
@@ -155,7 +156,7 @@ func (u *EvidenceUsecase) issue(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	_, err = u.append(ctx, a, entity.LevelChecks, "", root[:], sub, append(checks, similarityCheck(a.DetectionReport)))
+	_, err = u.append(ctx, a, entity.LevelChecks, "", root[:], sub, append(checks, similarityCheck(a.DetectionReport)), nil)
 	return err
 }
 
@@ -237,14 +238,14 @@ func onchainOf(a *entity.Asset) *evidence.Onchain {
 
 // append signs the next receipt of the asset's chain; an existing one with the same key wins.
 func (u *EvidenceUsecase) append(ctx context.Context, a *entity.Asset, level, dedupe string, root []byte,
-	sub evidence.Subject, checks []entity.Check) (entity.Receipt, error) {
+	sub evidence.Subject, checks []entity.Check, render *evidence.Render) (entity.Receipt, error) {
 	key := repository.ReceiptKey{Level: level, ContentHash: a.ContentHash, Dedupe: dedupe}
 	r, _, err := u.evidence.Append(ctx, a.ID, key, func(prev []byte, seq int) (entity.Receipt, error) {
 		at := u.now()
 		jws, err := evidence.Sign(u.key, evidence.Claims{
 			V: evidence.SchemaVersion, JTI: uuid.NewString(), Iss: evidence.Issuer, Iat: at.Unix(), Level: level,
 			Subject: sub, Checks: checks, NotChecked: neverChecked,
-			Runner: evidence.Runner{Name: "asset-worker", Build: u.build}, Prev: hex.EncodeToString(prev),
+			Runner: evidence.Runner{Name: "asset-worker", Build: u.build}, Prev: hex.EncodeToString(prev), Render: render,
 		})
 		if err != nil {
 			return entity.Receipt{}, err
@@ -254,4 +255,51 @@ func (u *EvidenceUsecase) append(ctx context.Context, a *entity.Asset, level, de
 			FileRoot: root, Dedupe: dedupe, Kid: u.kid, JWS: jws, PrevHash: prev, EventHash: eh[:], CreatedAt: at}, nil
 	})
 	return r, err
+}
+
+// IssueRender signs the P1_RENDER receipt of a published preview (PE-1 Part C, spec §6): asset,
+// bundle version and input hash in the subject; preview hash, selected sources, outputs,
+// renderer build, watermark policy and render time in the render block. One receipt per
+// (preview, preview hash): publishing the same bytes again adds nothing.
+func (u *EvidenceUsecase) IssueRender(ctx context.Context, p *entity.Preview) error {
+	const op = "EvidenceUsecase.IssueRender"
+	a, err := u.assets.GetByID(ctx, p.AssetID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	if a.ContentHash != p.ContentHash {
+		return nil // superseded meanwhile; the preview is no longer shown
+	}
+	rendered := p.UpdatedAt
+	if p.RenderedAt != nil {
+		rendered = *p.RenderedAt
+	}
+	r := &evidence.Render{PreviewID: p.ID.String(), Strategy: p.Strategy, PreviewHash: p.PreviewHash,
+		Renderer: evidence.Runner{Name: "asset-worker/preview", Build: u.build}, RenderedAt: rendered.UTC().Format(time.RFC3339)}
+	switch p.Strategy {
+	case entity.PreviewWorkflow:
+		r.Labels = p.Labels
+		r.Sources = []evidence.RenderSource{{Path: firstOf(p.Selection), Size: p.SourceSize, SHA256: p.SourceSHA256}}
+		r.GraphSHA256 = sha256Hex(p.PublicGraph)
+		r.Watermark = evidence.Watermark{Policy: "none"}
+	default:
+		r.Sources = []evidence.RenderSource{}
+		for _, g := range p.Pages {
+			if g.Status != entity.PageApproved {
+				continue
+			}
+			r.Sources = append(r.Sources, evidence.RenderSource{Path: g.SourcePath, Size: g.SourceSize, SHA256: g.SourceSHA256})
+			r.Outputs = append(r.Outputs, evidence.RenderOutput{N: g.N, ThumbSHA256: g.ThumbSHA256, LgSHA256: g.LgSHA256})
+		}
+		r.Watermark = evidence.Watermark{Policy: imaging.WatermarkPolicy, Text: previewLabel(a.ID), Opacity: imaging.WatermarkOpacity,
+			Pattern: imaging.WatermarkPattern, Variants: []string{"thumb", "lg"}}
+	}
+	sub := evidence.Subject{AssetID: a.ID.String(), Version: p.BundleVersion, ContentHash: p.ContentHash, Onchain: onchainOf(a)}
+	if _, err := u.append(ctx, a, entity.LevelRender, p.ID.String()+":"+p.PreviewHash, nil, sub, []entity.Check{}, r); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return nil
 }

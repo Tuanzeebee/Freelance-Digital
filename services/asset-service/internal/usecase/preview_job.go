@@ -42,11 +42,21 @@ type PreviewJob struct {
 	media    string // asset-media bucket
 	enabled  bool
 	now      func() time.Time
+
+	// Evidence signs the P1_RENDER receipt at publish (nil = EVIDENCE_ENABLED off).
+	Evidence *EvidenceUsecase
+	// Keys revokes page keys when a preview is superseded (nil in tests that do not care).
+	Keys PreviewKeyRevoker
+	// RetryAfter: a page waiting this long for its verdict is sent to moderation again.
+	RetryAfter time.Duration
+	// StuckAfter: a scan or render not finished after this is queued again (3 attempts at most).
+	StuckAfter time.Duration
 }
 
 // NewPreviewJob constructs a PreviewJob; with enabled false every message is acked unread.
 func NewPreviewJob(w *WorkerUsecase, assets repository.AssetRepository, previews repository.PreviewRepository, store ObjectStore, mediaBucket string, enabled bool) *PreviewJob {
-	return &PreviewJob{worker: w, assets: assets, previews: previews, store: store, media: mediaBucket, enabled: enabled, now: time.Now}
+	return &PreviewJob{worker: w, assets: assets, previews: previews, store: store, media: mediaBucket, enabled: enabled, now: time.Now,
+		RetryAfter: 5 * time.Minute, StuckAfter: 15 * time.Minute}
 }
 
 func previewObject(previewID uuid.UUID, attempt int, name string) string {
@@ -89,6 +99,7 @@ func previewHashPages(pages []entity.PreviewPage) string {
 type previewMessage struct {
 	PreviewID string `json:"preview_id"`
 	AssetID   string `json:"asset_id"`
+	ChildID   string `json:"child_id"`
 	Action    string `json:"action"`
 }
 
@@ -102,6 +113,17 @@ func (j *PreviewJob) Handle(ctx context.Context, payload []byte) error {
 	var m previewMessage
 	if err := json.Unmarshal(payload, &m); err != nil {
 		return fmt.Errorf("%s: %w: %w", op, queue.ErrPermanent, err)
+	}
+	if m.Action == PreviewActionSupersede {
+		parent, err1 := uuid.Parse(m.AssetID)
+		child, err2 := uuid.Parse(m.ChildID)
+		if err1 != nil || err2 != nil {
+			return fmt.Errorf("%s: %w: asset_id/child_id", op, queue.ErrPermanent)
+		}
+		if err := j.supersede(ctx, parent, child); err != nil {
+			return fmt.Errorf("%s: %w", op, err)
+		}
+		return nil
 	}
 	id, err := uuid.Parse(m.PreviewID)
 	if err != nil {
@@ -119,6 +141,8 @@ func (j *PreviewJob) Handle(ctx context.Context, payload []byte) error {
 		err = j.scan(ctx, p)
 	case PreviewActionRender:
 		err = j.render(ctx, p)
+	case PreviewActionReceipt:
+		err = j.receipt(ctx, p)
 	default:
 		return fmt.Errorf("%s: %w: action %q", op, queue.ErrPermanent, m.Action)
 	}
@@ -353,6 +377,7 @@ func (j *PreviewJob) render(ctx context.Context, p *entity.Preview) error {
 
 func (j *PreviewJob) renderWorkflow(ctx context.Context, p *entity.Preview, attempt int) error {
 	var graph Graph
+	var source entity.PreviewPage
 	code := ""
 	done, err := j.withBundle(ctx, p, attempt, func(_ []string, byName map[string]*zip.File) error {
 		f, ok := byName[firstOf(p.Selection)]
@@ -368,6 +393,7 @@ func (j *PreviewJob) renderWorkflow(ctx context.Context, p *entity.Preview, atte
 		if err != nil {
 			return err
 		}
+		source = entity.PreviewPage{SourceSHA256: sha256Hex(data), SourceSize: int64(len(data))}
 		graph, err = ProjectWorkflow(data)
 		switch {
 		case errors.Is(err, ErrWorkflowTooLarge):
@@ -388,7 +414,7 @@ func (j *PreviewJob) renderWorkflow(ctx context.Context, p *entity.Preview, atte
 		return err
 	}
 	_, err = j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: attempt,
-		To: entity.PreviewReady, Graph: b, OutputHash: previewHashGraph(b)})
+		To: entity.PreviewReady, Graph: b, OutputHash: previewHashGraph(b), Source: &source})
 	return err
 }
 

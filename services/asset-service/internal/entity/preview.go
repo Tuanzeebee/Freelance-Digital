@@ -102,6 +102,10 @@ type Preview struct {
 	DisabledBy     *uuid.UUID
 	DisabledAt     *time.Time
 	DisabledReason string
+	RenderedAt     *time.Time // when the last render finished (P1 receipt)
+	SourceSHA256   string     // workflow: the selected JSON file
+	SourceSize     int64
+	PurgedBelow    int // objects of attempts below this are deleted
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Pages          []PreviewPage      // of the current attempt

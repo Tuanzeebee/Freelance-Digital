@@ -20,6 +20,10 @@ CREATE TABLE asset_previews (
   preview_hash    CHAR(64),
   published       BOOLEAN NOT NULL DEFAULT FALSE,
   published_at    TIMESTAMPTZ,
+  rendered_at     TIMESTAMPTZ,                       -- the last render finished
+  source_sha256   CHAR(64),                          -- workflow: the selected JSON file
+  source_size     BIGINT,
+  purged_below    INT NOT NULL DEFAULT 1,            -- objects of attempts below this are deleted
   requested_by    UUID NOT NULL,
   disabled_by     UUID,
   disabled_at     TIMESTAMPTZ,
