@@ -29,4 +29,9 @@ Part A made `GET /assets/:id/verification` say what was checked, what was not an
 
 ## Evidence (local, 02/12/2026)
 
-See STOP B report in the plan ledger: `e2e_evidence.py` 32/32 on the p3e2e stack with Anvil, browser `/verify` verified and the downloaded bundle matched; tamper runs (edited receipt row, flipped ciphertext byte, changed file) all reported as failed.
+- `e2e_evidence.py` 32/32 on the p3e2e stack with Anvil (33/33 with `--big`); browser `/verify` verified and the downloaded bundle matched.
+- Tamper runs, each reported as failed: one file changed in the zip (script exit 1), a receipt row edited with the trigger disabled (exit 1, ignored by the report; a plain UPDATE is refused), one ciphertext byte flipped in MinIO (signed L1 `failed`, no L2, status unchanged, metric + SECURITY log).
+- 472 MiB stored zip (119 files): L1 + L2 issued 8.2 s after `PASSED`, asset-worker peak 235 MiB during the evidence job.
+- Rollback drill: flag off on the new image gives the Part A report and no receipts; the Part A image (18badd22) runs on the new schema (p6 28/28, p5 31/31, list p95 3.8 ms, search p95 5.6 ms); rolled forward with the flag on, `e2e_evidence.py` 32/32 again.
+- Regressions: asset-service, api-gateway, mcp-server, dispute-, job-, notification-service (`go-filescan` users) and `go-filescan` Go tests all pass; E2E p3 35/35, p4 16/16, p6 28/28, p7 15/15; web 2250/2250, `verify_asset.test.mjs` 11/11.
+
