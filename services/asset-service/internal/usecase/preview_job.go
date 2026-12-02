@@ -24,6 +24,7 @@ import (
 	imaging "github.com/Tuanzeebee/Freelance-Digital/packages/go-imaging"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/pdfclient"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
 )
@@ -51,6 +52,20 @@ type PreviewJob struct {
 	RetryAfter time.Duration
 	// StuckAfter: a scan or render not finished after this is queued again (3 attempts at most).
 	StuckAfter time.Duration
+
+	pdf   PDFRenderer // WithPDF (Part D)
+	pdfOn bool
+}
+
+// PDFRenderer is pdf-renderer as asset-worker sees it (pdfclient.Client).
+type PDFRenderer interface {
+	Render(ctx context.Context, pdf []byte, pages int) (*pdfclient.Result, error)
+}
+
+// WithPDF sets the renderer and PREVIEW_PDF_ENABLED. Off: a queued pdf preview fails RENDERER_OFF.
+func (j *PreviewJob) WithPDF(r PDFRenderer, enabled bool) *PreviewJob {
+	j.pdf, j.pdfOn = r, enabled
+	return j
 }
 
 // NewPreviewJob constructs a PreviewJob; with enabled false every message is acked unread.
@@ -320,8 +335,11 @@ func (j *PreviewJob) render(ctx context.Context, p *entity.Preview) error {
 		return err
 	}
 	p.Status = entity.PreviewRendering
-	if p.Strategy == entity.PreviewWorkflow {
+	switch p.Strategy {
+	case entity.PreviewWorkflow:
 		return j.renderWorkflow(ctx, p, attempt)
+	case entity.PreviewPDF:
+		return j.renderPDF(ctx, p, attempt)
 	}
 	label := previewLabel(p.AssetID)
 	var pages []entity.PreviewPage
@@ -343,23 +361,11 @@ func (j *PreviewJob) render(ctx context.Context, p *entity.Preview) error {
 				skipped[skipReason(err)]++
 				continue
 			}
-			n := len(pages) + 1
-			thumbKey := previewObject(p.ID, attempt, fmt.Sprintf("%02d-thumb.jpg", n))
-			for key, v := range map[string]imaging.Variant{thumbKey: thumb, previewObject(p.ID, attempt, fmt.Sprintf("%02d-lg.jpg", n)): large} {
-				if err := j.store.Put(ctx, j.media, key, bytes.NewReader(v.Data)); err != nil {
-					return err
-				}
-			}
-			url, err := j.store.PresignGetInternal(ctx, j.media, thumbKey, previewModerationTTL)
+			page, ev, err := j.storePage(ctx, p, attempt, len(pages)+1, name, data, thumb, large)
 			if err != nil {
 				return err
 			}
-			page := entity.PreviewPage{ID: uuid.New(), N: n, SourcePath: name, SourceSize: int64(len(data)), SourceSHA256: sha256Hex(data),
-				W: large.W, H: large.H, Status: entity.PagePending, RequestedAt: j.now().UTC(), ThumbSHA256: sha256Hex(thumb.Data), LgSHA256: sha256Hex(large.Data)}
-			pages = append(pages, page)
-			events = append(events, platformEvent(TopicImageModerate, map[string]any{
-				"event_id": uuid.NewString(), "kind": "preview", "ref_id": page.ID, "parent_id": p.ID, "image_url": url, "occurred_at": j.now().UTC(),
-			}))
+			pages, events = append(pages, page), append(events, ev)
 		}
 		return nil
 	})
@@ -375,6 +381,107 @@ func (j *PreviewJob) render(ctx context.Context, p *entity.Preview) error {
 	}
 	moved, err := j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: attempt,
 		To: entity.PreviewModerating, Pages: pages, Skipped: skipped, Events: events})
+	if err == nil && !moved {
+		j.lostClaim(ctx, p.ID, attempt)
+	}
+	return err
+}
+
+// storePage uploads page n of an attempt and returns it with its moderation request; source is
+// the bundle member it was made from.
+func (j *PreviewJob) storePage(ctx context.Context, p *entity.Preview, attempt, n int, sourcePath string, source []byte,
+	thumb, large imaging.Variant) (entity.PreviewPage, repository.OutboxEvent, error) {
+	thumbKey := previewObject(p.ID, attempt, fmt.Sprintf("%02d-thumb.jpg", n))
+	for key, v := range map[string]imaging.Variant{thumbKey: thumb, previewObject(p.ID, attempt, fmt.Sprintf("%02d-lg.jpg", n)): large} {
+		if err := j.store.Put(ctx, j.media, key, bytes.NewReader(v.Data)); err != nil {
+			return entity.PreviewPage{}, repository.OutboxEvent{}, err
+		}
+	}
+	url, err := j.store.PresignGetInternal(ctx, j.media, thumbKey, previewModerationTTL)
+	if err != nil {
+		return entity.PreviewPage{}, repository.OutboxEvent{}, err
+	}
+	page := entity.PreviewPage{ID: uuid.New(), N: n, SourcePath: sourcePath, SourceSize: int64(len(source)), SourceSHA256: sha256Hex(source),
+		W: large.W, H: large.H, Status: entity.PagePending, RequestedAt: j.now().UTC(), ThumbSHA256: sha256Hex(thumb.Data), LgSHA256: sha256Hex(large.Data)}
+	return page, platformEvent(TopicImageModerate, map[string]any{
+		"event_id": uuid.NewString(), "kind": "preview", "ref_id": page.ID, "parent_id": p.ID, "image_url": url, "occurred_at": j.now().UTC(),
+	}), nil
+}
+
+// renderPDF sends the one selected PDF to the isolated pdf-renderer (Part D, spec section 9) and
+// treats its pages like bundled images: decoded again, watermarked, stored and moderated. A busy or
+// unreachable renderer is retried; after the last attempt the preview fails RENDERER_OFF.
+func (j *PreviewJob) renderPDF(ctx context.Context, p *entity.Preview, attempt int) error {
+	if !j.pdfOn || j.pdf == nil {
+		return j.fail(ctx, p, attempt, entity.PreviewErrRendererOff, "")
+	}
+	name, code := firstOf(p.Selection), ""
+	var data []byte
+	done, err := j.withBundle(ctx, p, attempt, func(_ []string, byName map[string]*zip.File) error {
+		f, ok := byName[name]
+		if !ok {
+			code = entity.PreviewErrNotPreviewable
+			return nil
+		}
+		b, err := readMember(f, entity.MaxPDFBytes)
+		switch {
+		case errors.Is(err, errTooBig):
+			code = entity.PreviewErrPDFLimit
+		case err != nil:
+			return err
+		case !bytes.HasPrefix(b, []byte("%PDF-")): // magic bytes, never the name
+			code = entity.PreviewErrPDFCorrupt
+		default:
+			data = b
+		}
+		return nil
+	})
+	if done || err != nil {
+		return err
+	}
+	if code != "" {
+		return j.fail(ctx, p, attempt, code, "")
+	}
+	res, err := j.pdf.Render(ctx, data, pdfclient.MaxPages)
+	switch {
+	case errors.Is(err, pdfclient.ErrBusy), errors.Is(err, pdfclient.ErrDown):
+		if attempt >= previewMaxAttempts {
+			return j.fail(ctx, p, attempt, entity.PreviewErrRendererOff, err.Error())
+		}
+		return fmt.Errorf("renderPDF: %w", err)
+	case errors.Is(err, pdfclient.ErrEncrypted):
+		return j.fail(ctx, p, attempt, entity.PreviewErrPDFEncrypted, "")
+	case errors.Is(err, pdfclient.ErrLimit):
+		return j.fail(ctx, p, attempt, entity.PreviewErrPDFLimit, "")
+	case errors.Is(err, pdfclient.ErrCorrupt):
+		return j.fail(ctx, p, attempt, entity.PreviewErrPDFCorrupt, "")
+	case err != nil:
+		return fmt.Errorf("renderPDF: %w", err)
+	}
+	if len(res.Pages) == 0 {
+		return j.fail(ctx, p, attempt, entity.PreviewErrPDFCorrupt, "no page")
+	}
+	log.Printf("preview %s: pdf rendered pages=%d/%d cpu_ms=%d peak_rss_kb=%d wall_ms=%d build=%q", p.ID, len(res.Pages), res.PageCount,
+		res.Metrics.CPUMs, res.Metrics.PeakRSSKB, res.Metrics.WallMs, res.Renderer)
+	label := previewLabel(p.AssetID)
+	var pages []entity.PreviewPage
+	var events []repository.OutboxEvent
+	for _, pg := range res.Pages {
+		// the renderer parsed hostile input: its JPEG is decoded and encoded again here
+		thumb, large, err := imaging.Watermarked(pg.JPEG, label)
+		if err != nil {
+			j.lostClaim(ctx, p.ID, attempt) // drop the pages this attempt already uploaded
+			return j.fail(ctx, p, attempt, entity.PreviewErrPDFCorrupt, fmt.Sprintf("page %d: %v", pg.N, err))
+		}
+		page, ev, err := j.storePage(ctx, p, attempt, pg.N, name, data, thumb, large)
+		if err != nil {
+			return err
+		}
+		pages, events = append(pages, page), append(events, ev)
+	}
+	moved, err := j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: attempt,
+		To: entity.PreviewModerating, Pages: pages, Events: events, RendererBuild: res.Renderer,
+		Source: &entity.PreviewPage{SourceSHA256: sha256Hex(data), SourceSize: int64(len(data))}})
 	if err == nil && !moved {
 		j.lostClaim(ctx, p.ID, attempt)
 	}

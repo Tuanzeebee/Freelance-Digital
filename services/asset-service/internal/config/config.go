@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -73,7 +74,11 @@ type Config struct {
 	BuildSHA               string        // written into receipts as runner.build
 
 	// PreviewEnabled turns on PE-1 Part C previews (PREVIEW_ENABLED, default false).
-	PreviewEnabled       bool
+	PreviewEnabled bool
+	// PreviewPDFEnabled turns on PDF previews (PREVIEW_PDF_ENABLED, default false, Part D); it
+	// only matters with PreviewEnabled. PDFRendererURL is the isolated pdf-renderer sidecar.
+	PreviewPDFEnabled    bool
+	PDFRendererURL       string
 	PreviewSweepInterval time.Duration // how often asset-worker runs the preview sweep
 	PreviewStuckAfter    time.Duration // a scan or render not finished after this is queued again
 }
@@ -136,6 +141,11 @@ func Load() (*Config, error) {
 func loadEvidence(cfg *Config) error {
 	cfg.EvidenceEnabled = os.Getenv("EVIDENCE_ENABLED") == "true"
 	cfg.PreviewEnabled = os.Getenv("PREVIEW_ENABLED") == "true"
+	cfg.PreviewPDFEnabled = os.Getenv("PREVIEW_PDF_ENABLED") == "true"
+	cfg.PDFRendererURL = getEnv("PDF_RENDERER_URL", "http://pdf-renderer:8090")
+	if u, err := url.Parse(cfg.PDFRendererURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("config.Load: PDF_RENDERER_URL must be an http(s) URL")
+	}
 	var perr error
 	if cfg.PreviewSweepInterval, perr = time.ParseDuration(getEnv("PREVIEW_SWEEP_INTERVAL", "5m")); perr != nil || cfg.PreviewSweepInterval <= 0 {
 		return fmt.Errorf("config.Load: PREVIEW_SWEEP_INTERVAL must be a positive duration")

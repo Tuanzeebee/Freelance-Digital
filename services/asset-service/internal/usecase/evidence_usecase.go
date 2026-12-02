@@ -297,6 +297,11 @@ func (u *EvidenceUsecase) IssueRender(ctx context.Context, p *entity.Preview) er
 		r.Watermark = evidence.Watermark{Policy: imaging.WatermarkPolicy, Text: previewLabel(a.ID), Opacity: imaging.WatermarkOpacity,
 			Pattern: imaging.WatermarkPattern, Variants: []string{"thumb", "lg"}}
 	}
+	if p.Strategy == entity.PreviewPDF {
+		// every page comes from the one PDF; its pages were drawn by the isolated renderer
+		r.Sources = []evidence.RenderSource{{Path: firstOf(p.Selection), Size: p.SourceSize, SHA256: p.SourceSHA256}}
+		r.Renderer = evidence.Runner{Name: "pdf-renderer/pdfium-wasm", Build: p.RendererBuild}
+	}
 	sub := evidence.Subject{AssetID: a.ID.String(), Version: p.BundleVersion, ContentHash: p.ContentHash, Onchain: onchainOf(a)}
 	if _, err := u.append(ctx, a, entity.LevelRender, p.ID.String()+":"+p.PreviewHash, nil, sub, []entity.Check{}, r); err != nil {
 		return fmt.Errorf("%s: %w", op, err)

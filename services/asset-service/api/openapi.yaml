@@ -503,7 +503,7 @@ paths:
               type: object
               required: [strategy]
               properties:
-                strategy: { type: string, enum: [images, workflow] }
+                strategy: { type: string, enum: [images, workflow, pdf], description: "pdf needs PREVIEW_PDF_ENABLED (Part D) and a source_path" }
                 source_path: { type: string, description: "workflow only: one .json from preview-options" }
       responses:
         "202": { description: "Preview row; rendering runs in asset-worker" }
@@ -581,7 +581,7 @@ paths:
 
   /assets/{id}/previews/{pid}/pages/{n}/{size}:
     get:
-      summary: One watermarked page (images strategy). Needs ?s=<key>; the key, the preview row and asset access are re-checked
+      summary: One watermarked page (images or pdf strategy). Needs ?s=<key>; the key, the preview row and asset access are re-checked
       parameters:
         - { $ref: "#/components/parameters/AssetID" }
         - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }

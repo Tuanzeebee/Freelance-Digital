@@ -421,3 +421,41 @@ func TestPreviewRepo_PublishUnpublishDisableAddView(t *testing.T) {
 		t.Fatalf("guest views = %d", n)
 	}
 }
+
+// Part D (0020): a pdf preview stores the PDF as its source and the renderer build that made
+// its pages, for the P1_RENDER receipt.
+func TestPreviewRepo_PDFStrategy_RendererBuild(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	pr := NewPreviewRepository(pool)
+	a := sealedAsset(t, repo, uuid.New())
+	p := newPreview(a, entity.PreviewPDF)
+	p.Status, p.Selection = entity.PreviewQueued, []string{"docs/guide.pdf"}
+	if err := pr.Create(context.Background(), p); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := pr.Move(context.Background(), PreviewMove{ID: p.ID, From: []string{entity.PreviewQueued}, Attempt: 0, To: entity.PreviewRendering, NextAttempt: true}); !ok || err != nil {
+		t.Fatalf("claim %v %v", ok, err)
+	}
+	page := entity.PreviewPage{ID: uuid.New(), N: 1, SourcePath: "docs/guide.pdf", SourceSize: 900, SourceSHA256: strings.Repeat("ab", 32),
+		W: 1600, H: 2263, Status: entity.PagePending, RequestedAt: time.Now(), ThumbSHA256: strings.Repeat("cd", 32), LgSHA256: strings.Repeat("ef", 32)}
+	ok, err := pr.Move(context.Background(), PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: 1, To: entity.PreviewModerating,
+		Pages: []entity.PreviewPage{page}, Source: &entity.PreviewPage{SourceSize: 900, SourceSHA256: strings.Repeat("ab", 32)}, RendererBuild: "go-pdfium v1.21.5"})
+	if !ok || err != nil {
+		t.Fatalf("move %v %v", ok, err)
+	}
+	got, err := pr.Get(context.Background(), p.ID)
+	if err != nil || got.Strategy != entity.PreviewPDF || got.RendererBuild != "go-pdfium v1.21.5" || got.SourceSize != 900 || len(got.Pages) != 1 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	// a later move without a build keeps the one recorded
+	if _, err := pr.Move(context.Background(), PreviewMove{ID: p.ID, From: []string{entity.PreviewModerating}, Attempt: 1, To: entity.PreviewReady, OutputHash: strings.Repeat("12", 32)}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := pr.Get(context.Background(), p.ID); got.RendererBuild != "go-pdfium v1.21.5" {
+		t.Fatalf("build lost: %q", got.RendererBuild)
+	}
+	if _, err := pool.Exec(context.Background(), `UPDATE asset_previews SET strategy = 'video' WHERE id = $1`, p.ID); err == nil {
+		t.Fatal("strategy check accepts anything")
+	}
+}

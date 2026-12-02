@@ -7,10 +7,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// Preview strategies (PE-1 Part C, spec §8). Part D adds "pdf".
+// Preview strategies (PE-1 Part C, spec §8; Part D adds pdf, §9.7).
 const (
 	PreviewImages   = "images"
 	PreviewWorkflow = "workflow"
+	PreviewPDF      = "pdf"
 )
 
 // Preview states (spec §8, D-17). FAILED and DISABLED are terminal; `published` is a separate
@@ -44,6 +45,7 @@ const (
 	MaxPreviewImages     = 12
 	MaxPreviewCandidates = 48
 	MaxWorkflowBytes     = 2 << 20
+	MaxPDFBytes          = 10 << 20 // pdf-renderer's request limit (spec §9.5)
 )
 
 // Preview error codes (spec §8); the web app has VN and EN text for each.
@@ -61,6 +63,10 @@ const (
 	PreviewErrModerationReject = "MODERATION_REJECTED"
 	PreviewErrInternal         = "INTERNAL"
 	PreviewErrDeleted          = "DELETED" // the owner deleted it
+	PreviewErrPDFEncrypted     = "PDF_ENCRYPTED"
+	PreviewErrPDFCorrupt       = "PDF_CORRUPT"
+	PreviewErrPDFLimit         = "PDF_LIMIT"
+	PreviewErrRendererOff      = "RENDERER_OFF"
 )
 
 // previewMoves is the state table: from → allowed targets. A worker re-claiming its own
@@ -104,9 +110,10 @@ type Preview struct {
 	DisabledAt     *time.Time
 	DisabledReason string
 	RenderedAt     *time.Time // when the last render finished (P1 receipt)
-	SourceSHA256   string     // workflow: the selected JSON file
+	SourceSHA256   string     // workflow: the selected JSON file; pdf: the PDF
 	SourceSize     int64
-	PurgedBelow    int // objects of attempts below this are deleted
+	RendererBuild  string // pdf: build of the pdf-renderer that made the pages (P1_RENDER)
+	PurgedBelow    int    // objects of attempts below this are deleted
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Pages          []PreviewPage      // of the current attempt
