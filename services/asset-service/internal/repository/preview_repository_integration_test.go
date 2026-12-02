@@ -359,3 +359,65 @@ func findPurge(jobs []PreviewPurge, id uuid.UUID) *PreviewPurge {
 	}
 	return nil
 }
+
+func TestPreviewRepo_PublishUnpublishDisableAddView(t *testing.T) {
+	ctx := context.Background()
+	pool := testPool(t)
+	pr := NewPreviewRepository(pool)
+	a := sealedAsset(t, NewAssetRepository(pool), uuid.New())
+	p := newPreview(a, entity.PreviewWorkflow)
+	if err := pr.Create(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	key := uuid.NewString()
+	ev := OutboxEvent{Exchange: ExchangeAssetEvents, RoutingKey: "asset.preview", Payload: map[string]string{"k": key}}
+	if ok, err := pr.Publish(ctx, p.ID, 1, entity.LabelsNames, []byte(`{"nodes":[]}`), "h", ev); ok || err != nil {
+		t.Fatalf("published while SCANNING: %v %v", ok, err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE asset_previews SET status = 'READY', attempt = 2 WHERE id = $1`, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := pr.Publish(ctx, p.ID, 1, entity.LabelsNames, nil, "h", ev); ok {
+		t.Fatal("published with a stale attempt")
+	}
+	if pendingOutbox(t, pool, key) != 0 {
+		t.Fatal("event written without a publish")
+	}
+	if ok, err := pr.Publish(ctx, p.ID, 2, entity.LabelsGeneric, []byte(`{"nodes":[]}`), strings.Repeat("b", 64), ev); !ok || err != nil {
+		t.Fatalf("publish %v %v", ok, err)
+	}
+	got, _ := pr.Get(ctx, p.ID)
+	if !got.Published || got.PublishedAt == nil || got.Labels != entity.LabelsGeneric || got.PreviewHash != strings.Repeat("b", 64) || pendingOutbox(t, pool, key) != 1 {
+		t.Fatalf("after publish %+v", got)
+	}
+	if ok, _ := pr.Unpublish(ctx, p.ID); !ok {
+		t.Fatal("unpublish")
+	}
+	if ok, _ := pr.Unpublish(ctx, p.ID); ok {
+		t.Fatal("unpublished twice")
+	}
+	mod := uuid.New()
+	if ok, err := pr.Disable(ctx, p.ID, mod, "copyright claim"); !ok || err != nil {
+		t.Fatalf("disable %v %v", ok, err)
+	}
+	got, _ = pr.Get(ctx, p.ID)
+	if got.Status != entity.PreviewDisabled || got.Published || got.DisabledBy == nil || *got.DisabledBy != mod ||
+		got.DisabledAt == nil || got.DisabledReason != "copyright claim" {
+		t.Fatalf("after disable %+v", got)
+	}
+	if ok, _ := pr.Disable(ctx, p.ID, mod, "again"); ok {
+		t.Fatal("disabled twice")
+	}
+	guest := uuid.New()
+	if err := pr.AddView(ctx, p.ID, nil, &guest); err != nil {
+		t.Fatal(err)
+	}
+	if err := pr.AddView(ctx, p.ID, nil, nil); err == nil {
+		t.Fatal("a view with neither account nor guest session was stored")
+	}
+	var n int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM preview_views WHERE preview_id = $1 AND guest_session = $2 AND account_id IS NULL`, p.ID, guest).Scan(&n)
+	if n != 1 {
+		t.Fatalf("guest views = %d", n)
+	}
+}

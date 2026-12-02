@@ -25,7 +25,9 @@ type PreviewGrant struct {
 	PreviewID   string `json:"preview_id"`
 	ContentHash string `json:"content_hash"`
 	Attempt     int    `json:"attempt"`
-	Resource    string `json:"resource"`
+	Resource    string `json:"resource"`  // pages (published) or review (owner, moderator)
+	Viewer      string `json:"viewer"`    // account id, "" for a guest: access is re-checked as them
+	Moderator   bool   `json:"moderator"` // issued to a moderator
 }
 
 // PreviewKeys issues random 15-minute preview keys. Like download tokens, only a hash of the

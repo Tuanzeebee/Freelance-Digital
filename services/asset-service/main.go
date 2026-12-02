@@ -154,6 +154,8 @@ func main() {
 		Commerce: commerceUC, Moderation: usecase.NewModerationUsecase(assetRepo), Images: imageUC,
 		Cart:   usecase.NewCartUsecase(assetRepo, repository.NewCartRepository(pool)),
 		Limits: limitUC,
+		Previews: usecase.NewPreviewUsecase(assetRepo, repository.NewPreviewRepository(pool), cfg.PreviewEnabled).
+			WithServing(redisx.NewPreviewKeys(rdb), store, cfg.BucketMedia), // PE-1 Part C: 404 while the flag is off
 	}, redisx.NewRateLimiter(rdb)).Register(app, requireIdentity, optionalIdentity)
 
 	// --- Run with graceful shutdown

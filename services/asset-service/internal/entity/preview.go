@@ -60,6 +60,7 @@ const (
 	PreviewErrWorkflowTooLarge = "WORKFLOW_TOO_LARGE"
 	PreviewErrModerationReject = "MODERATION_REJECTED"
 	PreviewErrInternal         = "INTERNAL"
+	PreviewErrDeleted          = "DELETED" // the owner deleted it
 )
 
 // previewMoves is the state table: from → allowed targets. A worker re-claiming its own

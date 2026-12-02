@@ -19,7 +19,11 @@ type fakePreviewRepo struct {
 	byID   map[uuid.UUID]*entity.Preview
 	events []repository.OutboxEvent
 	views  map[uuid.UUID]time.Time
+	// viewRows records AddView calls in order (no IP column exists to record).
+	viewRows []viewRow
 }
+
+type viewRow struct{ account, guest *uuid.UUID }
 
 func newFakePreviewRepo() *fakePreviewRepo {
 	return &fakePreviewRepo{byID: map[uuid.UUID]*entity.Preview{}}
@@ -253,4 +257,48 @@ func (f *fakePreviewRepo) DeleteViewsBefore(_ context.Context, t time.Time) (int
 		}
 	}
 	return n, nil
+}
+
+func (f *fakePreviewRepo) Publish(_ context.Context, id uuid.UUID, attempt int, labels string, publicGraph []byte, previewHash string,
+	events ...repository.OutboxEvent) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p, ok := f.byID[id]
+	if !ok || p.Status != entity.PreviewReady || p.Attempt != attempt {
+		return false, nil
+	}
+	now := time.Now().UTC()
+	p.Published, p.PublishedAt, p.Labels, p.PublicGraph, p.PreviewHash = true, &now, labels, slices.Clone(publicGraph), previewHash
+	f.events = append(f.events, events...)
+	return true, nil
+}
+
+func (f *fakePreviewRepo) Unpublish(_ context.Context, id uuid.UUID) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p, ok := f.byID[id]
+	if !ok || !p.Published {
+		return false, nil
+	}
+	p.Published = false
+	return true, nil
+}
+
+func (f *fakePreviewRepo) Disable(_ context.Context, id, by uuid.UUID, reason string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p, ok := f.byID[id]
+	if !ok || p.Status == entity.PreviewFailed || p.Status == entity.PreviewDisabled {
+		return false, nil
+	}
+	now := time.Now().UTC()
+	p.Status, p.Published, p.DisabledBy, p.DisabledAt, p.DisabledReason = entity.PreviewDisabled, false, &by, &now, reason
+	return true, nil
+}
+
+func (f *fakePreviewRepo) AddView(_ context.Context, _ uuid.UUID, account, guest *uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.viewRows = append(f.viewRows, viewRow{account: account, guest: guest})
+	return nil
 }

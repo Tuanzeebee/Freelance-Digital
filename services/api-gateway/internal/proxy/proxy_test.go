@@ -52,6 +52,13 @@ func TestRegister_RoutesAssetPathsToAssetService(t *testing.T) {
 		{"GET", "/api/v1/assets/123", false, 200, "asset"},
 		{"GET", "/api/v1/categories", false, 200, "asset"},
 		{"POST", "/api/v1/assets/123/track", false, 200, "asset"},
+		// PE-1 Part C: guests open a preview session; the 15-minute key in ?s= opens the pages.
+		{"POST", "/api/v1/assets/123/preview-sessions", false, 200, "asset"},
+		{"GET", "/api/v1/assets/123/previews/456/pages/1/lg?s=k", false, 200, "asset"},
+		{"POST", "/api/v1/assets/123/previews", false, 401, ""},
+		{"POST", "/api/v1/assets/123/previews/456/publish", false, 401, ""},
+		{"POST", "/api/v1/moderation/assets/123/previews/456/disable", false, 401, ""},
+		{"POST", "/api/v1/moderation/assets/123/previews/456/disable", true, 200, "asset"},
 		{"POST", "/api/v1/assets", false, 401, ""},
 		{"POST", "/api/v1/assets", true, 200, "asset"},
 		{"PATCH", "/api/v1/assets/123", false, 401, ""},
@@ -576,5 +583,22 @@ func TestRegister_BillingGenerations_RateLimited10PerMinute(t *testing.T) {
 	}
 	if codes[200] != 10 || codes[429] != 1 {
 		t.Fatalf("codes = %v, want 10x200 + 1x429", codes)
+	}
+}
+
+// D-17 C-7: guests opening preview sessions are limited at the gateway too (asset-service also limits).
+func TestRegister_PreviewSessions_GuestLimited30PerMinute(t *testing.T) {
+	asset := upstream("asset")
+	defer asset.Close()
+	app := fiber.New()
+	Register(app, Config{AssetServiceURL: asset.URL, RequireAuth: requireAuth, OptionalAuth: optionalAuth})
+	for i := 1; i <= 31; i++ {
+		resp, err := app.Test(httptest.NewRequest("POST", "/api/v1/assets/123/preview-sessions", nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := map[bool]int{true: 200, false: 429}[i <= 30]; resp.StatusCode != want {
+			t.Fatalf("call %d = %d, want %d", i, resp.StatusCode, want)
+		}
 	}
 }

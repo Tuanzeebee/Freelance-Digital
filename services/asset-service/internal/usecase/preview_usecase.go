@@ -46,6 +46,10 @@ type PreviewUsecase struct {
 	previews repository.PreviewRepository
 	enabled  bool
 	now      func() time.Time
+
+	keys    PreviewKeyStore // WithServing
+	objects PreviewObjects
+	media   string
 }
 
 // NewPreviewUsecase constructs a PreviewUsecase; with enabled false every call is ErrNotFound.

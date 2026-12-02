@@ -51,6 +51,16 @@ type PreviewRepository interface {
 	MarkPurged(ctx context.Context, id uuid.UUID, below int) error
 	// DeleteViewsBefore removes view log rows older than t (D-17 C-2: 90 days).
 	DeleteViewsBefore(ctx context.Context, t time.Time) (int64, error)
+
+	// Publish marks a READY preview at attempt published with what the public will get, and
+	// queues events, in one transaction.
+	Publish(ctx context.Context, id uuid.UUID, attempt int, labels string, publicGraph []byte, previewHash string, events ...OutboxEvent) (bool, error)
+	// Unpublish hides a published preview; false when it was not published.
+	Unpublish(ctx context.Context, id uuid.UUID) (bool, error)
+	// Disable is a moderator's stop: any live preview becomes DISABLED with who, when and why.
+	Disable(ctx context.Context, id, by uuid.UUID, reason string) (bool, error)
+	// AddView logs who opened a preview: an account or a random guest session, never an IP.
+	AddView(ctx context.Context, previewID uuid.UUID, account, guest *uuid.UUID) error
 }
 
 // PreviewFinish is where a preview goes once its last page is moderated.
@@ -496,4 +506,52 @@ func (r *pgPreviewRepository) DeleteViewsBefore(ctx context.Context, t time.Time
 		return 0, fmt.Errorf("pgPreviewRepository.DeleteViewsBefore: %w", err)
 	}
 	return tag.RowsAffected(), nil
+}
+
+func (r *pgPreviewRepository) Publish(ctx context.Context, id uuid.UUID, attempt int, labels string, publicGraph []byte, previewHash string,
+	events ...OutboxEvent) (bool, error) {
+	var public *string
+	if publicGraph != nil {
+		g := string(publicGraph)
+		public = &g
+	}
+	done := false
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE asset_previews SET published = TRUE, published_at = NOW(), labels = $3, public_graph = $4,
+		    preview_hash = $5, updated_at = NOW() WHERE id = $1 AND attempt = $2 AND status = 'READY'`, id, attempt, labels, public, previewHash)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		done = true
+		return insertEvents(ctx, sqlcdb.New(tx), events)
+	})
+	if err != nil {
+		return false, fmt.Errorf("pgPreviewRepository.Publish: %w", err)
+	}
+	return done, nil
+}
+
+func (r *pgPreviewRepository) Unpublish(ctx context.Context, id uuid.UUID) (bool, error) {
+	tag, err := r.pool.Exec(ctx, `UPDATE asset_previews SET published = FALSE, updated_at = NOW() WHERE id = $1 AND published`, id)
+	if err != nil {
+		return false, fmt.Errorf("pgPreviewRepository.Unpublish: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+func (r *pgPreviewRepository) Disable(ctx context.Context, id, by uuid.UUID, reason string) (bool, error) {
+	tag, err := r.pool.Exec(ctx, `UPDATE asset_previews SET status = 'DISABLED', published = FALSE, disabled_by = $2, disabled_at = NOW(),
+	    disabled_reason = $3, updated_at = NOW() WHERE id = $1 AND status NOT IN ('FAILED','DISABLED')`, id, by, reason)
+	if err != nil {
+		return false, fmt.Errorf("pgPreviewRepository.Disable: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+func (r *pgPreviewRepository) AddView(ctx context.Context, previewID uuid.UUID, account, guest *uuid.UUID) error {
+	if _, err := r.pool.Exec(ctx, `INSERT INTO preview_views (id, preview_id, account_id, guest_session) VALUES ($1,$2,$3,$4)`,
+		uuid.New(), previewID, account, guest); err != nil {
+		return fmt.Errorf("pgPreviewRepository.AddView: %w", err)
+	}
+	return nil
 }
