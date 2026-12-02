@@ -3,7 +3,9 @@ package imaging
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"math"
+	"strings"
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/basicfont"
@@ -59,15 +61,11 @@ func WatermarkedThumb(data []byte, label string) (Variant, error) {
 // unscaled grid of label cells and takes the label's glyph coverage there (nearest sample):
 // one pass over the pixels, no per-tile drawing, the same bytes on every run.
 func stamp(dst *image.RGBA, label string) *image.RGBA {
-	face := basicfont.Face7x13
-	tw := font.MeasureString(face, label).Ceil()
-	th := face.Height
+	mask := labelMask(label)
+	tw, th := mask.Rect.Dx(), mask.Rect.Dy()
 	if tw == 0 {
 		return dst
 	}
-	mask := image.NewAlpha(image.Rect(0, 0, tw, th))
-	d := font.Drawer{Dst: mask, Src: image.Opaque, Face: face, Dot: fixed.P(0, face.Ascent)}
-	d.DrawString(label)
 
 	b := dst.Bounds()
 	// The label spans about 40 % of the width; never smaller than the bitmap font itself.
@@ -108,4 +106,25 @@ func thumbSize(w, h int) (int, int) {
 		return thumbWidth, max(1, round(h*thumbWidth, w))
 	}
 	return w, h
+}
+
+// labelMask draws label once in the bitmap font: the glyph coverage stamp tiles. basicfont has no
+// U+00B7, which it would draw as a solid missing-glyph box: "·" takes a space's advance and a 2×2 dot
+// at mid x-height instead.
+func labelMask(label string) *image.Alpha {
+	face := basicfont.Face7x13
+	text := strings.ReplaceAll(label, "·", " ")
+	mask := image.NewAlpha(image.Rect(0, 0, font.MeasureString(face, text).Ceil(), face.Height))
+	d := font.Drawer{Dst: mask, Src: image.Opaque, Face: face, Dot: fixed.P(0, face.Ascent)}
+	for _, r := range label {
+		if r == '·' {
+			x, y := d.Dot.X.Floor()+2, face.Ascent-5
+			for _, p := range [][2]int{{x, y}, {x + 1, y}, {x, y + 1}, {x + 1, y + 1}} {
+				mask.SetAlpha(p[0], p[1], color.Alpha{A: 0xff})
+			}
+			r = ' '
+		}
+		d.DrawString(string(r))
+	}
+	return mask
 }

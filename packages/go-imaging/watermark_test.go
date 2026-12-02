@@ -124,3 +124,24 @@ func TestWatermarkedThumb_480(t *testing.T) {
 		t.Fatal("not a JPEG")
 	}
 }
+
+// basicfont has no U+00B7: drawn as is, the spec's "PROVA PREVIEW · <asset8>" separator came out as a
+// solid missing-glyph box on every page (C6 browser check). It must be a small dot at mid x-height.
+func TestLabelMask_MiddleDot_IsADotNotABox(t *testing.T) {
+	m := labelMask("·")
+	lit, minY, maxY := 0, 99, -1
+	for y := m.Rect.Min.Y; y < m.Rect.Max.Y; y++ {
+		for x := m.Rect.Min.X; x < m.Rect.Max.X; x++ {
+			if m.AlphaAt(x, y).A > 0 {
+				lit++
+				minY, maxY = min(minY, y), max(maxY, y)
+			}
+		}
+	}
+	if lit < 1 || lit > 6 || minY < 4 || maxY > 10 {
+		t.Fatalf("middle dot: %d lit pixels in rows %d..%d", lit, minY, maxY)
+	}
+	if w := m.Rect.Dx(); w != labelMask(" ").Rect.Dx() {
+		t.Fatalf("dot advance %d, space %d", w, labelMask(" ").Rect.Dx())
+	}
+}
