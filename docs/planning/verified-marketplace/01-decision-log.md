@@ -50,12 +50,13 @@ One row per decision. Do not re-ask a row marked Approved or Directed. Next free
 |---|---|
 | D-14 | **Part A approved** after its report (branch `feature/verified-marketplace`, HEAD `3442749f`). Parts B to E stay unapproved. |
 | D-15 | **Part B plan approved** (`docs/superpowers/plans/2026-12-02-verified-pe1-part-b.md`) with B-1…B-6 as recommended: Anvil for local anchoring, Fuji only at an approved staging deploy; a separate Ed25519 evidence key; malware `full` only when every byte was read and the version recorded; `catalogue_files` ≥ 64 bytes, common at ≥ 5 owners, warning with counts, ids for moderators only, never a status change; backfill 20 assets per 10 min; browser bundle check up to 200 MB. Stop at STOP B. |
+| D-16 | **Part B approved** at STOP B (02/12/2026, branch `feature/verified-evidence`, HEAD `52cc721c`). Push and PR later. Staging deploy and the first Fuji transaction only after the whole programme is finished. Next: plan Part C. |
 
 ## Open: needs the owner
 
 | # | Question |
 |---|---|
-| B…E | Approval of the remaining parts, one by one |
+| C…E | Approval of the remaining parts, one by one |
 
 ## Fixed by earlier ADRs (not re-asked)
 
