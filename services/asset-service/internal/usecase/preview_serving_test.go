@@ -19,10 +19,11 @@ import (
 
 // memKeys is redisx.PreviewKeys in memory (same contract; the Redis code has its own test).
 type memKeys struct {
-	mu     sync.Mutex
-	grants map[string]redisx.PreviewGrant
-	exp    map[string]time.Time
-	now    func() time.Time
+	mu        sync.Mutex
+	grants    map[string]redisx.PreviewGrant
+	exp       map[string]time.Time
+	now       func() time.Time
+	revokeErr error // Redis down: RevokeAll fails and every key stays
 }
 
 func newMemKeys() *memKeys {
@@ -50,6 +51,9 @@ func (k *memKeys) Check(_ context.Context, tok string) (*redisx.PreviewGrant, er
 func (k *memKeys) RevokeAll(_ context.Context, id uuid.UUID) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if k.revokeErr != nil {
+		return k.revokeErr
+	}
 	for tok, g := range k.grants {
 		if g.PreviewID == id.String() {
 			delete(k.grants, tok)
@@ -413,5 +417,68 @@ func TestPreviewRoutes_FlagOff_404(t *testing.T) {
 	}
 	if err := uc.Disable(context.Background(), uuid.New(), a.ID, uuid.New(), "reason ok"); !errors.Is(err, repository.ErrNotFound) {
 		t.Fatalf("disable: %v", err)
+	}
+}
+
+// Redis can fail between unpublishing (DB) and revoking: a buyer's key must still not come back
+// with the next publish. The grant names the publication it was issued for, not only the preview.
+func TestPages_RepublishAfterFailedRevoke_OldKeyStays403(t *testing.T) {
+	ctx := context.Background()
+	s := newServingFixture(t)
+	old, _, err := s.uc.Session(ctx, nil, false, s.asset.ID, s.p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.keys.revokeErr = errors.New("redis down")
+	if _, err := s.uc.Unpublish(ctx, s.asset.OwnerID, s.asset.ID, s.p.ID); err == nil {
+		t.Fatal("a failed revoke was reported as success")
+	}
+	s.keys.revokeErr = nil
+	if _, err := s.uc.Publish(ctx, s.asset.OwnerID, s.asset.ID, s.p.ID, s.p.OutputHash, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.uc.Page(ctx, s.asset.ID, s.p.ID, PreviewPage, 1, "thumb", old); !errors.Is(err, ErrPreviewToken) {
+		t.Fatalf("key of the earlier publication works again: %v", err)
+	}
+	fresh, _, _ := s.uc.Session(ctx, nil, false, s.asset.ID, s.p.ID)
+	if _, err := s.uc.Page(ctx, s.asset.ID, s.p.ID, PreviewPage, 1, "thumb", fresh); err != nil {
+		t.Fatalf("new key: %v", err)
+	}
+}
+
+// Generic labels hide names (D-17 C-6), and n8n node ids are free text the seller can set to a
+// step name (or worse): with generic labels the public graph numbers its nodes instead.
+func TestPublish_GenericLabels_NodeIDsCarryNoNames(t *testing.T) {
+	ctx := context.Background()
+	f := newPreviewJobFixture(t)
+	flow, _ := json.Marshal(map[string]any{
+		"nodes": []any{
+			map[string]any{"id": "Fetch-orders", "name": "Fetch orders", "type": "n8n-nodes-base.httpRequest", "position": []float64{0, 0}},
+			map[string]any{"id": "sk_live_51Hplanted", "name": "Charge card", "type": "n8n-nodes-base.stripe", "position": []float64{300, 0}},
+		},
+		"connections": map[string]any{"Fetch orders": map[string]any{"main": []any{[]any{map[string]any{"node": "Charge card", "type": "main", "index": 0}}}}},
+	})
+	a := f.sealedBundle(t, [][2]string{{"flow.json", string(flow)}})
+	a.SaleStatus = entity.SaleListed
+	p, _ := f.run(t, f.preview(a, entity.PreviewWorkflow, entity.PreviewQueued, "flow.json"), PreviewActionRender)
+	uc := NewPreviewUsecase(f.repo, f.previews, true).WithServing(newMemKeys(), f.pipeline.store, mediaBucket)
+	if _, err := uc.Publish(ctx, a.OwnerID, a.ID, p.ID, p.OutputHash, entity.LabelsGeneric); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := uc.List(ctx, nil, false, a.ID)
+	raw, _ := json.Marshal(list)
+	for _, leak := range []string{"Fetch-orders", "Fetch orders", "sk_live", "Charge card"} {
+		if bytes.Contains(raw, []byte(leak)) {
+			t.Fatalf("%q public with generic labels: %s", leak, raw)
+		}
+	}
+	var g Graph
+	_ = json.Unmarshal(list.Previews[0].Graph, &g)
+	if len(g.Nodes) != 2 || g.Nodes[0].ID != "n1" || g.Nodes[1].ID != "n2" || len(g.Edges) != 1 || g.Edges[0] != (GraphEdge{From: "n1", To: "n2"}) {
+		t.Fatalf("public graph %+v", g)
+	}
+	// With names the seller chose to show their workflow as it is: ids stay (C-6 allowlist).
+	if named := (Graph{Nodes: []GraphNode{{ID: "Fetch-orders", Name: "Fetch orders"}}}).WithLabels(entity.LabelsNames); named.Nodes[0].ID != "Fetch-orders" {
+		t.Fatalf("names mode changed ids: %+v", named)
 	}
 }

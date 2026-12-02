@@ -67,13 +67,13 @@ FLOW = {
     "name": "Order sync", "meta": {"instanceId": SECRETS[0]}, "pinData": {"Webhook": [{"json": {"token": SECRETS[1]}}]},
     "staticData": {"lastId": SECRETS[2]}, "settings": {"errorWorkflow": SECRETS[3]}, "versionId": SECRETS[4],
     "nodes": [
-        {"id": "n1", "name": "Webhook", "type": "n8n-nodes-base.webhook", "position": [0, 0], "webhookId": SECRETS[5],
+        {"id": "orders-webhook-in", "name": "Webhook", "type": "n8n-nodes-base.webhook", "position": [0, 0], "webhookId": SECRETS[5],
          "parameters": {"path": SECRETS[6]}, "notes": SECRETS[7]},
-        {"id": "n2", "name": "Fetch orders", "type": "n8n-nodes-base.httpRequest", "position": [260, 0],
+        {"id": "fetch-orders-prod", "name": "Fetch orders", "type": "n8n-nodes-base.httpRequest", "position": [260, 0],
          "parameters": {"url": "https://api.example.com/?key=" + SECRETS[8],
                         "headerParameters": {"parameters": [{"name": "Authorization", "value": "Bearer " + SECRETS[9]}]}},
          "credentials": {"httpHeaderAuth": {"id": SECRETS[10], "name": "prod key"}}},
-        {"id": "n3", "name": "Email boss", "type": "n8n-nodes-base.emailSend", "position": [520, 40],
+        {"id": "email-boss-daily", "name": "Email boss", "type": "n8n-nodes-base.emailSend", "position": [520, 40],
          "parameters": {"toEmail": "boss@example.com", "text": SECRETS[11]}, "extra": {"anything": "x"}},
     ],
     "connections": {"Webhook": {"main": [[{"node": "Fetch orders", "type": "main", "index": 0}]]},
@@ -376,6 +376,10 @@ _, gl = previews({}, bid, GATEWAY)
 gtxt = json.dumps(gl)
 check("B: guests get the graph with Step 1..3 and no node name", gl and [n["name"] for n in gl[0]["graph"]["nodes"]] == ["Step 1", "Step 2", "Step 3"]
       and "Fetch orders" not in gtxt and "Webhook\"" not in gtxt, gtxt[:300])
+check("B: generic labels number the node ids too (n8n ids are free text)", gl
+      and [n["id"] for n in gl[0]["graph"]["nodes"]] == ["n1", "n2", "n3"]
+      and sorted((e["from"], e["to"]) for e in gl[0]["graph"]["edges"]) == [("n1", "n2"), ("n2", "n3")]
+      and not any(i in gtxt for i in ("orders-webhook-in", "fetch-orders-prod", "email-boss-daily")), gtxt[:300])
 r = p1(owner_b, OTHER[0], bid, wpid)
 rc = claims(r["jws"]) if r else {}
 check("B: workflow P1 anchored: graph sha256 of the published graph, watermark none, labels generic",

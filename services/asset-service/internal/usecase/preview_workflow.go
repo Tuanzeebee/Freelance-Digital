@@ -148,10 +148,19 @@ func ProjectWorkflow(raw []byte) (Graph, error) {
 func (g Graph) WithLabels(mode string) Graph {
 	out := Graph{Nodes: make([]GraphNode, len(g.Nodes)), Edges: g.Edges}
 	copy(out.Nodes, g.Nodes)
-	if mode == entity.LabelsGeneric {
-		for i := range out.Nodes {
-			out.Nodes[i].Name = fmt.Sprintf("Step %d", i+1)
-		}
+	if mode != entity.LabelsGeneric {
+		return out
+	}
+	// n8n node ids are free text a seller may have set to a step name: number them as well.
+	ids := make(map[string]string, len(out.Nodes))
+	for i := range out.Nodes {
+		ids[out.Nodes[i].ID] = fmt.Sprintf("n%d", i+1)
+		out.Nodes[i].ID = ids[out.Nodes[i].ID]
+		out.Nodes[i].Name = fmt.Sprintf("Step %d", i+1)
+	}
+	out.Edges = make([]GraphEdge, len(g.Edges))
+	for i, e := range g.Edges {
+		out.Edges[i] = GraphEdge{From: ids[e.From], To: ids[e.To]}
 	}
 	return out
 }

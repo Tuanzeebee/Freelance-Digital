@@ -28,6 +28,9 @@ type PreviewGrant struct {
 	Resource    string `json:"resource"`  // pages (published) or review (owner, moderator)
 	Viewer      string `json:"viewer"`    // account id, "" for a guest: access is re-checked as them
 	Moderator   bool   `json:"moderator"` // issued to a moderator
+	// Published is the publication a pages key was issued for (published_at, Unix ns): a key from
+	// before an unpublish whose revoke failed (Redis down) cannot open the next publication.
+	Published int64 `json:"published,omitempty"`
 }
 
 // PreviewKeys issues random 15-minute preview keys. Like download tokens, only a hash of the

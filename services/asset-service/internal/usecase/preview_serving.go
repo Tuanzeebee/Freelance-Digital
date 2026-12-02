@@ -211,7 +211,7 @@ func (u *PreviewUsecase) Session(ctx context.Context, viewer *uuid.UUID, moderat
 		return "", time.Time{}, fmt.Errorf("%s: %w", op, err)
 	}
 	tok, err := u.keys.Issue(ctx, redisx.PreviewGrant{AssetID: a.ID.String(), PreviewID: p.ID.String(), ContentHash: p.ContentHash,
-		Attempt: p.Attempt, Resource: resource, Viewer: who, Moderator: moderator}, previewKeyTTL)
+		Attempt: p.Attempt, Resource: resource, Viewer: who, Moderator: moderator, Published: publication(p)}, previewKeyTTL)
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("%s: %w", op, err)
 	}
@@ -253,7 +253,7 @@ func (u *PreviewUsecase) Page(ctx context.Context, assetID, previewID uuid.UUID,
 	name := ""
 	switch {
 	case g.Resource == previewResourcePages && kind == PreviewPage:
-		if !p.Published || p.Status != entity.PreviewReady || !pageIs(p, n, entity.PageApproved) {
+		if !p.Published || p.Status != entity.PreviewReady || g.Published != publication(p) || !pageIs(p, n, entity.PageApproved) {
 			return nil, fmt.Errorf("%s: %w", op, ErrPreviewToken)
 		}
 		name = fmt.Sprintf("%02d-%s.jpg", n, size)
@@ -280,6 +280,14 @@ func (u *PreviewUsecase) Page(ctx context.Context, assetID, previewID uuid.UUID,
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	return data, nil
+}
+
+// publication names the current publication of a preview, 0 when it is not published.
+func publication(p *entity.Preview) int64 {
+	if !p.Published || p.PublishedAt == nil {
+		return 0
+	}
+	return p.PublishedAt.UnixNano()
 }
 
 func pageIs(p *entity.Preview, n int, status string) bool {
