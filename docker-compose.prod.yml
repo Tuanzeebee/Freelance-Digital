@@ -146,6 +146,11 @@ services:
     # cap_drop ALL, internal network only); here only the restart policy and logging.
     <<: *run
 
+  office-renderer:
+    # PE-2 Part A: limits and hardening come from docker-compose.yml (1 GiB, 0.5 CPU, read-only,
+    # cap_drop ALL, internal network only); here only the restart policy and logging.
+    <<: *run
+
   escrow-service:
     <<: *run
     mem_limit: 256m

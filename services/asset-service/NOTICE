@@ -17,3 +17,15 @@ pdf-renderer (cmd/pdf-renderer) embeds and links:
 
 The full licence texts are in each module's source (Go module cache, `go mod download -json`).
 The prebuilt pdfium.wasm cannot be reproduced here; it is pinned by go.sum.
+
+office-renderer image (PE-2 Part A, infrastructure/docker/office-renderer/Dockerfile) installs from
+Debian trixie, unmodified, each package with its licence under /usr/share/doc/<package>/copyright:
+
+- LibreOffice 26.8 (core, writer, calc, impress; nogui), Mozilla Public License 2.0, Copyright The
+  Document Foundation and contributors; parts under LGPL-3.0+, Apache-2.0 and others as listed there
+- fonts-liberation2, SIL Open Font License 1.1, Copyright Red Hat, Inc.
+- fonts-crosextra-carlito and fonts-crosextra-caladea, SIL Open Font License 1.1, Copyright tyPoland
+  (Carlito) and Andrés Torresi, Carolina Giovagnoli (Caladea)
+- fonts-dejavu-core, Bitstream Vera licence and public domain changes, Copyright Bitstream, Inc.
+  and the DejaVu authors
+The Go wrapper (cmd/office-renderer) uses the standard library only.

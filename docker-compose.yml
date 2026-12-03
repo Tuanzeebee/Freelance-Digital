@@ -256,8 +256,9 @@ services:
         condition: service_started
       migrate:
         condition: service_completed_successfully
-    # default: the stack; render: the only way to pdf-renderer (PE-1 Part D)
-    networks: [default, render]
+    # default: the stack; render: the only way to pdf-renderer (PE-1 Part D); office: the only way
+    # to office-renderer (PE-2), apart from render so the two parsers cannot reach each other
+    networks: [default, render, office]
 
   pdf-renderer:
     # PE-1 Part D (spec §9.5): parses seller PDFs into page JPEGs for previews. Same image, third
@@ -277,6 +278,29 @@ services:
     mem_limit: 768m
     cpus: 0.5
     networks: [render]
+
+  office-renderer:
+    # PE-2 Part A (ADR-065): converts one seller Office file to a PDF with LibreOffice, which then
+    # goes to pdf-renderer. Its own image (LibreOffice does not fit the distroless asset image).
+    # No secret and no env but its own, read-only, no capability, only on the internal "render"
+    # network shared with asset-worker. init reaps what LibreOffice leaves behind; LibreOffice
+    # needs a writable /tmp for its pipe. Check: scripts/test-office-renderer-isolation.sh
+    profiles: ["worker", "full"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/office-renderer/Dockerfile
+    init: true
+    read_only: true
+    tmpfs:
+      - /work:size=512m,mode=0700,uid=65532,gid=65532
+      - /tmp:size=16m,mode=0700,uid=65532,gid=65532
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 0.5
+    networks: [office]
 
   # ---------- Module 05 escrow (orders, QR + wallet payments, ADR-004) ----------
   escrow-service:
@@ -749,6 +773,9 @@ networks:
   default: {}
   # PE-1 Part D: asset-worker <-> pdf-renderer only; internal = no gateway, no egress.
   render:
+    internal: true
+  # PE-2 Part A: asset-worker <-> office-renderer only; internal, and not shared with pdf-renderer.
+  office:
     internal: true
 
 volumes:
