@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans (native, in this session; the owner does not want subagents). Steps use checkbox (`- [ ]`) syntax.
 >
-> **Status: Draft 03/12/2026, waiting for the owner (E-1…E-6).** Part D approved (D-20). This file replaces Task 20 of `2026-12-01-verified-pe1.md`. Nothing here pushes, opens a PR, deploys or sends a Fuji transaction; STOP E asks about each of those separately.
+> **Status: Approved 03/12/2026 (D-21, E-1…E-6 as recommended).** Part D approved (D-20). This file replaces Task 20 of `2026-12-01-verified-pe1.md`. Nothing here pushes, opens a PR, deploys or sends a Fuji transaction; STOP E asks about each of those separately.
 
 **Goal:** PE-1 can be run, watched, enabled and rolled back by someone who did not build it, and the whole branch is proven not to break anything that worked on `main`.
 

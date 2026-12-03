@@ -55,12 +55,13 @@ One row per decision. Do not re-ask a row marked Approved or Directed. Next free
 | D-18 | **Part C approved** at STOP C including the hardening (02/12/2026, branch `feature/verified-preview`, `aa51e82f..b2ab9002`). **Part D plan approved** (`docs/superpowers/plans/2026-12-02-verified-pe1-part-d.md`): D18-2 (S-7) run G0 once on the Oracle VPS exactly as Task D0 (arm64 probe + 13 fixtures in `/tmp/g0`, `systemd-run` MemoryMax=768M, CPUQuota=50%, PrivateNetwork=yes, about two minutes, gateway measured before and during, everything removed after; no container, config or app on staging changes); D18-3 (S-5) `pdf-renderer` is a secret-less sidecar asset-worker calls over an internal network; D18-4 (S-6) asset-service `go 1.26.0` + go-pdfium v1.21.5 + wazero v1.12.0, only after G0 passes, no other dependency; D18-5 the first 20 % of the pages (1..5), no page picker; D18-6 buyers get a separate "Tài liệu / Document" tab; D18-7 renderer metrics only in the log; D18-8 `PREVIEW_PDF_ENABLED=false` (default) hides published PDF previews at once, old keys 403, images and workflow unchanged. Native execution, branch `feature/verified-pdf` from `feature/verified-preview`; stop after G0 with its numbers (fail ⇒ Part D closed, alternatives reported) and at STOP D. No deploy, no Fuji, no staging change except the G0 probe. |
 | D-19 | **G0 passed** (02/12/2026, owner): every numeric limit met on the VPS; the gateway criterion reads "P99 during a render < 10 ms and under the ADR-057 target" (measured 3.4 ms during, 1.0–1.5 ms before). D18-4 applies: add go-pdfium v1.21.5 + wazero v1.12.0 and continue D1–D4. |
 | D-20 | **Part D approved** at STOP D (03/12/2026, owner, after a manual test on the local stack; branch `feature/verified-pdf`, `48fcac41..a35d7e51`): G0, local resources, isolation script ISOLATED, `e2e_preview.py` 84/84 with the flag on, regression with the flag off green. Next: Part E plan on `feature/verified-close` from `feature/verified-pdf`. |
+| D-21 | **Part E plan approved** (03/12/2026, owner, `docs/superpowers/plans/2026-12-03-verified-pe1-part-e.md`), E-1…E-6 as recommended: merge `origin/main` into `feature/verified-close`; `asset_preview_failures_total{strategy,code}` + Grafana `asset-preview.json`; the CLAUDE.md/AGENTS.md line as written; ADR-064 Accepted only at STOP E; k6 local A/B against `main` (within 10 % or 0.5 ms, flags off and on); one suite at a time, Go tests in Docker, mobile analyze + test. No push, PR, deploy or Fuji; STOP E asks each separately. |
 
 ## Open: needs the owner
 
 | # | Question |
 |---|---|
-| E | Part E plan (`docs/superpowers/plans/2026-12-03-verified-pe1-part-e.md`), decisions E-1…E-6 |
+| E | Approval at STOP E; then push/PR, staging deploy, flags + first Fuji anchor, each asked separately |
 
 ## Fixed by earlier ADRs (not re-asked)
 
