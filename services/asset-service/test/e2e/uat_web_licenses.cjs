@@ -77,6 +77,8 @@ const dash = (tab, extra = '') => `${WEB}/?v=dashboard&role=client&tab=${tab}${e
   execFileSync('docker', ['exec', 'p3e2e-redis-1', 'redis-cli', '-n', '0', 'EVAL', "for _,k in ipairs(redis.call('keys','auth:rl:*')) do redis.call('del',k) end", '0']);
   const buyer = await account('buyer', 'client');
   const seller = await account('seller', 'freelancer');
+  // the guided tours (ADR-052, after this test was written) would cover the screens under test
+  for (const who of [buyer, seller]) for (const tour of ['main', 'asset-marketplace', 'asset-upload', 'wallet']) await api('PUT', `/me/tours/${tour}`, undefined, who.token);
   check('setup: buyer and seller accounts through the gateway', buyer.token && seller.token && buyer.cookie);
 
   // Seller: a registered asset (seeded: no upload pipeline needed), three licenses, listed.
@@ -105,11 +107,13 @@ const dash = (tab, extra = '') => `${WEB}/?v=dashboard&role=client&tab=${tab}${e
   // ---------------- asset page: pick a license ----------------
   await page.goto(dash('asset-details', `&asset=${aid}`), { waitUntil: 'load', timeout: 180000 });
   check('buyer (signed in) opens the asset page', await has(page, title, 90000));
-  const radios = page.getByRole('radio');
+  // only the license group: the payment method picker (18/11) has radios of its own
+  const licenseGroup = page.getByRole('radiogroup', { name: /Chọn giấy phép/ });
+  const radios = licenseGroup.getByRole('radio');
   check('three licenses offered as a radio group, cheapest picked', await has(page, /Chọn giấy phép/) && (await radios.count()) === 3
     && (await radios.nth(0).getAttribute('aria-checked')) === 'true');
   check('Extended shows its slots left', await has(page, /Còn 3\/3 suất/));
-  await page.getByRole('radio', { name: /Thương mại/ }).click();
+  await licenseGroup.getByRole('radio', { name: /Thương mại/ }).click();
   check('picking Commercial shows its price', await has(page, /250\.000/));
   await page.getByRole('button', { name: /Xem quyền & điều khoản/ }).nth(1).click();
   check('Commercial terms dialog: rights, five clauses, NFT note', await has(page, /Dùng cho sản phẩm thứ hai/) && await has(page, /Thanh toán và luật áp dụng/)
