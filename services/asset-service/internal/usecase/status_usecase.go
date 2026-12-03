@@ -76,7 +76,7 @@ func parseEvent(payload []byte, v any, assetID func() string) (uuid.UUID, error)
 	return id, nil
 }
 
-// ApplyDetection moves DETECTING → PASSED/HOLD/REJECTED/FAILED. The raw
+// ApplyDetection moves DETECTING → PASSED/HOLD/REJECTED/FAILED, and from no other status. The raw
 // payload is kept as the detection report (evidence spans, matches, summary).
 func (u *StatusUsecase) ApplyDetection(ctx context.Context, payload []byte) error {
 	var evt DetectionCompleted
@@ -98,6 +98,9 @@ func (u *StatusUsecase) ApplyDetection(ctx context.Context, payload []byte) erro
 	}
 	metrics.Verdicts.Inc(evt.Verdict)
 	t := repository.Transition{
+		// Only from DETECTING: HOLD → PASSED/REJECTED is the moderator's decision, and a late or
+		// re-sent detection must not take it.
+		From:  entity.StatusDetecting,
 		Cause: "ai", Detail: evt.Verdict,
 		DetectionVerdict: &evt.Verdict, DetectionReport: payload,
 	}
