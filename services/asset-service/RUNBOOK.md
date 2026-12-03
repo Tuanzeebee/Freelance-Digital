@@ -17,10 +17,15 @@ config `infrastructure/k8s/configmaps/asset-config.yaml`, secrets `asset-secrets
 | Meilisearch | `/assets/search` | search → `503 SEARCH_UNAVAILABLE`; browse (Postgres) still works |
 | RabbitMQ | all async | outbox keeps events; every consumer reconnects by itself |
 | Redis | list cache, rate limit, download tokens, view counters | rate limit fails open, downloads fail, analytics pause |
+| asset-worker queues `asset-worker.evidence`, `asset-worker.preview` (PE-1, ADR-064) | receipts (re-hash, rescan, sign, anchor request); preview scan, render, moderation, receipt | only receipts and previews wait; uploads, downloads and listings are unaffected |
+| pdf-renderer (:8090, internal network `render` only) | turns one PDF into page JPEGs for a preview (`PREVIEW_PDF_ENABLED`) | PDF previews wait 2 s + 8 s in the job, then requeue, then end `FAILED: RENDERER_OFF`; image and workflow previews unaffected |
 
 **Invariants never to break during an incident:** an asset reaches `REGISTERED` only via
 a verified receipt (`registry.confirmed`); originals are only readable through
 `/downloads/:token`; no one sends `register()` for a seller; nothing skips ClamAV.
+PE-1: pdf-renderer never gets a secret, an extra network or a writable root
+(`scripts/test-pdf-renderer-isolation.sh` must stay ISOLATED); a preview is public only after the
+seller published it by hash; a failed integrity re-check never changes an asset's status.
 
 ## 2. Metrics & alerts
 
@@ -35,7 +40,19 @@ asset-worker `:9090/metrics`, RabbitMQ `:15692` (queue depth).
 | `asset_clamav_errors_total`, `asset_malware_detected_total` | scanner errors vs detections; `asset_malware_detected_total` also counts heuristic rejections (reason prefix `HEURISTIC:`, e.g. encrypted/over-limit/macro files), not only confirmed malware |
 | `asset_detection_verdicts_total{verdict}` | ai-service verdicts (`ERROR` = AI failing) |
 | `http_requests_total{method,route,status}`, `http_request_duration_seconds` | API traffic |
-| `rabbitmq_queue_messages_ready{queue=...}` | backlog per queue (RabbitMQ plugin) |
+| `rabbitmq_detailed_queue_messages_ready{queue=...}` | backlog per queue (RabbitMQ plugin) |
+| `asset_preview_failures_total{strategy,code}` | previews that ended `FAILED` (worker fault, every page rejected by moderation, sweep gave up after 3 attempts, selection expired); `strategy` ∈ images/workflow/pdf, `code` = the preview error code, anything unknown `other`. Superseded and owner-deleted previews are not counted |
+| `asset_evidence_integrity_failed_total` | sealed originals that no longer decrypt or re-hash on the evidence re-check (SECURITY log line too) |
+
+Dashboard: `monitoring/grafana/dashboards/asset-preview.json` (failures by code, preview/evidence
+messages and job time, backlog, DLQ). Renderer numbers stay in the logs (D18-7), and no log
+shipper feeds Loki yet:
+
+```bash
+docker compose logs asset-worker | grep "pdf rendered"   # pages, cpu_ms, peak_rss_kb, wall_ms, build
+docker compose logs pdf-renderer | grep "ready in"       # one line per start (cold start 16-24 s)
+docker inspect --format '{{.RestartCount}}' $(docker compose ps -q pdf-renderer)
+```
 
 Suggested alerts:
 
@@ -51,7 +68,13 @@ increase(asset_detection_verdicts_total{verdict="ERROR"}[30m]) > 5
 # Pipeline slow (p95 of bundle processing)
 histogram_quantile(0.95, sum by (le) (rate(asset_queue_handle_seconds_bucket{routing_key="asset.process"}[15m]))) > 120
 # Backlog
-rabbitmq_queue_messages_ready{queue=~"asset-worker.jobs|asset-service.status|blockchain-service.registrar"} > 100
+rabbitmq_detailed_queue_messages_ready{queue=~"asset-worker.jobs|asset-service.status|blockchain-service.registrar"} > 100
+# PDF renderer unreachable or restarting: PDF previews give up
+increase(asset_preview_failures_total{code="RENDERER_OFF"}[15m]) > 0
+# Preview or evidence work piling up
+rabbitmq_detailed_queue_messages_ready{queue=~"asset-worker.preview|asset-worker.evidence"} > 50
+# A sealed original changed or no longer decrypts (investigate at once)
+increase(asset_evidence_integrity_failed_total[1h]) > 0
 ```
 
 ## 3. Playbooks
@@ -104,6 +127,34 @@ rabbitmq_queue_messages_ready{queue=~"asset-worker.jobs|asset-service.status|blo
 
 ### Moderation backlog (`HOLD`)
 - `GET /api/v1/moderation/assets` (MODERATOR/ADMIN) lists the queue; decide with `POST /api/v1/moderation/assets/:id/decision`.
+
+### PDF previews end `RENDERER_OFF` / pdf-renderer restarting
+- `docker compose ps pdf-renderer` and its `ready in` log line. After a start it answers 503 until
+  its compilation cache is rebuilt (16 s on x86-64, 24 s on the A1); jobs wait 2 s + 8 s, then requeue.
+- Restarting in a loop: `docker compose logs pdf-renderer`; memory is capped at 768 MiB and one
+  document at a time, so an OOM kill means a hostile PDF reached it. The child is killed at 20 s.
+- Sellers retry from the preview manager once it is healthy. To stop PDF previews at once:
+  `PREVIEW_PDF_ENABLED=false` on asset-service and asset-worker and recreate both (published PDF
+  previews disappear, old keys 403; images and workflow untouched).
+
+### Many `PDF_LIMIT` / `PDF_CORRUPT`
+- Expected for scanned books, huge pages or broken files (limits: 10 MiB file, 5 pages, 20 s,
+  192 MiB WASM memory). A sudden rise from one seller is worth a look in the moderation tools.
+
+### Preview stuck in `SCANNING` / `QUEUED` / `RENDERING`
+- The sweep (every `PREVIEW_SWEEP_INTERVAL`, 5 min) requeues anything older than
+  `PREVIEW_STUCK_AFTER` (15 min) and gives up at the third attempt with `INTERNAL` (counted).
+  Selections left more than 24 h end `SELECTION_EXPIRED`. Nothing to do by hand.
+
+### Taking one preview down
+- `POST /api/v1/moderation/assets/:id/previews/:pid/disable` with a reason (admin asset panel);
+  every viewing key is revoked at once, who/when/why is recorded.
+- All previews: `PREVIEW_ENABLED=false` on asset-service and asset-worker.
+
+### Evidence receipts not anchored
+- Open batches: `SELECT id, status, requested_at FROM evidence_anchor_batches WHERE status <> 'ANCHORED' ORDER BY requested_at;`
+- asset-worker re-requests a batch after `EVIDENCE_ANCHOR_RETRY` (30 min); blockchain-service needs
+  RPC and gas on its anchor key. Receipts stay signed and verifiable meanwhile (`anchor_status` pending or failed).
 
 ### Analytics / popularity stale
 - Rollup runs hourly in asset-worker; run it by hand with `/asset-worker rollup`.
