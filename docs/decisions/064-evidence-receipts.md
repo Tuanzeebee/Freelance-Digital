@@ -1,6 +1,6 @@
 # ADR-064: Signed, anchored evidence receipts for asset checks (PE-1 Part B)
 
-- **Status:** Proposed (02/12/2026, branch `feature/verified-evidence`)
+- **Status:** Accepted (03/12/2026, owner at STOP E, D-22; proposed 02/12/2026 on branch `feature/verified-evidence`)
 - **Context:** spec `docs/superpowers/specs/2026-12-01-verified-pe1-design.md` §5–§6, plan `docs/superpowers/plans/2026-12-02-verified-pe1-part-b.md` (owner decisions B-1…B-6, D-15). Builds on Part A (per-check report, PR #134) and on the anchoring of ADR-004 / ADR-006 / ADR-017.
 
 ## Context

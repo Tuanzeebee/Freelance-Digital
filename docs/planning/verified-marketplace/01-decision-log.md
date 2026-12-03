@@ -56,12 +56,13 @@ One row per decision. Do not re-ask a row marked Approved or Directed. Next free
 | D-19 | **G0 passed** (02/12/2026, owner): every numeric limit met on the VPS; the gateway criterion reads "P99 during a render < 10 ms and under the ADR-057 target" (measured 3.4 ms during, 1.0–1.5 ms before). D18-4 applies: add go-pdfium v1.21.5 + wazero v1.12.0 and continue D1–D4. |
 | D-20 | **Part D approved** at STOP D (03/12/2026, owner, after a manual test on the local stack; branch `feature/verified-pdf`, `48fcac41..a35d7e51`): G0, local resources, isolation script ISOLATED, `e2e_preview.py` 84/84 with the flag on, regression with the flag off green. Next: Part E plan on `feature/verified-close` from `feature/verified-pdf`. |
 | D-21 | **Part E plan approved** (03/12/2026, owner, `docs/superpowers/plans/2026-12-03-verified-pe1-part-e.md`), E-1…E-6 as recommended: merge `origin/main` into `feature/verified-close`; `asset_preview_failures_total{strategy,code}` + Grafana `asset-preview.json`; the CLAUDE.md/AGENTS.md line as written; ADR-064 Accepted only at STOP E; k6 local A/B against `main` (within 10 % or 0.5 ms, flags off and on); one suite at a time, Go tests in Docker, mobile analyze + test. No push, PR, deploy or Fuji; STOP E asks each separately. |
+| D-22 | **Part E approved** at STOP E (03/12/2026, owner; branch `feature/verified-close`, `0fbca5e5..4437288c`): full regression, rollback drill on the `main` image with schema 0020, MCP E2E, k6 E-5 pass on the paired profiled run. ADR-064 Accepted. (a) push and open stacked PRs: #134 (A) → B (`feature/verified-evidence`) → C (`feature/verified-preview`) → D/E (`feature/verified-close`); (b) staging deploy with all flags off only after the PRs merge (cd-staging); (c) flags on staging and the first Fuji anchor: ask again after (b). |
 
 ## Open: needs the owner
 
 | # | Question |
 |---|---|
-| E | Approval at STOP E; then push/PR, staging deploy, flags + first Fuji anchor, each asked separately |
+| E | (c) staging flags EVIDENCE → PREVIEW → PREVIEW_PDF and the first Fuji anchor, asked again after the staging deploy (D-22 b); also open from Part E: p5 needs `TRUNCATE assets CASCADE`, ApplyDetection HOLD bypass fix, blockchain-service govulncheck bumps |
 
 ## Fixed by earlier ADRs (not re-asked)
 
