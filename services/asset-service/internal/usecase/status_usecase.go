@@ -98,9 +98,6 @@ func (u *StatusUsecase) ApplyDetection(ctx context.Context, payload []byte) erro
 	}
 	metrics.Verdicts.Inc(evt.Verdict)
 	t := repository.Transition{
-		// Only from DETECTING: HOLD → PASSED/REJECTED is the moderator's decision, and a late or
-		// re-sent detection must not take it.
-		From:  entity.StatusDetecting,
 		Cause: "ai", Detail: evt.Verdict,
 		DetectionVerdict: &evt.Verdict, DetectionReport: payload,
 	}
@@ -122,6 +119,9 @@ func (u *StatusUsecase) ApplyDetection(ctx context.Context, payload []byte) erro
 			t.Events = append(t.Events, attestationRequest(a))
 		}
 	}
+	// Only from DETECTING: HOLD → PASSED/REJECTED is the moderator's decision, and a late or
+	// re-sent detection must not take it.
+	t.From = entity.StatusDetecting
 	if _, err := move(ctx, u.assets, id, to, t); err != nil {
 		return fmt.Errorf("StatusUsecase.ApplyDetection: %w", err)
 	}
