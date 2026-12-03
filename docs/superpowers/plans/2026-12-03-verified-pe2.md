@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans (native, inline). The owner wants **no subagents** and a **STOP after every part** for approval. Steps use checkbox (`- [ ]`) syntax.
 
-**Status: DRAFT, 03/12/2026. Nothing here is approved for implementation.** First step in a new chat: §0, then ask the open questions in §3 and get the owner's approval of this document (record it as D-23 in `docs/planning/verified-marketplace/01-decision-log.md`). No code, dependency, image, DNS or staging change before that.
+**Status: APPROVED for Parts A and B (D-23, 04/12/2026).** The owner delegated R-1…R-10 to the recommendations (§3) and asked for no further questions on them. Still asked separately: every Cloudflare/DNS/certificate step, the VPS gate G-A, any staging or production change (Part C), push/PR (reported, never merged by Claude). STOP after every part.
 
 **Goal:** buyers can (1) page through watermarked renders of PPTX/DOCX/XLSX/ODP/ODT/PPT/DOC files inside a bundle, like PDF previews today, and (2) open a seller-enabled, interactive copy of a static HTML/CSS/JS site in an isolated iframe served from the preview domain.
 
@@ -21,10 +21,11 @@ Read, in this order: this file → `docs/planning/verified-marketplace/01-decisi
 | Item | Value |
 |---|---|
 | Worktree | `D:/Cap2BlockChain/fd-verified` |
-| Branch | `feature/verified-pe2` (from `feature/verified-close` 7b5486ec, local only). When PE-1 (#134→#135→#136→#137) is merged, `git merge origin/main` into it (not rebase). |
-| PE-1 state | approved (D-22), ADR-064 Accepted. PRs #134–#137 stacked into main; #138 (HOLD fix) separate. Staging deploy of PE-1 happens when they merge; PE-1 flags on staging + first Fuji anchor: owner decides later. |
+| Branch | `feature/verified-pe2` (from `feature/verified-close` 7b5486ec, local only). After PE-1 Parts B–E reach main (see next row), `git merge origin/main` into it (not rebase). |
+| PE-1 state | approved (D-22), ADR-064 Accepted. **Checked 03/12 evening: only Part A is on main.** #134 merged into main (15:32), then #135, #136 and #137 were merged into their stacked base branches (`feature/verified-marketplace`, `feature/verified-evidence`, `feature/verified-preview`), not into main. `origin/feature/verified-preview` holds A–E (= `verified-close` + one merge commit); main has no ADR-064 file and no asset migrations 0018–0020. **Needed before any PE-2 code:** one PR `feature/verified-preview` → main (owner opens/approves), then the staging deploy of PE-1 with flags off. #138 (HOLD fix) is on main. PE-1 flags on staging + first Fuji anchor: owner decides later. |
 | Ledger | `.superpowers/sdd/2026-12-03-verified-pe2/progress.md` (git-ignored; create with `sdd-workspace`) |
-| Next numbers | ADR **065** (check `docs/decisions` on main at start; renumber if taken), asset-service migration **0021**, decision **D-23** |
+| Next numbers | ADR **065** (check `docs/decisions` on main at start; renumber if taken; ADR-064 itself is still missing on main), asset-service migration **0021**, decision **D-23** |
+| Capstone docs | `DocumentVersion4` (untracked, main checkout): DatabaseDesign **Ver1.4** and ArchitectureDesign **Ver1.3** (03/12) already describe the PE-1 tables and previews as "approved, not yet on main"; diagrams in `C4Model_Prova_v1.3.drawio` and `ERD_Prova_v1.4.drawio`. PE-2 changes them again in D2. |
 
 Owner rules (verbatim, standing):
 - "Never expose production secrets. Never perform destructive database operations without approval. Never deploy to production without approval. Do not silently change existing business rules."
@@ -67,8 +68,18 @@ Non-goals: no contract change, no change to the asset state machine, listing nev
 | Q6 | External resources: pages may load images, fonts, CSS and JS from `https:`; `fetch`/XHR/WebSocket, form submission, popups, downloads and top navigation are blocked. **Limit to state in the UI and ADR: a script can still leak data in the URL of an image/script request; CSP cannot stop that.** |
 | Q7 | Interactive watermark: a per-viewer overlay drawn by the parent page over the iframe, not blocking clicks; the UI says it is not protection. |
 | Q8 | Mobile: page previews only; no interactive previews in the app. |
+| R-1 | Sessions at `<label>.provaspace.me` (first-level wildcard, Cloudflare Universal SSL / Origin CA, $0). |
+| R-2 | No moderator pre-approval for site previews; report + moderator disable + access log; revisit if abused. |
+| R-3 | Limits as in §3 R-3. |
+| R-4 | Mobile read-only page viewer (images, PDF, office) stays in PE-2 as the last task of Part A. |
+| R-5 | Office page count = PDF rule `min(5, max(1, floor(pages / 5)))`, no page picker. |
+| R-6 | office-renderer image (LibreOffice + bundled fonts) approved; caps from local measurements in A0. |
+| R-7 | `.wasm` allowed in sites (`'wasm-unsafe-eval'` in the CSP). |
+| R-8 | G-A on the Oracle VPS is **not** run in Part A: it touches the staging host. A0 measures locally (amd64 native, arm64 under emulation for build/function only); G-A on the VPS is asked together with the staging step in Part C. |
+| R-9 | New private bucket `asset-previews` (one bucket per trust boundary). |
+| R-10 | Migration 0021 adds `preview_views.outcome`. |
 
-## 3. Open questions: ask the owner first (one `AskUserQuestion` round), then update §2
+## 3. Open questions (resolved 04/12/2026 by D-23: every recommendation taken, R-8 as in §2)
 
 | # | Question | Recommendation |
 |---|---|---|
@@ -80,6 +91,8 @@ Non-goals: no contract change, no change to the asset state machine, listing nev
 | R-6 | Approve the new image: LibreOffice (MPL-2.0) + fonts (Noto Sans/Serif incl. Vietnamese, Liberation, Carlito, Caladea; OFL/Apache) in `infrastructure/docker/office-renderer/`, monthly bump like PDFium. Resource cap to measure in gate G-A (starting point 1 GiB, 1 CPU, 64 pids). | Approve, with G-A |
 | R-7 | Allow `.wasm` in sites (some templates need it; CSP then needs `'wasm-unsafe-eval'`)? | Yes |
 | R-8 | G-A on the VPS (like G0 of Part D): run the office-renderer image on the Oracle A1 for one session over SSH, measure, remove. | Ask at A0 |
+| R-9 | **Correction (schema check 03/12):** there is no `asset-previews` bucket. PE-1 stores preview objects in `asset-media` under `previews/{preview}/{attempt}/` (`preview_job.go`, `cfg.BucketMedia`); `minio-init` creates only the ten buckets in DB Design Ver1.4 Table 162. Options for sites: (a) new private bucket `asset-previews` (add to `minio-init`, prod compose and the deploy runbook), so the gateway's read-only user sees nothing else; (b) prefix `site/` in `asset-media` with a policy limited to that prefix. | (a): one bucket per trust boundary |
+| R-10 | **Correction:** `preview_views` today has `id, preview_id, account_id, guest_session, viewed_at` (migration 0019) and no `outcome`. B3 writes "account, preview, time, outcome". Either 0021 adds `outcome TEXT NOT NULL DEFAULT 'opened' CHECK (outcome IN ('opened','refused_quota','refused_flag'))`, or B3 logs only successful sessions. The daily quota can be counted with a join on `asset_previews.strategy = 'site'`, so no `kind` column is needed. | Add `outcome` in 0021 |
 
 ## 4. Design
 
@@ -112,7 +125,7 @@ Error codes (closed set, add to `previewFailureCodes`): `OFFICE_CORRUPT`, `OFFIC
 
 **Strategy** `site` (new value). Candidates = directories in the stored tree that contain `index.html` at their top (`/`, `dist/`, `build/`, `out/`, `public/`, any), at most 48 listed. The seller picks one root and must tick an opt-in naming the consequence: "Mọi file trong thư mục này sẽ được gửi nguyên vẹn tới trình duyệt người xem; người xem có thể sao chép mã nguồn đó." Stored: `consent_version`, `consent_at`, `site_root`.
 
-**Packaging** (asset-worker, no execution): copy files under the root from the sealed bundle to `asset-previews/site/<preview_id>/<publication>/…` with
+**Packaging** (asset-worker, no execution): copy files under the root from the sealed bundle to `asset-previews/site/<preview_id>/<publication>/…` (bucket to be created, see R-9) with
 - extension allowlist and a fixed content type per extension (never sniffed): html, htm, css, js, mjs, json, txt, xml, svg, png, jpg, jpeg, gif, webp, avif, ico, woff, woff2, ttf, otf, mp4, webm, mp3, wasm (R-7);
 - dropped and reported to the seller: `*.map`, `.env*`, `*.pem`, `*.key`, `id_rsa*`, dotfiles, files matching the existing secret patterns, anything outside the allowlist; `//# sourceMappingURL=` lines removed from js/css;
 - caps from R-3; normalised names (existing `NormalizeEntry`); ClamAV on every file (existing scanner);
@@ -143,7 +156,7 @@ Per R-1. With (a): Cloudflare proxied wildcard `*.provaspace.me` → the VPS; Cl
 ### 4.4 Data and API
 
 Migration `0021_preview_office_site` (additive; down drops the columns and restores the CHECK):
-`asset_previews` CHECK strategy in (`images`,`workflow`,`pdf`,`office`,`site`); columns `site_root TEXT`, `consent_version TEXT`, `consent_at TIMESTAMPTZ`, `publication INT NOT NULL DEFAULT 0`, `manifest_hash CHAR(64)`; `admin_read` view updated if it lists strategies.
+`asset_previews` CHECK strategy in (`images`,`workflow`,`pdf`,`office`,`site`); columns `site_root TEXT`, `consent_version TEXT`, `consent_at TIMESTAMPTZ`, `publication INT NOT NULL DEFAULT 0`, `manifest_hash CHAR(64)`; `preview_views.outcome` per R-10; `admin_read` view updated if it lists strategies (today no `admin_read` view covers previews). The down migration must refuse while `office`/`site` rows exist (same pattern as 0018).
 
 | Route | Who |
 |---|---|
@@ -181,7 +194,7 @@ Execution: native, inline, TDD per task, ledger per task, `task-done`, **STOP at
 
 ### Part A: Office documents
 
-- [ ] **A0 Gate and approvals.** Ask R-1…R-8 (one round), record D-23, update §2. Build the office-renderer image locally (arm64 + amd64), measure on the dev box (cold start, 20-slide PPTX, 30-page DOCX, heavy XLSX: time, peak RSS, image size). G-A on the VPS only after the owner's OK (R-8): same measurements + gateway `/health` P99 during; owner rules pass/fail. Expected: numbers in the ledger and ADR-065 draft.
+- [ ] **A0 Gate and approvals.** Ask R-1…R-10 (one round), record D-23, update §2. Build the office-renderer image locally (arm64 + amd64), measure on the dev box (cold start, 20-slide PPTX, 30-page DOCX, heavy XLSX: time, peak RSS, image size). G-A on the VPS only after the owner's OK (R-8): same measurements + gateway `/health` P99 during; owner rules pass/fail. Expected: numbers in the ledger and ADR-065 draft.
 - [ ] **A1 `cmd/office-renderer` + image + isolation.** Files: `services/asset-service/cmd/office-renderer/{main,server,child}.go` + tests, `infrastructure/docker/office-renderer/Dockerfile`, compose service `office-renderer` (profiles worker/full, `render` network, limits from A0), `docker-compose.images.yml` entry, `scripts/test-office-renderer-isolation.sh` (copy of the pdf one). Tests first: fixtures for every Review Focus line 1 item + one valid file per format; deadline kill leaves no process; empty child env; 20 hostile files in a row keep the server healthy. Expected: isolation script ISOLATED.
 - [ ] **A2 Worker strategy.** Files: `internal/entity/preview.go` (strategy, limits, codes), `internal/usecase/preview_paths.go` (detection), `preview_job.go` (office path → pdf path), `internal/officeclient/` (like `pdfclient`), migration 0021 (office part), `metrics` closed sets, receipt fields. Tests: detection table (one row per format + spoofed extension), magic confirmation, renderer busy/off waits, `OFFICE_*` codes counted, receipt carries both hashes, flag off hides. Usecase coverage ≥ 80 %.
 - [ ] **A3 Web + mobile.** Invoke `frontend-design` + `impeccable`. Web: seller picker, buyer Document tab note; vitest. Mobile (if R-4 keeps it): pages viewer on asset detail (images/pdf/office), `flutter analyze` + tests; Play build shows the same read-only pages.
@@ -205,6 +218,6 @@ Execution: native, inline, TDD per task, ledger per task, `task-done`, **STOP at
 ### Part D: Close
 
 - [ ] **D1** Full regression one suite at a time (as PE-1 Part E), rollback drill (PE-1 image on schema 0021, flags off), k6 A/B of the marketplace read path (E-5 rule) plus a gateway load run (static file P99, 200 VU).
-- [ ] **D2** Docs: ADR-065 (Accepted only at STOP D), RUNBOOK, deploy runbook, HANDOVER, decision log, the CLAUDE.md/AGENTS.md line (owner approval), dashboard panels, `graphify update .`. Final self-review (no subagent) with §6. **STOP D**: ask push/PR, staging, flags separately.
+- [ ] **D2** Docs: ADR-065 (Accepted only at STOP D), RUNBOOK, deploy runbook, HANDOVER, decision log, the CLAUDE.md/AGENTS.md line (owner approval), dashboard panels, `graphify update .`. Capstone docs as new versions next to the old files (never overwrite): DatabaseDesign Ver1.5 (migration 0021, `asset_previews` strategies, `preview_views.outcome`, bucket of R-9; regenerate ERD Figure 6 in `ERD_Prova_v1.4.drawio` → v1.5), ArchitectureDesign Ver1.4 (containers `office-renderer` and `preview-gateway` in Table 34 and on C4 level 2, the `provaspace.me` origin in the security view, risks for LibreOffice parsing and served seller scripts). Final self-review (no subagent) with §6. **STOP D**: ask push/PR, staging, flags separately.
 
 Rollback: flags off hide everything at once; image rollback without a down migration; deleting the `site/` prefix removes every served site.

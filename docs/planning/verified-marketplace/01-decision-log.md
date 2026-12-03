@@ -1,6 +1,6 @@
 # Verified marketplace: decision log
 
-One row per decision. Do not re-ask a row marked Approved or Directed. Next free ADR number: 064.
+One row per decision. Do not re-ask a row marked Approved or Directed. Next free ADR number: 066 (065 = PE-2).
 
 ## Approved by the owner
 
@@ -57,6 +57,7 @@ One row per decision. Do not re-ask a row marked Approved or Directed. Next free
 | D-20 | **Part D approved** at STOP D (03/12/2026, owner, after a manual test on the local stack; branch `feature/verified-pdf`, `48fcac41..a35d7e51`): G0, local resources, isolation script ISOLATED, `e2e_preview.py` 84/84 with the flag on, regression with the flag off green. Next: Part E plan on `feature/verified-close` from `feature/verified-pdf`. |
 | D-21 | **Part E plan approved** (03/12/2026, owner, `docs/superpowers/plans/2026-12-03-verified-pe1-part-e.md`), E-1…E-6 as recommended: merge `origin/main` into `feature/verified-close`; `asset_preview_failures_total{strategy,code}` + Grafana `asset-preview.json`; the CLAUDE.md/AGENTS.md line as written; ADR-064 Accepted only at STOP E; k6 local A/B against `main` (within 10 % or 0.5 ms, flags off and on); one suite at a time, Go tests in Docker, mobile analyze + test. No push, PR, deploy or Fuji; STOP E asks each separately. |
 | D-22 | **Part E approved** at STOP E (03/12/2026, owner; branch `feature/verified-close`, `0fbca5e5..4437288c`): full regression, rollback drill on the `main` image with schema 0020, MCP E2E, k6 E-5 pass on the paired profiled run. ADR-064 Accepted. (a) push and open stacked PRs: #134 (A) → B (`feature/verified-evidence`) → C (`feature/verified-preview`) → D/E (`feature/verified-close`); (b) staging deploy with all flags off only after the PRs merge (cd-staging); (c) flags on staging and the first Fuji anchor: ask again after (b). |
+| D-23 | **PE-2 plan approved** (04/12/2026, owner, `docs/superpowers/plans/2026-12-03-verified-pe2.md`): Q1–Q8 of 03/12 stand; the owner delegated R-1…R-10 to the recommendations and asked not to be re-asked: R-1 sessions at `<label>.provaspace.me` ($0 wildcard); R-2 no moderator pre-approval for site previews (report + disable + access log); R-3 limits as listed (site ≤ 50 MiB / 2,000 files / 10 MiB per file, 30 sessions/day/viewer of 15 min, office ≤ 20 MiB, intermediate PDF ≤ 10 MiB); R-4 mobile read-only page viewer in Part A; R-5 PDF page rule for office; R-6 office-renderer image (LibreOffice + fonts) approved; R-7 `.wasm` allowed; R-8 G-A on the VPS deferred to Part C and asked there (no staging host change in A/B); R-9 new private bucket `asset-previews`; R-10 `preview_views.outcome` in migration 0021. Execution native, STOP after each part; push/PR may be done and reported, never merged by Claude; Cloudflare/DNS/certificate, staging and production steps asked separately. |
 
 ## Open: needs the owner
 
