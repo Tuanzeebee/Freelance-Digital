@@ -150,10 +150,10 @@ export default function LandingContent({ lang, onAction }: LandingActionsProps) 
     { title: t('Doanh nghiệp & studio', 'Businesses & studios'), description: t('Thuê freelancer, quản lý dự án, hợp đồng và bàn giao.', 'Hire freelancers and manage projects, contracts and delivery.'), action: 'post-project' as const, label: t('Đăng dự án', 'Post a project'), icon: Layers3, preview: <ProjectPreview t={t} /> },
   ];
   const steps = [
-    { title: t('Đăng tài sản số', 'List a digital asset'), description: t('Tải tệp gốc và tạo fingerprint.', 'Upload original files and create a fingerprint.'), icon: Upload },
+    { title: t('Đăng tài sản số', 'List a digital asset'), description: t('Tải tệp gốc và tính mã băm.', 'Upload original files and compute a hash.'), icon: Upload },
     { title: 'AI Matching', description: t('Tìm freelancer theo kỹ năng.', 'Find freelancers by their skills.'), icon: Sparkles },
     { title: t('Ký quỹ đến khi nghiệm thu', 'Escrow until acceptance'), description: t('Giữ tiền đến khi bạn nghiệm thu.', 'Funds are held until you accept the work.'), icon: ShieldCheck },
-    { title: t('Bằng chứng sở hữu on-chain', 'On-chain ownership record'), description: t('Tra cứu bản ghi trên Fuji testnet.', 'Look up the record on Fuji testnet.'), icon: Fingerprint },
+    { title: t('Bản ghi sở hữu on-chain', 'On-chain ownership record'), description: t('Tra cứu bản ghi trên Fuji testnet.', 'Look up the record on Fuji testnet.'), icon: Fingerprint },
   ];
 
   return (
@@ -205,7 +205,7 @@ export default function LandingContent({ lang, onAction }: LandingActionsProps) 
               <div className={styles.featureVisual}>
                 <div className={`${styles.illustration} ${styles.ownershipPreview}`} data-illustration="ownership">
                   <div className={styles.registryLabel}><FileText size={17} /><span>AssetRegistry · Fuji testnet</span></div>
-                  <div className={styles.fingerprint}><Fingerprint size={38} strokeWidth={1.4} /><strong>SHA-256 + IPFS</strong></div>
+                  <div className={styles.fingerprint}><Fingerprint size={38} strokeWidth={1.4} /><strong>SHA-256</strong></div>
                   <div className={styles.lookupLabel}><Search size={16} /><span>{t('Tra cứu bản ghi', 'Look up a record')}</span></div>
                 </div>
               </div>

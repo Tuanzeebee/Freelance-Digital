@@ -40,6 +40,10 @@ func (f *fakeRepo) GetByID(_ context.Context, id uuid.UUID) (*entity.Asset, erro
 	return nil, repository.ErrNotFound
 }
 
+func (f *fakeRepo) LastTransitionAt(context.Context, uuid.UUID, string, string) (*time.Time, error) {
+	return nil, nil
+}
+
 func usecases(repo repository.AssetRepository) Usecases {
 	return Usecases{
 		Uploads:      usecase.NewUploadUsecase(repo, nil, usecase.Buckets{}, 500<<20),

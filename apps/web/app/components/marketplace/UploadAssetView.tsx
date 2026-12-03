@@ -19,11 +19,12 @@ import { AIDescriptionField, CategoryCombobox, MAX_TAGS, TagCombobox, normalizeT
 
 import {
   BackLink, Button, EmptyState, ErrorBox, Field, Lang, PageHeader, ReasonCard, Shimmer, StatusBadge, WalletGate,
-  assetTypeIcon, assetTypeLabel, card, heading, input, t, trustChecks,
+  assetTypeIcon, assetTypeLabel, card, heading, input, listingSteps, t,
 } from './ui';
 import styles from './upload-asset.module.css';
 import progressStyles from './upload-progress.module.css';
 import UploadRegistration from './UploadRegistration';
+import VerificationReport from './VerificationReport';
 import { LicensesEditor } from './LicensesEditor';
 import { DIALOG_BTN, Dialog } from '../project-ui';
 import { AssetImagesManager, ImagePicker } from './AssetImages';
@@ -104,7 +105,7 @@ const stepsDone = (status: string) =>
  */
 function Steps({ lang, at, done = at, detailed = false, onPick, tour }: { lang: Lang; at: number; done?: number; detailed?: boolean; onPick?: (step: number) => void; tour?: string }) {
   const names = [t(lang, 'Thông tin', 'Details'), t(lang, 'Tải lên', 'Upload'), t(lang, 'Kiểm định', 'Verification'), t(lang, 'Đăng ký on-chain', 'On-chain')];
-  const notes = [t(lang, 'Mô tả & phân loại', 'Describe & categorize'), t(lang, 'Đóng gói & tải lên', 'Bundle & upload'), t(lang, 'Quét & kiểm tra AI', 'Scan & AI checks'), t(lang, 'Ghi quyền sở hữu', 'Record ownership')];
+  const notes = [t(lang, 'Mô tả & phân loại', 'Describe & categorize'), t(lang, 'Đóng gói & tải lên', 'Bundle & upload'), t(lang, 'Quét & đối chiếu mã', 'Scan & code comparison'), t(lang, 'Ghi quyền sở hữu', 'Record ownership')];
   return <ol data-tour={tour} className={detailed ? progressStyles.steps : styles.steps} aria-label={t(lang, 'Các bước', 'Steps')}>
     {names.map((n, i) => <li key={n} aria-current={i === at ? 'step' : undefined} data-done={i < done}>
       <span className={styles.stepNumber}>{detailed ? i < done && i !== at ? <Check size={18} /> : i === at ? <ShieldCheck size={18} /> : <Check size={16} /> : i + 1}</span>
@@ -191,7 +192,7 @@ function BecomeSeller({ lang, keepBuying }: { lang: Lang; keepBuying: boolean })
         </Button>
       </div>
       <ul className="space-y-4 md:border-l md:pl-8 border-slate-100 dark:border-white/[0.06]">
-        {trustChecks(lang).map((c) => (
+        {listingSteps(lang).map((c) => (
           <li key={c.title} className="grid grid-cols-[auto_1fr] gap-3">
             <c.icon className="w-4 h-4 mt-0.5 text-brand-cobalt" strokeWidth={2} />
             <div>
@@ -303,10 +304,10 @@ export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onR
   const scanning = ['PENDING', 'DETECTING'].includes(asset.status);
   const showChecks = !verified || view === 2;
   const checks = [
-    [t(lang, 'Kiểm tra tính toàn vẹn', 'File integrity check'), t(lang, 'Xác minh mã băm SHA-256', 'Verify SHA-256 checksum')],
-    [t(lang, 'Quét mã độc & bảo mật', 'Malware & security scan'), t(lang, 'Quét mã độc và cấu trúc gói', 'Scan for threats and unsafe archive paths')],
-    [t(lang, 'Phân tích nội dung AI', 'AI content analysis'), t(lang, 'Kiểm tra cấu trúc và tính nguyên bản', 'Analyze structure and originality')],
-    [t(lang, 'Kiểm định nội dung', 'Content verification'), t(lang, 'Chờ kết quả kiểm định từ hệ thống', 'Await the verification result')],
+    [t(lang, 'Mã băm và cấu trúc gói', 'Hash and archive structure'), t(lang, 'Tính SHA-256, kiểm giới hạn và đường dẫn trong .zip', 'Compute SHA-256, check .zip limits and paths')],
+    [t(lang, 'Quét mã độc', 'Malware scan'), t(lang, 'ClamAV quét cả gói', 'ClamAV scans the whole bundle')],
+    [t(lang, 'Trùng cả gói', 'Duplicate bundle'), t(lang, 'So mã băm với các tài sản khác trên Prova', 'Compare the hash with other Prova assets')],
+    [t(lang, 'Đối chiếu mã nguồn', 'Code comparison'), t(lang, 'So với kho tham chiếu, chỉ ngôn ngữ được hỗ trợ', 'Compare with the reference, supported languages only')],
   ];
 
   return (
@@ -323,29 +324,30 @@ export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onR
           <span className={progressStyles.stepBadge}>{t(lang, 'Bước 3', 'Step 3')}</span>
           <StatusBadge lang={lang} status={asset.status} />
         </div>
-        <h2>{t(lang, 'Kiểm định tài sản của bạn', 'Verifying Your Asset')}</h2>
-        <p className={progressStyles.subtitle}>{t(lang, 'Chúng tôi quét bảo mật và phân tích nội dung tệp bằng AI.', "We’re scanning your file for security issues and analyzing its content with AI.")}</p>
+        <h2>{t(lang, 'Xử lý tài sản của bạn', 'Processing Your Asset')}</h2>
+        <p className={progressStyles.subtitle}>{t(lang, 'Gói được quét mã độc và đối chiếu mã. Báo cáo sau đó ghi rõ phần nào đã kiểm, phần nào chưa.', 'The bundle is scanned for malware and its code is compared. The report then says what was checked and what was not.')}</p>
         <div className={progressStyles.scanOverview} data-scanning={scanning}>
           <div className={progressStyles.scanRing} data-scanning={scanning} data-complete={verified} data-blocked={blocked} role="status">
             <div>{verified ? <CheckCircle2 size={38} /> : blocked ? <Info size={38} /> : <Loader2 size={38} className="motion-safe:animate-spin" />}
-              <strong>{verified ? t(lang, 'Đã xác minh', 'Verified') : blocked ? t(lang, 'Cần xem xét', 'Needs review') : t(lang, 'Đang quét', 'Scanning')}</strong>
-              <small>{verified ? t(lang, 'Kiểm định hoàn tất', 'Checks completed') : t(lang, 'Phân tích & kiểm tra…', 'Scanning & analyzing…')}</small>
+              <strong>{verified ? t(lang, 'Đã xử lý xong', 'Processed') : blocked ? t(lang, 'Cần xem xét', 'Needs review') : t(lang, 'Đang quét', 'Scanning')}</strong>
+              <small>{verified ? t(lang, 'Xem kết quả bên dưới', 'See the results below') : t(lang, 'Quét & đối chiếu…', 'Scanning & comparing…')}</small>
             </div>
           </div>
           <ol className={progressStyles.checks}>
-            {checks.map(([title, body], i) => <li key={title} data-done={verified} aria-current={!verified && !blocked && i === 0 ? 'step' : undefined}>
-              <span>{verified ? <Check size={16} /> : i === 0 && !blocked ? <Loader2 size={16} className="motion-safe:animate-spin" /> : null}</span>
-              <div><strong>{title}</strong><p>{verified ? t(lang, 'Đã kiểm định', 'Verified') : body}</p></div>
+            {checks.map(([title, body], i) => <li key={title} aria-current={!verified && !blocked && i === 0 ? 'step' : undefined}>
+              <span>{!verified && i === 0 && !blocked ? <Loader2 size={16} className="motion-safe:animate-spin" /> : null}</span>
+              <div><strong>{title}</strong><p>{body}</p></div>
             </li>)}
           </ol>
         </div>
+        {verified && <VerificationReport lang={lang} assetId={asset.id} className="mt-4" />}
         <div className={progressStyles.scanDetails}>
-          <h3>{t(lang, 'Thông tin kiểm định', 'Scanning details')}</h3>
+          <h3>{t(lang, 'Thông tin gói', 'Bundle details')}</h3>
           <dl>
             <div><dt><FileArchive size={14} />{t(lang, 'Tên tệp', 'File name')}</dt><dd>{bundle?.name ?? asset.title}</dd></div>
             <div><dt><Box size={14} />{t(lang, 'Dung lượng', 'File size')}</dt><dd>{formatBytes(bundle?.size ?? asset.size_bytes)}</dd></div>
             <div><dt><FileArchive size={14} />{t(lang, 'Loại tệp', 'File type')}</dt><dd>ZIP Archive</dd></div>
-            <div><dt><ShieldCheck size={14} />Checksum (SHA-256)</dt><dd className={progressStyles.hash} title={asset.content_hash || bundle?.hash}>{asset.content_hash || bundle?.hash || t(lang, 'Đang chờ xác minh', 'Awaiting verification')}</dd></div>
+            <div><dt><ShieldCheck size={14} />Checksum (SHA-256)</dt><dd className={progressStyles.hash} title={asset.content_hash || bundle?.hash}>{asset.content_hash || bundle?.hash || t(lang, 'Đang chờ xử lý', 'Waiting to be processed')}</dd></div>
           </dl>
         </div>
         {live && (
@@ -789,7 +791,7 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
   };
   const after = [
     { title: t(lang, 'Quét & kiểm tra cấu trúc', 'Scan & structure check'), body: t(lang, 'ClamAV + chặn zip-bomb, đường dẫn độc hại.', 'ClamAV plus zip-bomb and path-traversal guards.') },
-    { title: t(lang, 'AI kiểm tra trùng lặp', 'AI originality check'), body: t(lang, 'Nội dung gần giống sẽ được kiểm duyệt viên xem.', 'Close matches go to a human moderator.') },
+    { title: t(lang, 'Đối chiếu mã nguồn', 'Code comparison'), body: t(lang, 'So với kho tham chiếu, chỉ ngôn ngữ được hỗ trợ. Gói khớp nhiều sẽ được kiểm duyệt viên xem.', 'Compared with a reference, supported languages only. Close matches go to a human moderator.') },
     { title: t(lang, 'Mã hoá & lưu trữ', 'Encrypt & store'), body: t(lang, 'AES-256-GCM; người mua chỉ thấy cây thư mục + README.', 'AES-256-GCM; buyers only see the tree + README.') },
     { title: t(lang, 'Bạn ký đăng ký on-chain', 'You sign on-chain registration'), body: t(lang, 'Một giao dịch nhỏ trên Fuji, chủ sở hữu là ví của bạn.', 'One small Fuji transaction; your wallet is the owner.') },
   ];
@@ -804,7 +806,7 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
           title={parentAssetId ? t(lang, 'Đăng phiên bản mới', 'Publish a new version') : t(lang, 'Đăng bán tài sản số', 'Sell a digital asset')}
           subtitle={parentAssetId && p
             ? <>{t(lang, 'Kế thừa thông tin từ', 'Inherits details from')} <b className={heading}>{p.title}</b> (v{p.version}). {t(lang, 'Tải gói mới để kiểm định lại.', 'Upload the new bundle to re-verify.')}</>
-            : t(lang, 'Biến sản phẩm của bạn thành giá trị. Được kiểm định, bảo vệ và phân phối trên Prova.', 'Turn your product into value. Verified, protected and distributed on Prova.')}
+            : t(lang, 'Biến sản phẩm của bạn thành giá trị. Gói được quét, mã hoá và phân phối trên Prova.', 'Turn your product into value. Scanned, encrypted and distributed on Prova.')}
         />
         </div>
 
@@ -958,7 +960,7 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
             </fieldset>
             <div data-tour="upload-after" className={styles.afterUpload}>
               <p className={`text-sm font-bold ${heading}`}>{t(lang, 'Sau khi bạn tải lên', 'After you upload')}</p>
-              <p className={styles.sectionIntro}>{t(lang, 'Tài sản sẽ trải qua các bước tự động để đảm bảo an toàn và chất lượng.', 'Your asset will go through a series of automated processes to ensure safety and quality.')}</p>
+              <p className={styles.sectionIntro}>{t(lang, 'Gói đi qua các bước tự động sau. Báo cáo ghi rõ phần nào đã kiểm, phần nào chưa.', 'The bundle goes through these automated steps. The report says what was checked and what was not.')}</p>
               <ol className="relative space-y-5 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-px before:bg-slate-200 dark:before:bg-white/10">
                 {after.map((s, i) => (
                   <li key={s.title} className="relative grid grid-cols-[auto_1fr] gap-3">

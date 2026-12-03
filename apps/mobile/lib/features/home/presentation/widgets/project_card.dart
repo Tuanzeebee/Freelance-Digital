@@ -86,9 +86,7 @@ class ProjectCard extends StatelessWidget {
                             ),
                             const SizedBox(width: AppSpacing.xs),
                             AppText.bodySM(
-                              storeBuildOf(context)
-                                  ? 'Đã xác minh'
-                                  : 'On-chain',
+                              storeBuildOf(context) ? 'Đã đăng ký' : 'On-chain',
                               color: AppColors.textPrimary,
                               weight: FontWeight.w500,
                             ),

@@ -28,7 +28,7 @@ const VERIFYING: AssetStatus[] = ['PENDING', 'DETECTING', 'HOLD', 'REGISTERING']
 function hint(lang: Lang, a: Asset): { text: string; tone: string } | null {
   switch (a.status) {
     case 'PASSED':
-      return { text: t(lang, 'Đã qua kiểm định — ký giao dịch để đăng ký quyền sở hữu.', 'Verified — sign the transaction to register ownership.'), tone: 'text-brand-cobalt' };
+      return { text: t(lang, 'Đã xử lý xong. Ký giao dịch để đăng ký quyền sở hữu.', 'Processing finished. Sign the transaction to register ownership.'), tone: 'text-brand-cobalt' };
     case 'REGISTERED':
       return a.sale_status === 'LISTED' ? null : { text: t(lang, 'Sẵn sàng niêm yết lên Marketplace.', 'Ready to list on the marketplace.'), tone: 'text-slate-500' };
     default:
@@ -162,7 +162,7 @@ export default function AssetUnlistView({ lang, onBack, onOpenAsset, onEdit, onU
         <EmptyState
           icon={FolderOpen}
           title={status ? t(lang, 'Không có tài sản ở trạng thái này', 'No assets in this state') : t(lang, 'Bạn chưa có tài sản nào', 'You have no assets yet')}
-          body={t(lang, 'Tải lên một gói .zip — hệ thống quét, kiểm định AI và hướng dẫn bạn đăng ký sở hữu on-chain.', 'Upload a .zip — we scan it, run the AI check and guide you through on-chain registration.')}
+          body={t(lang, 'Tải lên một gói .zip — hệ thống quét, đối chiếu mã và hướng dẫn bạn đăng ký sở hữu on-chain.', 'Upload a .zip — we scan it, compare the code and guide you through on-chain registration.')}
           action={<Button onClick={onUpload}><PlusCircle className="w-4 h-4" strokeWidth={2} /> {t(lang, 'Đăng tài sản đầu tiên', 'Upload your first asset')}</Button>}
         />
       ) : (

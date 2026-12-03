@@ -57,7 +57,6 @@ export interface PublicAsset {
   preview?: Preview | null;
   file_count: number;
   size_bytes: number;
-  detection_level?: string;
   seller_id: string;
   seller_wallet?: string;
   onchain_asset_id?: string;

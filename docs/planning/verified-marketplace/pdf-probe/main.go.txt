@@ -1,0 +1,131 @@
+// Throwaway probe (not product code): go-pdfium on wazero under hard limits.
+package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"image/jpeg"
+	"os"
+	"runtime"
+	"runtime/debug"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/klippa-app/go-pdfium/requests"
+	"github.com/klippa-app/go-pdfium/webassembly"
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
+	"github.com/tetratelabs/wazero/experimental"
+)
+
+func rss(key string) string {
+	b, _ := os.ReadFile("/proc/self/status")
+	for _, l := range strings.Split(string(b), "\n") {
+		if strings.HasPrefix(l, key) {
+			return strings.Join(strings.Fields(l)[1:], "")
+		}
+	}
+	return "?"
+}
+
+func main() {
+	mode, file := os.Args[1], ""
+	if len(os.Args) > 2 {
+		file = os.Args[2]
+	}
+	pages, _ := strconv.Atoi(envOr("PAGES", "5"))
+	limitMiB, _ := strconv.Atoi(envOr("WASM_MIB", "192"))
+	timeout, _ := time.ParseDuration(envOr("TIMEOUT", "30s"))
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	t0 := time.Now()
+	cfg := webassembly.Config{Context: ctx, MinIdle: 0, MaxIdle: 1, MaxTotal: 1,
+		RuntimeConfig: wazero.NewRuntimeConfig().
+			WithCoreFeatures(api.CoreFeaturesV2 | experimental.CoreFeaturesExceptionHandling).
+			WithMemoryLimitPages(uint32(limitMiB * 16)). // 64 KiB pages
+			WithCloseOnContextDone(true)}
+	if os.Getenv("INTERP") != "" {
+		cfg.RuntimeConfig = wazero.NewRuntimeConfigInterpreter().WithCoreFeatures(api.CoreFeaturesV2 | experimental.CoreFeaturesExceptionHandling).WithMemoryLimitPages(uint32(limitMiB * 16)).WithCloseOnContextDone(true)
+	}
+	if d := os.Getenv("CACHE"); d != "" {
+		cc, err := wazero.NewCompilationCacheWithDir(d)
+		if err != nil {
+			panic(err)
+		}
+		cfg.RuntimeConfig = cfg.RuntimeConfig.WithCompilationCache(cc)
+	}
+	if mode != "defaultfs" {
+		cfg.FSConfig = wazero.NewFSConfig() // no mounts
+	}
+	pool, err := webassembly.Init(cfg)
+	if err != nil {
+		fmt.Println("INIT-ERR", err)
+		os.Exit(2)
+	}
+	inst, err := pool.GetInstance(timeout)
+	if err != nil {
+		fmt.Println("INSTANCE-ERR", err)
+		os.Exit(2)
+	}
+	if os.Getenv("FREE") != "" {
+		debug.FreeOSMemory()
+	}
+	fmt.Printf("arch=%s init=%s rss=%s | ", runtime.GOARCH, time.Since(t0).Round(time.Millisecond), rss("VmRSS"))
+	if mode == "fs" || mode == "defaultfs" {
+		p := file
+		_, err := inst.OpenDocument(&requests.OpenDocument{FilePath: &p})
+		fmt.Printf("open host path %q -> %v\n", p, err)
+		return
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		panic(err)
+	}
+	t1 := time.Now()
+	doc, err := inst.OpenDocument(&requests.OpenDocument{File: &data})
+	if err != nil {
+		fmt.Printf("OPEN-ERR after %s: %q ctx=%v peak=%s\n", time.Since(t1).Round(time.Millisecond), first(err), ctx.Err(), rss("VmHWM"))
+		os.Exit(3)
+	}
+	pc, err := inst.FPDF_GetPageCount(&requests.FPDF_GetPageCount{Document: doc.Document})
+	if err != nil {
+		fmt.Println("COUNT-ERR", err)
+		os.Exit(3)
+	}
+	n, total := min(pages, pc.PageCount), 0
+	for i := 0; i < n; i++ {
+		tp := time.Now()
+		r, err := inst.RenderPageInPixels(&requests.RenderPageInPixels{Page: requests.Page{ByIndex: &requests.PageByIndex{Document: doc.Document, Index: i}}, Width: 1240, Height: 1754})
+		if err != nil {
+			fmt.Printf("RENDER-ERR p%d after %s: %q ctx=%v peak=%s\n", i, time.Since(tp).Round(time.Millisecond), first(err), ctx.Err(), rss("VmHWM"))
+			os.Exit(4)
+		}
+		var buf bytes.Buffer
+		if err := jpeg.Encode(&buf, r.Result.Image, &jpeg.Options{Quality: 80}); err != nil {
+			panic(err)
+		}
+		if i == 0 {
+			_ = os.WriteFile("/tmp/probe_p0.jpg", buf.Bytes(), 0o600)
+		}
+		total += buf.Len()
+		r.Cleanup()
+	}
+	fmt.Printf("OK pages=%d/%d render=%s jpeg=%dKiB peak=%s\n", n, pc.PageCount, time.Since(t1).Round(time.Millisecond), total/1024, rss("VmHWM"))
+}
+
+func envOr(k, d string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return d
+}
+
+func first(err error) string {
+	l := strings.Fields(err.Error())
+	if len(l) > 14 {
+		l = l[:14]
+	}
+	return strings.Join(l, " ")
+}

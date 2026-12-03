@@ -188,16 +188,23 @@ func (m *Meili) Search(ctx context.Context, q Query) (*Result, error) {
 		body["sort"] = s
 	}
 	var out struct {
-		Hits       []json.RawMessage `json:"hits"`
-		Page       int               `json:"page"`
-		TotalPages int               `json:"totalPages"`
-		TotalHits  int               `json:"totalHits"`
+		Hits       []Doc `json:"hits"`
+		Page       int   `json:"page"`
+		TotalPages int   `json:"totalPages"`
+		TotalHits  int   `json:"totalHits"`
 	}
 	if err := m.do(ctx, http.MethodPost, "/indexes/"+index+"/search", body, &out); err != nil {
 		return nil, fmt.Errorf("search.Search: %w", err)
 	}
-	if out.Hits == nil {
-		out.Hits = []json.RawMessage{}
+	// Re-encode through Doc: a document indexed by an older version may hold
+	// fields that are not public any more (detection_level).
+	hits := make([]json.RawMessage, len(out.Hits))
+	for i, d := range out.Hits {
+		b, err := json.Marshal(d)
+		if err != nil {
+			return nil, fmt.Errorf("search.Search: %w", err)
+		}
+		hits[i] = b
 	}
-	return &Result{Hits: out.Hits, Page: out.Page, TotalPages: out.TotalPages, TotalHits: out.TotalHits}, nil
+	return &Result{Hits: hits, Page: out.Page, TotalPages: out.TotalPages, TotalHits: out.TotalHits}, nil
 }

@@ -26,7 +26,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 const title = 'Prova – Thuê freelancer Việt Nam & mua bán tài sản số';
 const description =
-  'Nền tảng freelance Việt Nam: đăng job miễn phí, AI ghép freelancer lập trình, thiết kế, marketing; tiền ký quỹ qua VietQR đến khi nghiệm thu; mua bán source code có bằng chứng sở hữu trên blockchain.';
+  'Nền tảng freelance Việt Nam: đăng job miễn phí, AI ghép freelancer lập trình, thiết kế, marketing; tiền ký quỹ qua VietQR đến khi nghiệm thu; mua bán source code có bản ghi sở hữu trên blockchain.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

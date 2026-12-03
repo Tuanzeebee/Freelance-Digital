@@ -116,20 +116,20 @@ export const SEO_PAGES: SeoPage[] = [
     label: 'Mua bán source code',
     title: 'Mua bán source code, template, tài sản số tại Việt Nam',
     description:
-      'Chợ mua bán source code, template thiết kế, nhạc và tài sản số. AI kiểm tra trùng lặp, mã băm ghi trên blockchain làm bằng chứng sở hữu, thanh toán ký quỹ VietQR.',
-    h1: 'Mua bán source code và tài sản số có bằng chứng sở hữu',
+      'Chợ mua bán source code, template thiết kế, nhạc và tài sản số. Báo cáo ghi rõ đã kiểm gì và chưa kiểm gì, mã băm ghi trên blockchain, thanh toán ký quỹ VietQR.',
+    h1: 'Mua bán source code và tài sản số có bản ghi sở hữu',
     intro:
-      'Trên Prova, người bán đăng source code, template thiết kế, nhạc và các tài sản số khác; người mua thanh toán qua VietQR và chỉ xác nhận khi đã nhận đúng sản phẩm. Mỗi tài sản có dấu vân tay riêng và mã băm ghi trên blockchain, nên ai cũng kiểm tra được nguồn gốc.',
+      'Trên Prova, người bán đăng source code, template thiết kế, nhạc và các tài sản số khác; người mua thanh toán qua VietQR và chỉ xác nhận khi đã nhận đúng sản phẩm. Mỗi tài sản có mã băm ghi trên blockchain và một báo cáo ghi rõ phần nào đã kiểm, phần nào chưa.',
     sections: [
       {
-        heading: 'Chống bán lại code của người khác',
+        heading: 'Đối chiếu trùng lặp',
         body:
-          'Khi một tài sản được đăng, AI Similarity so sánh nó với kho hiện có (với source code là so cấu trúc, không chỉ so chữ) để phát hiện bản sao. Nội dung trùng lặp bị từ chối hoặc chuyển sang kiểm duyệt trước khi lên chợ, và chủ sở hữu thật có thể báo cáo vi phạm bản quyền.',
+          'Gói giống hệt một tài sản khác trên Prova bị từ chối. Source code được so cấu trúc với một kho mã tham chiếu, chỉ với ngôn ngữ được hỗ trợ; khớp nhiều thì chuyển cho người duyệt. Bản đã sửa của tài sản khác trên Prova chưa phát hiện được. Chủ sở hữu có thể báo cáo vi phạm bản quyền.',
       },
       {
-        heading: 'Bằng chứng sở hữu on-chain',
+        heading: 'Bản ghi sở hữu on-chain',
         body:
-          'Mã băm của tài sản được lưu trên IPFS và ghi vào hợp đồng AssetRegistry trên Avalanche. Trong giai đoạn beta, bản ghi nằm trên Fuji testnet. Ai cũng tra được thời điểm đăng ký và người đăng mà không cần tài khoản.',
+          'Mã băm của gói và ví người bán được ghi vào hợp đồng AssetRegistry trên Avalanche. Trong giai đoạn beta, bản ghi nằm trên Fuji testnet. Ai cũng tra được thời điểm đăng ký và ví đăng ký mà không cần tài khoản. Bản ghi không chứng minh ai là tác giả.',
       },
       {
         heading: 'Loại tài sản đang hỗ trợ',
@@ -148,7 +148,7 @@ export const SEO_PAGES: SeoPage[] = [
       },
       {
         q: 'Làm sao biết source code không phải hàng sao chép?',
-        a: 'Mỗi tài sản qua bước kiểm tra trùng lặp bằng AI trước khi được bán, và có mã băm on-chain cho biết ai đăng ký trước.',
+        a: 'Prova không khẳng định điều đó. Gói giống hệt một tài sản khác bị chặn, còn báo cáo của từng tài sản ghi rõ mã đã được so với gì và phần nào chưa so. Mã băm on-chain cho biết ví nào đăng ký lúc nào.',
       },
     ],
     cta: { label: 'Đăng bán tài sản số', href: START },
@@ -196,12 +196,12 @@ export const SEO_PAGES: SeoPage[] = [
     label: 'Câu hỏi thường gặp',
     title: 'Câu hỏi thường gặp',
     description:
-      'Giải đáp về Prova: đăng nhập không mật khẩu, thuê freelancer, nhận việc, thanh toán ký quỹ VietQR, mua bán source code và bằng chứng sở hữu trên blockchain.',
+      'Giải đáp về Prova: đăng nhập không mật khẩu, thuê freelancer, nhận việc, thanh toán ký quỹ VietQR, mua bán source code và bản ghi sở hữu trên blockchain.',
     h1: 'Câu hỏi thường gặp',
     intro: 'Những câu hỏi người dùng hay hỏi nhất khi bắt đầu dùng Prova.',
     sections: [],
     faqs: [
-      { q: 'Prova là gì?', a: 'Prova là nền tảng freelance và giao dịch tài sản số tại Việt Nam: AI ghép job với freelancer, giữ tiền ký quỹ qua VietQR đến khi nghiệm thu, và ghi bằng chứng sở hữu tài sản lên blockchain.' },
+      { q: 'Prova là gì?', a: 'Prova là nền tảng freelance và giao dịch tài sản số tại Việt Nam: AI ghép job với freelancer, giữ tiền ký quỹ qua VietQR đến khi nghiệm thu, và ghi bản ghi sở hữu tài sản lên blockchain.' },
       { q: 'Đăng nhập Prova thế nào?', a: 'Bằng mã gửi qua email, tài khoản Google, GitHub hoặc ví crypto. Prova không dùng mật khẩu.' },
       { q: 'Dùng Prova có mất phí không?', a: 'Tạo tài khoản và đăng job là miễn phí.' },
       { q: 'Tiền của tôi được giữ ở đâu khi thanh toán?', a: 'Trong ký quỹ của Prova, cho đến khi bạn nghiệm thu bàn giao hoặc tranh chấp được giải quyết.' },
@@ -215,17 +215,17 @@ export const SEO_PAGES: SeoPage[] = [
     label: 'Giới thiệu',
     title: 'Giới thiệu nền tảng freelance và tài sản số',
     description:
-      'Prova là nền tảng freelance và giao dịch tài sản số tại Việt Nam, kết hợp AI Matching, thanh toán ký quỹ VietQR và bằng chứng sở hữu trên blockchain Avalanche.',
+      'Prova là nền tảng freelance và giao dịch tài sản số tại Việt Nam, kết hợp AI Matching, thanh toán ký quỹ VietQR và bản ghi sở hữu trên blockchain Avalanche.',
     h1: 'Về Prova',
     intro:
-      'Prova được xây dựng để freelancer và khách hàng Việt Nam làm việc với nhau mà không phải đặt niềm tin mù quáng: tiền được giữ an toàn, sản phẩm có bằng chứng sở hữu, và người phù hợp được tìm thấy nhanh hơn.',
+      'Prova được xây dựng để freelancer và khách hàng Việt Nam làm việc với nhau mà không phải đặt niềm tin mù quáng: tiền được giữ an toàn, sản phẩm có bản ghi sở hữu, và người phù hợp được tìm thấy nhanh hơn.',
     sections: [
       {
         heading: 'Ba thứ Prova làm',
         items: [
           'AI Matching: ghép job với freelancer theo kỹ năng và kinh nghiệm, hiểu tiếng Việt.',
           'Ký quỹ VietQR: tiền chỉ chuyển cho người bán khi người mua nghiệm thu.',
-          'Bằng chứng sở hữu: mã băm tài sản số ghi trên Avalanche, kèm AI chống sao chép.',
+          'Bản ghi sở hữu: mã băm tài sản số ghi trên Avalanche, kèm báo cáo ghi rõ đã kiểm gì và chưa kiểm gì.',
         ],
       },
       {

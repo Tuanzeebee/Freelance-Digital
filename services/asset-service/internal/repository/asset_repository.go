@@ -83,6 +83,9 @@ type AssetRepository interface {
 	// Transition applies a compare-and-set status change (ErrStaleState when
 	// the asset is not in t.From), a history row and events atomically.
 	Transition(ctx context.Context, t Transition) error
+	// LastTransitionAt is when the asset last moved to a status for a cause, or
+	// nil when its history has no such row.
+	LastTransitionAt(ctx context.Context, id uuid.UUID, to, cause string) (*time.Time, error)
 
 	// CreateDraft inserts a DRAFT asset with its upload session atomically.
 	CreateDraft(ctx context.Context, a *entity.Asset, s UploadSession) error
@@ -276,6 +279,16 @@ func (r *pgAssetRepository) Transition(ctx context.Context, t Transition) error 
 	return nil
 }
 
+func (r *pgAssetRepository) LastTransitionAt(ctx context.Context, id uuid.UUID, to, cause string) (*time.Time, error) {
+	var at *time.Time
+	err := r.pool.QueryRow(ctx, `SELECT max(created_at) FROM asset_status_history WHERE asset_id = $1 AND to_status = $2 AND cause = $3`,
+		id, to, cause).Scan(&at)
+	if err != nil {
+		return nil, fmt.Errorf("pgAssetRepository.LastTransitionAt: %w", err)
+	}
+	return at, nil
+}
+
 func insertEvents(ctx context.Context, q *sqlcdb.Queries, events []OutboxEvent) error {
 	for _, e := range events {
 		payload, err := json.Marshal(e.Payload)
@@ -324,7 +337,7 @@ func toEntity(r sqlcdb.AssetRow, err error, op string) (*entity.Asset, error) {
 		License: r.License, PriceVND: r.PriceVnd, PriceAVAXWei: r.PriceAvaxWei,
 		SaleStatus: r.SaleStatus, ListedAt: r.ListedAt, StatusReason: str(r.StatusReason),
 		ParentAssetID:    r.ParentAssetID,
-		DetectionVerdict: str(r.DetectionVerdict), DetectionLevel: str(r.DetectionLevel),
+		DetectionVerdict: entity.EffectiveVerdict(str(r.DetectionVerdict), r.DetectionReport), DetectionLevel: str(r.DetectionLevel),
 		DetectionReport: r.DetectionReport, Preview: r.Preview,
 		TxHash: str(r.TxHash), OnchainAssetID: str(r.OnchainAssetID), RegisteredAt: r.RegisteredAt,
 		Images: images, Licenses: licenses,

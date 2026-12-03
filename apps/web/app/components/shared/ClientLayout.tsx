@@ -458,8 +458,8 @@ export default function ClientLayout() {
       setOnboardingInitialTab('asset-hub');
       navigateWithLoading(
         'dashboard',
-        'Hoàn thành khảo sát! Đang thiết lập Studio Nhà sáng tạo NFT & Tác quyền số...',
-        'Survey completed! Setting up NFT Creator Studio & Digital Copyright protection...'
+        'Hoàn thành khảo sát! Đang thiết lập không gian người sáng tạo...',
+        'Survey completed! Setting up your creator workspace...'
       );
     } else {
       // freelancer

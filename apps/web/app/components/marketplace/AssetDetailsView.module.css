@@ -23,15 +23,8 @@
 .description p { color: var(--details-muted); font-size: 1rem; line-height: 1.35; }
 .tags { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .15rem; }
 .tags > span { border-color: var(--details-line); color: var(--details-ink); height: 2.2rem; background: var(--details-surface); font-size: .875rem; }
-.verification, .sideCard, .priceCard { border-radius: .875rem; border-color: var(--details-line); box-shadow: none; background: var(--details-surface); }
-.verification { padding: .8rem 1.1rem; }
-.sectionHeading { display: flex; align-items: center; gap: .875rem; margin-bottom: .65rem; flex-wrap: wrap; }
-.sectionHeading h2, .preview > h2 { font-size: 1.125rem; font-weight: 700; letter-spacing: -.025em; }
-.reportIcon { color: #0560ff; width: 2.25rem; height: 2.25rem; }
-.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem; }
-.check { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: .25rem; padding: .5rem .65rem .65rem; border: 1px solid var(--details-line); border-radius: .8rem; background: var(--details-tint); }
-.check > p:first-of-type { color: var(--details-ink); font-size: .875rem; line-height: 1.25; }
-.check > p:last-child { color: var(--details-muted); font-size: .8125rem; line-height: 1.35; }
+.sideCard, .priceCard { border-radius: .875rem; border-color: var(--details-line); box-shadow: none; background: var(--details-surface); }
+.preview > h2 { font-size: 1.125rem; font-weight: 700; letter-spacing: -.025em; }
 .preview { border: 1px solid var(--details-line); border-radius: .875rem; background: var(--details-surface); overflow: hidden; }
 .preview > h2 { padding: .75rem 1.25rem 0; }
 .preview > section { border: 0; box-shadow: none; border-radius: 0; background: transparent; }
@@ -49,14 +42,9 @@
 @media (min-width: 1100px) {
   .layout { grid-template-columns: minmax(0, 1fr) 22rem; }
   .sidebar { margin-top: -1rem; position: sticky; top: 1rem; }
-  .checks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 @media (max-width: 599px) {
   .intro { padding-inline: 0; }
-  .verification { padding: .75rem; }
-  .sectionHeading { gap: .5rem; }
-  .sectionHeading h2 { font-size: 1rem; }
-  .check { padding-inline: .4rem; }
   .sideCard, .priceCard { padding: 1rem; }
 }

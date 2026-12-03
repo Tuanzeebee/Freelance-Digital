@@ -76,7 +76,7 @@ export function NFTCertificateUI() {
         </div>
 
         <div className="flex flex-col">
-          <div className="text-[10px] font-bold text-white/50 tracking-wider font-mono">PROOF OF OWNERSHIP</div>
+          <div className="text-[10px] font-bold text-white/50 tracking-wider font-mono">OWNERSHIP RECORD</div>
           <div className="text-sm font-bold text-white tracking-tight mt-0.5">Bản quyền số vĩnh viễn</div>
         </div>
       </div>

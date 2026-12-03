@@ -43,9 +43,11 @@ describe('AssetVerifyView', () => {
     expect(fx.api).not.toHaveBeenCalled();
   });
 
-  it('reads the chain and confirms ownership for a valid id', async () => {
+  it('reads the chain, says the records match and what that does not prove', async () => {
     open(`?asset=${ID}`);
-    expect(await screen.findByText('Blockchain xác nhận quyền sở hữu')).toBeTruthy();
+    expect(await screen.findByText('Bản ghi trên chuỗi khớp với Prova')).toBeTruthy();
+    expect(screen.getByText(/không kiểm tệp bạn đã tải, không nói ai là tác giả/)).toBeTruthy();
+    expect(screen.getByText(/chưa so được tệp bạn đã tải về/)).toBeTruthy();
     expect(fx.api).toHaveBeenCalledWith(`/assets/${ID}/ownership`);
     expect(fx.read).toHaveBeenCalledWith(fx.ownership.contract, fx.ownership.onchain_asset_id, fx.ownership.content_hash);
     expect(screen.getByText('Avalanche Fuji · Testnet')).toBeTruthy();
@@ -66,7 +68,7 @@ describe('AssetVerifyView', () => {
 
   it('does not link to itself', async () => {
     open(`?asset=${ID}`);
-    await screen.findByText('Blockchain xác nhận quyền sở hữu');
+    await screen.findByText('Bản ghi trên chuỗi khớp với Prova');
     expect(screen.queryByRole('link', { name: /Trang kiểm chứng công khai/ })).toBeNull();
   });
 });

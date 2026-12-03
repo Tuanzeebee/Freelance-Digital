@@ -9,9 +9,9 @@ export default function StatTicker() {
     { label: 'Thanh toán', value: 'VietQR · VND' },
     { label: 'Phí nền tảng', value: '8%' },
     { label: 'Mạng blockchain', value: 'Avalanche Fuji (testnet)' },
-    { label: 'Bằng chứng sở hữu', value: 'SHA-256 + IPFS' },
+    { label: 'Bản ghi sở hữu', value: 'SHA-256 · AssetRegistry' },
     { label: 'Ghép job', value: 'AI Matching (BM25)' },
-    { label: 'Chống trùng lặp', value: 'AI Similarity' },
+    { label: 'Trùng cả gói', value: 'Chặn theo SHA-256' },
   ];
   const doubled = [...items, ...items];
   return (

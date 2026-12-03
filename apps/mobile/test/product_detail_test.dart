@@ -64,7 +64,6 @@ void main() {
         'E-commerce',
         'Responsive',
         'Đã đăng ký trên blockchain',
-        'Đã kiểm tra trùng lặp bằng AI',
         'Mua ngay',
       ]) {
         expect(find.text(label), findsOneWidget);

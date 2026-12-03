@@ -187,7 +187,7 @@ class OnboardingScreen extends StatelessWidget {
                                             SizedBox(height: 10 * scale),
                                             Text(
                                               '${storeBuildOf(context) ? 'Trao đổi' : 'Mua bán, trao đổi'} và phát triển tài sản số\n'
-                                              'an toàn cho cộng đồng freelancer Việt Nam.',
+                                              'cho cộng đồng freelancer Việt Nam.',
                                               style:
                                                   AppTypography.sized(
                                                     15,

@@ -13,6 +13,7 @@ vi.mock('@/lib/orders', async (original) => ({
 }));
 vi.mock('./CheckoutPanel', () => ({ CheckoutPanel: () => null, DownloadButton: () => null }));
 vi.mock('./VerifyNFTOwnershipView', () => ({ OwnershipCard: () => null }));
+vi.mock('./VerificationReport', () => ({ default: ({ assetId }: { assetId: string }) => <div data-testid="verification-report">{assetId}</div> })); // has its own tests
 
 const fixture = vi.hoisted(() => ({
   asset: {
@@ -129,8 +130,8 @@ describe('AssetDetailsView', () => {
     const back = vi.fn();
     render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={back} />);
     expect(screen.getByRole('heading', { name: fixture.asset.title })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Verification report' })).toBeTruthy();
-    expect(screen.getByText('4/4 passed')).toBeTruthy();
+    expect(screen.getByTestId('verification-report').textContent).toBe(fixture.asset.id); // the real report, not fixed ticks
+    expect(screen.queryByText(/Verified|\d\/\d passed/)).toBeNull();
     expect(screen.getByText('Private link valid for 5 minutes, decrypted as it streams')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: /README/ }));
     expect(screen.getByText('Setup instructions')).toBeTruthy();
