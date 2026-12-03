@@ -69,6 +69,15 @@ func (f *fakeRefreshRepo) MarkUsed(_ context.Context, id uuid.UUID, at time.Time
 	return nil
 }
 
+func (f *fakeRefreshRepo) SuccessorUsed(_ context.Context, id uuid.UUID) (bool, error) {
+	for _, t := range f.tokens {
+		if t.PrevID != nil && *t.PrevID == id && (t.UsedAt != nil || t.RevokedAt != nil) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (f *fakeRefreshRepo) Revoke(_ context.Context, id uuid.UUID) error {
 	if t, ok := f.tokens[id]; ok && t.RevokedAt == nil {
 		now := time.Now().UTC()
@@ -592,7 +601,7 @@ func TestRefresh_RotatesWithinFamily(t *testing.T) {
 	}
 }
 
-func TestRefresh_Reuse_RevokesWholeFamily(t *testing.T) {
+func TestRefresh_Reuse_AfterSuccessorUsed_RevokesWholeFamily(t *testing.T) {
 	fx := newAuthFixture(t)
 	fx.registerAndVerify(t, "alice@example.com")
 	login, _ := fx.uc.Login(context.Background(), "alice@example.com", testPassword, SessionMeta{})
@@ -600,8 +609,86 @@ func TestRefresh_Reuse_RevokesWholeFamily(t *testing.T) {
 	if err != nil {
 		t.Fatalf("refresh: %v", err)
 	}
+	// The real client moved on with the successor...
+	latest, err := fx.uc.Refresh(context.Background(), rotated.RefreshToken, SessionMeta{})
+	if err != nil {
+		t.Fatalf("refresh successor: %v", err)
+	}
 
-	// Replay the ALREADY-USED token → theft signal.
+	// ...so the first token coming back, even within the grace window, is a theft signal.
+	_, err = fx.uc.Refresh(context.Background(), login.RefreshToken, SessionMeta{})
+	if !errors.Is(err, ErrTokenReused) {
+		t.Fatalf("want ErrTokenReused; got %v", err)
+	}
+	if _, err := fx.uc.Refresh(context.Background(), latest.RefreshToken, SessionMeta{}); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("the newest token of the family must be revoked too; got %v", err)
+	}
+	if !fx.audit.has("refresh.reuse_detected") {
+		t.Fatal("reuse must be audited")
+	}
+}
+
+func TestRefresh_ReuseWithinGrace_SuccessorUnused_IssuesAnotherSuccessor(t *testing.T) {
+	// The browser lost the response (reload mid-request, two tabs): the successor never arrived.
+	fx := newAuthFixture(t)
+	fx.registerAndVerify(t, "alice@example.com")
+	login, _ := fx.uc.Login(context.Background(), "alice@example.com", testPassword, SessionMeta{})
+	lost, err := fx.uc.Refresh(context.Background(), login.RefreshToken, SessionMeta{})
+	if err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	usedAt := time.Now().UTC()
+	fx.uc.now = func() time.Time { return usedAt.Add(refreshReuseGrace - time.Second) }
+
+	again, err := fx.uc.Refresh(context.Background(), login.RefreshToken, SessionMeta{})
+	if err != nil {
+		t.Fatalf("a replay within the grace window must rotate again; got %v", err)
+	}
+	if again.RefreshToken == lost.RefreshToken || again.RefreshToken == login.RefreshToken {
+		t.Fatal("the replay must get a fresh refresh token")
+	}
+	oldID := fx.refresh.byHash[token.HashRefreshToken(login.RefreshToken)]
+	newTok := fx.refresh.tokens[fx.refresh.byHash[token.HashRefreshToken(again.RefreshToken)]]
+	if newTok.PrevID == nil || *newTok.PrevID != oldID || newTok.FamilyID != fx.refresh.tokens[oldID].FamilyID {
+		t.Fatal("the replayed token's new successor must stay in its family chain")
+	}
+	if !fx.audit.has("refresh.reuse_within_grace") || fx.audit.has("refresh.reuse_detected") {
+		t.Fatal("a grace replay is audited as such, not as theft")
+	}
+	// The other tab may still hold the first successor: it keeps working.
+	if _, err := fx.uc.Refresh(context.Background(), lost.RefreshToken, SessionMeta{}); err != nil {
+		t.Fatalf("the first successor must stay valid; got %v", err)
+	}
+}
+
+func TestRefresh_ReuseWithinGrace_AfterLogout_DoesNotReviveTheSession(t *testing.T) {
+	fx := newAuthFixture(t)
+	fx.registerAndVerify(t, "alice@example.com")
+	login, _ := fx.uc.Login(context.Background(), "alice@example.com", testPassword, SessionMeta{})
+	rotated, err := fx.uc.Refresh(context.Background(), login.RefreshToken, SessionMeta{})
+	if err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	if err := fx.uc.Logout(context.Background(), rotated.RefreshToken, "", time.Time{}); err != nil {
+		t.Fatalf("logout: %v", err)
+	}
+	if _, err := fx.uc.Refresh(context.Background(), login.RefreshToken, SessionMeta{}); !errors.Is(err, ErrTokenReused) {
+		t.Fatalf("a signed-out session must not come back through its parent token; got %v", err)
+	}
+}
+
+func TestRefresh_ReuseAfterGrace_RevokesWholeFamily(t *testing.T) {
+	fx := newAuthFixture(t)
+	fx.registerAndVerify(t, "alice@example.com")
+	login, _ := fx.uc.Login(context.Background(), "alice@example.com", testPassword, SessionMeta{})
+	rotated, err := fx.uc.Refresh(context.Background(), login.RefreshToken, SessionMeta{})
+	if err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	usedAt := time.Now().UTC()
+	fx.uc.now = func() time.Time { return usedAt.Add(refreshReuseGrace + time.Second) }
+
+	// Replay the ALREADY-USED token after the window → theft signal.
 	_, err = fx.uc.Refresh(context.Background(), login.RefreshToken, SessionMeta{})
 	if !errors.Is(err, ErrTokenReused) {
 		t.Fatalf("want ErrTokenReused; got %v", err)
