@@ -238,7 +238,7 @@ func (u *ReportUsecase) VerifyEmail(ctx context.Context, token string) (*ReportR
 		if r.VerifyExpiresAt == nil || !r.VerifyExpiresAt.After(now) {
 			return ErrNotFound
 		}
-		seller, err := u.cases.store.AssetSeller(ctx, r.AssetID)
+		seller, err := tx.AssetSeller(ctx, r.AssetID)
 		if err != nil {
 			return err
 		}

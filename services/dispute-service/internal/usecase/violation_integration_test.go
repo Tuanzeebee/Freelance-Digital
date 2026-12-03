@@ -9,9 +9,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/queue"
+	"github.com/Tuanzeebee/Freelance-Digital/services/dispute-service/internal/repository"
 )
 
 type fakeMailer struct {
@@ -92,6 +94,31 @@ func (e *env) guestReport(asset uuid.UUID, email, ip string) *ReportReceipt {
 		e.t.Fatalf("verify: %v", err)
 	}
 	return rc
+}
+
+// With one DB connection, code that asks the pool for another one while its transaction
+// holds this one can never get it; a real pool deadlocks once every connection does it.
+func TestReport_VerifyEmail_OneDBConnection_NoDeadlock(t *testing.T) {
+	e := newEnv(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	asset, _ := e.listedAsset()
+	in := reportIn(asset, nil, "203.0.113.77")
+	in.Email = "one-" + uuid.NewString()[:8] + "@t.test"
+	if _, err := e.reports.Submit(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+	cfg := e.pool.Config()
+	cfg.MaxConns = 1
+	one, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(one.Close)
+	e.cases.store = repository.NewStore(one)
+	if _, err := e.reports.VerifyEmail(ctx, e.mailer.token()); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (e *env) aiSimilarity(caseNo string, sim float64) error {

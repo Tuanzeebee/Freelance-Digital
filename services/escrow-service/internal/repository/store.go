@@ -260,6 +260,15 @@ func (s *Store) GetOffer(ctx context.Context, assetID uuid.UUID) (*entity.Offer,
 	return o, nil
 }
 
+// GetOffer is Store.GetOffer on the transaction's own connection.
+func (t *Tx) GetOffer(ctx context.Context, assetID uuid.UUID) (*entity.Offer, error) {
+	o, err := scanOffer(t.tx.QueryRow(ctx, `SELECT `+offerColumns+` FROM escrow.offers WHERE asset_id = $1`, assetID))
+	if err != nil {
+		return nil, fmt.Errorf("Tx.GetOffer: %w", err)
+	}
+	return o, nil
+}
+
 // LockOffer reads an offer FOR UPDATE: order creation and funding for one
 // asset serialize on it, so Extended slots are counted once (ADR-050).
 func (t *Tx) LockOffer(ctx context.Context, assetID uuid.UUID) (*entity.Offer, error) {
