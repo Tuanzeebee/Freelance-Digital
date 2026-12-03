@@ -49,12 +49,15 @@ One row per decision. Do not re-ask a row marked Approved or Directed. Next free
 | # | Decision |
 |---|---|
 | D-14 | **Part A approved** after its report (branch `feature/verified-marketplace`, HEAD `3442749f`). Parts B to E stay unapproved. |
+| D-15 | **Part B plan approved** (`docs/superpowers/plans/2026-12-02-verified-pe1-part-b.md`) with B-1…B-6 as recommended: Anvil for local anchoring, Fuji only at an approved staging deploy; a separate Ed25519 evidence key; malware `full` only when every byte was read and the version recorded; `catalogue_files` ≥ 64 bytes, common at ≥ 5 owners, warning with counts, ids for moderators only, never a status change; backfill 20 assets per 10 min; browser bundle check up to 200 MB. Stop at STOP B. |
+| D-16 | **Part B approved** at STOP B (02/12/2026, branch `feature/verified-evidence`, HEAD `52cc721c`). Push and PR later. Staging deploy and the first Fuji transaction only after the whole programme is finished. Next: plan Part C. |
+| D-17 | **Part C architecture approved with changes** (02/12/2026): C-1 random 15-minute Redis keys scoped to asset, preview version and resource; disable, unpublish, delete or a new version revoke every key at once; guest key endpoint rate-limited. C-2 view log = account id or guest session id + time only, no IP or device fingerprint, 90-day retention. C-3 no image is pre-selected: the seller sees candidate thumbnails, ticks up to 12, confirms, and confirms again before publishing. C-4 a new bundle version invalidates the previous version's previews at once; no automatic re-render; stale workers cannot write. C-5 disable from the existing admin asset panel with a required reason; admin id, time and reason recorded; immediate. C-6 workflow allowlist (id, name, type, position, connections); the seller reviews the whole diagram and confirms; option to replace names with generic labels. C-7 only ai-service and gateway outside asset-service; content-type sniffing, size and dimension caps, decompression-bomb guards, guest rate limits, fail-closed NSFW. `P1_RENDER` binds asset id, bundle version, input bundle hash, preview hash, selected sources, renderer version, watermark policy and render time. `PREVIEW_ENABLED=false` by default; no deploy, no Fuji, no new dependency; stop at STOP C with evidence. |
 
 ## Open: needs the owner
 
 | # | Question |
 |---|---|
-| B…E | Approval of the remaining parts, one by one |
+| C…E | Approval of the remaining parts, one by one |
 
 ## Fixed by earlier ADRs (not re-asked)
 

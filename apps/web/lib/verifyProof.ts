@@ -79,7 +79,7 @@ export function httpRpc(url: string): Rpc {
 }
 
 /** Why the anchor tx does not prove the root, or '' when it does. */
-async function checkTx(rpc: Rpc, a: ProofAnchor, anchorAddress?: string): Promise<string> {
+export async function checkTx(rpc: Rpc, a: ProofAnchor, anchorAddress?: string): Promise<string> {
   try {
     if (parseInt(String(await rpc('eth_chainId', [])), 16) !== a.chain_id) return `RPC is not chain ${a.chain_id}`;
     const tx = (await rpc('eth_getTransactionByHash', [a.tx_hash])) as { input?: string; data?: string; from: string } | null;

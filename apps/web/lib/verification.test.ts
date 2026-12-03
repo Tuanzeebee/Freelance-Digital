@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkTone, checkedLine, codeLabel, notCheckedLines, statusLabel, type Check } from './verification';
+import { checkTone, checkedLine, codeLabel, evidenceLine, notCheckedLines, statusLabel, type Check } from './verification';
 
 const check = (over: Partial<Check>): Check => ({
   id: 'malware', status: 'not_run', coverage: 'none', checked: {}, skipped: {}, not_checked: [],
@@ -70,5 +70,36 @@ describe('what was and was not checked', () => {
 
   it('an unknown code is shown, not hidden', () => {
     expect(codeLabel('EN', 'some_new_limit')).toBe('some new limit');
+  });
+});
+
+describe('receipt-backed lines (PE-1 Part B)', () => {
+  it('integrity: what was re-hashed, or that the stored copy no longer matches', () => {
+    expect(checkedLine('EN', check({ id: 'integrity', status: 'passed', coverage: 'full', checked: { files: 3, bytes: 2048 } }))).toMatch(/re-hashed 3 files .* matches/);
+    expect(checkedLine('EN', check({ id: 'integrity', status: 'failed', coverage: 'full' }))).toBe('The stored copy no longer matches the hash recorded at upload.');
+  });
+
+  it('a rescan does not say "at upload"', () => {
+    expect(checkedLine('EN', check({ status: 'passed', coverage: 'full', evidence: 'rescan', checked: { bytes: 10 } }))).not.toMatch(/at upload/);
+    expect(checkedLine('EN', check({ status: 'passed', coverage: 'full', evidence: 'status_history', checked: { bytes: 10 } }))).toMatch(/at upload/);
+  });
+
+  it('catalogue_files: counts only, and a match is not a copyright finding', () => {
+    const c = check({ id: 'catalogue_files', status: 'attention', coverage: 'partial', checked: { files: 9, matched_files: 2, assets_compared: 4 },
+      not_checked: ['files_under_64_bytes', 'common_files', 'assets_without_file_list'] });
+    expect(checkedLine('EN', c)).toBe('2 of 9 files are identical to files in other sellers’ assets. This is not a copyright finding.');
+    expect(notCheckedLines('EN', c)).toHaveLength(3);
+    for (const line of notCheckedLines('VN', c)) expect(line).not.toMatch(/_/);
+  });
+
+  it('names the signed receipt instead of the legacy note', () => {
+    expect(evidenceLine('EN', check({ evidence: 'rescan', receipt_id: 'r1' }))).toMatch(/re-checked the stored bundle\. Signed receipt\.$/);
+    expect(evidenceLine('EN', check({ evidence: 'status_history', legacy: true }))).toMatch(/not digitally signed/);
+  });
+
+  it('every limit the evidence job writes has words', () => {
+    for (const code of ['over_scanner_size_limit', 'heuristic_match', 'files_under_64_bytes', 'common_files', 'assets_without_file_list', 'signature_version_not_recorded']) {
+      expect(codeLabel('EN', code)).not.toBe(code.replace(/_/g, ' '));
+    }
   });
 });

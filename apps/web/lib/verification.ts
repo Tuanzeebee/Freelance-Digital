@@ -30,14 +30,21 @@ export interface Check {
   does_not_prove: string[];
   /** Derived from older records instead of a signed receipt. */
   legacy: boolean;
+  /** The signed receipt this line comes from. */
+  receipt_id?: string;
 }
+
+export interface ReceiptSummary { id: string; level: string; seq: number; created_at: string; anchor_status: string; tx_hash?: string }
 
 export interface Verification {
   asset_id: string;
   content_hash: string;
   file_count: number;
-  /** "unavailable": no signed receipt exists. */
+  /** available: lines come from signed receipts · pending: sealed, receipts not issued yet · unavailable. */
   evidence_status: string;
+  /** Merkle root of the files, from the signed integrity receipt. */
+  file_root?: string;
+  receipts?: ReceiptSummary[];
   checks: Check[];
   not_checked: string[];
 }
@@ -100,6 +107,11 @@ const CODE: Record<string, Pair> = {
   whole_check: ['Toàn bộ mục này.', 'This whole check.'],
   sealed_file_not_rehashed: ['Tệp đã lưu chưa được tính lại mã băm để so với mã lúc tải lên.', 'The stored file has not been hashed again and compared with the hash recorded at upload.'],
   signature_version_not_recorded: ['Không ghi lại phiên bản ClamAV và bộ chữ ký của lần quét đó.', 'The ClamAV and signature versions of that scan were not recorded.'],
+  over_scanner_size_limit: ['Gói lớn hơn giới hạn của ClamAV nên không được quét hết.', 'The bundle is over ClamAV’s size limit, so it was not fully scanned.'],
+  heuristic_match: ['ClamAV báo dấu hiệu nghi ngờ (không phải chữ ký mã độc đã biết); cần người xem.', 'ClamAV flagged a heuristic (not a known malware signature); a person should look.'],
+  files_under_64_bytes: ['Tệp nhỏ hơn 64 byte không được so.', 'Files under 64 bytes are not compared.'],
+  common_files: ['Tệp có trong tài sản của từ 5 người bán trở lên được coi là phổ biến và bỏ qua.', 'Files found in assets of 5 or more sellers count as common and are ignored.'],
+  assets_without_file_list: ['Tài sản chưa có danh sách tệp (chưa được kiểm lại) không nằm trong phép so.', 'Assets without a file list (not re-checked yet) are not in the comparison.'],
   prova_catalogue: ['Tài sản của người bán khác trên Prova không nằm trong kho tham chiếu. Bản đã sửa hoặc gần giống hiện chưa phát hiện được.', 'Other sellers’ assets on Prova are not in the reference. Modified or near-duplicate copies are not detected yet.'],
   // why a file was skipped
   not_source_ext: ['không phải mã nguồn được hỗ trợ', 'not supported source code'],
@@ -142,8 +154,20 @@ export function checkedLine(lang: Lang, c: Check): string {
     case 'archive':
       if (passed) return say(lang, [`Đã mở và kiểm tra ${filesWord('VN', n.files ?? 0)} (${formatBytes(n.bytes ?? 0)}).`, `Opened and checked ${filesWord('EN', n.files ?? 0)} (${formatBytes(n.bytes ?? 0)}).`]);
       break;
-    case 'malware':
-      if (passed) return say(lang, [`ClamAV quét cả gói (${formatBytes(n.bytes ?? 0)}) lúc tải lên và không báo gì.`, `ClamAV scanned the whole bundle (${formatBytes(n.bytes ?? 0)}) at upload and reported nothing.`]);
+    case 'integrity':
+      if (passed) return say(lang, [`Đã giải mã bản lưu, tính lại mã băm ${filesWord('VN', n.files ?? 0)} (${formatBytes(n.bytes ?? 0)}) và khớp với mã lúc tải lên.`, `Decrypted the stored copy, re-hashed ${filesWord('EN', n.files ?? 0)} (${formatBytes(n.bytes ?? 0)}) and it matches the hash recorded at upload.`]);
+      if (c.status === 'failed') return say(lang, ['Bản lưu không còn khớp mã băm lúc tải lên.', 'The stored copy no longer matches the hash recorded at upload.']);
+      break;
+    case 'malware': {
+      const when = c.evidence === 'rescan' ? '' : say(lang, [' lúc tải lên', ' at upload']);
+      if (passed) return say(lang, [`ClamAV quét cả gói (${formatBytes(n.bytes ?? 0)})${when} và không báo gì.`, `ClamAV scanned the whole bundle (${formatBytes(n.bytes ?? 0)})${when} and reported nothing.`]);
+      break;
+    }
+    case 'catalogue_files':
+      if (passed) return say(lang, [`${filesWord('VN', n.files ?? 0)} được so với tệp của ${num('VN', n.assets_compared ?? 0)} tài sản khác trên Prova; không tệp nào trùng.`, `${filesWord('EN', n.files ?? 0)} compared with the files of ${num('EN', n.assets_compared ?? 0)} other assets on Prova; none is identical.`]);
+      if (c.status === 'attention') return say(lang, [
+        `${num('VN', n.matched_files ?? 0)} / ${filesWord('VN', n.files ?? 0)} giống hệt tệp trong tài sản của người bán khác. Đây không phải kết luận vi phạm bản quyền.`,
+        `${num('EN', n.matched_files ?? 0)} of ${filesWord('EN', n.files ?? 0)} are identical to files in other sellers’ assets. This is not a copyright finding.`]);
       break;
     case 'catalogue_bundle':
       if (passed) return say(lang, ['Không tài sản nào khác trên Prova có cùng mã băm gói.', 'No other asset on Prova has the same bundle hash.']);
@@ -177,6 +201,7 @@ const EVIDENCE: Record<string, Pair> = {
   status_history: ['Bản ghi xử lý gói của Prova', 'Prova’s bundle processing record'],
   database_constraint: ['Ràng buộc không trùng trong cơ sở dữ liệu', 'A uniqueness rule in the database'],
   detection_report: ['Báo cáo đối chiếu đã lưu', 'The stored comparison report'],
+  rescan: ['Prova giải mã và kiểm lại gói đã lưu', 'Prova decrypted and re-checked the stored bundle'],
 };
 
 /** Where the result comes from; "none" when there is no evidence at all. */
@@ -185,6 +210,7 @@ export function evidenceLine(lang: Lang, c: Check): string {
   const parts = [say(lang, EVIDENCE[c.evidence])];
   if (c.performed_at) parts.push(formatDate(c.performed_at, lang));
   const text = parts.join(', ');
+  if (c.receipt_id) return `${text}. ${say(lang, ['Có biên nhận ký số.', 'Signed receipt.'])}`;
   return c.legacy ? `${text}. ${say(lang, ['Suy ra từ bản ghi cũ, không có chữ ký số.', 'Derived from an older record, not digitally signed.'])}` : `${text}.`;
 }
 

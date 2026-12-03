@@ -50,17 +50,32 @@ type Check struct {
 	Evidence     string            `json:"evidence"` // status_history | database_constraint | detection_report | none
 	PerformedAt  *time.Time        `json:"performed_at,omitempty"`
 	DoesNotProve []string          `json:"does_not_prove"`
-	Legacy       bool              `json:"legacy"` // derived from older records, not from a signed receipt
+	Legacy       bool              `json:"legacy"`               // derived from older records, not from a signed receipt
+	ReceiptID    string            `json:"receipt_id,omitempty"` // the signed receipt this line comes from
 }
 
 // Verification is the report of one asset. It has no total score and no badge.
 type Verification struct {
-	AssetID        uuid.UUID `json:"asset_id"`
-	ContentHash    string    `json:"content_hash"`
-	FileCount      int       `json:"file_count"`
-	EvidenceStatus string    `json:"evidence_status"` // "unavailable": no signed receipt exists
-	Checks         []Check   `json:"checks"`
-	NotChecked     []string  `json:"not_checked"` // never checked for any asset
+	AssetID        uuid.UUID        `json:"asset_id"`
+	ContentHash    string           `json:"content_hash"`
+	FileCount      int              `json:"file_count"`
+	EvidenceStatus string           `json:"evidence_status"`     // available | pending (sealed, receipts not yet made) | unavailable
+	FileRoot       string           `json:"file_root,omitempty"` // Merkle root of the files, from the latest integrity receipt
+	Checks         []Check          `json:"checks"`
+	NotChecked     []string         `json:"not_checked"` // never checked for any asset
+	Receipts       []ReceiptSummary `json:"receipts"`
+	// CatalogueMatches: other assets holding byte-identical files; moderators only (B-4).
+	CatalogueMatches []uuid.UUID `json:"catalogue_matches,omitempty"`
+}
+
+// ReceiptSummary lists one receipt of the asset and where its anchoring stands.
+type ReceiptSummary struct {
+	ID           string    `json:"id"`
+	Level        string    `json:"level"`
+	Seq          int       `json:"seq"`
+	CreatedAt    time.Time `json:"created_at"`
+	AnchorStatus string    `json:"anchor_status"` // unanchored | pending | anchored | failed
+	TxHash       string    `json:"tx_hash,omitempty"`
 }
 
 // Detection is the part of a detection.completed payload the report uses.

@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -68,6 +69,10 @@ type MarketUsecase struct {
 	Limits *LimitUsecase
 	// sandbox backs the testnet wallet rules (ADR-054); nil = off.
 	sandbox SandboxStore
+	// PE-1 receipts (SetEvidence); nil = evidence off, the report is Part A's.
+	evidence     EvidenceReader
+	evidenceKeys map[string]ed25519.PublicKey
+	explorerBase string
 }
 
 // NewMarketUsecase constructs a MarketUsecase; cache may be nil.

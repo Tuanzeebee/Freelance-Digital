@@ -1,0 +1,15 @@
+{
+ "scheme": "event_hash = SHA-256(prev_hash || SHA-256(jws ASCII bytes)); prev_hash empty for seq 1",
+ "cases": [
+  {
+   "prev": "",
+   "jws": "eyJhbGciOiJFZERTQSJ9.e30.c2ln",
+   "event_hash": "ef492d1b86adb9b1aee0eede6fac7c14e8b467d2d6edbdd5baf7758aa8bb01cb"
+  },
+  {
+   "prev": "1111111111111111111111111111111111111111111111111111111111111111",
+   "jws": "eyJhbGciOiJFZERTQSJ9.e30.c2ln",
+   "event_hash": "b5a278beae3517aec2544209acb03d960ad0d753af2eba0ce5e61f13f10e8366"
+  }
+ ]
+}

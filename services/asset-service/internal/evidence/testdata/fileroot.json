@@ -1,0 +1,69 @@
+{
+ "scheme": "leaf_input = SHA-256('prova-file-v1' 0x00 path 0x00 uint64be(size) sha256(content)); entries sorted by raw path bytes; Merkle leaf = SHA-256(0x00 leaf_input), node = SHA-256(0x01 l r), odd node promoted",
+ "cases": [
+  {
+   "name": "three files, one backslash name",
+   "files": [
+    [
+     "kit\\README.md",
+     "# Kit"
+    ],
+    [
+     "kit/src/main.py",
+     "print(1)\n"
+    ],
+    [
+     "LICENSE",
+     ""
+    ]
+   ],
+   "files_sha256": {
+    "LICENSE": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "kit/src/main.py": "cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213",
+    "kit\\README.md": "071049d28cc46d201271035c29c06ed155eddbfeb653a0235f7d9f92af15ffd8"
+   },
+   "root": "135281736513e543bd448548262b5c3cc29ee6216473a128f60f2c7ecd10a7e1"
+  },
+  {
+   "name": "one file",
+   "files": [
+    [
+     "a.txt",
+     "hello"
+    ]
+   ],
+   "files_sha256": {
+    "a.txt": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+   },
+   "root": "d004751a0558c6df0d9f4ad6b0a6df39e85f86e2b27840a5432528c0681e7106"
+  },
+  {
+   "name": "order given unsorted",
+   "files": [
+    [
+     "b",
+     "2"
+    ],
+    [
+     "a",
+     "1"
+    ],
+    [
+     "C",
+     "3"
+    ],
+    [
+     "a/b",
+     "4"
+    ]
+   ],
+   "files_sha256": {
+    "C": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "a": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "a/b": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "b": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
+   },
+   "root": "b365ec15d55ad468c903cafc1e8ce93a486b74b2e4efb3b1f6507912eceee55e"
+  }
+ ]
+}

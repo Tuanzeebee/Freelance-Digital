@@ -66,6 +66,7 @@ func main() {
 		uploadUC.WebBaseURL = cfg.WebBaseURL
 	}
 	statusUC := usecase.NewStatusUsecase(assetRepo)
+	statusUC.EvidenceEnabled = cfg.EvidenceEnabled
 	registrationUC := usecase.NewRegistrationUsecase(assetRepo, cfg.ExplorerBase)
 
 	rdb, err := redisx.New(ctx, cfg.RedisURL)
@@ -88,7 +89,7 @@ func main() {
 
 	// State machine consumer: detection + registry outcomes → Postgres. The
 	// outbox relay runs in asset-worker.
-	go publisher.ConsumeForever(ctx, queue.StatusQueue, []queue.Binding{
+	statusBindings := []queue.Binding{
 		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicDetectionCompleted, Handle: statusUC.ApplyDetection},
 		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicRegistryConfirmed, Handle: statusUC.ApplyRegistry},
 		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAttestationIssued, Handle: registrationUC.ApplyAttestation},
@@ -107,7 +108,15 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationRestored, Handle: marketUC.ApplyViolationRestored},
 		// ADR-035: NSFW verdicts on preview images.
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicImageModeratedAsset, Handle: imageUC.HandleModerated},
-	})
+	}
+	if cfg.EvidenceEnabled { // PE-1: anchor results of evidence batches (other services' batches are ignored)
+		marketUC.SetEvidence(repository.NewEvidenceRepository(pool), cfg.EvidencePublicKeys, cfg.ExplorerBase)
+		anchorUC := usecase.NewEvidenceAnchor(repository.NewEvidenceRepository(pool), cfg.EvidenceAnchorRetry)
+		statusBindings = append(statusBindings,
+			queue.Binding{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorConfirmed, Handle: anchorUC.ApplyConfirmed},
+			queue.Binding{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorFailed, Handle: anchorUC.ApplyFailed})
+	}
+	go publisher.ConsumeForever(ctx, queue.StatusQueue, statusBindings)
 	// Images still pending moderation are asked for again (lost message,
 	// ai-service down). Replicas may overlap: each image is re-checked under
 	// its row lock, so one request goes out per period.

@@ -211,6 +211,9 @@ services:
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-prova-dev-meili-key}
       CLAMD_ADDR: clamav:3310
       ASSET_KEK: ${ASSET_KEK:-}
+      # PE-1 evidence receipts, default off: public half of scripts/gen-receipt-key.sh --evidence.
+      EVIDENCE_ENABLED: ${EVIDENCE_ENABLED:-false}
+      EVIDENCE_PUBLIC_KEYS: ${EVIDENCE_PUBLIC_KEYS:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -232,7 +235,10 @@ services:
       context: .
       dockerfile: services/asset-service/Dockerfile
     entrypoint: ["/asset-worker"]
-    environment: *asset-env
+    environment:
+      <<: *asset-env
+      # The private half lives in the worker only; the API process never gets it.
+      EVIDENCE_SIGNING_KEY: ${EVIDENCE_SIGNING_KEY:-}
     depends_on:
       meilisearch:
         condition: service_started
