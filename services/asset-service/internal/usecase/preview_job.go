@@ -102,7 +102,7 @@ func previewHashPages(pages []entity.PreviewPage) string {
 	slices.SortFunc(sorted, func(a, b entity.PreviewPage) int { return a.N - b.N })
 	for _, g := range sorted {
 		var n [4]byte
-		binary.BigEndian.PutUint32(n[:], uint32(g.N))
+		binary.BigEndian.PutUint32(n[:], uint32(g.N)) // #nosec G115 -- page numbers are 1..12, set by the worker
 		h.Write(n[:])
 		for _, x := range []string{g.ThumbSHA256, g.LgSHA256} {
 			b, _ := hex.DecodeString(x)
@@ -240,7 +240,7 @@ func bundleEntries(tmp *os.File, size int64) ([]string, map[string]*zip.File, er
 
 // readMember reads at most limit bytes of f, whatever its header claims; errTooBig past that.
 func readMember(f *zip.File, limit int64) ([]byte, error) {
-	if f.UncompressedSize64 > uint64(limit) {
+	if f.UncompressedSize64 > uint64(limit) { // #nosec G115 -- limit is a positive constant of the callers
 		return nil, errTooBig
 	}
 	rc, err := f.Open()

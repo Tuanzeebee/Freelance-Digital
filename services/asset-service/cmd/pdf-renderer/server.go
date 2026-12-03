@@ -181,6 +181,8 @@ func (c *capped) Write(p []byte) (int, error) {
 func (s *server) runChild(ctx context.Context, deadline time.Duration, pdf []byte, pages, width int) ([]byte, int, metrics) {
 	ctx, cancel := context.WithTimeout(ctx, deadline)
 	defer cancel()
+	// #nosec G204 G702 -- s.exe is this binary (os.Executable); pages and width are integers checked by
+	// the handler; the untrusted PDF only reaches the child on stdin.
 	cmd := exec.CommandContext(ctx, s.exe, "child", strconv.Itoa(pages), strconv.Itoa(width))
 	cmd.Env = childEnv(s.cacheDir)
 	cmd.Stdin = bytes.NewReader(pdf)

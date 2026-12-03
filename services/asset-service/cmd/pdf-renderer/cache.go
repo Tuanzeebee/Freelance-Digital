@@ -77,19 +77,26 @@ func (s *server) rebuild() {
 	}
 }
 
+// hashDir hashes every file of the cache through an os.Root, so a symlink planted in the cache
+// cannot make the manifest check read, and vouch for, a file outside it.
 func hashDir(dir string) (map[string]string, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	fsys := root.FS()
 	sums := map[string]string{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	err = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || d.Name() == manifestName {
 			return err
 		}
-		b, err := os.ReadFile(p)
+		b, err := fs.ReadFile(fsys, p)
 		if err != nil {
 			return err
 		}
 		h := sha256.Sum256(b)
-		rel, _ := filepath.Rel(dir, p)
-		sums[rel] = hex.EncodeToString(h[:])
+		sums[filepath.FromSlash(p)] = hex.EncodeToString(h[:])
 		return nil
 	})
 	return sums, err
