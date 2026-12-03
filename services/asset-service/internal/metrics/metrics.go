@@ -199,3 +199,8 @@ var (
 // EvidenceIntegrityFailed counts sealed originals that no longer decrypt or re-hash to their
 // content hash on the evidence re-check (PE-1 Part B).
 var EvidenceIntegrityFailed = NewCounter("asset_evidence_integrity_failed_total", "Sealed originals that failed the evidence re-check.")
+
+// PreviewFailures counts previews that ended FAILED by a fault or a sweep (PE-1 Part E), by
+// strategy and error code; both labels come from closed sets (usecase.previewFailureLabels).
+// Superseded and owner-deleted previews are lifecycle steps and are not counted.
+var PreviewFailures = NewCounter("asset_preview_failures_total", "Previews that ended FAILED, by strategy and error code.", "strategy", "code")

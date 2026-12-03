@@ -378,6 +378,7 @@ func TestSweep_StuckRendering_RequeuedMax3(t *testing.T) {
 	f.job.StuckAfter = time.Minute
 	a := f.sealedBundle(t, imageEntries(t, 1))
 	p := f.preview(a, entity.PreviewImages, entity.PreviewRendering, "shots/00.png")
+	gaveUp := previewFailures(t, "images", "INTERNAL")
 	later := time.Now()
 	for attempt := 1; attempt <= 3; attempt++ {
 		later = later.Add(2 * time.Minute)
@@ -396,6 +397,9 @@ func TestSweep_StuckRendering_RequeuedMax3(t *testing.T) {
 	}
 	if n := strings.Count(strings.Join(f.previews.previewEvents(), ","), PreviewActionRender); n != 2 {
 		t.Fatalf("%d render re-queues, want 2 before failing", n)
+	}
+	if d := previewFailures(t, "images", "INTERNAL") - gaveUp; d != 1 {
+		t.Fatalf("giving up counted %v times, want 1", d)
 	}
 }
 

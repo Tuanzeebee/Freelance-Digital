@@ -24,6 +24,7 @@ import (
 	imaging "github.com/Tuanzeebee/Freelance-Digital/packages/go-imaging"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/metrics"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/pdfclient"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
@@ -178,9 +179,39 @@ func (j *PreviewJob) claim(ctx context.Context, p *entity.Preview, from []string
 }
 
 // fail ends the claimed attempt with a code; a lost CAS means someone else decided first.
+// previewFailureCodes is the closed set a failure is counted under; anything else is "other",
+// so a metric label never carries an untrusted or unbounded string.
+var previewFailureCodes = map[string]bool{
+	entity.PreviewErrNotPreviewable: true, entity.PreviewErrSelectionInvalid: true, entity.PreviewErrSelectionExpired: true,
+	entity.PreviewErrHashMismatch: true, entity.PreviewErrNoUsableImage: true, entity.PreviewErrImageTooLarge: true,
+	entity.PreviewErrWorkflowInvalid: true, entity.PreviewErrWorkflowTooLarge: true, entity.PreviewErrModerationReject: true,
+	entity.PreviewErrInternal: true, entity.PreviewErrPDFEncrypted: true, entity.PreviewErrPDFCorrupt: true,
+	entity.PreviewErrPDFLimit: true, entity.PreviewErrRendererOff: true,
+}
+
+func previewFailureLabels(strategy, code string) (string, string) {
+	switch strategy {
+	case entity.PreviewImages, entity.PreviewWorkflow, entity.PreviewPDF:
+	default:
+		strategy = "other"
+	}
+	if !previewFailureCodes[code] {
+		code = "other"
+	}
+	return strategy, code
+}
+
+// countPreviewFailure records a preview that this process moved to FAILED.
+func countPreviewFailure(strategy, code string) {
+	metrics.PreviewFailures.Inc(previewFailureLabels(strategy, code))
+}
+
 func (j *PreviewJob) fail(ctx context.Context, p *entity.Preview, attempt int, code, detail string) error {
-	_, err := j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{p.Status, entity.PreviewScanning, entity.PreviewRendering},
+	moved, err := j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{p.Status, entity.PreviewScanning, entity.PreviewRendering},
 		Attempt: attempt, To: entity.PreviewFailed, ErrorCode: code, ErrorDetail: detail})
+	if moved {
+		countPreviewFailure(p.Strategy, code)
+	}
 	return err
 }
 
