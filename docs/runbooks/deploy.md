@@ -197,6 +197,54 @@ Package → Package settings → Manage Actions access → Add Repository → `F
 role **Write** (there is no API for it), then re-run the failed jobs. Let CI do the first push
 of a new service and it never happens.
 
+## PE-1 flags: evidence receipts and previews (ADR-064)
+
+Three flags in the environment's `.env`, all `false` in `.env.production.example`. A deploy
+with them off behaves like before PE-1 except Part A's honest report (no flag); `pdf-renderer`
+still starts (profile `full`) and idles at about 15 MB.
+
+| Flag | Turns on | Needs |
+|---|---|---|
+| `EVIDENCE_ENABLED` | signed L1/L2 receipts after sealing, backfill 20 assets per sweep, anchoring of receipt batches, `/verify` verdicts | `EVIDENCE_SIGNING_KEY` (asset-worker only) and `EVIDENCE_PUBLIC_KEYS` (both), from `bash scripts/gen-receipt-key.sh --evidence --print`; production keeps the private key in Vault |
+| `PREVIEW_ENABLED` | watermarked image and n8n workflow previews: seller review, publish by hash, 15-minute viewing keys | ai-service up (NSFW moderation fails closed); `EVIDENCE_ENABLED` for the `P1_RENDER` receipt |
+| `PREVIEW_PDF_ENABLED` | PDF previews rendered in `pdf-renderer` | `PREVIEW_ENABLED=true` |
+
+**Order** (spec §13), each step on local first, then staging, each with the owner's go-ahead:
+`EVIDENCE_ENABLED` → `PREVIEW_ENABLED` → `PREVIEW_PDF_ENABLED`. Change the flag in `.env`, then
+recreate asset-service and asset-worker (`docker compose -p freelance-<env> … up -d asset-service asset-worker`)
+and restart api-gateway (its proxy keeps the old container address for a while).
+
+**Anchoring.** Receipt batches go to blockchain-service like escrow, dispute and job-service
+batches and are anchored with its existing key on the chain it is configured for. On staging that
+is Fuji: the first evidence anchor is a Fuji transaction and needs the owner's approval (D-16).
+
+**Checks after each step:**
+
+```bash
+# a sealed asset gets receipts and a report that verifies
+curl -s https://<host>/api/v1/assets/<id>/verification | jq '.data.evidence_status'   # available
+node scripts/verify_asset.mjs <id> --api https://<host> --rpc <rpc>                  # exit 0 = VERIFIED
+# pdf-renderer is still isolated on this host (project freelance-<env>, scripts/deploy.sh)
+bash scripts/test-pdf-renderer-isolation.sh freelance-<env>
+# nothing failing for want of the renderer
+docker compose logs --since 1h asset-worker | grep -c RENDERER_OFF                    # 0
+```
+
+Dashboard `monitoring/grafana/dashboards/asset-preview.json`; playbooks in
+`services/asset-service/RUNBOOK.md` §3.
+
+**Rollback**, fastest first (master plan, "Rollback"):
+
+| What | How | Data |
+|---|---|---|
+| PDF previews | `PREVIEW_PDF_ENABLED=false`, recreate both processes: published PDF previews disappear at once, old keys 403, images and workflow untouched | kept |
+| All previews | `PREVIEW_ENABLED=false`; one preview: admin asset panel → disable (reason recorded) | kept, private |
+| Receipts | `EVIDENCE_ENABLED=false`: the report falls back to Part A | rows kept; the down migrations refuse while rows exist |
+| Code | previous image tag (above); it runs on the new schema (migrations 0018–0020 are additive) | none |
+
+Resources: idle renderer about 15 MB; one PDF up to 768 MB (capped) for 2–5 s on x86-64,
+about 4 s for 5 pages on the A1 (G0, spec §9.6). One document at a time.
+
 ## Rollback / manual deploy
 
 Preferred: run CD - Production (or, for staging, re-run an older CD - Staging run) with

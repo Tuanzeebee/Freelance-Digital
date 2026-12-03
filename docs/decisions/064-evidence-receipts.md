@@ -35,6 +35,15 @@ Part A made `GET /assets/:id/verification` say what was checked, what was not an
 - Rollback drill: flag off on the new image gives the Part A report and no receipts; the Part A image (18badd22) runs on the new schema (p6 28/28, p5 31/31, list p95 3.8 ms, search p95 5.6 ms); rolled forward with the flag on, `e2e_evidence.py` 32/32 again.
 - Regressions: asset-service, api-gateway, mcp-server, dispute-, job-, notification-service (`go-filescan` users) and `go-filescan` Go tests all pass; E2E p3 35/35, p4 16/16, p6 28/28, p7 15/15; web 2250/2250, `verify_asset.test.mjs` 11/11.
 
+## Known limitations after PE-1 (spec §15)
+
+- Originality is still not established for modified copies, TypeScript, Dart, images or documents; similarity stays at most `partial`.
+- A receipt proves what Prova's worker recorded and signed, not that the recording was right.
+- One PDF (first 20 % of its pages, 1..5), up to 12 images and one workflow per preview.
+- No automatic screenshots, video, Office files or interactive previews (PE-2, PE-3).
+- Ownership on chain does not move the platform account when the ERC-721 is transferred (audit G4).
+- Watermarks and 15-minute keys deter copying; they do not prevent screenshots.
+
 ## Addendum: Part C, watermarked previews (Proposed 02/12/2026, branch `feature/verified-preview`)
 
 Owner decisions D-17 (C-1…C-7), spec §5–§8, plan `docs/superpowers/plans/2026-12-02-verified-pe1-part-c.md`.
