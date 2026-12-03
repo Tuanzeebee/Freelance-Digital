@@ -3,15 +3,15 @@
 // and the Pages / Workflow tabs of the preview panel.
 import React, { useCallback, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileCog, ShieldCheck } from 'lucide-react';
 
 import {
-  PREVIEW_NOTE, listPreviews, openPreviewSession, previewErrorText, previewKeys, previewPageUrl, publishedPreviews, renewDelay,
+  CONVERTED_NOTE, PREVIEW_NOTE, listPreviews, openPreviewSession, previewErrorText, previewKeys, previewPageUrl, publishedPreviews, renewDelay,
   type PreviewView,
 } from '@/lib/previews';
 
 import { WorkflowGraph } from './WorkflowGraph';
-import { Lang, t } from './ui';
+import { Lang, heading, t } from './ui';
 
 const navButton = 'w-9 h-9 grid place-items-center rounded-xl bg-white/90 dark:bg-black/60 text-slate-700 dark:text-slate-200 hover:text-brand-cobalt cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
 
@@ -149,7 +149,30 @@ export function AssetPages({ lang, assetId, preview }: { lang: Lang; assetId: st
           )}
         </>
       )}
+      {preview.strategy === 'office' && (
+        <p className="flex items-start gap-2 text-[12px] leading-relaxed text-slate-600 dark:text-slate-400">
+          <FileCog className="w-4 h-4 mt-px shrink-0 text-slate-400" strokeWidth={2} aria-hidden />
+          {CONVERTED_NOTE[lang]}
+        </p>
+      )}
       <PreviewNote lang={lang} />
+    </div>
+  );
+}
+
+/** The Document tab: one viewer, or the PDF and the Office document one after the other, each named. */
+function Documents({ lang, assetId, documents }: { lang: Lang; assetId: string; documents: PreviewView[] }) {
+  if (documents.length === 1) return <AssetPages key={documents[0].id} lang={lang} assetId={assetId} preview={documents[0]} />;
+  return (
+    <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+      {documents.map((d) => (
+        <section key={d.id} aria-labelledby={`doc-${d.id}`}>
+          <h3 id={`doc-${d.id}`} className={`px-5 pt-5 text-sm font-bold ${heading}`}>
+            {d.strategy === 'office' ? t(lang, 'Tài liệu văn phòng (đã chuyển đổi)', 'Office document (converted)') : t(lang, 'Tài liệu PDF', 'PDF document')}
+          </h3>
+          <AssetPages lang={lang} assetId={assetId} preview={d} />
+        </section>
+      ))}
     </div>
   );
 }
@@ -163,10 +186,13 @@ export function usePreviewTabs(lang: Lang, assetId?: string) {
     retry: false,
     staleTime: 60_000,
   });
-  const { pages, workflow, pdf } = publishedPreviews(q.data ?? []);
+  const { pages, workflow, documents } = publishedPreviews(q.data ?? []);
   return {
     pages: pages && assetId ? { count: pages.pages.length, node: <AssetPages key={pages.id} lang={lang} assetId={assetId} preview={pages} /> } : undefined,
-    pdf: pdf && assetId ? { count: pdf.pages.length, node: <AssetPages key={pdf.id} lang={lang} assetId={assetId} preview={pdf} /> } : undefined,
+    pdf: documents && assetId ? {
+      count: documents.reduce((n, d) => n + d.pages.length, 0),
+      node: <Documents lang={lang} assetId={assetId} documents={documents} />,
+    } : undefined,
     workflow: workflow?.graph ? {
       count: workflow.graph.nodes.length,
       node: (

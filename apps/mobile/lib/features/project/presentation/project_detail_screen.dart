@@ -21,10 +21,14 @@ import 'widgets/product_media.dart';
 const _ink = AppColors.gradientDarkStart;
 
 class ProjectDetailScreen extends StatefulWidget {
-  const ProjectDetailScreen({super.key, this.asset, this.inbox});
+  const ProjectDetailScreen({super.key, this.asset, this.inbox, this.previews});
 
   final MarketAsset? asset;
   final InboxPreview? inbox;
+
+  /// The published watermarked pages (the router passes `AssetPreviewPages`);
+  /// it hides itself when there is none.
+  final Widget? previews;
 
   @override
   State<ProjectDetailScreen> createState() => _ProjectDetailScreenState();
@@ -221,6 +225,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     expanded: _expanded,
                     onToggle: () => setState(() => _expanded = !_expanded),
                   ),
+                  if (widget.previews case final previews?) ...[
+                    const SizedBox(height: 14),
+                    previews,
+                  ],
                   if (asset.fileCount > 0 ||
                       asset.files.isNotEmpty ||
                       asset.readme != null) ...[

@@ -150,6 +150,31 @@ describe('PreviewManager', () => {
       .toEqual({ strategy: 'pdf', source_path: 'docs/spec.pdf' }));
   });
 
+  it('offers Office documents only when the server offers them, says what conversion does, and creates one', async () => {
+    server([]);
+    mount();
+    await screen.findByText('n8n workflow diagram');
+    expect(screen.queryByText('Office document pages')).toBeNull(); // PREVIEW_OFFICE_ENABLED off
+    cleanup();
+
+    const calls = server([], [...options, { strategy: 'office', count: 2, source_paths: ['slides/deck.pptx', 'docs/spec.docx'] }]);
+    mount();
+    expect(await screen.findByText('Office document pages')).toBeTruthy();
+    expect(screen.getByText(/pages of an Office document/)).toBeTruthy();
+    expect(screen.getByText(/converts the document to PDF with LibreOffice/)).toBeTruthy();
+    expect(screen.getByText(/macros never run/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Document file'), { target: { value: 'docs/spec.docx' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Render pages' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/previews'))?.body)
+      .toEqual({ strategy: 'office', source_path: 'docs/spec.docx' }));
+  });
+
+  it('a bundle without a usable Office document names the formats', async () => {
+    server([], [...options, { strategy: 'office', count: 0, source_paths: [], reason: 'none_found' }]);
+    mount();
+    expect(await screen.findByText(/no usable PPTX, DOCX, XLSX, ODP, ODT, PPT or DOC/)).toBeTruthy();
+  });
+
   it('a bundle without a usable PDF says why', async () => {
     server([], [...options, { strategy: 'pdf', count: 0, source_paths: [], skipped: { too_large: 1 }, reason: 'none_found' }]);
     mount();

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { PREVIEW_NOTE, type PreviewView } from '@/lib/previews';
+import { CONVERTED_NOTE, PREVIEW_NOTE, type PreviewView } from '@/lib/previews';
 
 import { AssetPages, usePreviewTabs } from './AssetPages';
 import { PreviewPanel } from './ui';
@@ -33,6 +33,10 @@ const workflow: PreviewView = {
 const doc: PreviewView = {
   id: 'p3', strategy: 'pdf', labels: 'names', watermark: true, published_at: '2026-12-02T10:00:00Z',
   pages: [{ n: 1, w: 1600, h: 2263 }, { n: 2, w: 1600, h: 2263 }],
+};
+const deck: PreviewView = {
+  id: 'p4', strategy: 'office', labels: 'names', watermark: true, published_at: '2026-12-04T10:00:00Z',
+  pages: [{ n: 1, w: 1600, h: 900 }, { n: 2, w: 1600, h: 900 }, { n: 3, w: 1600, h: 900 }],
 };
 const tree = { tree: [{ path: 'a.txt', size: 1 }], languages: {}, readme: null };
 
@@ -104,6 +108,39 @@ describe('buyer document tab (PDF, D18-6)', () => {
       pdf={{ count: 2, node: <AssetPages lang="EN" assetId="a1" preview={doc} /> }} />);
     fireEvent.click(screen.getByRole('tab', { name: /Document/ }));
     expect(await screen.findByText(PREVIEW_NOTE.EN)).toBeTruthy();
+  });
+});
+
+describe('buyer document tab (Office, PE-2)', () => {
+  it('counts the pages of the PDF and the Office document together', async () => {
+    render(<Tabs list={[doc, deck]} />);
+    withQuery(<Panel />);
+    const tab = await screen.findByRole('tab', { name: /Document/ });
+    expect(tab.textContent).toMatch(/5/);
+    cleanup();
+
+    render(<Tabs list={[deck]} />);
+    withQuery(<Panel />);
+    expect((await screen.findByRole('tab', { name: /Document/ })).textContent).toMatch(/3/);
+  });
+
+  it('an Office document says it was converted; a PDF does not', async () => {
+    sessions();
+    withQuery(<AssetPages lang="EN" assetId="a1" preview={deck} />);
+    expect(screen.getByText(CONVERTED_NOTE.EN)).toBeTruthy();
+    expect(screen.getByText(PREVIEW_NOTE.EN)).toBeTruthy();
+    cleanup();
+    withQuery(<AssetPages lang="EN" assetId="a1" preview={doc} />);
+    expect(screen.queryByText(CONVERTED_NOTE.EN)).toBeNull();
+  });
+
+  it('shows both documents, each named, when the seller published both', async () => {
+    sessions();
+    render(<Tabs list={[doc, deck]} />);
+    withQuery(<Panel />);
+    fireEvent.click(await screen.findByRole('tab', { name: /Document/ }));
+    expect(await screen.findByRole('heading', { name: 'PDF document' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Office document (converted)' })).toBeTruthy();
   });
 });
 

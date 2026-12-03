@@ -7,7 +7,7 @@ const tr = (lang: Lang, vn: string, en: string) => (lang === 'VN' ? vn : en);
 
 export const MAX_PREVIEW_IMAGES = 12;
 
-export type PreviewStrategy = 'images' | 'workflow' | 'pdf';
+export type PreviewStrategy = 'images' | 'workflow' | 'pdf' | 'office';
 export type PreviewStatus = 'SCANNING' | 'SELECTING' | 'QUEUED' | 'RENDERING' | 'MODERATING' | 'READY' | 'FAILED' | 'DISABLED';
 export type LabelMode = 'names' | 'generic';
 
@@ -46,6 +46,12 @@ export const PREVIEW_NOTE = {
   EN: 'This preview is watermarked. Watermarks and download limits cannot stop screenshots or screen recording.',
 } as const;
 
+/** Under an Office document's pages (PE-2): the pages are of a PDF Prova made from it. */
+export const CONVERTED_NOTE = {
+  VN: 'Prova đã chuyển tài liệu này sang PDF để xem trước. Font và bố cục có thể khác bản gốc.',
+  EN: 'Prova converted this document to PDF for the preview. Fonts and layout can differ from the original.',
+} as const;
+
 const ERRORS: Record<string, [string, string]> = {
   NOT_PREVIEWABLE: ['Tài sản hoặc file này không tạo được bản xem trước.', 'This asset or file cannot be previewed.'],
   SELECTION_INVALID: ['Hãy chọn từ 1 đến 12 ảnh trong danh sách.', 'Choose 1 to 12 of the listed images.'],
@@ -60,6 +66,9 @@ const ERRORS: Record<string, [string, string]> = {
   PDF_ENCRYPTED: ['PDF có mật khẩu nên không dựng được trang xem trước.', 'The PDF is password-protected, so no pages can be rendered.'],
   PDF_CORRUPT: ['PDF bị hỏng hoặc không đọc được.', 'The PDF is damaged or unreadable.'],
   PDF_LIMIT: ['PDF vượt giới hạn trang hoặc dung lượng.', 'The PDF is over the page or size limit.'],
+  OFFICE_ENCRYPTED: ['Tài liệu có mật khẩu nên không dựng được trang xem trước.', 'The document is password-protected, so no pages can be rendered.'],
+  OFFICE_CORRUPT: ['Tài liệu bị hỏng, không đúng định dạng theo phần mở rộng, hoặc không đọc được.', 'The document is damaged, is not the format its extension says, or cannot be read.'],
+  OFFICE_LIMIT: ['Tài liệu quá lớn hoặc quá nặng để chuyển đổi trong 60 giây.', 'The document is too large or too heavy to convert within 60 seconds.'],
   RENDERER_OFF: ['Bộ dựng bản xem trước đang tắt. Hãy thử lại sau.', 'The preview renderer is switched off. Try again later.'],
   MODERATION_REJECTED: ['Không trang nào qua được kiểm duyệt nội dung.', 'No page passed content moderation.'],
   INTERNAL: ['Dựng bản xem trước thất bại sau 3 lần thử. Hãy xoá rồi tạo lại.', 'Rendering failed after 3 attempts. Delete it and start again.'],
@@ -111,13 +120,19 @@ export function nodeLabel(node: GraphNode, i: number, mode: LabelMode, lang: Lan
   return mode === 'generic' ? tr(lang, `Bước ${i + 1}`, `Step ${i + 1}`) : node.name;
 }
 
-/** The previews buyers see: READY and published (the owner's list also holds drafts). */
-export function publishedPreviews(list: PreviewView[]): { pages?: PreviewView; workflow?: PreviewView; pdf?: PreviewView } {
+/**
+ * The previews buyers see: READY and published (the owner's list also holds drafts). Documents
+ * are the PDF and the Office preview, PDF first; they share the Document tab.
+ */
+export function publishedPreviews(list: PreviewView[]): { pages?: PreviewView; workflow?: PreviewView; documents?: PreviewView[] } {
   const live = list.filter((p) => p.published_at && p.published !== false && (p.status ?? 'READY') === 'READY');
+  const documents = (['pdf', 'office'] as const)
+    .map((s) => live.find((p) => p.strategy === s && p.pages.length > 0))
+    .filter((p): p is PreviewView => !!p);
   return {
     pages: live.find((p) => p.strategy === 'images' && p.pages.length > 0),
     workflow: live.find((p) => p.strategy === 'workflow' && p.graph && p.graph.nodes),
-    pdf: live.find((p) => p.strategy === 'pdf' && p.pages.length > 0),
+    ...(documents.length > 0 && { documents }),
   };
 }
 

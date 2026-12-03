@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  MAX_PREVIEW_IMAGES, PREVIEW_ERROR_CODES, PREVIEW_NOTE, nodeLabel, previewErrorText, publishedPreviews, renewDelay, skippedText, toggleSelection,
+  CONVERTED_NOTE, MAX_PREVIEW_IMAGES, PREVIEW_ERROR_CODES, PREVIEW_NOTE, nodeLabel, previewErrorText, publishedPreviews, renewDelay, skippedText, toggleSelection,
   type PreviewView,
 } from './previews';
 
@@ -10,7 +10,8 @@ describe('preview error codes', () => {
     // spec §8 + what the API answers (PREVIEW_EXISTS, PREVIEW_QUOTA, PREVIEW_TOKEN) + the owner's DELETED
     for (const code of ['NOT_PREVIEWABLE', 'SELECTION_INVALID', 'SELECTION_EXPIRED', 'SUPERSEDED', 'PREVIEW_CHANGED', 'HASH_MISMATCH',
       'NO_USABLE_IMAGE', 'IMAGE_TOO_LARGE', 'WORKFLOW_INVALID', 'WORKFLOW_TOO_LARGE', 'PDF_ENCRYPTED', 'PDF_CORRUPT', 'PDF_LIMIT',
-      'RENDERER_OFF', 'MODERATION_REJECTED', 'INTERNAL', 'PREVIEW_EXISTS', 'PREVIEW_QUOTA', 'PREVIEW_TOKEN']) {
+      'RENDERER_OFF', 'MODERATION_REJECTED', 'INTERNAL', 'PREVIEW_EXISTS', 'PREVIEW_QUOTA', 'PREVIEW_TOKEN',
+      'OFFICE_CORRUPT', 'OFFICE_ENCRYPTED', 'OFFICE_LIMIT']) {
       expect(PREVIEW_ERROR_CODES).toContain(code);
     }
     const fallbackVN = previewErrorText('VN', 'NO_SUCH_CODE');
@@ -88,9 +89,25 @@ describe('published previews', () => {
     ];
     const got = publishedPreviews(list);
     expect(got.pages?.id).toBe('img');
-    expect(got.pdf?.id).toBe('doc');
+    expect(got.documents?.map((d) => d.id)).toEqual(['doc']);
     expect(publishedPreviews([list[1]]).pages).toBeUndefined();
-    expect(publishedPreviews([v({ id: 'empty', strategy: 'pdf', published_at: '2026-12-02T10:00:00Z' })]).pdf).toBeUndefined();
+    expect(publishedPreviews([v({ id: 'empty', strategy: 'pdf', published_at: '2026-12-02T10:00:00Z' })]).documents).toBeUndefined();
+  });
+
+  it('a published Office preview is a document too, listed after the PDF (PE-2)', () => {
+    const list = [
+      v({ id: 'deck', strategy: 'office', published_at: '2026-12-04T10:00:00Z', pages: [{ n: 1, w: 1, h: 1 }] }),
+      v({ id: 'doc', strategy: 'pdf', published_at: '2026-12-02T10:00:00Z', pages: [{ n: 1, w: 1, h: 1 }] }),
+      v({ id: 'draft', strategy: 'office', pages: [{ n: 1, w: 1, h: 1 }] }),
+    ];
+    expect(publishedPreviews(list).documents?.map((d) => d.id)).toEqual(['doc', 'deck']);
+    expect(publishedPreviews([list[0]]).documents?.map((d) => d.id)).toEqual(['deck']);
+    expect(publishedPreviews([list[2]]).documents).toBeUndefined();
+  });
+
+  it('converted documents say what conversion can change', () => {
+    expect(CONVERTED_NOTE.VN).toBe('Prova đã chuyển tài liệu này sang PDF để xem trước. Font và bố cục có thể khác bản gốc.');
+    expect(CONVERTED_NOTE.EN).toBe('Prova converted this document to PDF for the preview. Fonts and layout can differ from the original.');
   });
 
   it('the note is permanent wording in both languages', () => {

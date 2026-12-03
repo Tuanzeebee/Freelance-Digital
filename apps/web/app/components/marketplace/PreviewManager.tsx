@@ -48,19 +48,17 @@ export function PreviewManager({ lang, asset }: { lang: Lang; asset: Asset }) {
   });
   // 404 = previews switched off (or not this seller's asset): the section does not exist.
   if (opts.isPending || (opts.error instanceof ApiError && opts.error.status === 404)) return null;
+  // images and workflow always have a block; pdf and office only while the server offers them (their flags)
+  const offered: PreviewStrategy[] = ['images', 'workflow', ...(['pdf', 'office'] as const).filter((s) => opts.data?.some((o) => o.strategy === s))];
 
   return (
     <section className={`${card} p-6 space-y-5`} aria-labelledby="preview-manager-title">
       <div className="space-y-1">
         <h2 id="preview-manager-title" className={`text-base font-bold ${heading}`}>{t(lang, 'Bản xem trước có đóng dấu', 'Watermarked previews')}</h2>
         <p className="text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed max-w-prose">
-          {opts.data?.some((o) => o.strategy === 'pdf')
-            ? t(lang,
-              'Prova dựng bản xem trước từ chính gói đã niêm phong: trang ảnh có đóng dấu, các trang của một file PDF, hoặc sơ đồ workflow n8n. Không có gì được công khai cho tới khi bạn xem lại và xác nhận.',
-              'Prova builds previews from the sealed bundle itself: watermarked image pages, pages of a PDF, or an n8n workflow diagram. Nothing becomes public until you review it and confirm.')
-            : t(lang,
-              'Prova dựng bản xem trước từ chính gói đã niêm phong: trang ảnh có đóng dấu, hoặc sơ đồ workflow n8n. Không có gì được công khai cho tới khi bạn xem lại và xác nhận.',
-              'Prova builds previews from the sealed bundle itself: watermarked image pages, or an n8n workflow diagram. Nothing becomes public until you review it and confirm.')}
+          {t(lang, 'Prova dựng bản xem trước từ chính gói đã niêm phong: ', 'Prova builds previews from the sealed bundle itself: ')}
+          {kinds(lang, offered)}
+          {t(lang, '. Không có gì được công khai cho tới khi bạn xem lại và xác nhận.', '. Nothing becomes public until you review it and confirm.')}
         </p>
         <p className="flex items-start gap-2 text-[12px] text-slate-500 leading-relaxed max-w-prose">
           <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" strokeWidth={2} aria-hidden />
@@ -71,7 +69,7 @@ export function PreviewManager({ lang, asset }: { lang: Lang; asset: Asset }) {
       </div>
       {opts.error ? <Problem lang={lang} error={opts.error} /> : (
         <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
-          {(['images', 'workflow', 'pdf'] as const).filter((s) => s !== 'pdf' || opts.data?.some((o) => o.strategy === 'pdf')).map((s) => (
+          {(['images', 'workflow', 'pdf', 'office'] as const).filter((s) => offered.includes(s)).map((s) => (
             <StrategyBlock key={s} lang={lang} asset={asset} strategy={s} option={opts.data?.find((o) => o.strategy === s)}
               previews={(list.data ?? []).filter((p) => p.strategy === s)} />
           ))}
@@ -79,6 +77,18 @@ export function PreviewManager({ lang, asset }: { lang: Lang; asset: Asset }) {
       )}
     </section>
   );
+}
+
+/** "watermarked image pages, pages of a PDF, or an n8n workflow diagram": what this seller can make. */
+function kinds(lang: Lang, offered: PreviewStrategy[]): string {
+  const names: Record<PreviewStrategy, [string, string]> = {
+    images: ['trang ảnh có đóng dấu', 'watermarked image pages'],
+    pdf: ['các trang của một file PDF', 'pages of a PDF'],
+    office: ['các trang của một tài liệu văn phòng', 'pages of an Office document'],
+    workflow: ['sơ đồ workflow n8n', 'an n8n workflow diagram'],
+  };
+  const list = (['images', 'pdf', 'office', 'workflow'] as const).filter((s) => offered.includes(s)).map((s) => t(lang, ...names[s]));
+  return `${list.slice(0, -1).join(', ')}, ${t(lang, 'hoặc', 'or')} ${list[list.length - 1]}`;
 }
 
 function StrategyBlock({ lang, asset, strategy, option, previews }: {
@@ -90,7 +100,9 @@ function StrategyBlock({ lang, asset, strategy, option, previews }: {
     <div className="py-5 first:pt-0 last:pb-0 space-y-3">
       <h3 className={`text-sm font-bold ${heading}`}>
         {strategy === 'images' ? t(lang, 'Trang ảnh từ gói', 'Pages from bundled images')
-          : strategy === 'pdf' ? t(lang, 'Trang PDF', 'PDF pages') : t(lang, 'Sơ đồ workflow n8n', 'n8n workflow diagram')}
+          : strategy === 'pdf' ? t(lang, 'Trang PDF', 'PDF pages')
+            : strategy === 'office' ? t(lang, 'Trang tài liệu văn phòng', 'Office document pages')
+              : t(lang, 'Sơ đồ workflow n8n', 'n8n workflow diagram')}
       </h3>
       {live ? <LivePreview lang={lang} asset={asset} p={live} /> : (
         <>
@@ -117,6 +129,9 @@ function Ended({ lang, p }: { lang: Lang; p: PreviewView }) {
   );
 }
 
+const fileLabel = (lang: Lang, strategy: PreviewStrategy) =>
+  strategy === 'pdf' ? t(lang, 'File PDF', 'PDF file') : strategy === 'office' ? t(lang, 'File tài liệu', 'Document file') : t(lang, 'File workflow', 'Workflow file');
+
 function Starter({ lang, asset, strategy, option }: { lang: Lang; asset: Asset; strategy: PreviewStrategy; option?: PreviewOption }) {
   const qc = useQueryClient();
   const paths = option?.source_paths ?? [];
@@ -133,7 +148,10 @@ function Starter({ lang, asset, strategy, option }: { lang: Lang; asset: Asset; 
           ? t(lang, 'Gói không có ảnh PNG, JPEG hoặc WebP dùng được.', 'The bundle has no usable PNG, JPEG or WebP image.')
           : strategy === 'pdf'
             ? t(lang, 'Gói không có file PDF dùng được (tối đa 10 MB).', 'The bundle has no usable PDF (10 MB at most).')
-            : t(lang, 'Gói không có file .json nào.', 'The bundle has no .json file.')}
+            : strategy === 'office'
+              ? t(lang, 'Gói không có tài liệu PPTX, DOCX, XLSX, ODP, ODT, PPT hoặc DOC dùng được (tối đa 10 MB).',
+                'The bundle has no usable PPTX, DOCX, XLSX, ODP, ODT, PPT or DOC document (10 MB at most).')
+              : t(lang, 'Gói không có file .json nào.', 'The bundle has no .json file.')}
         {why && <> {t(lang, 'Bỏ qua: ', 'Skipped: ')}{why}.</>}
       </p>
     );
@@ -143,9 +161,9 @@ function Starter({ lang, asset, strategy, option }: { lang: Lang; asset: Asset; 
       <div className="flex flex-wrap items-center gap-3">
         {strategy !== 'images' && paths.length > 1 && (
           <label className="flex items-center gap-2 text-[13px]">
-            <span className="text-slate-500">{strategy === 'pdf' ? t(lang, 'File PDF', 'PDF file') : t(lang, 'File workflow', 'Workflow file')}</span>
+            <span className="text-slate-500">{fileLabel(lang, strategy)}</span>
             <select value={path} onChange={(e) => setPath(e.target.value)}
-              aria-label={strategy === 'pdf' ? t(lang, 'File PDF', 'PDF file') : t(lang, 'File workflow', 'Workflow file')}
+              aria-label={fileLabel(lang, strategy)}
               className="h-9 rounded-xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-white/[0.04] px-2 font-mono text-[12px] max-w-[18rem]">
               {paths.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
@@ -154,7 +172,7 @@ function Starter({ lang, asset, strategy, option }: { lang: Lang; asset: Asset; 
         <Button size="sm" variant="secondary" loading={create.isPending} onClick={() => create.mutate()}>
           {strategy === 'images'
             ? t(lang, `Chọn từ ${option.count} ảnh trong gói`, `Choose from ${option.count} bundled image${option.count > 1 ? 's' : ''}`)
-            : strategy === 'pdf'
+            : strategy === 'pdf' || strategy === 'office'
               ? paths.length === 1 ? t(lang, `Dựng trang từ ${paths[0]}`, `Render pages from ${paths[0]}`) : t(lang, 'Dựng trang', 'Render pages')
             : paths.length === 1
               ? t(lang, `Dựng sơ đồ từ ${paths[0]}`, `Build the diagram from ${paths[0]}`)
@@ -165,6 +183,12 @@ function Starter({ lang, asset, strategy, option }: { lang: Lang; asset: Asset; 
         <p className="text-[12px] text-slate-500">
           {t(lang, 'Prova dựng 20 % số trang đầu, ít nhất 1 và nhiều nhất 5 trang, trong một môi trường tách biệt. Bạn xem lại từng trang trước khi công khai.',
             'Prova renders the first 20 % of the pages, at least 1 and at most 5, in an isolated sandbox. You review every page before publishing.')}
+        </p>
+      )}
+      {strategy === 'office' && (
+        <p className="text-[12px] text-slate-500 max-w-prose">
+          {t(lang, 'Prova chuyển tài liệu sang PDF bằng LibreOffice trong một môi trường tách biệt rồi dựng 20 % số trang đầu, ít nhất 1 và nhiều nhất 5 trang. Font và bố cục có thể khác bản gốc; macro không bao giờ chạy. Bạn xem lại từng trang trước khi công khai.',
+            'Prova converts the document to PDF with LibreOffice in an isolated sandbox, then renders the first 20 % of the pages, at least 1 and at most 5. Fonts and layout can differ from the original; macros never run. You review every page before publishing.')}
         </p>
       )}
       {option.skipped && <p className="text-[12px] text-slate-500">{t(lang, 'Bỏ qua: ', 'Skipped: ')}{skippedText(lang, option.skipped)}.</p>}
