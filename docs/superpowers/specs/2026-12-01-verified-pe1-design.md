@@ -299,6 +299,27 @@ Pages: `min(5, max(1, floor(20 % of page_count)))`, 20 s per document.
 
 **G0 (needs your OK, blocks Part D only):** run the same probe once on the VPS, at a quiet time, under `systemd-run` with 768 MB and half a CPU, no network, about two minutes, files removed after. Pass when: warm init ≤ 0.5 s, 5-page deck ≤ 8 s, cold init ≤ 30 s, peak ≤ 700 MB, gateway P99 unaffected. Fail ⇒ Part D is dropped and I report alternatives.
 
+**G0 result (02/12/2026, 15:04 and 15:07 UTC, Oracle A1 arm64, 2 vCPU, load 0.1, 7.7 GB available).** Probe `fddd8c36…` (sha256 of the arm64 binary) built with Go 1.26.11, go-pdfium v1.21.5, wazero v1.12.0; real deck = `docs/presentations/unihack-2026/prova-unihack.pdf` (13 pages, 1.8 MB). Transient unit `systemd-run -p MemoryMax=768M -p MemorySwapMax=0 -p CPUQuota=50% -p PrivateNetwork=yes`; the second run read its own cgroup: `memory.max=805306368`, `cpu.max=50000 100000`, interfaces `lo` only. The first run's in-unit gateway sampler was broken (script error), so a second, shorter run (41 s: cold, 2 warm, flate bomb) measured the gateway during load and the cgroup peak. `/tmp/g0` removed after each run; no unit left; no container, config or app changed.
+
+| Criterion | Limit | Measured | |
+|---|---|---|---|
+| warm init | ≤ 0.5 s | 0.31–0.47 s (6 runs) | pass |
+| 5 pages of the deck | ≤ 8 s | 4.03–4.22 s | pass |
+| cold init (empty compilation cache) | ≤ 30 s | 24.0 s, 24.4 s | pass |
+| peak memory | ≤ 700 MB | cgroup `memory.peak` 605 MB (flate bomb); per process ≤ 577 MB; tuned deck 187 MB; `oom_kill 0` | pass |
+| gateway `/health` P99 (300 / 3,000 requests, loopback) | P99 during < 10 ms and under ADR-057 (D-19) | before 1.0 / 1.5 ms, during 3.4 ms (p95 1.9 ms, max 37.6 ms), after 1.1 / 1.1 ms | pass (owner, D-19) |
+
+Other: default settings (no cache, no tuning) 478 MB and 9.1 s init; all 13 pages 6.8 s; `many_pages` 5 of 20,000 in 0.7 s; encrypted, corrupt, truncated, not-a-PDF refused at open in ≤ 23 ms; billion laughs, flate bomb, many ops and recursive forms trapped inside WASM in 2.6–8.5 s at ≤ 577 MB; the 20000 × 20000 image hit the 20 s deadline (19.7 s, 257 MB); `/etc/hostname` not readable with the empty `FSConfig`. CPU: 58 s of CPU over 116 s for the whole set (the 50 % quota held).
+
+### 9.7 Part D decisions (D-18, 02/12/2026)
+
+- Pages: the renderer renders the first `min(N, max(1, floor(page_count / 5)))` pages with `N = 5`; there is no page picker. The seller reviews every rendered page before publishing, as for images.
+- A PDF preview names one `.pdf` member of the sealed zip (≤ 10 MiB, `%PDF-` magic checked by the worker before the renderer sees it) and goes straight to `QUEUED`; then `RENDERING → MODERATING → READY` like images.
+- Migration `0020`: `strategy` also allows `pdf`; `renderer_build` (text) records the renderer build that produced the pages, and `P1_RENDER.renderer` for a PDF is `{name: "pdf-renderer/pdfium-wasm", build: renderer_build}`. Down is refused while a `pdf` row exists.
+- Buyers see a published PDF preview in its own tab "Tài liệu / Document", next to "Pages" and "Workflow".
+- Renderer metrics (`cpu_ms`, `peak_rss_kb`, `wall_ms`, pages) go to the asset-worker log only.
+- `PREVIEW_PDF_ENABLED=false` (default): no `pdf` option, create refused (`NOT_PREVIEWABLE`), a queued PDF preview fails `RENDERER_OFF`, and published PDF previews are hidden at once (list, session and page; old keys 403). Images and workflow do not change.
+
 ## 10. UI flows
 
 **Buyer, asset page** (`AssetDetailsView`): "Verification report" becomes a list of checks from `/verification`. Each row: name, status chip with text (never colour alone), one-line coverage ("0 of 11 files compared"), expandable *Checked / Not checked / Does not prove*. A "Not checked" block follows. Below: content hash, receipts with anchor status, link to `/verify?asset=`. Loading skeleton, error with retry, and "Evidence is being prepared" when pending.

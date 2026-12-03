@@ -30,6 +30,10 @@ const workflow: PreviewView = {
   id: 'p2', strategy: 'workflow', labels: 'generic', watermark: false, published_at: '2026-12-02T10:00:00Z', pages: [],
   graph: { nodes: [{ id: 'a', name: 'Step 1', type: 't', x: 0, y: 0 }], edges: [] },
 };
+const doc: PreviewView = {
+  id: 'p3', strategy: 'pdf', labels: 'names', watermark: true, published_at: '2026-12-02T10:00:00Z',
+  pages: [{ n: 1, w: 1600, h: 2263 }, { n: 2, w: 1600, h: 2263 }],
+};
 const tree = { tree: [{ path: 'a.txt', size: 1 }], languages: {}, readme: null };
 
 /** Session calls answered with t1, t2, …; each valid for 15 minutes from the (possibly fake) now. */
@@ -76,6 +80,30 @@ describe('buyer preview tabs', () => {
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
     expect(screen.queryByRole('tab', { name: /Pages/ })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('buyer document tab (PDF, D18-6)', () => {
+  it('shows only for a published PDF preview, with its page count, next to Pages', async () => {
+    render(<Tabs list={[pages, doc]} />);
+    withQuery(<Panel />);
+    const tab = await screen.findByRole('tab', { name: /Document/ });
+    expect(tab.textContent).toMatch(/2/);
+    expect(screen.getByRole('tab', { name: /Pages/ })).toBeTruthy();
+    cleanup();
+
+    render(<Tabs list={[pages]} />);
+    withQuery(<Panel />);
+    await screen.findByRole('tab', { name: /Pages/ });
+    expect(screen.queryByRole('tab', { name: /Document/ })).toBeNull();
+  });
+
+  it('opens the watermarked pages viewer with the PDF preview and its note', async () => {
+    sessions();
+    withQuery(<PreviewPanel lang="EN" preview={tree as never} assetId="a1"
+      pdf={{ count: 2, node: <AssetPages lang="EN" assetId="a1" preview={doc} /> }} />);
+    fireEvent.click(screen.getByRole('tab', { name: /Document/ }));
+    expect(await screen.findByText(PREVIEW_NOTE.EN)).toBeTruthy();
   });
 });
 

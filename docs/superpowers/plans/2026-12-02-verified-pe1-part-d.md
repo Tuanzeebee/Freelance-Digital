@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans (native, in this session; the owner does not want subagents). Steps use checkbox (`- [ ]`) syntax.
 >
-> **Status: DRAFT, not approved.** Needs the owner's decisions D-18 (below) first. Task D0 (G0 on the VPS) runs only after S-7 is confirmed; Tasks D1–D4 only after G0 passes and S-5/S-6 are confirmed. G0 fails ⇒ Part D is closed and alternatives are reported. This file replaces Tasks 17–19 of `2026-12-01-verified-pe1.md`. Part E stays unapproved.
+> **Status: Approved 02/12/2026 (D-18, every item as recommended).** Task D0 (G0 on the VPS) runs only after S-7 is confirmed; Tasks D1–D4 only after G0 passes and S-5/S-6 are confirmed. G0 fails ⇒ Part D is closed and alternatives are reported. This file replaces Tasks 17–19 of `2026-12-01-verified-pe1.md`. Part E stays unapproved.
 
 **Goal:** A seller turns one PDF inside the sealed bundle into a few watermarked, moderated page images, reviews them and publishes them like an image preview; the PDF is parsed only inside an isolated, secret-less renderer that cannot reach anything else.
 

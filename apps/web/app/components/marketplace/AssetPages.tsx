@@ -154,7 +154,7 @@ export function AssetPages({ lang, assetId, preview }: { lang: Lang; assetId: st
   );
 }
 
-/** Pages / Workflow tabs for PreviewPanel; empty while nothing is published or previews are off (404). */
+/** Pages / Workflow / Document tabs for PreviewPanel; empty while nothing is published or previews are off (404). */
 export function usePreviewTabs(lang: Lang, assetId?: string) {
   const q = useQuery({
     queryKey: previewKeys.list(assetId ?? ''),
@@ -163,9 +163,10 @@ export function usePreviewTabs(lang: Lang, assetId?: string) {
     retry: false,
     staleTime: 60_000,
   });
-  const { pages, workflow } = publishedPreviews(q.data ?? []);
+  const { pages, workflow, pdf } = publishedPreviews(q.data ?? []);
   return {
     pages: pages && assetId ? { count: pages.pages.length, node: <AssetPages key={pages.id} lang={lang} assetId={assetId} preview={pages} /> } : undefined,
+    pdf: pdf && assetId ? { count: pdf.pages.length, node: <AssetPages key={pdf.id} lang={lang} assetId={assetId} preview={pdf} /> } : undefined,
     workflow: workflow?.graph ? {
       count: workflow.graph.nodes.length,
       node: (

@@ -7,7 +7,7 @@ const tr = (lang: Lang, vn: string, en: string) => (lang === 'VN' ? vn : en);
 
 export const MAX_PREVIEW_IMAGES = 12;
 
-export type PreviewStrategy = 'images' | 'workflow';
+export type PreviewStrategy = 'images' | 'workflow' | 'pdf';
 export type PreviewStatus = 'SCANNING' | 'SELECTING' | 'QUEUED' | 'RENDERING' | 'MODERATING' | 'READY' | 'FAILED' | 'DISABLED';
 export type LabelMode = 'names' | 'generic';
 
@@ -112,11 +112,12 @@ export function nodeLabel(node: GraphNode, i: number, mode: LabelMode, lang: Lan
 }
 
 /** The previews buyers see: READY and published (the owner's list also holds drafts). */
-export function publishedPreviews(list: PreviewView[]): { pages?: PreviewView; workflow?: PreviewView } {
+export function publishedPreviews(list: PreviewView[]): { pages?: PreviewView; workflow?: PreviewView; pdf?: PreviewView } {
   const live = list.filter((p) => p.published_at && p.published !== false && (p.status ?? 'READY') === 'READY');
   return {
     pages: live.find((p) => p.strategy === 'images' && p.pages.length > 0),
     workflow: live.find((p) => p.strategy === 'workflow' && p.graph && p.graph.nodes),
+    pdf: live.find((p) => p.strategy === 'pdf' && p.pages.length > 0),
   };
 }
 

@@ -72,6 +72,7 @@ func (j *PreviewJob) HandleModerated(ctx context.Context, payload []byte) error 
 	if page == nil {
 		return nil // a page of an older attempt
 	}
+	rejected := false // set only when the repository applies the FAILED finish
 	changed, err := j.previews.DecidePage(ctx, p.ID, p.Attempt, pageID, status, func(pages []entity.PreviewPage) repository.PreviewFinish {
 		var approved []entity.PreviewPage
 		for _, g := range pages {
@@ -80,12 +81,16 @@ func (j *PreviewJob) HandleModerated(ctx context.Context, payload []byte) error 
 			}
 		}
 		if len(approved) == 0 {
+			rejected = true
 			return repository.PreviewFinish{To: entity.PreviewFailed, ErrorCode: entity.PreviewErrModerationReject}
 		}
 		return repository.PreviewFinish{To: entity.PreviewReady, OutputHash: previewHashPages(approved)}
 	})
 	if err != nil {
 		return fmt.Errorf("%s: %w", op, err)
+	}
+	if rejected {
+		countPreviewFailure(p.Strategy, entity.PreviewErrModerationReject)
 	}
 	if changed && status == entity.PageRejected {
 		j.deletePage(ctx, p.ID, p.Attempt, page.N)
@@ -180,8 +185,12 @@ func (j *PreviewJob) Sweep(ctx context.Context) (int, error) {
 	}
 	for _, p := range stuck {
 		if p.Attempt >= previewMaxAttempts {
-			_, err = j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{p.Status}, Attempt: p.Attempt,
+			var moved bool
+			moved, err = j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{p.Status}, Attempt: p.Attempt,
 				To: entity.PreviewFailed, ErrorCode: entity.PreviewErrInternal, ErrorDetail: "stopped after 3 attempts"})
+			if moved {
+				countPreviewFailure(p.Strategy, entity.PreviewErrInternal)
+			}
 		} else {
 			action := PreviewActionRender
 			if p.Status == entity.PreviewScanning {
@@ -200,9 +209,13 @@ func (j *PreviewJob) Sweep(ctx context.Context) (int, error) {
 		return done, fmt.Errorf("%s: %w", op, err)
 	}
 	for _, p := range expired {
-		if _, err := j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewSelecting}, Attempt: p.Attempt,
-			To: entity.PreviewFailed, ErrorCode: entity.PreviewErrSelectionExpired}); err != nil {
+		moved, err := j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewSelecting}, Attempt: p.Attempt,
+			To: entity.PreviewFailed, ErrorCode: entity.PreviewErrSelectionExpired})
+		if err != nil {
 			return done, fmt.Errorf("%s: %w", op, err)
+		}
+		if moved {
+			countPreviewFailure(p.Strategy, entity.PreviewErrSelectionExpired)
 		}
 		done++
 	}

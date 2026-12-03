@@ -220,7 +220,7 @@ failed_case("zip bomb member -> INVALID_BUNDLE", buf.getvalue(), "INVALID_BUNDLE
 
 # --- AI down / ERROR never reaches PASSED
 o = str(uuid.uuid4())
-i, p = upload(o, make_zip({"x.py": "print(1)", "README": "ai error case"}))
+i, p = upload(o, make_zip({"x.py": "print(1)", "README": "ai error case " + o}))  # per run: an earlier run's copy may have passed since
 complete(o, i, p)
 wait(o, i, {"DETECTING"})
 mq("POST", "/exchanges/%2F/asset.events/publish", {"properties": {}, "routing_key": "detection.completed",

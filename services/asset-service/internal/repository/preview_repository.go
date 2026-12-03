@@ -93,8 +93,10 @@ type PreviewMove struct {
 	Pages       []entity.PreviewPage       // added under the new attempt
 	Graph       []byte                     // nil = unchanged
 	OutputHash  string                     // "" = unchanged
-	Source      *entity.PreviewPage        // workflow: SourceSHA256 + SourceSize of the selected file
-	Events      []OutboxEvent
+	Source      *entity.PreviewPage        // workflow, pdf: SourceSHA256 + SourceSize of the selected file
+	// RendererBuild: pdf-renderer build of the pages ("" = unchanged).
+	RendererBuild string
+	Events        []OutboxEvent
 }
 
 type pgPreviewRepository struct{ pool *pgxpool.Pool }
@@ -106,7 +108,8 @@ func NewPreviewRepository(pool *pgxpool.Pool) PreviewRepository {
 
 const previewCols = `id, asset_id, content_hash, bundle_version, strategy, status, attempt, error_code, error_detail,
   selection, skipped, labels, graph, public_graph, output_hash, preview_hash, published, published_at, rendered_at,
-  source_sha256, source_size, purged_below, requested_by, disabled_by, disabled_at, disabled_reason, created_at, updated_at`
+  source_sha256, source_size, purged_below, requested_by, disabled_by, disabled_at, disabled_reason, created_at, updated_at,
+  renderer_build`
 
 func scanPreview(row pgx.Row) (*entity.Preview, error) {
 	var p entity.Preview
@@ -114,7 +117,8 @@ func scanPreview(row pgx.Row) (*entity.Preview, error) {
 	var sourceSize *int64
 	err := row.Scan(&p.ID, &p.AssetID, &p.ContentHash, &p.BundleVersion, &p.Strategy, &p.Status, &p.Attempt, &p.ErrorCode,
 		&p.ErrorDetail, &p.Selection, &p.Skipped, &p.Labels, &graph, &public, &output, &previewHash, &p.Published, &p.PublishedAt,
-		&p.RenderedAt, &sourceSHA, &sourceSize, &p.PurgedBelow, &p.RequestedBy, &p.DisabledBy, &p.DisabledAt, &p.DisabledReason, &p.CreatedAt, &p.UpdatedAt)
+		&p.RenderedAt, &sourceSHA, &sourceSize, &p.PurgedBelow, &p.RequestedBy, &p.DisabledBy, &p.DisabledAt, &p.DisabledReason, &p.CreatedAt, &p.UpdatedAt,
+		&p.RendererBuild)
 	if err != nil {
 		return nil, err
 	}
@@ -292,11 +296,12 @@ func (r *pgPreviewRepository) Move(ctx context.Context, m PreviewMove) (bool, er
 		    output_hash = COALESCE($11, output_hash),
 		    source_sha256 = COALESCE($12, source_sha256),
 		    source_size = COALESCE($13, source_size),
+		    renderer_build = COALESCE(NULLIF($14, ''), renderer_build),
 		    rendered_at = CASE WHEN status = 'RENDERING' AND $4 IN ('MODERATING','READY') THEN NOW() ELSE rendered_at END,
 		    updated_at = NOW()
 		  WHERE id = $1 AND status = ANY($2) AND attempt = $3 RETURNING attempt`,
 			m.ID, m.From, m.Attempt, m.To, m.NextAttempt, m.Selection, m.ErrorCode, truncate(m.ErrorDetail, 2000),
-			m.Skipped, graph, output, srcSHA, srcSize).Scan(&attempt)
+			m.Skipped, graph, output, srcSHA, srcSize, m.RendererBuild).Scan(&attempt)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}

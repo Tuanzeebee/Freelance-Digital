@@ -6,39 +6,61 @@
 # Kept apart from docker-compose.prod.yml so building needs no production secrets.
 # Workers reuse their service's image (one image, two entrypoints): build reset.
 
+# The label links a package to this repository when it is first pushed, also by hand.
+# Unlinked, CI's GITHUB_TOKEN gets "denied: permission_denied: read_package"
+# (billing-service and mcp-server, first pushed from a laptop, until 2026-12-01).
+x-release: &release
+  labels:
+    org.opencontainers.image.source: https://github.com/Tuanzeebee/Freelance-Digital
+
 services:
   web:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-web:${IMAGE_TAG:?set IMAGE_TAG}
+    build: *release
   api-gateway:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-api-gateway:${IMAGE_TAG:?set IMAGE_TAG}
+    build: *release
   user-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-user-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: *release
   asset-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-asset-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: *release
   asset-worker:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-asset-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: !reset null
+  pdf-renderer:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-asset-service:${IMAGE_TAG:?set IMAGE_TAG}
     build: !reset null
   escrow-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-escrow-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: *release
   escrow-worker:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-escrow-service:${IMAGE_TAG:?set IMAGE_TAG}
     build: !reset null
   dispute-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-dispute-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: *release
   dispute-worker:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-dispute-service:${IMAGE_TAG:?set IMAGE_TAG}
     build: !reset null
   job-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-job-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: *release
   notification-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-notification-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: *release
   billing-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-billing-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: *release
   mcp-server:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-mcp-server:${IMAGE_TAG:?set IMAGE_TAG}
+    build: *release
   blockchain-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-blockchain-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: *release
   # Runtime artifacts: `make ai-artifacts` (CI: scripts/ai-artifacts.sh fetch) first;
   # the build context "ai-artifacts" comes from docker-compose.yml.
   ai-service:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-ai-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: *release

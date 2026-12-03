@@ -57,7 +57,8 @@ func DetectOptions(tree []PreviewEntry) []PreviewOption {
 	slices.SortFunc(sorted, func(a, b PreviewEntry) int { return strings.Compare(a.Path, b.Path) })
 	img := PreviewOption{Strategy: entity.PreviewImages, SourcePaths: []string{}, Skipped: map[string]int{}}
 	wf := PreviewOption{Strategy: entity.PreviewWorkflow, SourcePaths: []string{}, Skipped: map[string]int{}}
-	seen := map[*PreviewOption]map[string]bool{&img: {}, &wf: {}}
+	pdf := PreviewOption{Strategy: entity.PreviewPDF, SourcePaths: []string{}, Skipped: map[string]int{}}
+	seen := map[*PreviewOption]map[string]bool{&img: {}, &wf: {}, &pdf: {}}
 	for _, e := range sorted {
 		ext := strings.ToLower(path.Ext(e.Path))
 		opt, limit := &img, int64(imaging.MaxBytes)
@@ -65,6 +66,8 @@ func DetectOptions(tree []PreviewEntry) []PreviewOption {
 		case slices.Contains(imageExts, ext):
 		case ext == ".json":
 			opt, limit = &wf, entity.MaxWorkflowBytes
+		case ext == ".pdf":
+			opt, limit = &pdf, entity.MaxPDFBytes
 		default:
 			continue
 		}
@@ -87,7 +90,7 @@ func DetectOptions(tree []PreviewEntry) []PreviewOption {
 			}
 		}
 	}
-	for _, o := range []*PreviewOption{&img, &wf} {
+	for _, o := range []*PreviewOption{&img, &wf, &pdf} {
 		if o.Count == 0 {
 			o.Reason = "none_found"
 		}
@@ -95,5 +98,5 @@ func DetectOptions(tree []PreviewEntry) []PreviewOption {
 			o.Skipped = nil
 		}
 	}
-	return []PreviewOption{img, wf}
+	return []PreviewOption{img, wf, pdf}
 }

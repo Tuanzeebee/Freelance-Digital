@@ -1,6 +1,6 @@
 # ADR-064: Signed, anchored evidence receipts for asset checks (PE-1 Part B)
 
-- **Status:** Proposed (02/12/2026, branch `feature/verified-evidence`)
+- **Status:** Accepted (03/12/2026, owner at STOP E, D-22; proposed 02/12/2026 on branch `feature/verified-evidence`)
 - **Context:** spec `docs/superpowers/specs/2026-12-01-verified-pe1-design.md` §5–§6, plan `docs/superpowers/plans/2026-12-02-verified-pe1-part-b.md` (owner decisions B-1…B-6, D-15). Builds on Part A (per-check report, PR #134) and on the anchoring of ADR-004 / ADR-006 / ADR-017.
 
 ## Context
@@ -34,6 +34,15 @@ Part A made `GET /assets/:id/verification` say what was checked, what was not an
 - 472 MiB stored zip (119 files): L1 + L2 issued 8.2 s after `PASSED`, asset-worker peak 235 MiB during the evidence job.
 - Rollback drill: flag off on the new image gives the Part A report and no receipts; the Part A image (18badd22) runs on the new schema (p6 28/28, p5 31/31, list p95 3.8 ms, search p95 5.6 ms); rolled forward with the flag on, `e2e_evidence.py` 32/32 again.
 - Regressions: asset-service, api-gateway, mcp-server, dispute-, job-, notification-service (`go-filescan` users) and `go-filescan` Go tests all pass; E2E p3 35/35, p4 16/16, p6 28/28, p7 15/15; web 2250/2250, `verify_asset.test.mjs` 11/11.
+
+## Known limitations after PE-1 (spec §15)
+
+- Originality is still not established for modified copies, TypeScript, Dart, images or documents; similarity stays at most `partial`.
+- A receipt proves what Prova's worker recorded and signed, not that the recording was right.
+- One PDF (first 20 % of its pages, 1..5), up to 12 images and one workflow per preview.
+- No automatic screenshots, video, Office files or interactive previews (PE-2, PE-3).
+- Ownership on chain does not move the platform account when the ERC-721 is transferred (audit G4).
+- Watermarks and 15-minute keys deter copying; they do not prevent screenshots.
 
 ## Addendum: Part C, watermarked previews (Proposed 02/12/2026, branch `feature/verified-preview`)
 
@@ -71,3 +80,33 @@ Consequences: a watermark and short keys do not stop screenshots or screen recor
 - Generic labels also renumber node ids (`n1…nN`): n8n ids are free text and could carry step names. `names` keeps the ids (C-6).
 - Seller UI: deleting a preview asks first; a published one says buyers lose it and open links are revoked.
 - Checks: asset-service (with Redis) and api-gateway Go suites, web 2273/2273 + tsc + eslint, the Caddy script clean, `e2e_preview.py` 63/63 on the rebuilt image (free-text node ids in the fixture, republish keeps the old key 403).
+
+## Addendum: Part D, PDF previews (02/12/2026, branch `feature/verified-pdf`, D-18, D-19)
+
+| # | Decision |
+|---|---|
+| D1 | A pdf preview names one `.pdf` member of the sealed bundle; the worker checks the `%PDF-` magic and sends the bytes to `pdf-renderer`. The first `min(5, max(1, floor(page_count / 5)))` pages are rendered (D18-5, no page picker); the seller reviews them like image pages. |
+| D2 | `pdf-renderer` is the asset-service image's third entrypoint in its own container: no environment beyond its own, read-only root, tmpfs cache, `cap_drop: ALL`, no-new-privileges, 64 pids, 768 MiB, 0.5 CPU, only on the internal `render` network shared with asset-worker (D18-3). Each document runs in a child process with an empty environment: PDFium compiled to WASM (go-pdfium v1.21.5, wazero v1.12.0) with an empty filesystem, 192 MiB guest memory, killed at 20 s. One document at a time. |
+| D3 | asset-worker treats the answer as untrusted (sizes, counts, page numbers), decodes every JPEG again and burns the watermark; then the Part C pipeline unchanged (NSFW moderation, publish by hash, 15-minute keys, revocation). `P1_RENDER` names the PDF as the single source and `pdf-renderer/pdfium-wasm` with its build as the renderer. |
+| D4 | Busy or unreachable renderer: two in-job waits (2 s, 8 s), then the queue, then `FAILED: RENDERER_OFF` at the third attempt; images and workflow do not depend on it. |
+| D5 | `PREVIEW_PDF_ENABLED=false` (default) hides published PDF previews at once (list, session, page; old keys 403), offers no pdf and fails queued ones `RENDERER_OFF` (D18-8). Buyers see a separate "Tài liệu / Document" tab (D18-6); renderer metrics only in the log (D18-7). |
+
+Consequences: two new Go dependencies with a prebuilt `pdfium.wasm` that cannot be reproduced (pinned by `go.sum`, NOTICE). PDFium gets memory-safety fixes often, so the renderer needs a monthly bump; the two isolation layers are what make a missed bump survivable.
+
+### Part D evidence (local, 02/12/2026)
+
+- G0 on the Oracle VPS (spec §9.6): warm init 0.31–0.47 s, 5 pages of a real 13-page deck 4.0–4.2 s, cold init 24 s, cgroup peak 605 MB, gateway `/health` P99 3.4 ms during (1.0–1.5 ms before); owner ruled pass (D-19).
+- `cmd/pdf-renderer` tests: the host filesystem is not reachable from the guest; the 13 probe fixtures (corrupt, truncated, not a PDF and encrypted refused; bombs trapped as `PDF_LIMIT`; a 20000 × 20000 image rendered in the box or cut at the deadline); 20 hostile files in a row leave the parent healthy; deadline kill leaves no child; a tampered compilation cache is refused and rebuilt; the child environment has three entries. Green as well inside a container with 768 MiB and 0.5 CPU.
+- Dependencies: `go list -deps ./cmd/pdf-renderer` holds go-pdfium, wazero, go-commons-pool, uuid, x/sys, x/text (no gRPC, go-plugin, wago, wazy); the API and asset-worker binaries link neither go-pdfium nor wazero; govulncheck 0 reachable.
+- `e2e_preview.py` 84/84 with `PREVIEW_PDF_ENABLED=true`: the real 13-page UNIHACK deck in a Windows-zipped bundle → 2 pages READY in 4–6 s, moderated, published by hash, `P1_RENDER` anchored on Anvil with the PDF's sha256 and the renderer build, `verify_asset.mjs` VERIFIED, guest bytes equal the receipt; an encrypted PDF refused at upload by ClamAV; a fake `.pdf` → `PDF_CORRUPT`; renderer stopped → an image preview still scans, the PDF preview ends `RENDERER_OFF`; flag off → published PDF hidden, old key 403, pdf not offered, image preview untouched; flag on → back.
+- Resources on the local stack: pdf-renderer idle 24–45 MiB; one document: child CPU 1.2–1.4 s, child peak RSS 189 MB, wall 2.4–2.8 s, container peak 99–228 MiB (docker stats sampling); asset-worker peak 205–214 MiB.
+- Regression on the Part D image with `PREVIEW_PDF_ENABLED=false` (03/12/2026): `e2e_preview.py` 63/63 (section D skipped), `e2e_evidence.py` 32/32, `e2e_images.py` 29/29, `e2e_p4.py` 16/16, `e2e_p3.py` 35/35 with ai-service stopped. An earlier run of `e2e_preview.py` lost its gateway connection after 61 passes (Windows port proxy, `WinError 10054`); a rerun after restarting the gateway passed.
+- `scripts/test-pdf-renderer-isolation.sh`: ISOLATED (no route to Postgres, Redis, MinIO, RabbitMQ, asset-service or the gateway by name or IP, none to 169.254.169.254, 1.1.1.1, 8.8.8.8, no Internet DNS; read-only, cap_drop ALL, no-new-privileges, 64 pids, 768 MiB, 0.5 CPU, only on the internal network; PID 1 uid 65532 with no capability; environment PATH and SSL_CERT_FILE only; asset-worker reaches `/health`).
+
+## Part E evidence (local, 03/12/2026, branch `feature/verified-close`)
+
+- Monitoring: `asset_preview_failures_total{strategy,code}` counts a preview only when it moves to FAILED (job failure, all pages rejected by moderation, sweep give-up, expired selection; a lost claim, SUPERSEDED, CHANGED and DELETED are not counted); unknown labels collapse to `other`. Grafana `asset-preview.json` reads Prometheus only (no log shipper to Loki); per-queue RabbitMQ depth comes from a new `rabbitmq-queues` scrape of `/metrics/detailed`. `promtool check config` and `check rules` (17/17) pass.
+- Go: every service `./...` in `golang:1.26-alpine`, green. gosec: no finding new against `main` after fixing one (the renderer's cache hash followed a symlink out of its directory; now walked through `os.Root`, with a test). govulncheck on go1.26.11: 9 of 10 services clean; blockchain-service has 2 reachable advisories (otel/trace, gorilla/websocket) that predate PE-1 and are left to the owner.
+- Web: vitest 2278/2278, `next build` OK. Mobile: `flutter analyze` clean, 816 tests. ai-service: 361 passed, 46 skipped. Contracts unchanged.
+- E2E with all three flags on: preview 84/84, evidence 32/32, images 29/29, licenses 29/29, cart 23/23, p4 16/16, p6 28/28, p7 15/15, persona 10/10, p3 35/35, admin 34/34, billing 42/42, escrow 86/86, dispute 177/177, job 165/165, `uat_web_licenses` 21/21, MCP `TestE2E_FullFlow` PASS. Isolation script ISOLATED, Caddy log redaction clean.
+- Rollback drill: the `main` asset image (71313a05) with all flags off on the PE-1 schema (migration 0020) and the renderer stopped: licenses 29/29, cart 23/23, p3 35/35, p4 16/16. Rolling back the image is enough; no down migration is needed.

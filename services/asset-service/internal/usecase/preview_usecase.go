@@ -45,6 +45,7 @@ type PreviewUsecase struct {
 	assets   repository.AssetRepository
 	previews repository.PreviewRepository
 	enabled  bool
+	pdf      bool // PREVIEW_PDF_ENABLED (Part D)
 	now      func() time.Time
 
 	keys    PreviewKeyStore // WithServing
@@ -55,6 +56,18 @@ type PreviewUsecase struct {
 // NewPreviewUsecase constructs a PreviewUsecase; with enabled false every call is ErrNotFound.
 func NewPreviewUsecase(assets repository.AssetRepository, previews repository.PreviewRepository, enabled bool) *PreviewUsecase {
 	return &PreviewUsecase{assets: assets, previews: previews, enabled: enabled, now: time.Now}
+}
+
+// WithPDF turns PDF previews on or off (PREVIEW_PDF_ENABLED, D-18 D18-8). Off: no pdf option,
+// create refused, and existing pdf previews are hidden from everyone, their keys refused.
+func (u *PreviewUsecase) WithPDF(enabled bool) *PreviewUsecase {
+	u.pdf = enabled
+	return u
+}
+
+// hiddenPDF: a pdf preview while PDF previews are off.
+func (u *PreviewUsecase) hiddenPDF(p *entity.Preview) bool {
+	return p.Strategy == entity.PreviewPDF && !u.pdf
 }
 
 func previewEvent(action string, p *entity.Preview) repository.OutboxEvent {
@@ -99,7 +112,11 @@ func (u *PreviewUsecase) ownedPreviewable(ctx context.Context, owner, assetID uu
 	if !previewable(a) || len(tree) == 0 {
 		return nil, nil, ErrNotPreviewable
 	}
-	return a, DetectOptions(tree), nil
+	opts := DetectOptions(tree)
+	if !u.pdf {
+		opts = slices.DeleteFunc(opts, func(o PreviewOption) bool { return o.Strategy == entity.PreviewPDF })
+	}
+	return a, opts, nil
 }
 
 // Options lists what the owner's bundle can be previewed as, from the stored tree.
@@ -128,10 +145,13 @@ func (u *PreviewUsecase) Create(ctx context.Context, owner, assetID uuid.UUID, s
 			return nil, fmt.Errorf("%s: %w: no image in the bundle", op, ErrNotPreviewable)
 		}
 		p.Status = entity.PreviewScanning
-	case entity.PreviewWorkflow:
+	case entity.PreviewWorkflow, entity.PreviewPDF:
+		if strategy == entity.PreviewPDF && !u.pdf {
+			return nil, fmt.Errorf("%s: %w: pdf previews are off", op, ErrNotPreviewable)
+		}
 		name, ok := NormalizeEntry(sourcePath)
 		if !ok || !slices.Contains(findOption(opts, strategy).SourcePaths, name) {
-			return nil, fmt.Errorf("%s: %w: not a workflow candidate", op, ErrSelectionInvalid)
+			return nil, fmt.Errorf("%s: %w: not a %s candidate", op, ErrSelectionInvalid, strategy)
 		}
 		p.Status, p.Selection, action = entity.PreviewQueued, []string{name}, PreviewActionRender
 	default:
@@ -166,7 +186,7 @@ func (u *PreviewUsecase) ownedPreview(ctx context.Context, owner, assetID, previ
 	if err != nil {
 		return nil, err
 	}
-	if p.AssetID != assetID {
+	if p.AssetID != assetID || u.hiddenPDF(p) {
 		return nil, repository.ErrNotFound
 	}
 	return p, nil

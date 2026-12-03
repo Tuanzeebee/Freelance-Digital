@@ -132,6 +132,7 @@ services:
       EVIDENCE_ENABLED: ${EVIDENCE_ENABLED:-false}
       EVIDENCE_PUBLIC_KEYS: ${EVIDENCE_PUBLIC_KEYS:-}
       PREVIEW_ENABLED: ${PREVIEW_ENABLED:-false}
+      PREVIEW_PDF_ENABLED: ${PREVIEW_PDF_ENABLED:-false}
       BUILD_SHA: ${IMAGE_TAG:-}
     ports: !override ["127.0.0.1:8082:8082"]
 
@@ -139,6 +140,11 @@ services:
     <<: *run
     mem_limit: 1g
     environment: *asset-prod-env
+
+  pdf-renderer:
+    # PE-1 Part D: limits and hardening come from docker-compose.yml (768 MiB, 0.5 CPU, read-only,
+    # cap_drop ALL, internal network only); here only the restart policy and logging.
+    <<: *run
 
   escrow-service:
     <<: *run

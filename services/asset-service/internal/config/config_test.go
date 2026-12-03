@@ -126,3 +126,21 @@ func TestEvidenceSigner_FlagOff_NoKeyNeeded(t *testing.T) {
 		t.Fatalf("flag off: %v %v", k, err)
 	}
 }
+
+func TestConfig_PDFPreviewOffByDefault_RendererURLChecked(t *testing.T) {
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PreviewPDFEnabled || cfg.PDFRendererURL != "http://pdf-renderer:8090" {
+		t.Fatalf("pdf on by default or wrong renderer: %v %q", cfg.PreviewPDFEnabled, cfg.PDFRendererURL)
+	}
+	t.Setenv("PREVIEW_PDF_ENABLED", "true")
+	if cfg, err = Load(); err != nil || !cfg.PreviewPDFEnabled {
+		t.Fatalf("flag not read: %v", err)
+	}
+	t.Setenv("PDF_RENDERER_URL", "file:///etc/passwd")
+	if _, err := Load(); err == nil {
+		t.Fatal("non-http renderer URL accepted")
+	}
+}

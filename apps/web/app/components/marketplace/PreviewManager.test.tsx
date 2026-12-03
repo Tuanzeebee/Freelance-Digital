@@ -20,13 +20,13 @@ const options: PreviewOption[] = [
 
 interface Call { url: string; method: string; body?: unknown }
 
-function server(previews: PreviewView[] | 'off') {
+function server(previews: PreviewView[] | 'off', opts: PreviewOption[] = options) {
   const calls: Call[] = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     if (previews === 'off') return notFound();
-    if (url.endsWith('/preview-options')) return ok({ options });
+    if (url.endsWith('/preview-options')) return ok({ options: opts });
     if (url.endsWith('/previews') && method === 'GET') return ok({ previews, disclaimer_code: 'WATERMARK_NOT_DRM' });
     if (url.endsWith('/preview-sessions')) return ok({ token: 'k1', expires_at: new Date(Date.now() + 900_000).toISOString() }, 201);
     return ok(previews[0] ?? {});
@@ -129,6 +129,31 @@ describe('PreviewManager', () => {
     fireEvent.click(screen.getByRole('button', { name: /Take down and delete/ }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/previews/p2'))).toBe(true));
+  });
+
+  it('offers PDF pages only when the server offers them, and creates one from the chosen PDF', async () => {
+    server([]);
+    mount();
+    await screen.findByText('n8n workflow diagram');
+    expect(screen.queryByText('PDF pages')).toBeNull(); // PREVIEW_PDF_ENABLED off: no pdf option
+    expect(screen.getByText(/watermarked image pages, or an n8n workflow diagram/)).toBeTruthy();
+    cleanup();
+
+    const calls = server([], [...options, { strategy: 'pdf', count: 2, source_paths: ['docs/guide.pdf', 'docs/spec.pdf'] }]);
+    mount();
+    expect(await screen.findByText('PDF pages')).toBeTruthy();
+    expect(screen.getByText(/watermarked image pages, pages of a PDF, or an n8n workflow diagram/)).toBeTruthy();
+    expect(screen.getByText(/first 20 % of the pages/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('PDF file'), { target: { value: 'docs/spec.pdf' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Render pages' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/previews'))?.body)
+      .toEqual({ strategy: 'pdf', source_path: 'docs/spec.pdf' }));
+  });
+
+  it('a bundle without a usable PDF says why', async () => {
+    server([], [...options, { strategy: 'pdf', count: 0, source_paths: [], skipped: { too_large: 1 }, reason: 'none_found' }]);
+    mount();
+    expect(await screen.findByText(/The bundle has no usable PDF/)).toBeTruthy();
   });
 
   it('explains raw HTML bundles (D-2)', async () => {

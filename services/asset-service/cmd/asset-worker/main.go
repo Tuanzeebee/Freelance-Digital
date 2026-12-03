@@ -19,6 +19,7 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/config"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/db"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/metrics"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/pdfclient"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/redisx"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
@@ -199,6 +200,8 @@ func main() {
 		previewJob := usecase.NewPreviewJob(worker, assets, repository.NewPreviewRepository(pool), store, cfg.BucketMedia, true)
 		previewJob.Evidence, previewJob.Keys = evidenceUC, redisx.NewPreviewKeys(rdb)
 		previewJob.RetryAfter, previewJob.StuckAfter = cfg.ModerationRetryAfter, cfg.PreviewStuckAfter
+		// Part D: pdf-renderer parses PDFs in its own container; 20 s per document there.
+		previewJob.WithPDF(pdfclient.New(cfg.PDFRendererURL, &http.Client{Timeout: 60 * time.Second}), cfg.PreviewPDFEnabled)
 		go func() {
 			t := time.NewTicker(cfg.PreviewSweepInterval)
 			defer t.Stop()
