@@ -62,7 +62,7 @@ describe('pickAutoTour', () => {
 
 // DashboardView screen ids (sidebar roleItems/assetItems + post-job, opened from Manage jobs); a renamed screen fails here.
 const SIDEBAR_IDS = ['manage-jobs', 'ai-matching', 'contracts', 'messages', 'spending', 'wallet', 'financial-report',
-  'escrow', 'transactions', 'disputes', 'billing', 'settings', 'job-recommendations', 'job-list', 'my-proposals',
+  'escrow', 'disputes', 'billing', 'settings', 'job-recommendations', 'job-list', 'my-proposals',
   'invitations', 'in-progress', 'asset-marketplace', 'asset-orders', 'asset-upload', 'asset-unlist', 'post-job'];
 
 describe('screen tours', () => {

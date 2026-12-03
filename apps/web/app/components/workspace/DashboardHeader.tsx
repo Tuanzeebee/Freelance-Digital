@@ -23,6 +23,7 @@ import CartDropdown from '../marketplace/CartDropdown';
 import { useSession } from '@/lib/session';
 import { isSandbox } from '@/lib/sandboxWallet';
 import { requestOpen } from '@/lib/nav';
+import { useEscape } from '@/lib/useEscape';
 import UserProfileDropdown from '../shared/UserProfileDropdown';
 import { requestTourHelp } from '../tour/TourProvider';
 
@@ -55,6 +56,7 @@ export default function DashboardHeader({
 }: DashboardHeaderProps) {
   const session = useSession();
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+  useEscape(isLangMenuOpen, () => setIsLangMenuOpen(false));
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
@@ -163,7 +165,7 @@ export default function DashboardHeader({
       title: lang === 'VN' ? 'Quản lý Hợp đồng Ký quỹ Smart Escrow' : 'Smart Escrow Contracts & Milestones',
       category: lang === 'VN' ? 'Hợp đồng' : 'Escrow',
       icon: ShieldCheck,
-      badge: 'Arbitrum L2',
+      badge: 'VietQR',
       badgeColor: 'bg-indigo-500/10 text-indigo-600 border-indigo-500/20',
       action: () => {
         if (setActiveSidebar) setActiveSidebar('escrow');
@@ -176,7 +178,7 @@ export default function DashboardHeader({
       title: lang === 'VN' ? 'Ví Web3 & Lịch sử giao dịch' : 'Web3 Multi-Wallet & Balances',
       category: lang === 'VN' ? 'Tài chính' : 'Finance',
       icon: Coins,
-      badge: 'USDC / ETH',
+      badge: 'Testnet',
       badgeColor: 'bg-amber-500/10 text-amber-600 border-amber-500/20',
       action: () => {
         if (setActiveSidebar) setActiveSidebar('wallet');
@@ -395,13 +397,6 @@ export default function DashboardHeader({
               {isMobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
             </button>
           
-          {/* Arbitrum L2 Web3 Status Pill */}
-          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
-            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="hidden xl:inline text-[11px] font-mono font-semibold">0x7A3...8F2c</span>
-            <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase bg-emerald-500/20">L2 Sync</span>
-          </div>
-
           {userRole !== 'admin' && (
             <button
               type="button"
