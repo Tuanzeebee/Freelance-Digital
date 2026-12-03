@@ -13,6 +13,7 @@ import {
   type AppNotification,
 } from '../../../lib/notifications';
 import { requestOpen } from '../../../lib/nav';
+import { useEscape } from '../../../lib/useEscape';
 
 interface NotificationBellProps {
   lang: 'VN' | 'EN';
@@ -39,6 +40,7 @@ export default function NotificationBell({ lang, enabled }: NotificationBellProp
   const { data } = useNotifications(enabled);
   const { markRead, markAllRead } = useNotificationMutations();
   useNotificationSocket(enabled);
+  useEscape(open, () => setOpen(false));
 
   const unread = data?.unread_count ?? 0;
   const items = data?.items ?? [];
@@ -58,6 +60,8 @@ export default function NotificationBell({ lang, enabled }: NotificationBellProp
         className="relative p-2 rounded-xl bg-bg-card hover:bg-bg-secondary border border-border-primary/60 text-text-primary transition-colors cursor-pointer active:scale-90"
         title={lang === 'VN' ? 'Thông báo' : 'Notifications'}
         aria-label="Notifications"
+        aria-haspopup="true"
+        aria-expanded={open}
       >
         <Bell className="w-4 h-4 text-text-primary" />
         {unread > 0 && (

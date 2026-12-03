@@ -34,13 +34,13 @@ var (
 	ErrAccountSuspended   = errors.New("account suspended")
 	// ErrAccountDeletionPending: the owner asked to delete this account.
 	ErrAccountDeletionPending = errors.New("account deletion pending")
-	ErrAccountLocked      = errors.New("account locked")
-	ErrEmailNotVerified   = errors.New("email not verified")
-	ErrEmailTaken         = errors.New("email already registered")
-	ErrUsernameTaken      = errors.New("username already taken")
-	ErrInvalidToken       = errors.New("invalid or expired token")
-	ErrTokenReused        = errors.New("refresh token reuse detected")
-	ErrOTPInvalid         = errors.New("invalid or expired otp")
+	ErrAccountLocked          = errors.New("account locked")
+	ErrEmailNotVerified       = errors.New("email not verified")
+	ErrEmailTaken             = errors.New("email already registered")
+	ErrUsernameTaken          = errors.New("username already taken")
+	ErrInvalidToken           = errors.New("invalid or expired token")
+	ErrTokenReused            = errors.New("refresh token reuse detected")
+	ErrOTPInvalid             = errors.New("invalid or expired otp")
 	// ErrPrivyNotConfigured: PRIVY_APP_ID / PRIVY_VERIFICATION_KEY unset (ADR-010).
 	ErrPrivyNotConfigured = errors.New("privy login not configured")
 	// ErrPrivyIdentityMismatch: /auth/privy/sync got another Privy user's token.
@@ -56,6 +56,9 @@ const (
 	otpTTL          = 10 * time.Minute
 	otpMaxAttempts  = 5
 	resetTokenTTL   = 15 * time.Minute
+	// refreshReuseGrace: a used refresh token presented again this soon, while none of its
+	// successors was used, is a lost response (reload mid-request, two tabs), not theft (ADR-010).
+	refreshReuseGrace = 30 * time.Second
 )
 
 func otpKey(id uuid.UUID) string         { return "auth:otp:" + id.String() }
@@ -486,7 +489,9 @@ func (u *AuthUsecase) recordFailedLogin(ctx context.Context, acct *entity.Accoun
 
 // Refresh rotates the refresh token (spec §3.2). Presenting an already-used
 // token is treated as theft: the whole family is revoked and TOKEN_REUSED is
-// returned. The stored token_version must match the account's current one.
+// returned, unless it comes back within refreshReuseGrace and no successor was
+// used yet, which only means the client lost the rotated token: it rotates again.
+// The stored token_version must match the account's current one.
 func (u *AuthUsecase) Refresh(ctx context.Context, rawRefresh string, meta SessionMeta) (*AuthOutput, error) {
 	tok, err := u.refresh.GetByHash(ctx, token.HashRefreshToken(rawRefresh))
 	if errors.Is(err, repository.ErrNotFound) {
@@ -496,7 +501,17 @@ func (u *AuthUsecase) Refresh(ctx context.Context, rawRefresh string, meta Sessi
 		return nil, fmt.Errorf("AuthUsecase.Refresh: %w", err)
 	}
 
-	if tok.UsedAt != nil {
+	lostResponse := false
+	if tok.UsedAt != nil && tok.RevokedAt == nil && u.now().Sub(*tok.UsedAt) <= refreshReuseGrace {
+		used, err := u.refresh.SuccessorUsed(ctx, tok.ID)
+		if err != nil {
+			return nil, fmt.Errorf("AuthUsecase.Refresh: successor: %w", err)
+		}
+		lostResponse = !used
+	}
+	if lostResponse {
+		u.enqueueAudit(tok.AccountID, "refresh.reuse_within_grace", meta, "family "+tok.FamilyID.String())
+	} else if tok.UsedAt != nil {
 		if err := u.refresh.RevokeFamily(ctx, tok.FamilyID); err != nil {
 			return nil, fmt.Errorf("AuthUsecase.Refresh: revoke family: %w", err)
 		}

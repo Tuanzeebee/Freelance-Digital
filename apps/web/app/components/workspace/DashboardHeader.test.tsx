@@ -54,3 +54,10 @@ describe('account menu links',()=>{
   expect(screen.queryByRole('button',{name:"Show this page's guide"})).toBeNull();
  });
 });
+describe('header status',()=>{
+ it('TestDashboardHeader_ShowsNoSampleWalletOrNetwork',()=>{
+  render(<DashboardHeader lang="VN" theme="light" userRole="client" onHomeClick={vi.fn()} onLogout={vi.fn()}/>);
+  expect(screen.queryByText('0x7A3...8F2c')).toBeNull();
+  expect(screen.queryByText(/L2 Sync|Arbitrum/i)).toBeNull();
+ });
+});

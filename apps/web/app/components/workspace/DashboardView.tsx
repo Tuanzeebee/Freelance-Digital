@@ -40,7 +40,6 @@ const SCREENS = {
   spending: () => import('./SpendingDashboardView'),
   earnings: () => import('./EarningsDashboardView'),
   'financial-report': () => import('./FinancialReportExportView'),
-  transactions: () => import('./EscrowView'),
   escrow: () => import('../marketplace/MyOrdersView'),
   disputes: () => import('../marketplace/MyCasesView'),
   'staff-disputes': () => import('../admin/DisputeConsoleView'),
@@ -61,6 +60,9 @@ const SCREENS = {
   'asset-duplicate-fork': () => import('../marketplace/AssetDuplicateForkView'),
 };
 const SCREEN_ALIAS: Record<string, keyof typeof SCREENS> = { 'asset-orders': 'escrow', 'edit-job': 'post-job' };
+// Tabs that no longer exist, and where their saved links now go.
+const RETIRED_TABS: Record<string, string> = { transactions: 'escrow' }; // sample-data history; the real one is the orders screen
+const isScreen = (id: string) => id in SCREENS || id in SCREEN_ALIAS;
 const prefetchScreen = (id: string) => {
   const key = (SCREEN_ALIAS[id] ?? id) as keyof typeof SCREENS;
   SCREENS[key]?.().catch(() => {}); // a failed warm-up is retried by the real load on click
@@ -89,7 +91,6 @@ const StakeOverviewView = screen(SCREENS['stake-overview']);
 const SpendingDashboardView = screen(SCREENS['spending']);
 const EarningsDashboardView = screen(SCREENS['earnings']);
 const FinancialReportExportView = screen(SCREENS['financial-report']);
-const EscrowView = screen(SCREENS['transactions']);
 const MyOrdersView = screen(SCREENS['escrow']);
 const MyCasesView = screen(SCREENS['disputes']);
 const DisputeConsoleView = screen(SCREENS['staff-disputes']);
@@ -121,9 +122,7 @@ import {
   Gem,
   TrendingUp, 
   Eye, 
-  Clock, 
   ShieldCheck,
-  Zap,
   PlusCircle,
   List,
   FileCheck,
@@ -167,10 +166,12 @@ export default function DashboardView({
   // The wallet screen is the testnet wallet of sandbox accounts (ADR-054); anyone else would
   // only see sample figures, so its entries are hidden and any other way in (header search,
   // account menu, a notification, a saved link) shows the default tab instead.
+  // A tab no screen renders (an old link, a typo) opens the role's home the same way.
   const sandbox = isSandbox(session);
-  const activeSidebar = requestedSidebar === 'wallet' && session && !sandbox
+  const requested = RETIRED_TABS[requestedSidebar] ?? requestedSidebar;
+  const activeSidebar = !isScreen(requested) || (requested === 'wallet' && session && !sandbox)
     ? (userRole === 'freelancer' ? 'earnings' : 'spending')
-    : requestedSidebar;
+    : requested;
   const [conversationId, setConversationId] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().conversation : undefined);
   const [chatContext, setChatContext] = useState<string | undefined>(() => initialActiveSidebar === 'messages' ? readNav().cctx : undefined);
   // Asset Hub selection; declared before the open-request handler, which can set it.
@@ -322,178 +323,6 @@ export default function DashboardView({
     { id: 'staff-wallets', label: lang === 'VN' ? "Ví trọng tài" : "Arbiter wallets", icon: KeyRound },
   ] : [];
 
-  // Translations matching Vietnamese exactly from mockup and high quality English equivalents
-  const t = {
-    VN: {
-      sidebar: {
-        brand: "Prova",
-        overview: "Tổng quan",
-        messages: "Tin nhắn",
-        wallet: "Ví",
-        nfts: "NFT của tôi",
-        portfolio: "Portfolio",
-        orders: "Đơn hàng",
-        favorites: "Yêu thích",
-        settings: "Cài đặt",
-        profile: "Trang cá nhân",
-        role: "Freelancer"
-      },
-      wallet: {
-        title: "Ví của tôi",
-        desc: "Quản lý tài sản số và giao dịch của bạn",
-        deposit: "Nạp",
-        withdraw: "Rút",
-        transfer: "Chuyển",
-        estAsset: "Tổng tài sản ước tính",
-        days7: "7 ngày",
-        bal: "Số dư ví",
-        escrow: "Đang ký quỹ",
-        pending: "Chờ nhận",
-        received: "Đã nhận",
-        assetHeader: "Tài sản",
-        assetCol: "Tài sản",
-        balCol: "Số dư",
-        priceCol: "Giá (USD)",
-        valCol: "Giá trị (USD)"
-      },
-      messages: {
-        title: "Tin nhắn",
-        inbox: "Hộp thư",
-        archive: "Lưu trữ",
-        searchPlaceholder: "Tìm kiếm tin nhắn...",
-        online: "Online",
-        typePlaceholder: "Nhập tin nhắn..."
-      },
-      project: {
-        back: "Quay lại",
-        title: "Thiết kế Website Landing Page",
-        statusInProgress: "Đang thực hiện",
-        statusCompleted: "Giao dịch hoàn thành!",
-        statusCompletedDesc: "Dự án đã được hoàn thành và thanh toán thành công.",
-        client: "Client",
-        budget: "Ngân sách",
-        deadline: "Hạn chót",
-        id: "ID dự án",
-        tabSummary: "Tổng quan",
-        tabReqs: "Yêu cầu",
-        tabProgress: "Tiến độ",
-        tabPayment: "Thanh toán",
-        tabChat: "Tin nhắn",
-        tabFiles: "Tệp tin",
-        descTitle: "Mô tả dự án",
-        descContent: "Thiết kế website landing page cho sản phẩm SaaS quản lý công việc. Yêu cầu giao diện hiện đại, tối ưu UX/UI và responsive trên mọi thiết bị.",
-        progressTitle: "Tiến độ dự án",
-        paymentInfo: "Thông tin thanh toán",
-        totalBudget: "Tổng ngân sách",
-        escrowAmt: "Đã ký quỹ",
-        releasedAmt: "Đã giải ngân",
-        remainingAmt: "Còn lại",
-        escrowBoxTitle: "Escrow thông minh",
-        escrowBoxDesc: "600 USDC đã được client ký quỹ. Tiền sẽ được giải ngân khi bạn và client xác nhận hoàn thành dự án.",
-        completedGrid: {
-          project: "Dự án",
-          client: "Client",
-          amount: "Số tiền",
-          time: "Hoàn thành lúc",
-          tx: "Mã giao dịch",
-          nft: "NFT bàn giao",
-          etherscan: "Xem trên Etherscan"
-        },
-        nftOwnership: "NFT Ownership",
-        nftMinted: "Tài sản đã được mint NFT",
-        nftDesc: "Quyền sở hữu và bằng chứng bàn giao đã được lưu trữ trên blockchain.",
-        viewMyNFT: "Xem NFT của tôi",
-        backToProject: "Quay về dự án",
-        subTabInProgress: "Màn hình dự án đang làm",
-        subTabSuccess: "Màn hình giao dịch thành công"
-      }
-    },
-    EN: {
-      sidebar: {
-        brand: "Prova",
-        overview: "Overview",
-        messages: "Messages",
-        wallet: "Wallet",
-        nfts: "My NFTs",
-        portfolio: "Portfolio",
-        orders: "Orders",
-        favorites: "Favorites",
-        settings: "Settings",
-        profile: "User Profile",
-        role: "Freelancer"
-      },
-      wallet: {
-        title: "My Wallet",
-        desc: "Manage your digital assets and transactions",
-        deposit: "Deposit",
-        withdraw: "Withdraw",
-        transfer: "Transfer",
-        estAsset: "Estimated Total Assets",
-        days7: "7 days",
-        bal: "Wallet Balance",
-        escrow: "In Escrow",
-        pending: "Pending",
-        received: "Received",
-        assetHeader: "Assets",
-        assetCol: "Asset",
-        balCol: "Balance",
-        priceCol: "Price (USD)",
-        valCol: "Value (USD)"
-      },
-      messages: {
-        title: "Messages",
-        inbox: "Inbox",
-        archive: "Archive",
-        searchPlaceholder: "Search messages...",
-        online: "Online",
-        typePlaceholder: "Type a message..."
-      },
-      project: {
-        back: "Back",
-        title: "Landing Page Website Design",
-        statusInProgress: "In Progress",
-        statusCompleted: "Transaction Complete!",
-        statusCompletedDesc: "The project has been completed and payment was successful.",
-        client: "Client",
-        budget: "Budget",
-        deadline: "Deadline",
-        id: "Project ID",
-        tabSummary: "Overview",
-        tabReqs: "Requirements",
-        tabProgress: "Progress",
-        tabPayment: "Payment",
-        tabChat: "Messages",
-        tabFiles: "Files",
-        descTitle: "Project Description",
-        descContent: "Design a website landing page for a task management SaaS product. Modern UI/UX layout optimized for smooth experience and mobile responsive on all devices.",
-        progressTitle: "Project Progress",
-        paymentInfo: "Payment Summary",
-        totalBudget: "Total Budget",
-        escrowAmt: "Deposited Escrow",
-        releasedAmt: "Released",
-        remainingAmt: "Remaining",
-        escrowBoxTitle: "Smart Escrow",
-        escrowBoxDesc: "600 USDC has been safely locked in smart escrow by client. Funds will be released upon mutual completion.",
-        completedGrid: {
-          project: "Project",
-          client: "Client",
-          amount: "Amount",
-          time: "Completed at",
-          tx: "Transaction Hash",
-          nft: "Deliverable NFT",
-          etherscan: "View on Etherscan"
-        },
-        nftOwnership: "NFT Ownership",
-        nftMinted: "Asset minted as NFT",
-        nftDesc: "Ownership rights and delivery proof have been cryptographically secured on chain.",
-        viewMyNFT: "View My NFTs",
-        backToProject: "Back to Project",
-        subTabInProgress: "Project Working Screen",
-        subTabSuccess: "Transaction Completed Screen"
-      }
-    }
-  }[lang];
-
   const roleItems = (userRole === 'client' ? [
     { id: 'spending', label: lang === 'VN' ? "Tổng quan chi tiêu" : "Spending overview", icon: DollarSign },
     { id: 'manage-jobs', label: lang === 'VN' ? "Quản lý Job" : "Manage Jobs", icon: List },
@@ -502,7 +331,6 @@ export default function DashboardView({
     { id: 'wallet', label: lang === 'VN' ? "Ví & Thanh toán" : "Recruiter Wallet", icon: Wallet },
     { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
     { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
-    { id: 'transactions', label: lang === 'VN' ? "Lịch sử giao dịch" : "Transaction History", icon: Clock },
     { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
     ...kycReviewItem,
     { id: 'billing', label: lang === 'VN' ? "Gói & AI Credit" : "Plan & AI Credits", icon: Gem },
@@ -519,7 +347,6 @@ export default function DashboardView({
     { id: 'wallet', label: lang === 'VN' ? "Thu nhập & Ví" : "Earnings & Wallet", icon: Wallet },
     { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
     { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
-    { id: 'transactions', label: lang === 'VN' ? "Lịch sử giao dịch" : "Transaction History", icon: Clock },
     { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
     ...kycReviewItem,
     { id: 'billing', label: lang === 'VN' ? "Gói & AI Credit" : "Plan & AI Credits", icon: Gem },
@@ -538,8 +365,8 @@ export default function DashboardView({
     { id: 'asset-verify-ownership', label: lang === 'VN' ? "Xác minh sở hữu" : "Verify ownership", icon: ShieldCheck }
   ];
   const mobileTabs = (userRole === 'client'
-    ? [['manage-jobs', 'Manage Jobs'], ['contracts', 'Contracts'], ['wallet', 'Wallet'], ['transactions', 'Tx History']]
-    : [['job-list', 'Job Board'], ['contracts', 'Contracts'], ['wallet', 'Earnings'], ['transactions', 'Tx History']]
+    ? [['manage-jobs', 'Manage Jobs'], ['contracts', 'Contracts'], ['wallet', 'Wallet'], ['escrow', 'Orders']]
+    : [['job-list', 'Job Board'], ['contracts', 'Contracts'], ['wallet', 'Earnings'], ['escrow', 'Orders']]
   ).filter(([id]) => id !== 'wallet' || sandbox).map(([id, label]) => ({ id, label, icon: List }));
   // A sub-page keeps its menu entry lit: applicants / edit / post / close under Manage Jobs, apply under the Job Board.
   const isActive = (id: string) => activeSidebar === id
@@ -560,7 +387,7 @@ export default function DashboardView({
       headerRight={
         <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold">
           <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Arbitrum L2</span>
+          <span>Avalanche Fuji · testnet</span>
         </div>
       }
       groups={[
@@ -859,17 +686,6 @@ export default function DashboardView({
             )}
 
             {/* TRANSACTIONS VIEW */}
-            {activeSidebar === 'transactions' && (
-              <motion.div
-                key="transactions-screen"
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -15 }}
-                transition={{ duration: 0.35 }}
-              >
-                <EscrowView lang={lang} theme={theme} defaultTab="history" hideHeaderAndSidebar={true} />
-              </motion.div>
-            )}
 
             {/* MARKETPLACE CART (ADR-047) */}
             {activeSidebar === 'cart' && (
@@ -1304,36 +1120,6 @@ export default function DashboardView({
               </motion.div>
             )}
 
-            {/* FALLBACK GENERAL SUBVIEWS FOR PLACEHOLDER TABS */}
-            {(!['wallet', 'messages', 'contracts', 'in-progress', 'profile', 'settings', 'billing', 'post-job', 'ai-matching', 'job-list', 'apply-job', 'manage-jobs', 'job-applicants', 'edit-job', 'my-proposals', 'invitations', 'ai-suggest', 'job-recommendations', 'close-job', 'asset-marketplace', 'asset-orders', 'cart', 'asset-upload', 'asset-details', 'asset-search', 'asset-update', 'asset-unlist', 'asset-preview-watermark', 'asset-verify-ownership', 'asset-analytics', 'asset-duplicate-fork', 'transactions', 'disputes', 'kyc-review', 'escrow', 'spending', 'earnings', 'stake-overview', 'financial-report'].includes(activeSidebar)) && (
-              <motion.div
-                key="fallback-placeholder"
-                initial={{ opacity: 0, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.98 }}
-                className="min-h-[400px] flex flex-col items-center justify-center bg-white dark:bg-[#121824] border border-border-primary/60 rounded-3xl p-8 text-center space-y-4 shadow-sm"
-              >
-                <div className="w-14 h-14 rounded-full bg-brand-cobalt/10 text-brand-cobalt flex items-center justify-center scale-110">
-                  <Zap className="w-7 h-7" />
-                </div>
-                <div className="space-y-1">
-                  <h2 className="text-xl font-extrabold font-heading text-text-primary uppercase tracking-wider">
-                    {(t.sidebar as Record<string, string>)[activeSidebar] || "Feature"}
-                  </h2>
-                  <p className="text-xs text-text-muted max-w-sm font-semibold leading-relaxed">
-                    {lang === 'VN' 
-                      ? 'Tính năng này đang được phát triển theo lộ trình Arbitrum L2 và Smart Contract Security.' 
-                      : 'This module is actively being compiled as part of the Arbitrum L2 and secure smart contract roadmap.'}
-                  </p>
-                </div>
-                <button 
-                  onClick={() => setActiveSidebar(userRole === 'client' ? 'manage-jobs' : 'job-list')}
-                  className="px-5 py-2.5 bg-brand-cobalt text-white hover:bg-[#0042D0] text-xs font-extrabold rounded-xl shadow-md shadow-[#0052FF]/10 transition-transform active:scale-95 cursor-pointer"
-                >
-                  {lang === 'VN' ? 'Về Bảng điều khiển' : 'Go to Dashboard'}
-                </button>
-              </motion.div>
-            )}
 
           </AnimatePresence>
     </WorkspaceShell>

@@ -430,3 +430,28 @@ describe('DashboardView post-job wiring', () => {
     expect(screen.queryByText('Quản lý User (Admin)')).toBeNull();
   });
 });
+describe('DashboardView tab fallback', () => {
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, '', '/');
+  });
+  const page = (c: HTMLElement) => c.querySelector('[data-workspace-page]')?.getAttribute('data-workspace-page');
+
+  it('TestDashboard_UnknownTab_OpensTheRoleHome_NotAPlaceholder', async () => {
+    const { container } = render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="notifications" />);
+    expect(page(container)).toBe('client/spending');
+    expect(screen.queryByText(/đang được phát triển|Arbitrum/)).toBeNull();
+    await waitFor(() => expect(window.location.search).toContain('tab=spending'));
+  });
+
+  it('TestDashboard_RetiredTransactionsTab_OpensTheRealOrders', () => {
+    const { container } = render(<DashboardView lang="VN" theme="light" initialUserRole="freelancer" initialActiveSidebar="transactions" />);
+    expect(page(container)).toBe('freelancer/escrow');
+    expect(screen.queryByText('Lịch sử giao dịch')).toBeNull(); // no sidebar entry for the sample screen
+  });
+
+  it('TestDashboard_NetworkBadge_IsTheRealTestnet', () => {
+    render(<DashboardView lang="VN" theme="light" initialUserRole="client" initialActiveSidebar="spending" />);
+    expect(screen.getByText('Avalanche Fuji · testnet')).toBeTruthy();
+  });
+});

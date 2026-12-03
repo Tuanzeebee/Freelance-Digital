@@ -9,6 +9,7 @@ import { initialsOf, useMyProfile } from '@/lib/profile';
 import { avatarOrDefault } from '@/lib/avatar';
 import { dashboardHref, requestOpen } from '@/lib/nav';
 import { planLabel, useBillingMe } from '@/lib/billing';
+import { useEscape } from '@/lib/useEscape';
 
 type Role = 'client' | 'freelancer' | 'admin';
 interface Props {
@@ -40,6 +41,7 @@ export default function UserProfileDropdown({
     setIsProfileMenuOpen(false);
   };
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  useEscape(isProfileMenuOpen, () => setIsProfileMenuOpen(false));
   const getUserDisplayName = () => session?.displayName || session?.username || currentUser?.fullName || (lang === 'VN' ? 'Tài khoản' : 'Account');
   const getUserInitial = () => initialsOf(getUserDisplayName());
   const getUserEmail = () => session ? (session.email || session.wallet || session.wallets?.[0] || '') : currentUser?.email || '';
