@@ -365,7 +365,12 @@ func (u *MarketUsecase) Detail(ctx context.Context, viewer *uuid.UUID, id uuid.U
 
 // viewable loads an asset the viewer may see (the rule of Detail).
 func (u *MarketUsecase) viewable(ctx context.Context, viewer *uuid.UUID, id uuid.UUID) (*entity.Asset, error) {
-	a, err := u.assets.GetByID(ctx, id)
+	return canView(ctx, u.assets, viewer, id)
+}
+
+// canView is the listing rule: listed, or the owner, or an entitled buyer; ErrNotFound otherwise.
+func canView(ctx context.Context, assets repository.AssetRepository, viewer *uuid.UUID, id uuid.UUID) (*entity.Asset, error) {
+	a, err := assets.GetByID(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("viewable: %w", err)
 	}
@@ -373,7 +378,7 @@ func (u *MarketUsecase) viewable(ctx context.Context, viewer *uuid.UUID, id uuid
 		return a, nil
 	}
 	if viewer != nil {
-		entitled, err := u.assets.HasEntitlement(ctx, id, *viewer)
+		entitled, err := assets.HasEntitlement(ctx, id, *viewer)
 		if err != nil {
 			return nil, fmt.Errorf("viewable: %w", err)
 		}

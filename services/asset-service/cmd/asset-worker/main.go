@@ -65,6 +65,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("evidence: %v", err)
 	}
+	worker.PreviewEnabled = cfg.PreviewEnabled // sealing a new version supersedes the parent's previews
 	var evidenceUC *usecase.EvidenceUsecase
 	if signingKey != nil {
 		evidenceUC = usecase.NewEvidenceUsecase(worker, assets, repository.NewEvidenceRepository(pool), signingKey, cfg.BuildSHA)
@@ -188,6 +189,33 @@ func main() {
 		}()
 		go rabbit.ConsumeForever(ctx, queue.EvidenceQueue, []queue.Binding{
 			{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAssetEvidence, Handle: evidenceUC.Handle},
+		})
+	}
+
+	// Previews (PE-1 Part C) on their own queue: a render never delays uploads or receipts.
+	// Moderation verdicts come here too: READY issues nothing, but publish's P1_RENDER receipt
+	// is signed in this process, the only one holding the evidence key.
+	if cfg.PreviewEnabled {
+		previewJob := usecase.NewPreviewJob(worker, assets, repository.NewPreviewRepository(pool), store, cfg.BucketMedia, true)
+		previewJob.Evidence, previewJob.Keys = evidenceUC, redisx.NewPreviewKeys(rdb)
+		previewJob.RetryAfter, previewJob.StuckAfter = cfg.ModerationRetryAfter, cfg.PreviewStuckAfter
+		go func() {
+			t := time.NewTicker(cfg.PreviewSweepInterval)
+			defer t.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+				}
+				if _, err := previewJob.Sweep(ctx); err != nil {
+					log.Printf("preview sweep: %v", err)
+				}
+			}
+		}()
+		go rabbit.ConsumeForever(ctx, queue.PreviewQueue, []queue.Binding{
+			{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAssetPreview, Handle: previewJob.Handle},
+			{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicImageModeratedPreview, Handle: previewJob.HandleModerated},
 		})
 	}
 

@@ -88,58 +88,78 @@ func (w *WorkerUsecase) CheckIntegrity(ctx context.Context, payload []byte) erro
 // evidence job's file list.
 func (w *WorkerUsecase) inspectOriginal(ctx context.Context, a *entity.Asset, res *IntegrityChecked) (*ZipInfo, error) {
 	res.Available, res.ExpectedHash = true, a.ContentHash
-	dek, err := crypto.UnwrapDEK(w.kek, a.DEKEncrypted, a.ID)
-	if err != nil {
-		return nil, fmt.Errorf("unwrap dek: %w", err) // key trouble is ours: retry, then DLQ
-	}
-	obj, err := w.store.Open(ctx, w.buckets.Originals, a.OriginalKey)
-	if err != nil {
-		return nil, err
-	}
-	defer obj.Close()
-	tmp, err := os.CreateTemp("", "integrity-*.zip")
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = tmp.Close(); _ = os.Remove(tmp.Name()) }()
-
-	err = crypto.Decrypt(tmp, obj, dek, a.ID)
-	if errors.Is(err, crypto.ErrAuth) {
+	var info *ZipInfo
+	err := w.withOriginal(ctx, a, func(tmp *os.File, size int64) error {
+		res.DecryptOK = true
+		var err error
+		info, err = InspectZipReader(tmp, size, w.limits)
+		switch {
+		case errors.Is(err, ErrInvalidZip):
+			info = nil
+		case err != nil:
+			return err
+		default:
+			res.ArchiveOK, res.ActualHash = true, info.ContentHash
+			res.HashMatches = info.ContentHash == a.ContentHash
+		}
+		if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+		sr, err := w.scanner.Scan(ctx, tmp)
+		switch {
+		case errors.Is(err, filescan.ErrSizeLimit): // ScanOK stays false: no malware finding either way
+		case err != nil:
+			return err
+		default:
+			// A heuristic (encrypted archive, macros, limits) is not scanner-confirmed
+			// malware: M06 rules decide on Malware, staff still see the Signature.
+			res.ScanOK, res.Malware, res.Signature = true, sr.Infected && !sr.Heuristic(), sr.Signature
+			if sr.Infected {
+				log.Printf("SECURITY: scanner finding %q on re-check of asset %s (case %s)", sr.Signature, a.ID, res.CaseID)
+			}
+		}
+		return nil
+	})
+	if errors.Is(err, errOriginalModified) {
 		return nil, nil // the stored file was modified after sealing: DecryptOK stays false
 	}
 	if err != nil {
 		return nil, err
 	}
-	res.DecryptOK = true
+	return info, nil
+}
+
+// errOriginalModified: the sealed ciphertext no longer authenticates (changed after sealing).
+var errOriginalModified = errors.New("sealed original was modified")
+
+// withOriginal decrypts a's sealed original into a temp file (in TempDir), hands it to fn and
+// removes it on every path. Key and storage trouble is returned as is (retry); a ciphertext
+// that does not authenticate is errOriginalModified.
+func (w *WorkerUsecase) withOriginal(ctx context.Context, a *entity.Asset, fn func(tmp *os.File, size int64) error) error {
+	dek, err := crypto.UnwrapDEK(w.kek, a.DEKEncrypted, a.ID)
+	if err != nil {
+		return fmt.Errorf("unwrap dek: %w", err) // key trouble is ours: retry, then DLQ
+	}
+	obj, err := w.store.Open(ctx, w.buckets.Originals, a.OriginalKey)
+	if err != nil {
+		return err
+	}
+	defer obj.Close()
+	tmp, err := os.CreateTemp(w.TempDir, "original-*.zip")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tmp.Close(); _ = os.Remove(tmp.Name()) }()
+	err = crypto.Decrypt(tmp, obj, dek, a.ID)
+	if errors.Is(err, crypto.ErrAuth) {
+		return errOriginalModified
+	}
+	if err != nil {
+		return err
+	}
 	size, err := tmp.Seek(0, io.SeekEnd)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	info, err := InspectZipReader(tmp, size, w.limits)
-	switch {
-	case errors.Is(err, ErrInvalidZip):
-		info = nil
-	case err != nil:
-		return nil, err
-	default:
-		res.ArchiveOK, res.ActualHash = true, info.ContentHash
-		res.HashMatches = info.ContentHash == a.ContentHash
-	}
-	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
-		return nil, err
-	}
-	sr, err := w.scanner.Scan(ctx, tmp)
-	switch {
-	case errors.Is(err, filescan.ErrSizeLimit): // ScanOK stays false: no malware finding either way
-	case err != nil:
-		return nil, err
-	default:
-		// A heuristic (encrypted archive, macros, limits) is not scanner-confirmed
-		// malware: M06 rules decide on Malware, staff still see the Signature.
-		res.ScanOK, res.Malware, res.Signature = true, sr.Infected && !sr.Heuristic(), sr.Signature
-		if sr.Infected {
-			log.Printf("SECURITY: scanner finding %q on re-check of asset %s (case %s)", sr.Signature, a.ID, res.CaseID)
-		}
-	}
-	return info, nil
+	return fn(tmp, size)
 }

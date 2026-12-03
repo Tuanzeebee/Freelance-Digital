@@ -35,3 +35,39 @@ Part A made `GET /assets/:id/verification` say what was checked, what was not an
 - Rollback drill: flag off on the new image gives the Part A report and no receipts; the Part A image (18badd22) runs on the new schema (p6 28/28, p5 31/31, list p95 3.8 ms, search p95 5.6 ms); rolled forward with the flag on, `e2e_evidence.py` 32/32 again.
 - Regressions: asset-service, api-gateway, mcp-server, dispute-, job-, notification-service (`go-filescan` users) and `go-filescan` Go tests all pass; E2E p3 35/35, p4 16/16, p6 28/28, p7 15/15; web 2250/2250, `verify_asset.test.mjs` 11/11.
 
+## Addendum: Part C, watermarked previews (Proposed 02/12/2026, branch `feature/verified-preview`)
+
+Owner decisions D-17 (C-1…C-7), spec §5–§8, plan `docs/superpowers/plans/2026-12-02-verified-pe1-part-c.md`.
+
+| # | Decision |
+|---|---|
+| C1 | Two preview kinds rendered by asset-worker from the **sealed** bundle: `images` (PNG/JPEG/WebP by magic bytes, ≤ 48 candidates, the seller ticks 1–12, none pre-ticked) and `workflow` (one n8n `.json`, projected to node id, name, type, position and connections; everything else is dropped by building a new object). Raw HTML/CSS/JS is never run (D-2). |
+| C2 | Pages are JPEG `thumb` 480 px and `lg` 1600 px with the watermark burned into the pixels (`prova-wm-v1`: "PROVA PREVIEW · <asset8>", tiled at −30°, 18 %). Every page goes through the existing NSFW queue (kind `preview`); fail-closed: no verdict, no page. |
+| C3 | Nothing is public until the seller reviews the output and publishes it by sending back the `output_hash` they saw (409 `PREVIEW_CHANGED` otherwise); a workflow is published with `names` or `generic` labels. Publishing issues a **P1_RENDER** receipt in the same chain as L1/L2: asset id, bundle version, `content_hash`, preview hash, selected sources (path, size, sha256), per-page output hashes or the graph sha256, renderer, watermark policy, render time. |
+| C4 | Pages are served only with a random 15-minute key (`POST /assets/:id/preview-sessions`, 30/min at the gateway and the service). Redis keeps a sha256 of each key and a set per preview, so unpublish, delete, moderator disable and supersede revoke every key at once; each page request also re-checks the preview row and asset access as the key's viewer. Headers: `image/jpeg`, `private, no-store`, `nosniff`, CSP `default-src 'none'`. |
+| C5 | Each view logs an account id or a random guest session id, never an IP or a fingerprint; rows older than 90 days are deleted by the sweep. |
+| C6 | Every claim and write is fenced by `attempt` (CAS on status + attempt, objects under `previews/<id>/<attempt>/`), so a stale or re-queued worker cannot publish an older render. A sealed child version supersedes the parent's previews (`FAILED: SUPERSEDED`); nothing re-renders on its own. |
+| C7 | Moderators disable a preview from the admin asset drawer with a 5–500 character reason; who, when and why are stored. `PREVIEW_ENABLED=false` (default) makes every preview route 404 and hides the UI; rows and objects stay private. |
+
+Consequences: a watermark and short keys do not stop screenshots or screen recording, and the UI says so under every viewer. The P1 receipt proves which bytes Prova published from which files; it says nothing about the content's quality or originality.
+
+### Part C evidence (local, 02/12/2026)
+
+- `e2e_preview.py` 62/62 on the p3e2e stack with Anvil and the real NSFW model (three full runs: after each fix below and after the roll-forward): Windows-zipped image pack with an SVG renamed `.png`, a bomb header and a 6 MB file, candidates unticked, 12 rendered, moderated, published by reviewed hash; P1_RENDER anchored and `verify_asset.mjs` VERIFIED; served bytes equal the receipt's output hashes; headers as in C4; no IP column in `preview_views`.
+- Redis revocation: unpublish, republish and moderator disable each turn a live key 403 at once and empty the preview's key set; supersede by a sealed child version does the same.
+- NSFW failure: with ai-service stopped the preview stays `MODERATING` and private; started again, it reaches `READY` with no one acting.
+- Stale job: a second asset-worker re-claims a running render; only the newest attempt's pages and objects remain.
+- Secrets: an n8n bundle with 12 planted secrets (parameters, credentials, pinData, staticData, webhookId, notes, meta, settings, versionId); none in the owner or guest API, the DB row, the receipts or the asset-service/asset-worker logs.
+- 12 images of 1800×1200: select → READY 6–11 s, asset-worker peak 208–234 MiB.
+- Found and fixed during the run: a worker that lost its claim could leave its uploads behind after the sweep had purged its attempt (it now removes them); `basicfont` has no "·", so the watermark separator was a solid box (now a drawn dot).
+- Rollback drill: `PREVIEW_ENABLED=false` on the new image: every preview route 404 (gateway and service), published rows untouched, `e2e_evidence.py` 32/32; the Part B image on schema 0019: `e2e_evidence.py` 32/32, p6 28/28; rolled forward with the flag on: `e2e_preview.py` 62/62.
+- Regressions: asset-service, job-service (`go-imaging` users), api-gateway, mcp-server, `go-imaging` Go tests; ai-service moderation 17 passed; web 2272/2272, tsc clean; E2E p3 35/35, p4 16/16, p6 28/28, p7 15/15 (p3, p6, p7 with ai-service stopped, as the e2e README says: its live detection consumer races the scripts' injected verdicts), `e2e_evidence.py` 32/32, `e2e_images.py` 29/29, p5 31/31 (list p95 3.6 ms, search p95 5.7 ms).
+- Browser: buyer Pages/Workflow tabs as a guest on the real stack, seller review and admin disable, light and dark, 1280 and 375 px.
+
+### Part C hardening (local, 02/12/2026)
+
+- Preview keys in URLs and logs: the gateway and asset-service keep no access log and their metrics label routes by template. Caddy has no access log either, but its error log records the request URI (a 502 while an upstream restarts was enough to write a live key). The global `log default` of `infrastructure/docker/caddy/Caddyfile` now replaces `s`, `token`, `code` and `state` query values and the path tokens of `/downloads/`, `/evidence-links/` and `/kyc/handoff/` with `REDACTED` (download tokens, dispute evidence links, KYC handoff tokens and the OAuth callback were exposed the same way). `scripts/check-caddy-log-redaction.sh` runs the real Caddyfile in the production image: it leaked on the old file and is clean now, and it also checks that nothing else in the URI is cut. A gateway test checks that a failing upstream echoes the key neither in a log line nor in the error body.
+- Revocation: a buyer's key is bound to the publication it was issued for (`published_at`), so if Redis fails between unpublish and revoke, publishing again does not bring the old key back.
+- Generic labels also renumber node ids (`n1…nN`): n8n ids are free text and could carry step names. `names` keeps the ids (C-6).
+- Seller UI: deleting a preview asks first; a published one says buyers lose it and open links are revoked.
+- Checks: asset-service (with Redis) and api-gateway Go suites, web 2273/2273 + tsc + eslint, the Caddy script clean, `e2e_preview.py` 63/63 on the rebuilt image (free-text node ids in the fixture, republish keeps the old key 403).

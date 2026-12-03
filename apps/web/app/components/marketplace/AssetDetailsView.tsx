@@ -18,6 +18,7 @@ import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
 import { AssetImageGrid } from './AssetImages';
+import { usePreviewTabs } from './AssetPages';
 import AddToCartButton from './AddToCartButton';
 import ReportViolationButton from './ReportViolationButton';
 import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
@@ -115,6 +116,7 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
   const availability = useLicenseAvailability(assetId);
   const [picked, setPicked] = useState<License | null>(null);
   const [payPick, setPayPick] = useState<PayChoice | null>(null);
+  const previewTabs = usePreviewTabs(lang, assetId);
 
   useEffect(() => {
     track(assetId, 'view'); // server ignores owners and dedupes per viewer
@@ -193,7 +195,7 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
 
           <div id="asset-preview" className={`${styles.preview} scroll-mt-4`}>
             <h2>{t(lang, 'Xem trước', 'Preview')}</h2>
-            <PreviewPanel lang={lang} preview={a.preview} assetId={a.id}
+            <PreviewPanel lang={lang} preview={a.preview} assetId={a.id} {...previewTabs}
               images={{ count: shownImages(a).length, node: <AssetImageGrid lang={lang} asset={a} /> }} />
           </div>
           {registered && <OwnershipCard lang={lang} assetId={a.id} />}

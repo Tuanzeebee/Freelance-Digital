@@ -20,7 +20,7 @@ log = logging.getLogger("moderation.consumer")
 EXCHANGE = "fdasmart.events"
 TOPIC_REQUEST = "image.moderate"
 QUEUE = "ai-service.moderation"
-KINDS = ("asset", "job")
+KINDS = ("asset", "job", "preview")  # preview: PE-1 Part C pages (asset-worker)
 MAX_IMAGE_BYTES = 5 << 20
 DEFAULT_THRESHOLD = 0.8
 

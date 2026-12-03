@@ -13,6 +13,7 @@ vi.mock('@/lib/orders', async (original) => ({
 }));
 vi.mock('./CheckoutPanel', () => ({ CheckoutPanel: () => null, DownloadButton: () => null }));
 vi.mock('./VerifyNFTOwnershipView', () => ({ OwnershipCard: () => null }));
+vi.mock('./AssetPages', () => ({ usePreviewTabs: () => ({}) })); // watermarked preview tabs have their own tests
 vi.mock('./VerificationReport', () => ({ default: ({ assetId }: { assetId: string }) => <div data-testid="verification-report">{assetId}</div> })); // has its own tests
 
 const fixture = vi.hoisted(() => ({

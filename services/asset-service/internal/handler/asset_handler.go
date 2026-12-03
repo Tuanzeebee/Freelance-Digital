@@ -32,7 +32,8 @@ type Usecases struct {
 	Moderation   *usecase.ModerationUsecase
 	Images       *usecase.ImageUsecase
 	Cart         *usecase.CartUsecase
-	Limits       *usecase.LimitUsecase // ADR-048 plan limits
+	Limits       *usecase.LimitUsecase   // ADR-048 plan limits
+	Previews     *usecase.PreviewUsecase // PE-1 Part C; nil = routes not registered
 }
 
 // NewAssetHandler constructs an AssetHandler.
@@ -95,6 +96,10 @@ func (h *AssetHandler) Register(app *fiber.App, requireIdentity, optionalIdentit
 	api.Post("/:id/images/:img/cover", requireIdentity, write, h.imageEdit("set image cover", h.Images.SetCover))
 	api.Delete("/:id/images/:img", requireIdentity, write, h.imageEdit("remove image", h.Images.Remove))
 	api.Get("/:id/images/:img/:size", optionalIdentity, h.rateLimit("image", 600, time.Minute), h.imageContent)
+
+	if h.Previews != nil {
+		h.registerPreviews(app, api, requireIdentity, optionalIdentity, read, write)
+	}
 }
 
 // sellerRoles may create and manage assets (user-service RBAC codes).
@@ -172,6 +177,18 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusServiceUnavailable, "SEARCH_UNAVAILABLE", "search is temporarily unavailable; browse /assets instead")
 	case errors.Is(err, usecase.ErrTxConflict):
 		return Fail(c, fiber.StatusConflict, "INVALID_STATE", "a different register transaction was already reported for this asset")
+	case errors.Is(err, usecase.ErrNotPreviewable):
+		return Fail(c, fiber.StatusUnprocessableEntity, "NOT_PREVIEWABLE", "this asset or file cannot be previewed")
+	case errors.Is(err, usecase.ErrSelectionInvalid):
+		return Fail(c, fiber.StatusUnprocessableEntity, "SELECTION_INVALID", "choose 1 to 12 of the listed files")
+	case errors.Is(err, usecase.ErrPreviewExists):
+		return Fail(c, fiber.StatusConflict, "PREVIEW_EXISTS", "a preview of this kind already exists; delete it first")
+	case errors.Is(err, usecase.ErrPreviewChanged):
+		return Fail(c, fiber.StatusConflict, "PREVIEW_CHANGED", "the preview changed since you reviewed it; review it again")
+	case errors.Is(err, usecase.ErrPreviewQuota):
+		return Fail(c, fiber.StatusTooManyRequests, "PREVIEW_QUOTA", "at most 20 previews per day")
+	case errors.Is(err, usecase.ErrPreviewToken):
+		return Fail(c, fiber.StatusForbidden, "PREVIEW_TOKEN", "this preview link expired or was revoked")
 	case errors.Is(err, usecase.ErrInvalidState), errors.Is(err, usecase.ErrInvalidTransition), errors.Is(err, repository.ErrStaleState):
 		return Fail(c, fiber.StatusConflict, "INVALID_STATE", "asset is not in a state that allows this operation")
 	default:

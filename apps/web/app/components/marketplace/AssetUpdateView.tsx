@@ -10,6 +10,7 @@ import { TIERS, cheapestTier, draftError, draftsFromAsset, draftsToInput } from 
 
 import { TagCombobox } from './AssetAssist';
 import { AssetImagesManager } from './AssetImages';
+import { PreviewManager } from './PreviewManager';
 import { LicensesEditor } from './LicensesEditor';
 import {
   AssetCard, BackLink, Button, CopyValue, ErrorBox, Field, Lang, MyAssetPicker, PageHeader, Shimmer, card, heading, input, t,
@@ -144,6 +145,7 @@ function EditForm({ lang, asset, etag, onReload }: { lang: Lang; asset: Asset; e
           </div>
           <AssetImagesManager lang={lang} asset={asset} onSaved={() => setImagesSaved(true)} />
         </section>
+        <PreviewManager lang={lang} asset={asset} />
 
         <div className={`${card} p-4 flex flex-wrap items-center gap-3 sticky bottom-4`}>
           <p className="text-[13px] text-slate-500 mr-auto">

@@ -50,10 +50,7 @@ func Gallery(data []byte) (thumb, large Variant, err error) {
 		return Variant{}, Variant{}, err
 	}
 	b := src.Bounds()
-	tw, th := b.Dx(), b.Dy()
-	if tw > thumbWidth {
-		tw, th = thumbWidth, max(1, round(b.Dy()*thumbWidth, b.Dx()))
-	}
+	tw, th := thumbSize(b.Dx(), b.Dy())
 	if thumb, err = encodeJPEG(src, tw, th); err != nil {
 		return Variant{}, Variant{}, fmt.Errorf("imaging.Gallery: thumb: %w", err)
 	}
@@ -108,15 +105,24 @@ func decode(data []byte) (image.Image, error) {
 }
 
 func encodeJPEG(src image.Image, w, h int) (Variant, error) {
+	return encodeRGBA(scaled(src, w, h))
+}
+
+// scaled draws src into a fresh opaque w×h canvas.
+func scaled(src image.Image, w, h int) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
 	// JPEG has no alpha: transparent areas become white, not black.
 	draw.Draw(dst, dst.Bounds(), image.White, image.Point{}, draw.Src)
 	draw.CatmullRom.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Over, nil)
+	return dst
+}
+
+func encodeRGBA(dst *image.RGBA) (Variant, error) {
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: jpegQuality}); err != nil {
 		return Variant{}, err
 	}
-	return Variant{Data: buf.Bytes(), W: w, H: h}, nil
+	return Variant{Data: buf.Bytes(), W: dst.Bounds().Dx(), H: dst.Bounds().Dy()}, nil
 }
 
 // fit scales w×h down so the longer edge is at most edge.

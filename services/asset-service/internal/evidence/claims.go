@@ -23,6 +23,46 @@ type Claims struct {
 	NotChecked []string       `json:"not_checked"`
 	Runner     Runner         `json:"runner"`
 	Prev       string         `json:"prev"` // hex event hash of the previous receipt, "" for the first
+	// Render is set on P1_RENDER only (PE-1 Part C, spec §6): which published bytes came from
+	// which files of this bundle version, with which renderer and watermark policy.
+	Render *Render `json:"render,omitempty"`
+}
+
+// Render binds a published preview to its input. It claims nothing about the content itself.
+type Render struct {
+	PreviewID   string         `json:"preview_id"`
+	Strategy    string         `json:"strategy"`
+	PreviewHash string         `json:"preview_hash"`
+	Labels      string         `json:"labels,omitempty"` // workflow: names or generic
+	Sources     []RenderSource `json:"sources"`
+	Outputs     []RenderOutput `json:"outputs,omitempty"`      // images
+	GraphSHA256 string         `json:"graph_sha256,omitempty"` // workflow: the exact published graph bytes
+	Renderer    Runner         `json:"renderer"`
+	Watermark   Watermark      `json:"watermark"`
+	RenderedAt  string         `json:"rendered_at"`
+}
+
+// RenderSource is one selected file of the bundle (the seller chose to show it).
+type RenderSource struct {
+	Path   string `json:"path"`
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256"`
+}
+
+// RenderOutput is one published page.
+type RenderOutput struct {
+	N           int    `json:"n"`
+	ThumbSHA256 string `json:"thumb_sha256"`
+	LgSHA256    string `json:"lg_sha256"`
+}
+
+// Watermark is the policy burned into the outputs ("none" for a workflow graph).
+type Watermark struct {
+	Policy   string   `json:"policy"`
+	Text     string   `json:"text,omitempty"`
+	Opacity  float64  `json:"opacity,omitempty"`
+	Pattern  string   `json:"pattern,omitempty"`
+	Variants []string `json:"variants,omitempty"`
 }
 
 // Subject is the exact bundle a receipt talks about.

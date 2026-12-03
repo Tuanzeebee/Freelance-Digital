@@ -4,6 +4,19 @@
 # which api-gateway trusts from the docker network (TRUSTED_PROXIES).
 {
 	email {$ACME_EMAIL}
+	# No access log is enabled, but Caddy's error log (http.log.error, e.g. a 502 while an upstream
+	# restarts) records the request URI. Bearer secrets travel in some URIs: the preview key (?s=,
+	# PE-1 Part C), download tokens, dispute evidence links, KYC handoff tokens, the OAuth callback's
+	# code and state. They are replaced before any line is written; a site `log` block added later
+	# must use the same filter. Check: scripts/check-caddy-log-redaction.sh
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			# one regexp per field: query values end at & or #, path tokens at / ? or #
+			request>uri regexp "([?&](?:s|token|code|state)=)[^&#]*|(/(?:downloads|evidence-links|kyc/handoff)/)[^/?#]+" "${1}${2}REDACTED"
+		}
+	}
 }
 
 # One domain (ADR-039 addendum): the landing at /, the workspace at /?v=dashboard.
