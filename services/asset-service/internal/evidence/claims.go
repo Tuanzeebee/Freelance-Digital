@@ -40,6 +40,16 @@ type Render struct {
 	Renderer    Runner         `json:"renderer"`
 	Watermark   Watermark      `json:"watermark"`
 	RenderedAt  string         `json:"rendered_at"`
+	// Intermediate: office, the PDF office-renderer made from the source; pdf-renderer drew the
+	// pages from it (PE-2, ADR-065).
+	Intermediate *Intermediate `json:"intermediate,omitempty"`
+}
+
+// Intermediate is a file Prova made between the source and the published outputs.
+type Intermediate struct {
+	Format string `json:"format"`
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256"`
 }
 
 // RenderSource is one selected file of the bundle (the seller chose to show it).

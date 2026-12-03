@@ -156,7 +156,8 @@ func main() {
 		Limits: limitUC,
 		Previews: usecase.NewPreviewUsecase(assetRepo, repository.NewPreviewRepository(pool), cfg.PreviewEnabled).
 			WithServing(redisx.NewPreviewKeys(rdb), store, cfg.BucketMedia). // PE-1 Part C: 404 while the flag is off
-			WithPDF(cfg.PreviewPDFEnabled),                                  // Part D: pdf hidden while off
+			WithPDF(cfg.PreviewPDFEnabled).                                  // Part D: pdf hidden while off
+			WithOffice(cfg.PreviewOfficeEnabled),                            // PE-2: office hidden while off (or pdf off)
 	}, redisx.NewRateLimiter(rdb)).Register(app, requireIdentity, optionalIdentity)
 
 	// --- Run with graceful shutdown

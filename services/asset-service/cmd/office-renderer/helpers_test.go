@@ -38,4 +38,3 @@ func alive(marker string) bool {
 	}
 	return false
 }
-

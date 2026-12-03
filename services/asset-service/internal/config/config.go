@@ -77,8 +77,12 @@ type Config struct {
 	PreviewEnabled bool
 	// PreviewPDFEnabled turns on PDF previews (PREVIEW_PDF_ENABLED, default false, Part D); it
 	// only matters with PreviewEnabled. PDFRendererURL is the isolated pdf-renderer sidecar.
-	PreviewPDFEnabled    bool
-	PDFRendererURL       string
+	PreviewPDFEnabled bool
+	PDFRendererURL    string
+	// PreviewOfficeEnabled turns on Office previews (PREVIEW_OFFICE_ENABLED, default false, PE-2);
+	// they also need PreviewPDFEnabled. OfficeRendererURL is the isolated office-renderer sidecar.
+	PreviewOfficeEnabled bool
+	OfficeRendererURL    string
 	PreviewSweepInterval time.Duration // how often asset-worker runs the preview sweep
 	PreviewStuckAfter    time.Duration // a scan or render not finished after this is queued again
 }
@@ -145,6 +149,11 @@ func loadEvidence(cfg *Config) error {
 	cfg.PDFRendererURL = getEnv("PDF_RENDERER_URL", "http://pdf-renderer:8090")
 	if u, err := url.Parse(cfg.PDFRendererURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("config.Load: PDF_RENDERER_URL must be an http(s) URL")
+	}
+	cfg.PreviewOfficeEnabled = os.Getenv("PREVIEW_OFFICE_ENABLED") == "true"
+	cfg.OfficeRendererURL = getEnv("OFFICE_RENDERER_URL", "http://office-renderer:8095")
+	if u, err := url.Parse(cfg.OfficeRendererURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("config.Load: OFFICE_RENDERER_URL must be an http(s) URL")
 	}
 	var perr error
 	if cfg.PreviewSweepInterval, perr = time.ParseDuration(getEnv("PREVIEW_SWEEP_INTERVAL", "5m")); perr != nil || cfg.PreviewSweepInterval <= 0 {

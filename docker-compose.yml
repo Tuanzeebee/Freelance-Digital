@@ -218,6 +218,8 @@ services:
       PREVIEW_ENABLED: ${PREVIEW_ENABLED:-false}
       # PE-1 Part D PDF previews (needs PREVIEW_ENABLED too), default off; pdf-renderer below.
       PREVIEW_PDF_ENABLED: ${PREVIEW_PDF_ENABLED:-false}
+      # PE-2 Office previews (needs PREVIEW_PDF_ENABLED too), default off; office-renderer.
+      PREVIEW_OFFICE_ENABLED: ${PREVIEW_OFFICE_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy

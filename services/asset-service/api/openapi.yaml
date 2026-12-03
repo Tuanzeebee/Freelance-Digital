@@ -503,8 +503,8 @@ paths:
               type: object
               required: [strategy]
               properties:
-                strategy: { type: string, enum: [images, workflow, pdf], description: "pdf needs PREVIEW_PDF_ENABLED (Part D) and a source_path" }
-                source_path: { type: string, description: "workflow only: one .json from preview-options" }
+                strategy: { type: string, enum: [images, workflow, pdf, office], description: "pdf needs PREVIEW_PDF_ENABLED (Part D); office (PPTX DOCX XLSX ODP ODT PPT DOC) needs PREVIEW_OFFICE_ENABLED and PREVIEW_PDF_ENABLED (PE-2, ADR-065). Failures of office: OFFICE_CORRUPT, OFFICE_ENCRYPTED, OFFICE_LIMIT, RENDERER_OFF" }
+                source_path: { type: string, description: "workflow, pdf, office: one file from preview-options" }
       responses:
         "202": { description: "Preview row; rendering runs in asset-worker" }
         "409": { description: "PREVIEW_EXISTS: a live preview of this kind exists" }

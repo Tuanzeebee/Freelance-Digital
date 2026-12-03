@@ -144,3 +144,21 @@ func TestConfig_PDFPreviewOffByDefault_RendererURLChecked(t *testing.T) {
 		t.Fatal("non-http renderer URL accepted")
 	}
 }
+
+func TestConfig_OfficePreviewOffByDefault_RendererURLChecked(t *testing.T) {
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PreviewOfficeEnabled || cfg.OfficeRendererURL != "http://office-renderer:8095" {
+		t.Fatalf("office on by default or wrong renderer: %v %q", cfg.PreviewOfficeEnabled, cfg.OfficeRendererURL)
+	}
+	t.Setenv("PREVIEW_OFFICE_ENABLED", "true")
+	if cfg, err = Load(); err != nil || !cfg.PreviewOfficeEnabled {
+		t.Fatalf("flag not read: %v", err)
+	}
+	t.Setenv("OFFICE_RENDERER_URL", "gopher://office-renderer")
+	if _, err := Load(); err == nil {
+		t.Fatal("non-http renderer URL accepted")
+	}
+}

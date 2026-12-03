@@ -137,7 +137,7 @@ func (u *PreviewUsecase) List(ctx context.Context, viewer *uuid.UUID, moderator 
 	}
 	out := &PreviewList{Previews: []PreviewView{}, DisclaimerCode: previewDisclaimer}
 	for _, p := range all {
-		if p.ContentHash != a.ContentHash || (p.Status == entity.PreviewFailed && p.ErrorCode == entity.PreviewErrDeleted) || u.hiddenPDF(p) {
+		if p.ContentHash != a.ContentHash || (p.Status == entity.PreviewFailed && p.ErrorCode == entity.PreviewErrDeleted) || u.hidden(p) {
 			continue
 		}
 		public := p.Published && p.Status == entity.PreviewReady
@@ -189,7 +189,7 @@ func (u *PreviewUsecase) Session(ctx context.Context, viewer *uuid.UUID, moderat
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("%s: %w", op, err)
 	}
-	if p.AssetID != a.ID || p.ContentHash != a.ContentHash || terminal(p) || u.hiddenPDF(p) {
+	if p.AssetID != a.ID || p.ContentHash != a.ContentHash || terminal(p) || u.hidden(p) {
 		return "", time.Time{}, fmt.Errorf("%s: %w", op, repository.ErrNotFound)
 	}
 	resource := previewResourceReview
@@ -239,7 +239,7 @@ func (u *PreviewUsecase) Page(ctx context.Context, assetID, previewID uuid.UUID,
 		return nil, fmt.Errorf("%s: %w: other preview", op, ErrPreviewToken)
 	}
 	p, err := u.previews.Get(ctx, previewID)
-	if err != nil || p.Attempt != g.Attempt || p.ContentHash != g.ContentHash || terminal(p) || u.hiddenPDF(p) {
+	if err != nil || p.Attempt != g.Attempt || p.ContentHash != g.ContentHash || terminal(p) || u.hidden(p) {
 		return nil, fmt.Errorf("%s: %w: preview changed", op, ErrPreviewToken)
 	}
 	var viewer *uuid.UUID
@@ -324,7 +324,7 @@ func (u *PreviewUsecase) Publish(ctx context.Context, owner, assetID, previewID 
 			return nil, fmt.Errorf("%s: %w", op, err)
 		}
 		previewHash = previewHashGraph(public)
-	case (p.Strategy == entity.PreviewImages || p.Strategy == entity.PreviewPDF) && labels == entity.LabelsNames:
+	case (p.Strategy == entity.PreviewImages || p.Strategy == entity.PreviewPDF || p.Strategy == entity.PreviewOffice) && labels == entity.LabelsNames:
 		var approved []entity.PreviewPage
 		for _, g := range p.Pages {
 			if g.Status == entity.PageApproved {

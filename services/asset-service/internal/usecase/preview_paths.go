@@ -48,6 +48,9 @@ type PreviewOption struct {
 
 var imageExts = []string{".png", ".jpg", ".jpeg", ".webp"}
 
+// officeExts are the Office types of PE-2 (D-23 Q4); the worker confirms them from the bytes.
+var officeExts = []string{".pptx", ".docx", ".xlsx", ".odp", ".odt", ".ppt", ".doc"}
+
 // DetectOptions lists preview candidates from the stored tree by extension and size, without
 // opening the bundle; the worker confirms the real type from the bytes when it renders. Names
 // are taken in raw byte order, so of two names equal but for case the first wins and the other
@@ -58,7 +61,8 @@ func DetectOptions(tree []PreviewEntry) []PreviewOption {
 	img := PreviewOption{Strategy: entity.PreviewImages, SourcePaths: []string{}, Skipped: map[string]int{}}
 	wf := PreviewOption{Strategy: entity.PreviewWorkflow, SourcePaths: []string{}, Skipped: map[string]int{}}
 	pdf := PreviewOption{Strategy: entity.PreviewPDF, SourcePaths: []string{}, Skipped: map[string]int{}}
-	seen := map[*PreviewOption]map[string]bool{&img: {}, &wf: {}, &pdf: {}}
+	office := PreviewOption{Strategy: entity.PreviewOffice, SourcePaths: []string{}, Skipped: map[string]int{}}
+	seen := map[*PreviewOption]map[string]bool{&img: {}, &wf: {}, &pdf: {}, &office: {}}
 	for _, e := range sorted {
 		ext := strings.ToLower(path.Ext(e.Path))
 		opt, limit := &img, int64(imaging.MaxBytes)
@@ -68,6 +72,8 @@ func DetectOptions(tree []PreviewEntry) []PreviewOption {
 			opt, limit = &wf, entity.MaxWorkflowBytes
 		case ext == ".pdf":
 			opt, limit = &pdf, entity.MaxPDFBytes
+		case slices.Contains(officeExts, ext):
+			opt, limit = &office, entity.MaxOfficeBytes
 		default:
 			continue
 		}
@@ -90,7 +96,7 @@ func DetectOptions(tree []PreviewEntry) []PreviewOption {
 			}
 		}
 	}
-	for _, o := range []*PreviewOption{&img, &wf, &pdf} {
+	for _, o := range []*PreviewOption{&img, &wf, &pdf, &office} {
 		if o.Count == 0 {
 			o.Reason = "none_found"
 		}
@@ -98,5 +104,5 @@ func DetectOptions(tree []PreviewEntry) []PreviewOption {
 			o.Skipped = nil
 		}
 	}
-	return []PreviewOption{img, wf, pdf}
+	return []PreviewOption{img, wf, pdf, office}
 }

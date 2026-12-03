@@ -94,9 +94,11 @@ type PreviewMove struct {
 	Graph       []byte                     // nil = unchanged
 	OutputHash  string                     // "" = unchanged
 	Source      *entity.PreviewPage        // workflow, pdf: SourceSHA256 + SourceSize of the selected file
-	// RendererBuild: pdf-renderer build of the pages ("" = unchanged).
+	// RendererBuild: build of the renderer(s) of the pages ("" = unchanged).
 	RendererBuild string
-	Events        []OutboxEvent
+	// Intermediate: office, SourceSHA256 + SourceSize of the PDF between the two renderers.
+	Intermediate *entity.PreviewPage
+	Events       []OutboxEvent
 }
 
 type pgPreviewRepository struct{ pool *pgxpool.Pool }
@@ -109,18 +111,21 @@ func NewPreviewRepository(pool *pgxpool.Pool) PreviewRepository {
 const previewCols = `id, asset_id, content_hash, bundle_version, strategy, status, attempt, error_code, error_detail,
   selection, skipped, labels, graph, public_graph, output_hash, preview_hash, published, published_at, rendered_at,
   source_sha256, source_size, purged_below, requested_by, disabled_by, disabled_at, disabled_reason, created_at, updated_at,
-  renderer_build`
+  renderer_build, intermediate_sha256, intermediate_size`
 
 func scanPreview(row pgx.Row) (*entity.Preview, error) {
 	var p entity.Preview
-	var graph, public, output, previewHash, sourceSHA *string
-	var sourceSize *int64
+	var graph, public, output, previewHash, sourceSHA, midSHA *string
+	var sourceSize, midSize *int64
 	err := row.Scan(&p.ID, &p.AssetID, &p.ContentHash, &p.BundleVersion, &p.Strategy, &p.Status, &p.Attempt, &p.ErrorCode,
 		&p.ErrorDetail, &p.Selection, &p.Skipped, &p.Labels, &graph, &public, &output, &previewHash, &p.Published, &p.PublishedAt,
 		&p.RenderedAt, &sourceSHA, &sourceSize, &p.PurgedBelow, &p.RequestedBy, &p.DisabledBy, &p.DisabledAt, &p.DisabledReason, &p.CreatedAt, &p.UpdatedAt,
-		&p.RendererBuild)
+		&p.RendererBuild, &midSHA, &midSize)
 	if err != nil {
 		return nil, err
+	}
+	if midSHA != nil && midSize != nil {
+		p.IntermediateSHA256, p.IntermediateSize = *midSHA, *midSize
 	}
 	if graph != nil {
 		p.Graph = []byte(*graph)
@@ -277,10 +282,13 @@ func (r *pgPreviewRepository) Move(ctx context.Context, m PreviewMove) (bool, er
 	if m.OutputHash != "" {
 		output = &m.OutputHash
 	}
-	var srcSHA *string
-	var srcSize *int64
+	var srcSHA, midSHA *string
+	var srcSize, midSize *int64
 	if m.Source != nil {
 		srcSHA, srcSize = &m.Source.SourceSHA256, &m.Source.SourceSize
+	}
+	if m.Intermediate != nil {
+		midSHA, midSize = &m.Intermediate.SourceSHA256, &m.Intermediate.SourceSize
 	}
 	moved := false
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
@@ -297,11 +305,13 @@ func (r *pgPreviewRepository) Move(ctx context.Context, m PreviewMove) (bool, er
 		    source_sha256 = COALESCE($12, source_sha256),
 		    source_size = COALESCE($13, source_size),
 		    renderer_build = COALESCE(NULLIF($14, ''), renderer_build),
+		    intermediate_sha256 = COALESCE($15, intermediate_sha256),
+		    intermediate_size = COALESCE($16, intermediate_size),
 		    rendered_at = CASE WHEN status = 'RENDERING' AND $4 IN ('MODERATING','READY') THEN NOW() ELSE rendered_at END,
 		    updated_at = NOW()
 		  WHERE id = $1 AND status = ANY($2) AND attempt = $3 RETURNING attempt`,
 			m.ID, m.From, m.Attempt, m.To, m.NextAttempt, m.Selection, m.ErrorCode, truncate(m.ErrorDetail, 2000),
-			m.Skipped, graph, output, srcSHA, srcSize, m.RendererBuild).Scan(&attempt)
+			m.Skipped, graph, output, srcSHA, srcSize, m.RendererBuild, midSHA, midSize).Scan(&attempt)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}

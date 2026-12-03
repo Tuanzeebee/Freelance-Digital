@@ -136,6 +136,9 @@ func (f *fakePreviewRepo) Move(_ context.Context, m repository.PreviewMove) (boo
 	if m.RendererBuild != "" {
 		p.RendererBuild = m.RendererBuild
 	}
+	if m.Intermediate != nil {
+		p.IntermediateSHA256, p.IntermediateSize = m.Intermediate.SourceSHA256, m.Intermediate.SourceSize
+	}
 	p.UpdatedAt = time.Now().UTC()
 	f.events = append(f.events, m.Events...)
 	return true, nil

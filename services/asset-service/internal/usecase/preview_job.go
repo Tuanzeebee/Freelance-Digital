@@ -25,6 +25,8 @@ import (
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/metrics"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/officeclient"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/officedoc"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/pdfclient"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
@@ -56,6 +58,21 @@ type PreviewJob struct {
 
 	pdf   PDFRenderer // WithPDF (Part D)
 	pdfOn bool
+
+	office   OfficeRenderer // WithOffice (PE-2)
+	officeOn bool
+}
+
+// OfficeRenderer is office-renderer as asset-worker sees it (officeclient.Client).
+type OfficeRenderer interface {
+	Convert(ctx context.Context, typ string, file []byte) (*officeclient.Result, error)
+}
+
+// WithOffice sets the renderer and PREVIEW_OFFICE_ENABLED. Off (or PDF previews off): a queued
+// office preview fails RENDERER_OFF.
+func (j *PreviewJob) WithOffice(r OfficeRenderer, enabled bool) *PreviewJob {
+	j.office, j.officeOn = r, enabled
+	return j
 }
 
 // PDFRenderer is pdf-renderer as asset-worker sees it (pdfclient.Client).
@@ -187,11 +204,12 @@ var previewFailureCodes = map[string]bool{
 	entity.PreviewErrWorkflowInvalid: true, entity.PreviewErrWorkflowTooLarge: true, entity.PreviewErrModerationReject: true,
 	entity.PreviewErrInternal: true, entity.PreviewErrPDFEncrypted: true, entity.PreviewErrPDFCorrupt: true,
 	entity.PreviewErrPDFLimit: true, entity.PreviewErrRendererOff: true,
+	entity.PreviewErrOfficeCorrupt: true, entity.PreviewErrOfficeEncrypted: true, entity.PreviewErrOfficeLimit: true,
 }
 
 func previewFailureLabels(strategy, code string) (string, string) {
 	switch strategy {
-	case entity.PreviewImages, entity.PreviewWorkflow, entity.PreviewPDF:
+	case entity.PreviewImages, entity.PreviewWorkflow, entity.PreviewPDF, entity.PreviewOffice:
 	default:
 		strategy = "other"
 	}
@@ -371,6 +389,8 @@ func (j *PreviewJob) render(ctx context.Context, p *entity.Preview) error {
 		return j.renderWorkflow(ctx, p, attempt)
 	case entity.PreviewPDF:
 		return j.renderPDF(ctx, p, attempt)
+	case entity.PreviewOffice:
+		return j.renderOffice(ctx, p, attempt)
 	}
 	label := previewLabel(p.AssetID)
 	var pages []entity.PreviewPage
@@ -473,40 +493,124 @@ func (j *PreviewJob) renderPDF(ctx context.Context, p *entity.Preview, attempt i
 	if code != "" {
 		return j.fail(ctx, p, attempt, code, "")
 	}
-	res, err := j.pdf.Render(ctx, data, pdfclient.MaxPages)
-	// one document at a time (spec section 9.5): a busy or restarting renderer is asked again after
-	// the worker's first two backoff waits before the message goes back to the queue
+	return j.drawPDF(ctx, p, attempt, name, data, data, "", nil)
+}
+
+// renderOffice (PE-2, ADR-065) confirms the Office file's type from its bytes, has the isolated
+// office-renderer convert it to a PDF (pages 1-25) and then draws that PDF like a pdf preview. The
+// pages name the Office file as their source; the PDF in between is recorded for P1_RENDER.
+func (j *PreviewJob) renderOffice(ctx context.Context, p *entity.Preview, attempt int) error {
+	if !j.officeOn || j.office == nil || !j.pdfOn || j.pdf == nil {
+		return j.fail(ctx, p, attempt, entity.PreviewErrRendererOff, "")
+	}
+	name, code := firstOf(p.Selection), ""
+	typ := strings.TrimPrefix(strings.ToLower(path.Ext(name)), ".")
+	var data []byte
+	done, err := j.withBundle(ctx, p, attempt, func(_ []string, byName map[string]*zip.File) error {
+		f, ok := byName[name]
+		if !ok {
+			code = entity.PreviewErrNotPreviewable
+			return nil
+		}
+		b, err := readMember(f, entity.MaxOfficeBytes)
+		switch {
+		case errors.Is(err, errTooBig):
+			code = entity.PreviewErrOfficeLimit
+		case err != nil:
+			return err
+		default:
+			if err := officedoc.Check(typ, b); err != nil { // the bytes, never the name
+				code = officedoc.Code(err)
+			} else {
+				data = b
+			}
+		}
+		return nil
+	})
+	if done || err != nil {
+		return err
+	}
+	if code != "" {
+		return j.fail(ctx, p, attempt, code, "")
+	}
+	var conv *officeclient.Result
+	err = j.ask(ctx, func(e error) bool { return errors.Is(e, officeclient.ErrBusy) || errors.Is(e, officeclient.ErrDown) },
+		func() (e error) { conv, e = j.office.Convert(ctx, typ, data); return e })
+	switch {
+	case errors.Is(err, officeclient.ErrBusy), errors.Is(err, officeclient.ErrDown):
+		if attempt >= previewMaxAttempts {
+			return j.fail(ctx, p, attempt, entity.PreviewErrRendererOff, err.Error())
+		}
+		return fmt.Errorf("renderOffice: %w", err)
+	case errors.Is(err, officeclient.ErrEncrypted):
+		return j.fail(ctx, p, attempt, entity.PreviewErrOfficeEncrypted, "")
+	case errors.Is(err, officeclient.ErrLimit):
+		return j.fail(ctx, p, attempt, entity.PreviewErrOfficeLimit, "")
+	case errors.Is(err, officeclient.ErrCorrupt):
+		return j.fail(ctx, p, attempt, entity.PreviewErrOfficeCorrupt, "")
+	case err != nil:
+		return fmt.Errorf("renderOffice: %w", err)
+	}
+	log.Printf("preview %s: office converted type=%s bytes=%d pdf_bytes=%d build=%q", p.ID, typ, len(data), len(conv.PDF), conv.Renderer)
+	mid := &entity.PreviewPage{SourceSHA256: sha256Hex(conv.PDF), SourceSize: int64(len(conv.PDF))}
+	return j.drawPDF(ctx, p, attempt, name, data, conv.PDF, conv.Renderer, mid)
+}
+
+// ask calls a renderer and, while it is busy or restarting (one document at a time, spec section
+// 9.5), asks again after the worker's first two backoff waits before the message goes back.
+func (j *PreviewJob) ask(ctx context.Context, transient func(error) bool, call func() error) error {
+	err := call()
 	for _, d := range j.worker.Backoff[:min(2, len(j.worker.Backoff))] {
-		if !errors.Is(err, pdfclient.ErrBusy) && !errors.Is(err, pdfclient.ErrDown) {
+		if !transient(err) {
 			break
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("renderPDF: %w", ctx.Err())
+			return ctx.Err()
 		case <-time.After(d):
 		}
-		res, err = j.pdf.Render(ctx, data, pdfclient.MaxPages)
+		err = call()
 	}
+	return err
+}
+
+// drawPDF has pdf-renderer draw the pages of pdf, watermarks and stores them and sends them to
+// moderation. source is the selected bundle file (the PDF itself, or the Office file it came from);
+// build and mid describe the conversion in between, if any.
+func (j *PreviewJob) drawPDF(ctx context.Context, p *entity.Preview, attempt int, name string, source, pdf []byte, build string, mid *entity.PreviewPage) error {
+	corrupt, limit, encrypted := entity.PreviewErrPDFCorrupt, entity.PreviewErrPDFLimit, entity.PreviewErrPDFEncrypted
+	if p.Strategy == entity.PreviewOffice {
+		// LibreOffice wrote this PDF: a problem with it is a problem of the Office file
+		corrupt, limit, encrypted = entity.PreviewErrOfficeCorrupt, entity.PreviewErrOfficeLimit, entity.PreviewErrOfficeCorrupt
+	}
+	var res *pdfclient.Result
+	err := j.ask(ctx, func(e error) bool { return errors.Is(e, pdfclient.ErrBusy) || errors.Is(e, pdfclient.ErrDown) },
+		func() (e error) { res, e = j.pdf.Render(ctx, pdf, pdfclient.MaxPages); return e })
 	switch {
 	case errors.Is(err, pdfclient.ErrBusy), errors.Is(err, pdfclient.ErrDown):
 		if attempt >= previewMaxAttempts {
 			return j.fail(ctx, p, attempt, entity.PreviewErrRendererOff, err.Error())
 		}
-		return fmt.Errorf("renderPDF: %w", err)
+		return fmt.Errorf("drawPDF: %w", err)
 	case errors.Is(err, pdfclient.ErrEncrypted):
-		return j.fail(ctx, p, attempt, entity.PreviewErrPDFEncrypted, "")
+		return j.fail(ctx, p, attempt, encrypted, "")
 	case errors.Is(err, pdfclient.ErrLimit):
-		return j.fail(ctx, p, attempt, entity.PreviewErrPDFLimit, "")
+		return j.fail(ctx, p, attempt, limit, "")
 	case errors.Is(err, pdfclient.ErrCorrupt):
-		return j.fail(ctx, p, attempt, entity.PreviewErrPDFCorrupt, "")
+		return j.fail(ctx, p, attempt, corrupt, "")
 	case err != nil:
-		return fmt.Errorf("renderPDF: %w", err)
+		return fmt.Errorf("drawPDF: %w", err)
 	}
 	if len(res.Pages) == 0 {
-		return j.fail(ctx, p, attempt, entity.PreviewErrPDFCorrupt, "no page")
+		return j.fail(ctx, p, attempt, corrupt, "no page")
 	}
 	log.Printf("preview %s: pdf rendered pages=%d/%d cpu_ms=%d peak_rss_kb=%d wall_ms=%d build=%q", p.ID, len(res.Pages), res.PageCount,
 		res.Metrics.CPUMs, res.Metrics.PeakRSSKB, res.Metrics.WallMs, res.Renderer)
+	if build == "" {
+		build = res.Renderer
+	} else {
+		build += "; " + res.Renderer
+	}
 	label := previewLabel(p.AssetID)
 	var pages []entity.PreviewPage
 	var events []repository.OutboxEvent
@@ -515,17 +619,17 @@ func (j *PreviewJob) renderPDF(ctx context.Context, p *entity.Preview, attempt i
 		thumb, large, err := imaging.Watermarked(pg.JPEG, label)
 		if err != nil {
 			j.lostClaim(ctx, p.ID, attempt) // drop the pages this attempt already uploaded
-			return j.fail(ctx, p, attempt, entity.PreviewErrPDFCorrupt, fmt.Sprintf("page %d: %v", pg.N, err))
+			return j.fail(ctx, p, attempt, corrupt, fmt.Sprintf("page %d: %v", pg.N, err))
 		}
-		page, ev, err := j.storePage(ctx, p, attempt, pg.N, name, data, thumb, large)
+		page, ev, err := j.storePage(ctx, p, attempt, pg.N, name, source, thumb, large)
 		if err != nil {
 			return err
 		}
 		pages, events = append(pages, page), append(events, ev)
 	}
 	moved, err := j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: attempt,
-		To: entity.PreviewModerating, Pages: pages, Events: events, RendererBuild: res.Renderer,
-		Source: &entity.PreviewPage{SourceSHA256: sha256Hex(data), SourceSize: int64(len(data))}})
+		To: entity.PreviewModerating, Pages: pages, Events: events, RendererBuild: build, Intermediate: mid,
+		Source: &entity.PreviewPage{SourceSHA256: sha256Hex(source), SourceSize: int64(len(source))}})
 	if err == nil && !moved {
 		j.lostClaim(ctx, p.ID, attempt)
 	}

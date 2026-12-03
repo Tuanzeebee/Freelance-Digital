@@ -459,3 +459,41 @@ func TestPreviewRepo_PDFStrategy_RendererBuild(t *testing.T) {
 		t.Fatal("strategy check accepts anything")
 	}
 }
+
+// PE-2 (0021): an office preview stores the office file as its source and the intermediate PDF
+// that pdf-renderer drew its pages from, for the P1_RENDER receipt.
+func TestPreviewRepo_OfficeStrategy_IntermediateStored(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	pr := NewPreviewRepository(pool)
+	a := sealedAsset(t, repo, uuid.New())
+	p := newPreview(a, entity.PreviewOffice)
+	p.Status, p.Selection = entity.PreviewQueued, []string{"slides/deck.pptx"}
+	if err := pr.Create(context.Background(), p); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := pr.Move(context.Background(), PreviewMove{ID: p.ID, From: []string{entity.PreviewQueued}, Attempt: 0, To: entity.PreviewRendering, NextAttempt: true}); !ok || err != nil {
+		t.Fatalf("claim %v %v", ok, err)
+	}
+	ok, err := pr.Move(context.Background(), PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: 1, To: entity.PreviewModerating,
+		Source:       &entity.PreviewPage{SourceSize: 4000, SourceSHA256: strings.Repeat("ab", 32)},
+		Intermediate: &entity.PreviewPage{SourceSize: 900, SourceSHA256: strings.Repeat("cd", 32)}, RendererBuild: "LibreOffice 26.8.3.1; go-pdfium v1.21.5"})
+	if !ok || err != nil {
+		t.Fatalf("move %v %v", ok, err)
+	}
+	got, err := pr.Get(context.Background(), p.ID)
+	if err != nil || got.Strategy != entity.PreviewOffice || got.IntermediateSHA256 != strings.Repeat("cd", 32) || got.IntermediateSize != 900 || got.SourceSize != 4000 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if _, err := pool.Exec(context.Background(), `UPDATE asset_previews SET intermediate_sha256 = 'not-hex' WHERE id = $1`, p.ID); err == nil {
+		t.Fatal("intermediate_sha256 accepts anything")
+	}
+	// another preview without an intermediate reads back empty
+	q := newPreview(a, entity.PreviewImages)
+	if err := pr.Create(context.Background(), q); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := pr.Get(context.Background(), q.ID); got.IntermediateSHA256 != "" || got.IntermediateSize != 0 {
+		t.Fatalf("images preview has an intermediate: %+v", got)
+	}
+}

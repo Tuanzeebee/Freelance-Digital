@@ -7,11 +7,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// Preview strategies (PE-1 Part C, spec §8; Part D adds pdf, §9.7).
+// Preview strategies (PE-1 Part C, spec §8; Part D adds pdf, §9.7; PE-2 adds office, ADR-065).
 const (
 	PreviewImages   = "images"
 	PreviewWorkflow = "workflow"
 	PreviewPDF      = "pdf"
+	PreviewOffice   = "office"
 )
 
 // Preview states (spec §8, D-17). FAILED and DISABLED are terminal; `published` is a separate
@@ -46,6 +47,9 @@ const (
 	MaxPreviewCandidates = 48
 	MaxWorkflowBytes     = 2 << 20
 	MaxPDFBytes          = 10 << 20 // pdf-renderer's request limit (spec §9.5)
+	// MaxOfficeBytes is office-renderer's limit (D-23 R-3); bundles already refuse members over
+	// 10 MiB at upload, so in practice that is the cap.
+	MaxOfficeBytes = 20 << 20
 )
 
 // Preview error codes (spec §8); the web app has VN and EN text for each.
@@ -67,6 +71,9 @@ const (
 	PreviewErrPDFCorrupt       = "PDF_CORRUPT"
 	PreviewErrPDFLimit         = "PDF_LIMIT"
 	PreviewErrRendererOff      = "RENDERER_OFF"
+	PreviewErrOfficeCorrupt    = "OFFICE_CORRUPT"
+	PreviewErrOfficeEncrypted  = "OFFICE_ENCRYPTED"
+	PreviewErrOfficeLimit      = "OFFICE_LIMIT"
 )
 
 // previewMoves is the state table: from → allowed targets. A worker re-claiming its own
@@ -112,12 +119,15 @@ type Preview struct {
 	RenderedAt     *time.Time // when the last render finished (P1 receipt)
 	SourceSHA256   string     // workflow: the selected JSON file; pdf: the PDF
 	SourceSize     int64
-	RendererBuild  string // pdf: build of the pdf-renderer that made the pages (P1_RENDER)
-	PurgedBelow    int    // objects of attempts below this are deleted
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	Pages          []PreviewPage      // of the current attempt
-	Candidates     []PreviewCandidate // SELECTING only
+	RendererBuild  string // pdf, office: build of the renderer(s) that made the pages (P1_RENDER)
+	// office: the PDF office-renderer made and pdf-renderer drew the pages from (P1_RENDER)
+	IntermediateSHA256 string
+	IntermediateSize   int64
+	PurgedBelow        int // objects of attempts below this are deleted
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	Pages              []PreviewPage      // of the current attempt
+	Candidates         []PreviewCandidate // SELECTING only
 }
 
 // PreviewPage is one rendered image of a preview.
