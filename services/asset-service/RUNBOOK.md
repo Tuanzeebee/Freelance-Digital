@@ -19,12 +19,14 @@ config `infrastructure/k8s/configmaps/asset-config.yaml`, secrets `asset-secrets
 | Redis | list cache, rate limit, download tokens, view counters | rate limit fails open, downloads fail, analytics pause |
 | asset-worker queues `asset-worker.evidence`, `asset-worker.preview` (PE-1, ADR-064) | receipts (re-hash, rescan, sign, anchor request); preview scan, render, moderation, receipt | only receipts and previews wait; uploads, downloads and listings are unaffected |
 | pdf-renderer (:8090, internal network `render` only) | turns one PDF into page JPEGs for a preview (`PREVIEW_PDF_ENABLED`) | PDF previews wait 2 s + 8 s in the job, then requeue, then end `FAILED: RENDERER_OFF`; image and workflow previews unaffected |
+| office-renderer (:8095, internal network `office` only, PE-2) | converts one Office file to a PDF of at most 25 pages with LibreOffice (`PREVIEW_OFFICE_ENABLED`, needs `PREVIEW_PDF_ENABLED`) | Office previews wait 2 s + 8 s, requeue, then `FAILED: RENDERER_OFF`; PDF, image and workflow previews unaffected |
 
 **Invariants never to break during an incident:** an asset reaches `REGISTERED` only via
 a verified receipt (`registry.confirmed`); originals are only readable through
 `/downloads/:token`; no one sends `register()` for a seller; nothing skips ClamAV.
-PE-1: pdf-renderer never gets a secret, an extra network or a writable root
-(`scripts/test-pdf-renderer-isolation.sh` must stay ISOLATED); a preview is public only after the
+PE-1/PE-2: pdf-renderer and office-renderer never get a secret, an extra network or a writable root
+(`scripts/test-pdf-renderer-isolation.sh` and `scripts/test-office-renderer-isolation.sh` must stay
+ISOLATED), and they never share a network; a preview is public only after the
 seller published it by hash; a failed integrity re-check never changes an asset's status.
 
 ## 2. Metrics & alerts
@@ -136,6 +138,23 @@ increase(asset_evidence_integrity_failed_total[1h]) > 0
 - Sellers retry from the preview manager once it is healthy. To stop PDF previews at once:
   `PREVIEW_PDF_ENABLED=false` on asset-service and asset-worker and recreate both (published PDF
   previews disappear, old keys 403; images and workflow untouched).
+
+### Office previews end `RENDERER_OFF` / office-renderer restarting (PE-2)
+- `docker compose ps office-renderer` and its `ready in … (LibreOffice x.y)` log line (under 1 s).
+  One document at a time; each runs in its own process group with a fresh profile and is killed at 60 s.
+- Restarting in a loop or many `OFFICE_LIMIT`: memory is capped at 1 GiB (a 1,000-slide deck peaks
+  near 840 MiB); the kernel killing LibreOffice ends that document as `OFFICE_LIMIT`, the server stays.
+  `docker compose logs office-renderer` shows type, size, code and wall time per document, never content.
+- To stop Office previews at once: `PREVIEW_OFFICE_ENABLED=false` on asset-service and asset-worker,
+  recreate both (published Office previews disappear, old keys 403; PDF, images, workflow untouched).
+- Monthly: rebuild the image (Debian LibreOffice security updates) and run
+  `docker build -f infrastructure/docker/office-renderer/Dockerfile --target test` (README in
+  `cmd/office-renderer/soffice_test.go`); it fails if a script engine (Basic, Python, Java) appears.
+
+### Many `OFFICE_CORRUPT` / `OFFICE_ENCRYPTED` / `OFFICE_LIMIT`
+- Expected for password-protected files, files whose bytes are not the format their extension
+  says (the import filter is forced per type), and very heavy sheets or decks (60 s, 1 GiB, a PDF
+  of at most 10 MiB). Macros never run: the image has no script engine.
 
 ### Many `PDF_LIMIT` / `PDF_CORRUPT`
 - Expected for scanned books, huge pages or broken files (limits: 10 MiB file, 5 pages, 20 s,

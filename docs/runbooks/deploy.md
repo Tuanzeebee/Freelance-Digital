@@ -208,9 +208,10 @@ still starts (profile `full`) and idles at about 15 MB.
 | `EVIDENCE_ENABLED` | signed L1/L2 receipts after sealing, backfill 20 assets per sweep, anchoring of receipt batches, `/verify` verdicts | `EVIDENCE_SIGNING_KEY` (asset-worker only) and `EVIDENCE_PUBLIC_KEYS` (both), from `bash scripts/gen-receipt-key.sh --evidence --print`; production keeps the private key in Vault |
 | `PREVIEW_ENABLED` | watermarked image and n8n workflow previews: seller review, publish by hash, 15-minute viewing keys | ai-service up (NSFW moderation fails closed); `EVIDENCE_ENABLED` for the `P1_RENDER` receipt |
 | `PREVIEW_PDF_ENABLED` | PDF previews rendered in `pdf-renderer` | `PREVIEW_ENABLED=true` |
+| `PREVIEW_OFFICE_ENABLED` (PE-2, ADR-065) | Office previews (PPTX DOCX XLSX ODP ODT PPT DOC): `office-renderer` converts to PDF, then the PDF path | `PREVIEW_PDF_ENABLED=true`; the `office-renderer` image (`fdasmart-office-renderer`, about 775 MB) pulled |
 
 **Order** (spec §13), each step on local first, then staging, each with the owner's go-ahead:
-`EVIDENCE_ENABLED` → `PREVIEW_ENABLED` → `PREVIEW_PDF_ENABLED`. Change the flag in `.env`, then
+`EVIDENCE_ENABLED` → `PREVIEW_ENABLED` → `PREVIEW_PDF_ENABLED` → `PREVIEW_OFFICE_ENABLED`. Change the flag in `.env`, then
 recreate asset-service and asset-worker (`docker compose -p freelance-<env> … up -d asset-service asset-worker`)
 and restart api-gateway (its proxy keeps the old container address for a while).
 
@@ -226,6 +227,7 @@ curl -s https://<host>/api/v1/assets/<id>/verification | jq '.data.evidence_stat
 node scripts/verify_asset.mjs <id> --api https://<host> --rpc <rpc>                  # exit 0 = VERIFIED
 # pdf-renderer is still isolated on this host (project freelance-<env>, scripts/deploy.sh)
 bash scripts/test-pdf-renderer-isolation.sh freelance-<env>
+bash scripts/test-office-renderer-isolation.sh freelance-<env>                         # PE-2
 # nothing failing for want of the renderer
 docker compose logs --since 1h asset-worker | grep -c RENDERER_OFF                    # 0
 ```
@@ -237,12 +239,15 @@ Dashboard `monitoring/grafana/dashboards/asset-preview.json`; playbooks in
 
 | What | How | Data |
 |---|---|---|
-| PDF previews | `PREVIEW_PDF_ENABLED=false`, recreate both processes: published PDF previews disappear at once, old keys 403, images and workflow untouched | kept |
+| Office previews | `PREVIEW_OFFICE_ENABLED=false`, recreate both processes: published Office previews disappear at once, old keys 403, PDF/images/workflow untouched | kept; the 0021 down migration refuses while office rows exist |
+| PDF previews | `PREVIEW_PDF_ENABLED=false`, recreate both processes: published PDF previews disappear at once, old keys 403, images and workflow untouched (Office previews too: they need it) | kept |
 | All previews | `PREVIEW_ENABLED=false`; one preview: admin asset panel → disable (reason recorded) | kept, private |
 | Receipts | `EVIDENCE_ENABLED=false`: the report falls back to Part A | rows kept; the down migrations refuse while rows exist |
 | Code | previous image tag (above); it runs on the new schema (migrations 0018–0020 are additive) | none |
 
-Resources: idle renderer about 15 MB; one PDF up to 768 MB (capped) for 2–5 s on x86-64,
+Resources (office-renderer, A0 on x86-64 with 1 CPU): a 20-slide deck 0.5 s / 60 MiB, a 30-page
+DOCX under 1 s / 105 MiB, capped at 1 GiB and 0.5 CPU; the A1 numbers come from gate G-A (asked
+with the staging step). Resources (pdf-renderer): idle renderer about 15 MB; one PDF up to 768 MB (capped) for 2–5 s on x86-64,
 about 4 s for 5 pages on the A1 (G0, spec §9.6). One document at a time.
 
 ## Rollback / manual deploy
