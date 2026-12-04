@@ -666,9 +666,9 @@
     "semantic_hash": ""
   },
   "apps/web/tsconfig.json": {
-    "mtime": 1796363595.2247121,
-    "seen": 1796363825.9429066,
-    "ast_hash": "35045b3da0843dfe2764a015150d2148",
+    "mtime": 1796389484.0034077,
+    "seen": 1796393544.5066442,
+    "ast_hash": "7987694370ea41e1692c4b864e6e8594",
     "semantic_hash": ""
   },
   "contracts/hardhat.config.cjs": {
@@ -2424,15 +2424,15 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1796311730.4044857,
-    "seen": 1796333065.9098897,
-    "ast_hash": "b93cbdb45aaf234a93c3296300c92e87",
+    "mtime": 1796387460.4190142,
+    "seen": 1796393544.6460605,
+    "ast_hash": "c3838465534b1d42173ff25d784c064a",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1796311730.4044857,
-    "seen": 1796333065.9098897,
-    "ast_hash": "ec143ba14b19549577d2a4acbc5de7c6",
+    "mtime": 1796387460.418481,
+    "seen": 1796393544.6460605,
+    "ast_hash": "1ee6f9c8d6a67881f0a7dd0190c163e1",
     "semantic_hash": ""
   },
   "DESIGN.md": {
@@ -2490,9 +2490,9 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1796359894.5441966,
-    "seen": 1796363825.9439104,
-    "ast_hash": "16bc2158ed45abbb9ee11677679f66e2",
+    "mtime": 1796393251.1936207,
+    "seen": 1796393544.5075421,
+    "ast_hash": "83853f4dc80461610ac88a75f40f6570",
     "semantic_hash": ""
   },
   "docs/FLOWCHART.md": {
@@ -2826,9 +2826,9 @@
     "semantic_hash": ""
   },
   "monitoring/prometheus/prometheus.yml": {
-    "mtime": 1796311730.856629,
-    "seen": 1796333065.7864676,
-    "ast_hash": "c14f5d82a8379dd7a86fc09fcd6f13be",
+    "mtime": 1796393251.2679799,
+    "seen": 1796393544.5126433,
+    "ast_hash": "1be2deeddb907b325519fd1136ab0db0",
     "semantic_hash": ""
   },
   "services/ai-service/README.md": {
@@ -3468,9 +3468,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/RUNBOOK.md": {
-    "mtime": 1796362426.6459913,
-    "seen": 1796363826.11303,
-    "ast_hash": "a20f52ec6cdd7eb3ac1b657d7d59322d",
+    "mtime": 1796387128.83931,
+    "seen": 1796393544.6733563,
+    "ast_hash": "74370faf261c9eda2deb02ee9e71613e",
     "semantic_hash": ""
   },
   "docs/decisions/2026-09-28-docker-dev-profiles-and-build-cache.md": {
@@ -3522,15 +3522,15 @@
     "semantic_hash": ""
   },
   "services/asset-service/HANDOVER.md": {
-    "mtime": 1796362421.2041588,
-    "seen": 1796363826.11303,
-    "ast_hash": "23e22f2fa0b5642ab47238b7e2a4308a",
+    "mtime": 1796393251.3012872,
+    "seen": 1796393544.6733563,
+    "ast_hash": "555ce53afb2b14a57be5cd935083082f",
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/README.md": {
-    "mtime": 1796362421.2051404,
-    "seen": 1796363826.11303,
-    "ast_hash": "1b3596adc753c20dab5115f39319c789",
+    "mtime": 1796387977.4012363,
+    "seen": 1796393544.6733563,
+    "ast_hash": "e364e097d908722ff611909801ac1737",
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/compose.e2e.yml": {
@@ -7416,9 +7416,9 @@
     "semantic_hash": ""
   },
   "docs/runbooks/deploy.md": {
-    "mtime": 1796362421.2051404,
-    "seen": 1796363826.1048856,
-    "ast_hash": "9f9a8acc23ba895dddb2cb8899c201f5",
+    "mtime": 1796387128.83931,
+    "seen": 1796393544.664989,
+    "ast_hash": "093428d38021f8199ba407db57c94f03",
     "semantic_hash": ""
   },
   "services/ai-service/constraints.txt": {
@@ -28530,9 +28530,9 @@
     "semantic_hash": ""
   },
   "docs/planning/verified-marketplace/01-decision-log.md": {
-    "mtime": 1796327481.4909515,
-    "seen": 1796333065.9178898,
-    "ast_hash": "c7289b23408925b1a4ea6b3a297b644e",
+    "mtime": 1796385582.9320807,
+    "seen": 1796393544.6590958,
+    "ast_hash": "fcba0a28aa510215c584c2dcdb1f6fb9",
     "semantic_hash": ""
   },
   "docs/planning/verified-marketplace/02-preview-engine-design.md": {
@@ -29250,9 +29250,9 @@
     "semantic_hash": ""
   },
   "scripts/check-caddy-log-redaction.sh": {
-    "mtime": 1796311729.535921,
-    "seen": 1796333065.7884586,
-    "ast_hash": "1744e3df85bc745cd5fbfc5d105fc7a5",
+    "mtime": 1796385777.1027348,
+    "seen": 1796393544.5145419,
+    "ast_hash": "628b3d5dc4ed449306c28f47056e3d57",
     "semantic_hash": ""
   },
   "scripts/test-pdf-renderer-isolation.sh": {
@@ -29346,9 +29346,9 @@
     "semantic_hash": ""
   },
   "monitoring/grafana/dashboards/asset-preview.json": {
-    "mtime": 1796311730.8556314,
-    "seen": 1796333065.7854028,
-    "ast_hash": "6e057ebc898d53f2e9c2e0272a14fd2d",
+    "mtime": 1796393251.3594956,
+    "seen": 1796393544.5126433,
+    "ast_hash": "c09a58c2f298e75a3bfa0e71cbdc2feb",
     "semantic_hash": ""
   },
   "scripts/image-plan.py": {
@@ -29514,15 +29514,15 @@
     "semantic_hash": ""
   },
   "docs/decisions/065-office-and-site-previews.md": {
-    "mtime": 1796363495.2852664,
-    "seen": 1796363826.0983562,
-    "ast_hash": "51df122240935e1014e510e491a2c634",
+    "mtime": 1796393225.3153,
+    "seen": 1796393544.653122,
+    "ast_hash": "6b6dd4dcdf0f1fcbb65888a5af84a5bb",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-03-verified-pe2.md": {
-    "mtime": 1796362433.7383478,
-    "seen": 1796363826.1074338,
-    "ast_hash": "3d36c865705a447044d150dd928ae827",
+    "mtime": 1796393235.0975509,
+    "seen": 1796393544.6693597,
+    "ast_hash": "d09c53412c935ed90f9685fc2ac87dc0",
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/PreviewManager.site.test.tsx": {
@@ -29580,15 +29580,15 @@
     "semantic_hash": ""
   },
   "services/asset-service/internal/site/label.go": {
-    "mtime": 1796358782.7370727,
-    "seen": 1796363825.976276,
-    "ast_hash": "ba836d84932dcb6be67222cae76dccda",
+    "mtime": 1796392077.83319,
+    "seen": 1796393544.5395813,
+    "ast_hash": "2c5f4cd1d9b6c4bdc760589923de3103",
     "semantic_hash": ""
   },
   "services/asset-service/internal/site/label_test.go": {
-    "mtime": 1796358749.7637167,
-    "seen": 1796363825.976276,
-    "ast_hash": "887438f62ff8c6ba9c5a52dab4869217",
+    "mtime": 1796391996.8942463,
+    "seen": 1796393544.5395813,
+    "ast_hash": "317c30e0d76cc78afb45a53472a0e946",
     "semantic_hash": ""
   },
   "services/asset-service/internal/site/site.go": {
@@ -29697,6 +29697,30 @@
     "mtime": 1796364088.483264,
     "seen": 1796364228.792754,
     "ast_hash": "dc3d1aedb819de908960ffa95fd72265",
+    "semantic_hash": ""
+  },
+  "services/asset-service/scripts/k6/preview_site.js": {
+    "mtime": 1796389558.766461,
+    "seen": 1796393544.5485427,
+    "ast_hash": "a1b4233d3019c9ddac8bcef1b5b07247",
+    "semantic_hash": ""
+  },
+  "services/asset-service/test/e2e/c2_caddy_tls_check.py": {
+    "mtime": 1796386571.7548914,
+    "seen": 1796393544.5495012,
+    "ast_hash": "38b607cb403976a6d68bf25c56ceb129",
+    "semantic_hash": ""
+  },
+  "docs/perf/2026-12-04-pe2.md": {
+    "mtime": 1796392792.5704021,
+    "seen": 1796393544.657108,
+    "ast_hash": "0f32817e694448ef848d13b298c37dba",
+    "semantic_hash": ""
+  },
+  "docs/runbooks/psl-provaspace-me.md": {
+    "mtime": 1796386443.93525,
+    "seen": 1796393544.664989,
+    "ast_hash": "e187731c05bbe996e0ae2eddd11e10a4",
     "semantic_hash": ""
   },
   "package-lock.json": {
