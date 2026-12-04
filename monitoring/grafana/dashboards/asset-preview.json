@@ -128,6 +128,38 @@
         "w": 12,
         "h": 8
       }
+    },
+    {
+      "type": "timeseries",
+      "title": "Site preview gateway: requests by status (req/s)",
+      "targets": [
+        {
+          "expr": "sum by (code) (rate(preview_gateway_requests_total[5m]))",
+          "legendFormat": "{{code}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Site preview gateway: refused by reason (1h)",
+      "targets": [
+        {
+          "expr": "sum by (reason) (increase(preview_gateway_refused_total[1h]))",
+          "legendFormat": "{{reason}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      }
     }
   ]
 }

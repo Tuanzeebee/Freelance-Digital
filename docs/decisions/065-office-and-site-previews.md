@@ -72,3 +72,12 @@ office-renderer with the production limits (1 GiB, 0.5 CPU, 64 pids, read-only),
 - `scripts/check-caddy-log-redaction.sh` with the site block enabled by a run-time self-signed certificate: before the filter the label leaked in `host`, `tls.server_name`, `Origin` and `Referer`; after it, clean (earlier URL redactions unchanged).
 - `test/e2e/c2_caddy_tls_check.py` 8/8 on p3e2e: the production Caddyfile and block in front of the stack's preview-gateway over TLS; a real buyer session is 200 `text/html` with the gateway's CSP, `nosniff` and `no-referrer`, Caddy adds no HSTS or `X-Frame-Options`, no `Sec-Fetch-Dest` 403, a dropped file 404, the label never in Caddy's log.
 - Production compose rendered with a placeholder `.env`: preview-gateway has no dev key, password, domain or parent origin; Caddy is on `preview` and mounts the block and `PREVIEW_TLS_DIR`.
+
+## Part D evidence (local, 04/12/2026)
+
+- Regression after merging `main`, one suite at a time on p3e2e with the PE-2 image and every PE flag on: 18 suites green (asset, preview 84/84, office 30/30, site 51/51, licenses, cart, admin, billing, escrow 86/86, dispute 177/177, job 165/165, matching and others); asset-service and api-gateway Go tests, web vitest and tsc green.
+- Rollback drill: `main`'s image (`8d7d85f9`, the current staging release) on schema 0022 with every PE flag off, renderers and preview-gateway stopped: licenses, cart, images, persona, p3 and p4 suites green; `main` has no preview code, so PE-2 columns and rows are never read. Rollback target is `main`, not the PE-1 image the plan names, because PR #141 carries PE-1 B–E as well.
+- k6 marketplace read path (`docs/perf/2026-12-04-pe2.md`): E-5 holds (P99 list and detail within 0.25 ms of `main`, either way).
+- preview-gateway, 200 VU for 2 minutes through the proxy: 342 req/s, 0 errors, file P99 20.6 ms; the gateway reaches its 0.5 CPU cap there (ceiling and mitigation in the perf note).
+- Finding fixed during the load run: sessions opened in the same second shared one label, so viewers shared an origin and a rate-limit bucket. Labels now carry a 4-byte random nonce and a 64-bit tag under the domain string `prova-site-label-v2` (still 58 characters); `TestLabel_SameInputs_DistinctOrigins`.
+- Monitoring: Prometheus job `preview-gateway` (Prometheus joins the internal `preview` network for it) and two panels on the asset-preview dashboard (requests by status, refusals by reason); scrape checked against p3e2e.

@@ -210,14 +210,14 @@ Execution: native, inline, TDD per task, ledger per task, `task-done`, **STOP at
 
 ### Part C: Domain and staging (every external step asked separately)
 
-- [ ] **C1** Confirm R-1 against current Cloudflare docs; write the exact DNS/cert steps; owner performs or approves each (wildcard record, Origin CA cert, cert files on the server).
-- [ ] **C2** Caddy site block + log filter for labels (extend `scripts/check-caddy-log-redaction.sh`), prod compose services (`office-renderer`, `preview-gateway`, networks), `deploy.md` steps. Local check with a self-signed cert.
-- [ ] **C3** Owner submits `provaspace.me` to the Public Suffix List (record the PR link).
-- [ ] **C4** Ask: staging deploy with both flags off. **C5** Ask separately: enable `PREVIEW_OFFICE_ENABLED`, then `PREVIEW_SITE_ENABLED`, on staging; smoke test from a real browser. **STOP C.**
+- [x] **C1** Confirm R-1 against current Cloudflare docs; write the exact DNS/cert steps; owner performs or approves each (wildcard record, Origin CA cert, cert files on the server).
+- [x] **C2** Caddy site block + log filter for labels (extend `scripts/check-caddy-log-redaction.sh`), prod compose services (`office-renderer`, `preview-gateway`, networks), `deploy.md` steps. Local check with a self-signed cert.
+- [ ] **C3** Owner submits `provaspace.me` to the Public Suffix List (record the PR link). *Draft ready: `docs/runbooks/psl-provaspace-me.md` (04/12); waiting for the owner to open it.*
+- [ ] **C4** Ask: staging deploy with both flags off. **C5** Ask separately: enable `PREVIEW_OFFICE_ENABLED`, then `PREVIEW_SITE_ENABLED`, on staging; smoke test from a real browser. **STOP C.** *04/12: staging `.env` has the PE-2 secrets, flags off; deploy waits for the web and ai-service arm64 images and the Origin CA certificate.*
 
 ### Part D: Close
 
-- [ ] **D1** Full regression one suite at a time (as PE-1 Part E), rollback drill (PE-1 image on schema 0021, flags off), k6 A/B of the marketplace read path (E-5 rule) plus a gateway load run (static file P99, 200 VU).
-- [ ] **D2** Docs: ADR-065 (Accepted only at STOP D), RUNBOOK, deploy runbook, HANDOVER, decision log, the CLAUDE.md/AGENTS.md line (owner approval), dashboard panels, `graphify update .`. Capstone docs as new versions next to the old files (never overwrite): DatabaseDesign Ver1.5 (migration 0021, `asset_previews` strategies, `preview_views.outcome`, bucket of R-9; regenerate ERD Figure 6 in `ERD_Prova_v1.4.drawio` → v1.5), ArchitectureDesign Ver1.4 (containers `office-renderer` and `preview-gateway` in Table 34 and on C4 level 2, the `provaspace.me` origin in the security view, risks for LibreOffice parsing and served seller scripts). Final self-review (no subagent) with §6. **STOP D**: ask push/PR, staging, flags separately.
+- [x] **D1** Full regression one suite at a time (as PE-1 Part E), rollback drill (PE-1 image on schema 0021, flags off), k6 A/B of the marketplace read path (E-5 rule) plus a gateway load run (static file P99, 200 VU).
+- [x] **D2** Docs: ADR-065 (Accepted only at STOP D), RUNBOOK, deploy runbook, HANDOVER, decision log, the CLAUDE.md/AGENTS.md line (owner approval), dashboard panels, `graphify update .`. Capstone docs as new versions next to the old files (never overwrite): DatabaseDesign Ver1.5 (migration 0021, `asset_previews` strategies, `preview_views.outcome`, bucket of R-9; regenerate ERD Figure 6 in `ERD_Prova_v1.4.drawio` → v1.5), ArchitectureDesign Ver1.4 (containers `office-renderer` and `preview-gateway` in Table 34 and on C4 level 2, the `provaspace.me` origin in the security view, risks for LibreOffice parsing and served seller scripts). Final self-review (no subagent) with §6. **STOP D**: ask push/PR, staging, flags separately.
 
 Rollback: flags off hide everything at once; image rollback without a down migration; deleting the `site/` prefix removes every served site.

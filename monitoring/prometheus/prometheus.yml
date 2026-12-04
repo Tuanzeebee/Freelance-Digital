@@ -41,6 +41,11 @@ scrape_configs:
       family: [queue_coarse_metrics]
     static_configs:
       - targets: ["rabbitmq:15692"]
+  # PE-2 site previews (ADR-065): admin port, only on the internal "preview" network, which
+  # Prometheus joins for this scrape. preview_gateway_requests_total, preview_gateway_refused_total.
+  - job_name: "preview-gateway"
+    static_configs:
+      - targets: ["preview-gateway:9096"]
   - job_name: "blockchain-service"
     static_configs:
       - targets: ["blockchain-service:8083"]
