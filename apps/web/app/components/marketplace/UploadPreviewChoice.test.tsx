@@ -80,12 +80,30 @@ describe('UploadPreviewChoice', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('another ZIP drops choices that no longer exist', () => {
+  it('another ZIP drops choices that no longer exist and takes the new default when none is left', () => {
     const spy = vi.fn();
     const { rerender } = render(<Harness rows={DECK} spy={spy} />);
     turnOn();
     rerender(<Harness rows={[{ strategy: 'pdf', paths: ['x.pdf'] }]} spy={spy} />);
+    expect(last(spy)).toEqual({ on: true, choices: [{ strategy: 'pdf', path: 'x.pdf' }] });
+  });
+
+  it('another ZIP keeps choices that still exist and adds nothing', () => {
+    const spy = vi.fn();
+    const { rerender } = render(<Harness rows={DECK} spy={spy} />);
+    turnOn();
+    const calls = spy.mock.calls.length;
+    rerender(<Harness rows={[...DECK, { strategy: 'pdf', paths: ['x.pdf'] }]} spy={spy} />);
+    expect(spy.mock.calls.length).toBe(calls);
+  });
+
+  it('turned on before the ZIP is read: the default pick applies when the rows arrive', () => {
+    const spy = vi.fn();
+    const { rerender } = render(<Harness rows={undefined} spy={spy} />);
+    turnOn();
     expect(last(spy)).toEqual({ on: true, choices: [] });
+    rerender(<Harness rows={DECK} spy={spy} />);
+    expect(last(spy)).toEqual({ on: true, choices: [{ strategy: 'office', path: 'prova-smoke-deck/prova-smoke-deck.pptx' }] });
   });
 
   it('switching off clears the choices', () => {

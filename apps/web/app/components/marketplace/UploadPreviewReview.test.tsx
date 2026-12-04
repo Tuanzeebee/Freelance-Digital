@@ -29,9 +29,10 @@ const site: PreviewChoice = { strategy: 'site', path: 'react-todo-demo/dist/' };
 
 let qc: QueryClient;
 const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
-const start = (status: string | undefined, choices: PreviewChoice[], assetId: string | undefined = 'a1') =>
+/** assetId null = no asset yet (a default parameter would swallow undefined). */
+const start = (status: string | undefined, choices: PreviewChoice[], assetId: string | null = 'a1') =>
   renderHook((p: { status?: string; choices: PreviewChoice[]; assetId?: string }) => useStartPreviews(p.assetId, p.status, p.choices),
-    { wrapper, initialProps: { status, choices, assetId } });
+    { wrapper, initialProps: { status, choices, assetId: assetId ?? undefined } });
 
 beforeEach(() => {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -42,6 +43,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('useStartPreviews', () => {
+  it('no asset yet: nothing, and no crash', () => {
+    const { result } = start(undefined, [office], null);
+    expect(result.current).toBeUndefined();
+    expect(previewOptions).not.toHaveBeenCalled();
+  });
+
   it('waits while the bundle is uploading or scanning', async () => {
     const { result } = start('DETECTING', [office]);
     await new Promise((r) => setTimeout(r, 20));
@@ -125,13 +132,6 @@ describe('useStartPreviews', () => {
     await waitFor(() => expect(result.current).toEqual([]));
     expect(previewOptions).not.toHaveBeenCalled();
   });
-
-  it('refreshes the preview list so the review shows what was started', async () => {
-    const spy = vi.spyOn(qc, 'invalidateQueries');
-    const { result } = start('PASSED', [office]);
-    await waitFor(() => expect(result.current).toBeDefined());
-    expect(spy).toHaveBeenCalledWith({ queryKey: previewKeys.list('a1') });
-  });
 });
 
 describe('UploadPreviewReview', () => {
@@ -167,6 +167,18 @@ describe('UploadPreviewReview', () => {
     expect(onOpenEdit).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Để sau' }));
     expect(onLater).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes the preview list and options once previews were started', () => {
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    view([{ strategy: 'office', result: 'started' }]);
+    expect(spy).toHaveBeenCalledWith({ queryKey: previewKeys.list('a1') });
+    expect(spy).toHaveBeenCalledWith({ queryKey: previewKeys.options('a1') });
+  });
+
+  it('the hook itself needs no QueryClient (the upload form renders it without one)', async () => {
+    const { result } = renderHook(() => useStartPreviews('a9', 'PASSED', [office]));
+    await waitFor(() => expect(result.current).toEqual([{ strategy: 'office', result: 'started' }]));
   });
 
   it('before the bundle passes it waits and offers no publish control of its own', () => {

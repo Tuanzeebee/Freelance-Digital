@@ -63,6 +63,12 @@ export function UploadPreviewChoice({ lang, rows, value, onChange, disabled }: {
     if (!value.on || !Array.isArray(rows)) return;
     if (rows.length === 0) { onChange({ on: false, choices: [] }); return; }
     const kept = stillThere(value.choices, rows);
+    if (kept.length === 0) { // switched on before this listing, or nothing of the old ZIP is left: its default
+      const row = rows.find((r) => r.strategy === defaultPick(rows));
+      const next = row ? [{ strategy: row.strategy, path: row.paths[0] }] : [];
+      if (next.length || value.choices.length) onChange({ on: true, choices: next });
+      return;
+    }
     if (kept.length !== value.choices.length) onChange({ on: true, choices: kept });
   }, [rows]); // eslint-disable-line react-hooks/exhaustive-deps -- reacts to a new listing only
 

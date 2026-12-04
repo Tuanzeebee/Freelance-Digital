@@ -50,11 +50,11 @@ async function startAll(assetId: string, choices: PreviewChoice[]): Promise<Star
  * Starts the previews chosen in the upload form once the bundle has passed its checks (spec
  * 2026-12-05 §3.2): once per asset id, whatever the polling does, with the server's options as the
  * authority. `undefined` until it has run; a bundle that did not pass gets `not_passed` and no call.
+ * Needs no QueryClient: the upload form renders it outside one; UploadPreviewReview refreshes the cache.
  */
 export function useStartPreviews(assetId: string | undefined, status: string | undefined, choices: PreviewChoice[]): StartOutcome[] | undefined {
-  const qc = useQueryClient();
   const [done, setDone] = useState<{ id: string; outcomes: StartOutcome[] }>();
-  const ran = useRef<string>();
+  const ran = useRef<string | undefined>(undefined);
   const latest = useRef(choices);
   latest.current = choices;
 
@@ -68,14 +68,10 @@ export function useStartPreviews(assetId: string | undefined, status: string | u
       setDone({ id: assetId, outcomes: picked.map((c) => ({ strategy: c.strategy, result: 'not_passed' })) });
       return;
     }
-    void startAll(assetId, picked).then((outcomes) => {
-      setDone({ id: assetId, outcomes });
-      void qc.invalidateQueries({ queryKey: previewKeys.list(assetId) });
-      void qc.invalidateQueries({ queryKey: previewKeys.options(assetId) });
-    });
-  }, [assetId, status, qc]);
+    void startAll(assetId, picked).then((outcomes) => setDone({ id: assetId, outcomes }));
+  }, [assetId, status]);
 
-  return done?.id === assetId ? done.outcomes : undefined;
+  return done && done.id === assetId ? done.outcomes : undefined;
 }
 
 const RESULT: Record<StartResult, { icon: React.ElementType; text: [string, string] }> = {
@@ -99,6 +95,13 @@ export function UploadPreviewReview({ lang, asset, outcomes, onLater, onOpenEdit
   onOpenEdit: () => void;
 }) {
   const id = useId();
+  const qc = useQueryClient();
+  const started = outcomes?.some((o) => o.result === 'started' || o.result === 'exists');
+  useEffect(() => { // the manager may hold a list fetched before these previews existed
+    if (!started) return;
+    void qc.invalidateQueries({ queryKey: previewKeys.list(asset.id) });
+    void qc.invalidateQueries({ queryKey: previewKeys.options(asset.id) });
+  }, [started, asset.id, qc]);
   return (
     <section className={styles.section} aria-labelledby={`${id}-h`} data-tour="upload-preview-review">
       <h2 id={`${id}-h`} className="text-base font-bold">{t(lang, 'Xem lại bản xem trước', 'Review your previews')}</h2>
