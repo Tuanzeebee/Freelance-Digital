@@ -15,6 +15,8 @@ import struct
 import zlib
 
 exec(open("e2e_evidence.py").read().split("# ---------------------------------------------------------------- A:")[0])
+# e2e_p3 sets the mc alias after the preamble it shares: set it here too, a recreated MinIO has none
+subprocess.run(["docker", "exec", "p3e2e-minio-1", "mc", "alias", "set", "e", "http://localhost:9000", "prova", "prova-dev-secret"], capture_output=True)
 
 MOD = API.replace("/assets", "/moderation/assets")
 RUN = uuid.uuid4().hex[:8]

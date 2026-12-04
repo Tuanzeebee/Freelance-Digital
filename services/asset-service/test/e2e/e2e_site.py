@@ -178,7 +178,7 @@ check("S3: a signed-in buyer gets a 15-minute URL on its own 58-character label"
 st, html, h = gw(lab)
 check("S3: the iframe gets index.html as text/html with the CSP and every fixed header",
       st == 200 and RUN.encode() in html and h.get("Content-Type") == "text/html; charset=utf-8"
-      and "frame-ancestors http://localhost:3000" in h.get("Content-Security-Policy", "") and "connect-src 'self'" in h.get("Content-Security-Policy", "")
+      and f"frame-ancestors {os.environ.get('PREVIEW_PARENT_ORIGIN', 'http://localhost:3000')}" in h.get("Content-Security-Policy", "") and "connect-src 'self'" in h.get("Content-Security-Policy", "")
       and h.get("X-Content-Type-Options") == "nosniff" and h.get("Referrer-Policy") == "no-referrer" and h.get("X-Robots-Tag") == "noindex, nofollow"
       and "camera=()" in h.get("Permissions-Policy", "") and not h.get("Set-Cookie") and not h.get("Server"), (st, dict(h)))
 st, js, h = gw(lab, "/app.js")

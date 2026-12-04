@@ -20,13 +20,15 @@ config `infrastructure/k8s/configmaps/asset-config.yaml`, secrets `asset-secrets
 | asset-worker queues `asset-worker.evidence`, `asset-worker.preview` (PE-1, ADR-064) | receipts (re-hash, rescan, sign, anchor request); preview scan, render, moderation, receipt | only receipts and previews wait; uploads, downloads and listings are unaffected |
 | pdf-renderer (:8090, internal network `render` only) | turns one PDF into page JPEGs for a preview (`PREVIEW_PDF_ENABLED`) | PDF previews wait 2 s + 8 s in the job, then requeue, then end `FAILED: RENDERER_OFF`; image and workflow previews unaffected |
 | office-renderer (:8095, internal network `office` only, PE-2) | converts one Office file to a PDF of at most 25 pages with LibreOffice (`PREVIEW_OFFICE_ENABLED`, needs `PREVIEW_PDF_ENABLED`) | Office previews wait 2 s + 8 s, requeue, then `FAILED: RENDERER_OFF`; PDF, image and workflow previews unaffected |
+| preview-gateway (:8096 files, :9096 health/metrics, internal network `preview` only, PE-2) | serves the files of published site previews at `<label>.PREVIEW_SITE_DOMAIN` (`PREVIEW_SITE_ENABLED`) | live previews show the browser's error inside the frame; nothing else is affected |
 
 **Invariants never to break during an incident:** an asset reaches `REGISTERED` only via
 a verified receipt (`registry.confirmed`); originals are only readable through
 `/downloads/:token`; no one sends `register()` for a seller; nothing skips ClamAV.
 PE-1/PE-2: pdf-renderer and office-renderer never get a secret, an extra network or a writable root
 (`scripts/test-pdf-renderer-isolation.sh` and `scripts/test-office-renderer-isolation.sh` must stay
-ISOLATED), and they never share a network; a preview is public only after the
+ISOLATED), and they never share a network; preview-gateway reaches only MinIO with a read-only user
+(`scripts/test-preview-gateway-isolation.sh` ISOLATED) and never holds another service's key; a preview is public only after the
 seller published it by hash; a failed integrity re-check never changes an asset's status.
 
 ## 2. Metrics & alerts
@@ -150,6 +152,16 @@ increase(asset_evidence_integrity_failed_total[1h]) > 0
 - Monthly: rebuild the image (Debian LibreOffice security updates) and run
   `docker build -f infrastructure/docker/office-renderer/Dockerfile --target test` (README in
   `cmd/office-renderer/soffice_test.go`); it fails if a script engine (Basic, Python, Java) appears.
+
+### Live previews (site) do not open / a site must go now (PE-2)
+- `docker compose logs preview-gateway` holds only store errors (preview id, never a label or a path);
+  refusals are counted by reason on `:9096/metrics` (`preview_gateway_refused_total`, from a container on `preview`).
+- One site: unpublish it (seller) or disable it (admin asset panel): the marker goes, every open
+  session stops at its next request. All sites: `PREVIEW_SITE_ENABLED=false` on asset-service,
+  asset-worker and preview-gateway, recreate the three.
+- Many `SITE_LIMIT`/`SITE_EMPTY`: build outputs above 2,000 files or 50 MiB, or a folder without
+  allowlisted files. `SITE_INFECTED` is logged SECURITY with the signature; the seller sees the code only.
+- Quota: 30 sessions a day per buyer (`preview_views.outcome = 'refused_quota'`).
 
 ### Many `OFFICE_CORRUPT` / `OFFICE_ENCRYPTED` / `OFFICE_LIMIT`
 - Expected for password-protected files, files whose bytes are not the format their extension

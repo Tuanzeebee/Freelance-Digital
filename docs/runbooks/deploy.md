@@ -208,10 +208,11 @@ still starts (profile `full`) and idles at about 15 MB.
 | `EVIDENCE_ENABLED` | signed L1/L2 receipts after sealing, backfill 20 assets per sweep, anchoring of receipt batches, `/verify` verdicts | `EVIDENCE_SIGNING_KEY` (asset-worker only) and `EVIDENCE_PUBLIC_KEYS` (both), from `bash scripts/gen-receipt-key.sh --evidence --print`; production keeps the private key in Vault |
 | `PREVIEW_ENABLED` | watermarked image and n8n workflow previews: seller review, publish by hash, 15-minute viewing keys | ai-service up (NSFW moderation fails closed); `EVIDENCE_ENABLED` for the `P1_RENDER` receipt |
 | `PREVIEW_PDF_ENABLED` | PDF previews rendered in `pdf-renderer` | `PREVIEW_ENABLED=true` |
+| `PREVIEW_SITE_ENABLED` (PE-2, ADR-065) | interactive static-site previews: packaging, signed-in 15-minute sessions on `<label>.PREVIEW_SITE_DOMAIN` served by `preview-gateway` | `PREVIEW_ENABLED=true`; `PREVIEW_SITE_KEY` (hex, at least 32 bytes, asset-service + preview-gateway only), `PREVIEW_GATEWAY_MINIO_PASSWORD` (minio-init makes the read-only user), `PREVIEW_SITE_DOMAIN`, `PREVIEW_SITE_URL`, `PREVIEW_PARENT_ORIGIN`; the wildcard domain, its certificate and Caddy (Part C, each step asked) |
 | `PREVIEW_OFFICE_ENABLED` (PE-2, ADR-065) | Office previews (PPTX DOCX XLSX ODP ODT PPT DOC): `office-renderer` converts to PDF, then the PDF path | `PREVIEW_PDF_ENABLED=true`; the `office-renderer` image (`fdasmart-office-renderer`, about 775 MB) pulled |
 
 **Order** (spec §13), each step on local first, then staging, each with the owner's go-ahead:
-`EVIDENCE_ENABLED` → `PREVIEW_ENABLED` → `PREVIEW_PDF_ENABLED` → `PREVIEW_OFFICE_ENABLED`. Change the flag in `.env`, then
+`EVIDENCE_ENABLED` → `PREVIEW_ENABLED` → `PREVIEW_PDF_ENABLED` → `PREVIEW_OFFICE_ENABLED` → `PREVIEW_SITE_ENABLED`. Change the flag in `.env`, then
 recreate asset-service and asset-worker (`docker compose -p freelance-<env> … up -d asset-service asset-worker`)
 and restart api-gateway (its proxy keeps the old container address for a while).
 
@@ -228,6 +229,7 @@ node scripts/verify_asset.mjs <id> --api https://<host> --rpc <rpc>             
 # pdf-renderer is still isolated on this host (project freelance-<env>, scripts/deploy.sh)
 bash scripts/test-pdf-renderer-isolation.sh freelance-<env>
 bash scripts/test-office-renderer-isolation.sh freelance-<env>                         # PE-2
+bash scripts/test-preview-gateway-isolation.sh freelance-<env>                          # PE-2 sites
 # nothing failing for want of the renderer
 docker compose logs --since 1h asset-worker | grep -c RENDERER_OFF                    # 0
 ```
@@ -239,6 +241,7 @@ Dashboard `monitoring/grafana/dashboards/asset-preview.json`; playbooks in
 
 | What | How | Data |
 |---|---|---|
+| Site previews | `PREVIEW_SITE_ENABLED=false` on asset-service, asset-worker and preview-gateway, recreate the three: published sites disappear, open sessions stop at their next request | kept; the 0022 down migration refuses while site rows exist |
 | Office previews | `PREVIEW_OFFICE_ENABLED=false`, recreate both processes: published Office previews disappear at once, old keys 403, PDF/images/workflow untouched | kept; the 0021 down migration refuses while office rows exist |
 | PDF previews | `PREVIEW_PDF_ENABLED=false`, recreate both processes: published PDF previews disappear at once, old keys 403, images and workflow untouched (Office previews too: they need it) | kept |
 | All previews | `PREVIEW_ENABLED=false`; one preview: admin asset panel → disable (reason recorded) | kept, private |
