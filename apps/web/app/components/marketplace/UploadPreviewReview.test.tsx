@@ -146,7 +146,7 @@ describe('UploadPreviewReview', () => {
       { strategy: 'site', result: 'failed', code: 'PREVIEW_NOT_PREVIEWABLE' },
     ]);
     expect(screen.getByRole('heading', { name: 'Xem lại bản xem trước' })).toBeTruthy();
-    for (const text of ['Đang dựng', 'Đã có bản xem trước loại này', 'Loại này chưa dùng được trên Prova', 'Gói chưa qua kiểm định']) {
+    for (const text of ['Đã bắt đầu dựng', 'Đã có bản xem trước loại này', 'Loại này chưa dùng được trên Prova', 'Gói chưa qua kiểm định']) {
       expect(screen.getByText(new RegExp(text))).toBeTruthy();
     }
     expect(screen.getByTestId('preview-manager').textContent).toBe('a1');

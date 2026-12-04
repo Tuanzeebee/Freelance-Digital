@@ -187,6 +187,7 @@ select.previewPath { height: 1.9rem; padding: 0 .5rem; border: 1px solid var(--u
 .previewOutcomes small { display: block; color: var(--upload-muted); font-size: .75rem; }
 .previewLink { border: 0; background: none; padding: 0; color: var(--upload-blue); font: inherit; font-size: .75rem; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 :global(.dark) .previewSwitch { background: #3a4d70; }
+:global(.dark) .previewSwitch[aria-checked='true'] { background: var(--upload-blue); }
 :global(.dark) .previewNote[data-tone='warn'], :global(.dark) .previewOutcomes [data-result='unavailable'] svg, :global(.dark) .previewOutcomes [data-result='not_passed'] svg { color: #fbbf24; }
 :global(.dark) .previewOutcomes [data-result='started'] svg, :global(.dark) .previewOutcomes [data-result='exists'] svg { color: #4ad8a0; }
 :global(.dark) .previewOutcomes [data-result='failed'] svg { color: #fb7185; }

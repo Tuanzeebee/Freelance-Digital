@@ -75,7 +75,7 @@ export function useStartPreviews(assetId: string | undefined, status: string | u
 }
 
 const RESULT: Record<StartResult, { icon: React.ElementType; text: [string, string] }> = {
-  started: { icon: CheckCircle2, text: ['Đang dựng', 'Being built'] },
+  started: { icon: CheckCircle2, text: ['Đã bắt đầu dựng', 'Build started'] },
   exists: { icon: CheckCircle2, text: ['Đã có bản xem trước loại này', 'A preview of this type already exists'] },
   unavailable: { icon: AlertTriangle, text: ['Loại này chưa dùng được trên Prova', 'This type is not available on Prova yet'] },
   not_passed: { icon: AlertTriangle, text: ['Gói chưa qua kiểm định', 'The bundle did not pass its checks'] },
