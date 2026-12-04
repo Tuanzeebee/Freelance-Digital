@@ -162,6 +162,10 @@ increase(asset_evidence_integrity_failed_total[1h]) > 0
 - Many `SITE_LIMIT`/`SITE_EMPTY`: build outputs above 2,000 files or 50 MiB, or a folder without
   allowlisted files. `SITE_INFECTED` is logged SECURITY with the signature; the seller sees the code only.
 - Quota: 30 sessions a day per buyer (`preview_views.outcome = 'refused_quota'`).
+- Every session shows a Cloudflare 526: the Origin CA certificate in `PREVIEW_TLS_DIR` expired or does not
+  name `*.provaspace.me`; 52x for every host: Caddy has no `*.PREVIEW_SITE_DOMAIN` block (no `site.caddy` in
+  `PREVIEW_TLS_DIR`, or `PREVIEW_TLS_DIR` unset). `docker compose logs caddy | grep preview` shows which.
+  Steps: `docs/runbooks/deploy.md`, "PE-2 site previews".
 
 ### Many `OFFICE_CORRUPT` / `OFFICE_ENCRYPTED` / `OFFICE_LIMIT`
 - Expected for password-protected files, files whose bytes are not the format their extension

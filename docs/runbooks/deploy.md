@@ -249,8 +249,9 @@ Dashboard `monitoring/grafana/dashboards/asset-preview.json`; playbooks in
 | Code | previous image tag (above); it runs on the new schema (migrations 0018–0020 are additive) | none |
 
 Resources (office-renderer, A0 on x86-64 with 1 CPU): a 20-slide deck 0.5 s / 60 MiB, a 30-page
-DOCX under 1 s / 105 MiB, capped at 1 GiB and 0.5 CPU; the A1 numbers come from gate G-A (asked
-with the staging step). Resources (pdf-renderer): idle renderer about 15 MB; one PDF up to 768 MB (capped) for 2–5 s on x86-64,
+DOCX under 1 s / 105 MiB, capped at 1 GiB and 0.5 CPU. On the A1 at those caps (gate G-A, 04/12/2026):
+20-slide deck 2.0 s / 56 MiB, 30-page DOCX 2.6 s / 101 MiB, 1M-cell sheet 7.4 s / 78 MiB, 1,000-slide
+deck 19.5 s / 839 MiB; api-gateway /health P99 stays under 4 ms while it converts. Resources (pdf-renderer): idle renderer about 15 MB; one PDF up to 768 MB (capped) for 2–5 s on x86-64,
 about 4 s for 5 pages on the A1 (G0, spec §9.6). One document at a time.
 
 ## PE-2 site previews: domain, certificate, enable (ADR-065)

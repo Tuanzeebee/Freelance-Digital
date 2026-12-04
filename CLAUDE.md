@@ -90,6 +90,7 @@ return fmt.Errorf("usecase.CreateAsset: %w", err)
 - **Avalanche showcase (ADR-063):** Avalanche là lớp niềm tin, không phải lớp tiền. Contract Fuji đã verify trên Snowtrace (`contracts/hardhat.config.cjs`); địa chỉ, tx mẫu và cách tự kiểm ở mục "Built on Avalanche" của `README.md`
 - **Verified marketplace PE-1 (ADR-064):** báo cáo kiểm tra chỉ ghi điều đã chạy; biên nhận Ed25519 neo Merkle root on-chain (`EVIDENCE_ENABLED`); xem trước đóng dấu cho ảnh/workflow (`PREVIEW_ENABLED`) và PDF dựng trong sidecar `pdf-renderer` không secret, mạng internal (`PREVIEW_PDF_ENABLED`). Cả ba mặc định tắt, bật theo thứ tự ở `docs/runbooks/deploy.md`
 - **Biên nhận bằng chứng (ADR-064):** asset-worker ký L1/L2 sau khi seal, anchor theo lô; khoá chỉ ở asset-worker, tắt bằng `EVIDENCE_ENABLED`.
+- **Xem trước PE-2 (ADR-065):** tài liệu Office chuyển PDF trong sidecar `office-renderer` (LibreOffice không engine script, mạng internal `office`, `PREVIEW_OFFICE_ENABLED`); trang web tĩnh của seller chạy thử ở origin riêng `<label>.provaspace.me` qua `preview-gateway` (chỉ đọc MinIO, mạng internal `preview`, phiên 15 phút cho người đã đăng nhập, `PREVIEW_SITE_ENABLED`). Mã seller không bao giờ chạy trong app chính. Cả hai mặc định tắt; domain và chứng chỉ theo `docs/runbooks/deploy.md`
 
 ### API response — chuẩn cố định, không thay đổi
 ```json

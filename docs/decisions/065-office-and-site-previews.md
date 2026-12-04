@@ -54,3 +54,21 @@ Each conversion in its own container with the caps above but 1 CPU: 20-slide PPT
 - `uat_web_site.cjs` 25/25 in Chromium with real accounts through the gateway: the site renders in the frame with a Google Fonts face; `fetch`, XHR and WebSocket to another origin blocked with a CSP violation event; form submit, `window.open`, top navigation and a `target=_top` link blocked; the frame cannot read the Prova page; crawl answers only the shipped files (secrets, maps, sources, README 404); overlay names the viewer and lets clicks through; the session URL opened as a page is 403; 1280 px light and 390 px dark without horizontal scroll; the seller sees the shipped and left-out files and the consent dialog keeps Package disabled until ticked.
 - Regression on the same image with `PREVIEW_SITE_ENABLED=false`: `e2e_preview.py` 84/84 (PDF section on), `e2e_evidence.py` 32/32, `e2e_images.py` 29/29, `e2e_p4.py` 16/16, `e2e_office.py` 30/30, `e2e_p3.py` 35/35 (ai-service stopped); pdf-renderer and office-renderer still ISOLATED. Found on the way: `e2e_preview.py` relied on an `mc` alias only `e2e_p3.py` sets, lost when MinIO was recreated for the `preview` network; it now sets its own.
 - Web vitest 262/262, tsc and eslint clean.
+
+## Decision (Part C: domain and staging)
+
+| # | Decision |
+|---|---|
+| C1 | Sessions at `<label>.provaspace.me` (R-1), a registrable domain apart from the app's `provaspace.app`. The zone is proxied by Cloudflare: its free Universal SSL covers the apex and first-level names (`*.provaspace.me`, not deeper; Cloudflare docs, 04/12/2026). Origin: a Cloudflare Origin CA certificate for `provaspace.me` + `*.provaspace.me` (ECC, 15 years) with SSL mode Full (strict). Email Address Obfuscation and Rocket Loader stay off for the zone: they rewrite HTML and would change seller files and break the gateway's CSP. The app domain stays DNS-only (ADR-057). Only one environment can own the wildcard record (staging today). |
+| C2 | Caddy serves `*.{$PREVIEW_SITE_DOMAIN}` from `infrastructure/docker/caddy/preview-site.caddy`, loaded only through `import /etc/caddy/preview-tls/*.caddy`: the enable step puts a one-line `site.caddy` next to the certificate in `PREVIEW_TLS_DIR`. A deploy before the certificate exists matches nothing and Caddy starts as before. Caddy adds no header to sessions (preview-gateway sets them all). The global log filter redacts the 58-character label from SNI, Host, Origin and Referer. Caddy joins the internal `preview` network; the production compose gives preview-gateway no dev key or MinIO password (empty until `.env` sets them). The app's CSP-Report-Only allows framing `https://*.{$PREVIEW_SITE_DOMAIN}`. |
+| C3 | Public Suffix List: a request is drafted for the owner (`docs/runbooks/psl-provaspace-me.md`). Reviewers currently decline private entries below about 3,000 distinct users, so until it lands a cookie set for `provaspace.me` by one session is sent to the others (the gateway never reads cookies; honest limits). |
+
+## Measurements (gate G-A, staging Oracle A1, arm64, 04/12/2026)
+
+office-renderer with the production limits (1 GiB, 0.5 CPU, 64 pids, read-only), one container per document: LibreOffice 26.8.3.1 ready in 0.26–0.30 s; 20-slide PPTX 1.96 s / 56 MiB; 30-page DOCX 2.64 s / 101 MiB; 200k-cell XLSX 2.95 s / 61 MiB; 1M-cell XLSX 7.4 s / 78 MiB; 1,000-slide PPTX 19.5 s / 839 MiB (no OOM kill). Staging api-gateway `/health` P99 during each conversion 1.8–3.2 ms (max 6.7 ms) against 1.3 ms idle. Ruling: pass, limits unchanged.
+
+## Part C evidence (04/12/2026)
+
+- `scripts/check-caddy-log-redaction.sh` with the site block enabled by a run-time self-signed certificate: before the filter the label leaked in `host`, `tls.server_name`, `Origin` and `Referer`; after it, clean (earlier URL redactions unchanged).
+- `test/e2e/c2_caddy_tls_check.py` 8/8 on p3e2e: the production Caddyfile and block in front of the stack's preview-gateway over TLS; a real buyer session is 200 `text/html` with the gateway's CSP, `nosniff` and `no-referrer`, Caddy adds no HSTS or `X-Frame-Options`, no `Sec-Fetch-Dest` 403, a dropped file 404, the label never in Caddy's log.
+- Production compose rendered with a placeholder `.env`: preview-gateway has no dev key, password, domain or parent origin; Caddy is on `preview` and mounts the block and `PREVIEW_TLS_DIR`.
