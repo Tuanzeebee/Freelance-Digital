@@ -280,6 +280,19 @@ func (u *EvidenceUsecase) IssueRender(ctx context.Context, p *entity.Preview) er
 	r := &evidence.Render{PreviewID: p.ID.String(), Strategy: p.Strategy, PreviewHash: p.PreviewHash,
 		Renderer: evidence.Runner{Name: "asset-worker/preview", Build: u.build}, RenderedAt: rendered.UTC().Format(time.RFC3339)}
 	switch p.Strategy {
+	case entity.PreviewSite:
+		// the files are shipped as they are: the manifest names them, the viewer sees an overlay
+		var m SiteManifest
+		if err := json.Unmarshal(p.Graph, &m); err != nil {
+			return fmt.Errorf("%s: manifest: %w", op, err)
+		}
+		s := &evidence.Site{Root: p.SiteRoot, Files: len(m.Files), ManifestSHA256: sha256Hex(p.Graph), ConsentVersion: p.ConsentVersion}
+		for _, f := range m.Files {
+			s.Bytes += f.Size
+		}
+		r.Sources, r.Site = []evidence.RenderSource{}, s
+		r.Renderer = evidence.Runner{Name: "asset-worker/site-packager", Build: u.build}
+		r.Watermark = evidence.Watermark{Policy: "viewer_overlay"}
 	case entity.PreviewWorkflow:
 		r.Labels = p.Labels
 		r.Sources = []evidence.RenderSource{{Path: firstOf(p.Selection), Size: p.SourceSize, SHA256: p.SourceSHA256}}

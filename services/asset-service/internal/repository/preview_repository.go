@@ -76,6 +76,7 @@ type PendingPage struct {
 type PreviewPurge struct {
 	ID       uuid.UUID
 	From, To int
+	All      bool // FAILED, DISABLED or asset deleted: nothing of it may be served again
 }
 
 // PreviewMove is one compare-and-set on a preview. Zero values leave a column unchanged.
@@ -111,18 +112,21 @@ func NewPreviewRepository(pool *pgxpool.Pool) PreviewRepository {
 const previewCols = `id, asset_id, content_hash, bundle_version, strategy, status, attempt, error_code, error_detail,
   selection, skipped, labels, graph, public_graph, output_hash, preview_hash, published, published_at, rendered_at,
   source_sha256, source_size, purged_below, requested_by, disabled_by, disabled_at, disabled_reason, created_at, updated_at,
-  renderer_build, intermediate_sha256, intermediate_size`
+  renderer_build, intermediate_sha256, intermediate_size, site_root, consent_version, consent_at, publication`
 
 func scanPreview(row pgx.Row) (*entity.Preview, error) {
 	var p entity.Preview
-	var graph, public, output, previewHash, sourceSHA, midSHA *string
+	var graph, public, output, previewHash, sourceSHA, midSHA, siteRoot, consent *string
 	var sourceSize, midSize *int64
 	err := row.Scan(&p.ID, &p.AssetID, &p.ContentHash, &p.BundleVersion, &p.Strategy, &p.Status, &p.Attempt, &p.ErrorCode,
 		&p.ErrorDetail, &p.Selection, &p.Skipped, &p.Labels, &graph, &public, &output, &previewHash, &p.Published, &p.PublishedAt,
 		&p.RenderedAt, &sourceSHA, &sourceSize, &p.PurgedBelow, &p.RequestedBy, &p.DisabledBy, &p.DisabledAt, &p.DisabledReason, &p.CreatedAt, &p.UpdatedAt,
-		&p.RendererBuild, &midSHA, &midSize)
+		&p.RendererBuild, &midSHA, &midSize, &siteRoot, &consent, &p.ConsentAt, &p.Publication)
 	if err != nil {
 		return nil, err
+	}
+	if siteRoot != nil && consent != nil {
+		p.SiteRoot, p.ConsentVersion = *siteRoot, *consent
 	}
 	if midSHA != nil && midSize != nil {
 		p.IntermediateSHA256, p.IntermediateSize = *midSHA, *midSize
@@ -157,10 +161,10 @@ func (r *pgPreviewRepository) Create(ctx context.Context, p *entity.Preview, eve
 	}
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `INSERT INTO asset_previews (id, asset_id, content_hash, bundle_version, strategy, status, attempt,
-		    selection, labels, requested_by, disabled_by, disabled_at, disabled_reason)
-		  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING created_at, updated_at`,
+		    selection, labels, requested_by, disabled_by, disabled_at, disabled_reason, site_root, consent_version, consent_at)
+		  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14,''),NULLIF($15,''),$16) RETURNING created_at, updated_at`,
 			p.ID, p.AssetID, p.ContentHash, p.BundleVersion, p.Strategy, p.Status, p.Attempt, p.Selection, p.Labels,
-			p.RequestedBy, p.DisabledBy, p.DisabledAt, p.DisabledReason).Scan(&p.CreatedAt, &p.UpdatedAt)
+			p.RequestedBy, p.DisabledBy, p.DisabledAt, p.DisabledReason, p.SiteRoot, p.ConsentVersion, p.ConsentAt).Scan(&p.CreatedAt, &p.UpdatedAt)
 		if err != nil {
 			return err
 		}
@@ -488,8 +492,8 @@ func (r *pgPreviewRepository) Touch(ctx context.Context, id uuid.UUID, status st
 }
 
 func (r *pgPreviewRepository) PurgeJobs(ctx context.Context, limit int) ([]PreviewPurge, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id, purged_below, upto FROM (
-	    SELECT p.id, p.purged_below, p.updated_at,
+	rows, err := r.pool.Query(ctx, `SELECT id, purged_below, upto, gone FROM (
+	    SELECT p.id, p.purged_below, p.updated_at, (p.status IN ('FAILED','DISABLED') OR a.deleted_at IS NOT NULL) AS gone,
 	      CASE WHEN p.status IN ('FAILED','DISABLED') OR a.deleted_at IS NOT NULL THEN p.attempt ELSE p.attempt - 1 END AS upto
 	    FROM asset_previews p JOIN assets a ON a.id = p.asset_id) j
 	  WHERE purged_below <= upto ORDER BY updated_at LIMIT $1`, limit)
@@ -500,7 +504,7 @@ func (r *pgPreviewRepository) PurgeJobs(ctx context.Context, limit int) ([]Previ
 	var out []PreviewPurge
 	for rows.Next() {
 		var j PreviewPurge
-		if err := rows.Scan(&j.ID, &j.From, &j.To); err != nil {
+		if err := rows.Scan(&j.ID, &j.From, &j.To, &j.All); err != nil {
 			return nil, fmt.Errorf("pgPreviewRepository.PurgeJobs: %w", err)
 		}
 		out = append(out, j)
@@ -533,7 +537,7 @@ func (r *pgPreviewRepository) Publish(ctx context.Context, id uuid.UUID, attempt
 	done := false
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE asset_previews SET published = TRUE, published_at = NOW(), labels = $3, public_graph = $4,
-		    preview_hash = $5, updated_at = NOW() WHERE id = $1 AND attempt = $2 AND status = 'READY'`, id, attempt, labels, public, previewHash)
+		    preview_hash = $5, publication = publication + 1, updated_at = NOW() WHERE id = $1 AND attempt = $2 AND status = 'READY'`, id, attempt, labels, public, previewHash)
 		if err != nil || tag.RowsAffected() == 0 {
 			return err
 		}
@@ -547,7 +551,7 @@ func (r *pgPreviewRepository) Publish(ctx context.Context, id uuid.UUID, attempt
 }
 
 func (r *pgPreviewRepository) Unpublish(ctx context.Context, id uuid.UUID) (bool, error) {
-	tag, err := r.pool.Exec(ctx, `UPDATE asset_previews SET published = FALSE, updated_at = NOW() WHERE id = $1 AND published`, id)
+	tag, err := r.pool.Exec(ctx, `UPDATE asset_previews SET published = FALSE, publication = publication + 1, updated_at = NOW() WHERE id = $1 AND published`, id)
 	if err != nil {
 		return false, fmt.Errorf("pgPreviewRepository.Unpublish: %w", err)
 	}

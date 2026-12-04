@@ -497,3 +497,54 @@ func TestPreviewRepo_OfficeStrategy_IntermediateStored(t *testing.T) {
 		t.Fatalf("images preview has an intermediate: %+v", got)
 	}
 }
+
+// PE-2 Part B (0022): a site preview stores its root and the seller's consent; every publish and
+// unpublish moves `publication`, which session labels carry, so old labels stop.
+func TestPreviewRepo_SiteStrategy_ConsentAndPublication(t *testing.T) {
+	ctx := context.Background()
+	pool := testPool(t)
+	pr := NewPreviewRepository(pool)
+	a := sealedAsset(t, NewAssetRepository(pool), uuid.New())
+	p := newPreview(a, entity.PreviewSite)
+	at := time.Now().UTC().Truncate(time.Second)
+	p.Status, p.SiteRoot, p.ConsentVersion, p.ConsentAt = entity.PreviewQueued, "dist/", "site-v1", &at
+	if err := pr.Create(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	got, err := pr.Get(ctx, p.ID)
+	if err != nil || got.SiteRoot != "dist/" || got.ConsentVersion != "site-v1" || got.ConsentAt == nil || !got.ConsentAt.Equal(at) || got.Publication != 0 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE asset_previews SET status = 'READY', attempt = 1, output_hash = $2 WHERE id = $1`, p.ID, strings.Repeat("a", 64)); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := pr.Publish(ctx, p.ID, 1, entity.LabelsNames, nil, strings.Repeat("a", 64)); !ok || err != nil {
+		t.Fatalf("publish %v %v", ok, err)
+	}
+	if got, _ := pr.Get(ctx, p.ID); got.Publication != 1 {
+		t.Fatalf("publication after publish = %d", got.Publication)
+	}
+	if ok, _ := pr.Unpublish(ctx, p.ID); !ok {
+		t.Fatal("unpublish")
+	}
+	if got, _ := pr.Get(ctx, p.ID); got.Publication != 2 {
+		t.Fatalf("publication after unpublish = %d", got.Publication)
+	}
+	// a site row without consent or root is refused by the schema
+	q := newPreview(a, entity.PreviewSite)
+	q.Status = entity.PreviewQueued
+	if err := pr.Create(ctx, q); err == nil {
+		t.Fatal("site preview without consent stored")
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO preview_views (id, preview_id, guest_session, outcome) VALUES ($1,$2,$3,'nope')`, uuid.New(), p.ID, uuid.New()); err == nil {
+		t.Fatal("preview_views.outcome accepts anything")
+	}
+	var outcome string
+	g := uuid.New()
+	if err := pr.AddView(ctx, p.ID, nil, &g); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT outcome FROM preview_views WHERE guest_session = $1`, g).Scan(&outcome); err != nil || outcome != "opened" {
+		t.Fatalf("outcome %q %v", outcome, err)
+	}
+}

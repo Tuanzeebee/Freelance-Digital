@@ -237,7 +237,7 @@ func (f *fakePreviewRepo) PurgeJobs(_ context.Context, limit int) ([]repository.
 		}
 		below := max(p.PurgedBelow, 1)
 		if below <= upto && len(out) < limit {
-			out = append(out, repository.PreviewPurge{ID: p.ID, From: below, To: upto})
+			out = append(out, repository.PreviewPurge{ID: p.ID, From: below, To: upto, All: upto == p.Attempt})
 		}
 	}
 	return out, nil
@@ -275,6 +275,7 @@ func (f *fakePreviewRepo) Publish(_ context.Context, id uuid.UUID, attempt int, 
 	}
 	now := time.Now().UTC()
 	p.Published, p.PublishedAt, p.Labels, p.PublicGraph, p.PreviewHash = true, &now, labels, slices.Clone(publicGraph), previewHash
+	p.Publication++
 	f.events = append(f.events, events...)
 	return true, nil
 }
@@ -287,6 +288,7 @@ func (f *fakePreviewRepo) Unpublish(_ context.Context, id uuid.UUID) (bool, erro
 		return false, nil
 	}
 	p.Published = false
+	p.Publication++
 	return true, nil
 }
 

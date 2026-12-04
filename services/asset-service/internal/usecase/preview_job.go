@@ -61,6 +61,13 @@ type PreviewJob struct {
 
 	office   OfficeRenderer // WithOffice (PE-2)
 	officeOn bool
+
+	sites   SiteStore // WithSite (PE-2 Part B)
+	siteBkt string
+	siteOn  bool
+	// SiteMaxFiles and SiteMaxBytes cap a packaged site (site.MaxFiles, site.MaxBytes; tests lower them).
+	SiteMaxFiles int
+	SiteMaxBytes int64
 }
 
 // OfficeRenderer is office-renderer as asset-worker sees it (officeclient.Client).
@@ -205,11 +212,12 @@ var previewFailureCodes = map[string]bool{
 	entity.PreviewErrInternal: true, entity.PreviewErrPDFEncrypted: true, entity.PreviewErrPDFCorrupt: true,
 	entity.PreviewErrPDFLimit: true, entity.PreviewErrRendererOff: true,
 	entity.PreviewErrOfficeCorrupt: true, entity.PreviewErrOfficeEncrypted: true, entity.PreviewErrOfficeLimit: true,
+	entity.PreviewErrSiteLimit: true, entity.PreviewErrSiteEmpty: true, entity.PreviewErrSiteInfected: true,
 }
 
 func previewFailureLabels(strategy, code string) (string, string) {
 	switch strategy {
-	case entity.PreviewImages, entity.PreviewWorkflow, entity.PreviewPDF, entity.PreviewOffice:
+	case entity.PreviewImages, entity.PreviewWorkflow, entity.PreviewPDF, entity.PreviewOffice, entity.PreviewSite:
 	default:
 		strategy = "other"
 	}
@@ -391,6 +399,8 @@ func (j *PreviewJob) render(ctx context.Context, p *entity.Preview) error {
 		return j.renderPDF(ctx, p, attempt)
 	case entity.PreviewOffice:
 		return j.renderOffice(ctx, p, attempt)
+	case entity.PreviewSite:
+		return j.renderSite(ctx, p, attempt)
 	}
 	label := previewLabel(p.AssetID)
 	var pages []entity.PreviewPage

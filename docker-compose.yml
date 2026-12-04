@@ -220,6 +220,9 @@ services:
       PREVIEW_PDF_ENABLED: ${PREVIEW_PDF_ENABLED:-false}
       # PE-2 Office previews (needs PREVIEW_PDF_ENABLED too), default off; office-renderer.
       PREVIEW_OFFICE_ENABLED: ${PREVIEW_OFFICE_ENABLED:-false}
+      # PE-2 Part B: interactive site previews, copied (never run) into their own private bucket.
+      PREVIEW_SITE_ENABLED: ${PREVIEW_SITE_ENABLED:-false}
+      MINIO_BUCKET_PREVIEWS: asset-previews
     depends_on:
       postgres:
         condition: service_healthy
@@ -531,10 +534,11 @@ services:
     entrypoint: >
       /bin/sh -c "
       mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-prova} $${MINIO_ROOT_PASSWORD:-prova-dev-secret} &&
-      mc mb --ignore-existing local/asset-staging local/asset-originals local/asset-media local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments local/kyc-documents local/chat-staging local/chat-attachments &&
+      mc mb --ignore-existing local/asset-staging local/asset-originals local/asset-media local/asset-previews local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments local/kyc-documents local/chat-staging local/chat-attachments &&
       mc anonymous set none local/asset-staging &&
       mc anonymous set none local/asset-originals &&
       mc anonymous set none local/asset-media &&
+      mc anonymous set none local/asset-previews &&
       mc anonymous set none local/dispute-staging &&
       mc anonymous set none local/dispute-evidence &&
       mc anonymous set none local/job-staging &&

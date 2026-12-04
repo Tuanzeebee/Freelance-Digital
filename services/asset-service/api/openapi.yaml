@@ -503,8 +503,10 @@ paths:
               type: object
               required: [strategy]
               properties:
-                strategy: { type: string, enum: [images, workflow, pdf, office], description: "pdf needs PREVIEW_PDF_ENABLED (Part D); office (PPTX DOCX XLSX ODP ODT PPT DOC) needs PREVIEW_OFFICE_ENABLED and PREVIEW_PDF_ENABLED (PE-2, ADR-065). Failures of office: OFFICE_CORRUPT, OFFICE_ENCRYPTED, OFFICE_LIMIT, RENDERER_OFF" }
+                strategy: { type: string, enum: [images, workflow, pdf, office, site], description: "pdf needs PREVIEW_PDF_ENABLED (Part D); office (PPTX DOCX XLSX ODP ODT PPT DOC) needs PREVIEW_OFFICE_ENABLED and PREVIEW_PDF_ENABLED (PE-2, ADR-065). Failures of office: OFFICE_CORRUPT, OFFICE_ENCRYPTED, OFFICE_LIMIT, RENDERER_OFF. site (interactive static site, PE-2 Part B) needs PREVIEW_SITE_ENABLED; failures SITE_LIMIT (over 2,000 files or 50 MiB), SITE_EMPTY (index.html not shipped), SITE_INFECTED, RENDERER_OFF" }
                 source_path: { type: string, description: "workflow, pdf, office: one file from preview-options" }
+                site_root: { type: string, description: "site: one root from preview-options (\"/\" or \"dir/\"), a directory holding index.html" }
+                consent_version: { type: string, enum: [site-v1], description: "site: the opt-in the seller ticked (every file under the root reaches the viewer's browser as it is); anything else is 400" }
       responses:
         "202": { description: "Preview row; rendering runs in asset-worker" }
         "409": { description: "PREVIEW_EXISTS: a live preview of this kind exists" }

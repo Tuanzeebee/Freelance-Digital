@@ -32,7 +32,7 @@ func (h *AssetHandler) registerPreviews(app *fiber.App, api fiber.Router, requir
 // ownerPreview is what owner actions answer with.
 func ownerPreview(p *entity.Preview) fiber.Map {
 	return fiber.Map{"id": p.ID, "strategy": p.Strategy, "status": p.Status, "error_code": p.ErrorCode, "published": p.Published,
-		"output_hash": p.OutputHash, "preview_hash": p.PreviewHash, "labels": p.Labels, "selection": p.Selection}
+		"output_hash": p.OutputHash, "preview_hash": p.PreviewHash, "labels": p.Labels, "selection": p.Selection, "site_root": p.SiteRoot}
 }
 
 func previewIDs(c *fiber.Ctx) (uuid.UUID, uuid.UUID, error) {
@@ -94,13 +94,20 @@ func (h *AssetHandler) previewCreate(c *fiber.Ctx) error {
 		return err
 	}
 	var body struct {
-		Strategy   string `json:"strategy"`
-		SourcePath string `json:"source_path"`
+		Strategy       string `json:"strategy"`
+		SourcePath     string `json:"source_path"`
+		SiteRoot       string `json:"site_root"`       // site
+		ConsentVersion string `json:"consent_version"` // site: the opt-in the seller ticked
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
 	}
-	p, err := h.Previews.Create(c.Context(), ident.AccountID, id, body.Strategy, body.SourcePath)
+	var p *entity.Preview
+	if body.Strategy == entity.PreviewSite {
+		p, err = h.Previews.CreateSite(c.Context(), ident.AccountID, id, body.SiteRoot, body.ConsentVersion)
+	} else {
+		p, err = h.Previews.Create(c.Context(), ident.AccountID, id, body.Strategy, body.SourcePath)
+	}
 	if err != nil {
 		return fail(c, "create preview", err)
 	}

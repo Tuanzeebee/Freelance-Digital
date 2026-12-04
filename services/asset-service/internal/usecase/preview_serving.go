@@ -86,6 +86,7 @@ type PreviewView struct {
 	Selection     []string               `json:"selection,omitempty"`
 	Skipped       map[string]int         `json:"skipped,omitempty"`
 	BundleVersion int                    `json:"bundle_version,omitempty"`
+	SiteRoot      string                 `json:"site_root,omitempty"` // site, owner and moderators
 }
 
 // PreviewPageView is one page; Status only for the owner and moderators.
@@ -159,8 +160,8 @@ func (u *PreviewUsecase) List(ctx context.Context, viewer *uuid.UUID, moderator 
 		}
 		if private {
 			published := p.Published
-			v.Status, v.ErrorCode, v.Published, v.OutputHash, v.Selection, v.Skipped, v.BundleVersion =
-				p.Status, p.ErrorCode, &published, p.OutputHash, p.Selection, p.Skipped, p.BundleVersion
+			v.Status, v.ErrorCode, v.Published, v.OutputHash, v.Selection, v.Skipped, v.BundleVersion, v.SiteRoot =
+				p.Status, p.ErrorCode, &published, p.OutputHash, p.Selection, p.Skipped, p.BundleVersion, p.SiteRoot
 			for i := range v.Pages {
 				v.Pages[i].Status = p.Pages[i].Status
 			}
@@ -324,6 +325,8 @@ func (u *PreviewUsecase) Publish(ctx context.Context, owner, assetID, previewID 
 			return nil, fmt.Errorf("%s: %w", op, err)
 		}
 		previewHash = previewHashGraph(public)
+	case p.Strategy == entity.PreviewSite && labels == entity.LabelsNames:
+		previewHash = previewHashGraph(p.Graph) // the manifest the seller reviewed; never made public
 	case (p.Strategy == entity.PreviewImages || p.Strategy == entity.PreviewPDF || p.Strategy == entity.PreviewOffice) && labels == entity.LabelsNames:
 		var approved []entity.PreviewPage
 		for _, g := range p.Pages {

@@ -43,6 +43,19 @@ type Render struct {
 	// Intermediate: office, the PDF office-renderer made from the source; pdf-renderer drew the
 	// pages from it (PE-2, ADR-065).
 	Intermediate *Intermediate `json:"intermediate,omitempty"`
+	// Site: an interactive static-site preview (PE-2 Part B): the shipped files are listed in a
+	// manifest whose exact bytes give preview_hash; the manifest is not published, its hash is.
+	Site *Site `json:"site,omitempty"`
+}
+
+// Site describes a packaged site: the directory shipped, how many files and bytes, the manifest's
+// sha256, and the opt-in text version the seller ticked.
+type Site struct {
+	Root           string `json:"root"`
+	Files          int    `json:"files"`
+	Bytes          int64  `json:"bytes"`
+	ManifestSHA256 string `json:"manifest_sha256"`
+	ConsentVersion string `json:"consent_version"`
 }
 
 // Intermediate is a file Prova made between the source and the published outputs.

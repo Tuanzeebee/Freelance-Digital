@@ -12,6 +12,7 @@ import (
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/site"
 )
 
 // TopicAssetPreview carries preview work to asset-worker (queue asset-worker.preview). The
@@ -47,6 +48,7 @@ type PreviewUsecase struct {
 	enabled  bool
 	pdf      bool // PREVIEW_PDF_ENABLED (Part D)
 	office   bool // PREVIEW_OFFICE_ENABLED (PE-2); office previews also need pdf
+	site     bool // PREVIEW_SITE_ENABLED (PE-2 Part B)
 	now      func() time.Time
 
 	keys    PreviewKeyStore // WithServing
@@ -73,6 +75,13 @@ func (u *PreviewUsecase) WithOffice(enabled bool) *PreviewUsecase {
 	return u
 }
 
+// WithSite turns interactive site previews on or off (PREVIEW_SITE_ENABLED, PE-2 Part B). Off: no
+// site option, create refused, published sites hidden and no session handed out.
+func (u *PreviewUsecase) WithSite(enabled bool) *PreviewUsecase {
+	u.site = enabled
+	return u
+}
+
 // off: a strategy whose flag is off (its option is not offered, its previews are hidden).
 func (u *PreviewUsecase) off(strategy string) bool {
 	switch strategy {
@@ -80,6 +89,8 @@ func (u *PreviewUsecase) off(strategy string) bool {
 		return !u.pdf
 	case entity.PreviewOffice:
 		return !u.pdf || !u.office
+	case entity.PreviewSite:
+		return !u.site
 	}
 	return false
 }
@@ -172,7 +183,37 @@ func (u *PreviewUsecase) Create(ctx context.Context, owner, assetID uuid.UUID, s
 	default:
 		return nil, fmt.Errorf("%s: %w: strategy %q", op, ErrNotPreviewable, strategy)
 	}
-	n, err := u.previews.CountCreatedSince(ctx, owner, u.now().Add(-24*time.Hour))
+	return u.store(ctx, op, p, action)
+}
+
+// CreateSite records an interactive site preview of one directory holding an index.html (PE-2
+// Part B). consent must be the current opt-in version: the seller accepts that every file under
+// the root reaches the viewer's browser as it is.
+func (u *PreviewUsecase) CreateSite(ctx context.Context, owner, assetID uuid.UUID, root, consent string) (*entity.Preview, error) {
+	const op = "PreviewUsecase.CreateSite"
+	a, opts, err := u.ownedPreviewable(ctx, owner, assetID)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	if u.off(entity.PreviewSite) {
+		return nil, fmt.Errorf("%s: %w: site previews are off", op, ErrNotPreviewable)
+	}
+	if consent != site.ConsentVersion {
+		return nil, &ValidationError{Field: "consent_version", Msg: "the seller must accept the current site preview terms (" + site.ConsentVersion + ")"}
+	}
+	if !slices.Contains(findOption(opts, entity.PreviewSite).SourcePaths, root) {
+		return nil, fmt.Errorf("%s: %w: not a site root", op, ErrSelectionInvalid)
+	}
+	now := u.now().UTC()
+	p := &entity.Preview{ID: uuid.New(), AssetID: a.ID, ContentHash: a.ContentHash, BundleVersion: max(a.Version, 1),
+		Strategy: entity.PreviewSite, Status: entity.PreviewQueued, Labels: entity.LabelsNames, RequestedBy: owner,
+		SiteRoot: root, ConsentVersion: consent, ConsentAt: &now}
+	return u.store(ctx, op, p, PreviewActionRender)
+}
+
+// store applies the owner's daily quota and records p with its first job.
+func (u *PreviewUsecase) store(ctx context.Context, op string, p *entity.Preview, action string) (*entity.Preview, error) {
+	n, err := u.previews.CountCreatedSince(ctx, p.RequestedBy, u.now().Add(-24*time.Hour))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}

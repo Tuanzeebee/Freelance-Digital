@@ -8,6 +8,7 @@ import (
 	imaging "github.com/Tuanzeebee/Freelance-Digital/packages/go-imaging"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/site"
 )
 
 // NormalizeEntry turns a zip entry name into the name previews use (spec §8): backslashes become
@@ -63,7 +64,11 @@ func DetectOptions(tree []PreviewEntry) []PreviewOption {
 	pdf := PreviewOption{Strategy: entity.PreviewPDF, SourcePaths: []string{}, Skipped: map[string]int{}}
 	office := PreviewOption{Strategy: entity.PreviewOffice, SourcePaths: []string{}, Skipped: map[string]int{}}
 	seen := map[*PreviewOption]map[string]bool{&img: {}, &wf: {}, &pdf: {}, &office: {}}
+	var names []string
 	for _, e := range sorted {
+		if name, ok := NormalizeEntry(e.Path); ok {
+			names = append(names, name)
+		}
 		ext := strings.ToLower(path.Ext(e.Path))
 		opt, limit := &img, int64(imaging.MaxBytes)
 		switch {
@@ -96,7 +101,13 @@ func DetectOptions(tree []PreviewEntry) []PreviewOption {
 			}
 		}
 	}
-	for _, o := range []*PreviewOption{&img, &wf, &pdf, &office} {
+	// site (PE-2 Part B): directories holding an index.html, shallowest first
+	roots := site.Roots(names)
+	sites := PreviewOption{Strategy: entity.PreviewSite, Count: len(roots), SourcePaths: roots[:min(len(roots), entity.MaxPreviewCandidates)]}
+	if sites.SourcePaths == nil {
+		sites.SourcePaths = []string{}
+	}
+	for _, o := range []*PreviewOption{&img, &wf, &pdf, &office, &sites} {
 		if o.Count == 0 {
 			o.Reason = "none_found"
 		}
@@ -104,5 +115,5 @@ func DetectOptions(tree []PreviewEntry) []PreviewOption {
 			o.Skipped = nil
 		}
 	}
-	return []PreviewOption{img, wf, pdf, office}
+	return []PreviewOption{img, wf, pdf, office, sites}
 }

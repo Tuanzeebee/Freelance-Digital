@@ -83,6 +83,11 @@ type Config struct {
 	// they also need PreviewPDFEnabled. OfficeRendererURL is the isolated office-renderer sidecar.
 	PreviewOfficeEnabled bool
 	OfficeRendererURL    string
+	// PreviewSiteEnabled turns on interactive site previews (PREVIEW_SITE_ENABLED, default false,
+	// PE-2 Part B). BucketPreviews is the private bucket of packaged sites (one bucket per trust
+	// boundary, D-23 R-9): preview-gateway reads only this one.
+	PreviewSiteEnabled   bool
+	BucketPreviews       string
 	PreviewSweepInterval time.Duration // how often asset-worker runs the preview sweep
 	PreviewStuckAfter    time.Duration // a scan or render not finished after this is queued again
 }
@@ -152,6 +157,8 @@ func loadEvidence(cfg *Config) error {
 	}
 	cfg.PreviewOfficeEnabled = os.Getenv("PREVIEW_OFFICE_ENABLED") == "true"
 	cfg.OfficeRendererURL = getEnv("OFFICE_RENDERER_URL", "http://office-renderer:8095")
+	cfg.PreviewSiteEnabled = os.Getenv("PREVIEW_SITE_ENABLED") == "true"
+	cfg.BucketPreviews = getEnv("MINIO_BUCKET_PREVIEWS", "asset-previews")
 	if u, err := url.Parse(cfg.OfficeRendererURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("config.Load: OFFICE_RENDERER_URL must be an http(s) URL")
 	}

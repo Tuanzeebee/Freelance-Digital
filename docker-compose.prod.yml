@@ -135,6 +135,8 @@ services:
       PREVIEW_PDF_ENABLED: ${PREVIEW_PDF_ENABLED:-false}
       # PE-2 Office previews (needs PREVIEW_PDF_ENABLED too), default off; office-renderer.
       PREVIEW_OFFICE_ENABLED: ${PREVIEW_OFFICE_ENABLED:-false}
+      # PE-2 Part B interactive site previews, default off (bucket asset-previews, preview-gateway).
+      PREVIEW_SITE_ENABLED: ${PREVIEW_SITE_ENABLED:-false}
       BUILD_SHA: ${IMAGE_TAG:-}
     ports: !override ["127.0.0.1:8082:8082"]
 

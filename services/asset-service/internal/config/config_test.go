@@ -162,3 +162,18 @@ func TestConfig_OfficePreviewOffByDefault_RendererURLChecked(t *testing.T) {
 		t.Fatal("non-http renderer URL accepted")
 	}
 }
+
+func TestConfig_SitePreviewOffByDefault_OwnBucket(t *testing.T) {
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PreviewSiteEnabled || cfg.BucketPreviews != "asset-previews" {
+		t.Fatalf("site on by default or wrong bucket: %v %q", cfg.PreviewSiteEnabled, cfg.BucketPreviews)
+	}
+	t.Setenv("PREVIEW_SITE_ENABLED", "true")
+	t.Setenv("MINIO_BUCKET_PREVIEWS", "p2")
+	if cfg, err = Load(); err != nil || !cfg.PreviewSiteEnabled || cfg.BucketPreviews != "p2" {
+		t.Fatalf("flag or bucket not read: %+v %v", cfg.PreviewSiteEnabled, err)
+	}
+}

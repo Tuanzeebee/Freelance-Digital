@@ -188,6 +188,17 @@ func (m *MinIO) PresignGetInternal(ctx context.Context, bucket, key string, ttl 
 	return u.String(), nil
 }
 
+// DeletePrefix removes every object whose key starts with prefix (idempotent).
+func (m *MinIO) DeletePrefix(ctx context.Context, bucket, prefix string) error {
+	objs := m.core.Client.ListObjects(ctx, bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true})
+	for e := range m.core.Client.RemoveObjects(ctx, bucket, objs, minio.RemoveObjectsOptions{}) {
+		if e.Err != nil {
+			return fmt.Errorf("storage.DeletePrefix: %w", e.Err)
+		}
+	}
+	return nil
+}
+
 // Delete removes an object (idempotent).
 func (m *MinIO) Delete(ctx context.Context, bucket, key string) error {
 	if err := m.core.Client.RemoveObject(ctx, bucket, key, minio.RemoveObjectOptions{}); err != nil {

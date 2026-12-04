@@ -205,6 +205,8 @@ func main() {
 		previewJob.WithPDF(pdfclient.New(cfg.PDFRendererURL, &http.Client{Timeout: 60 * time.Second}), cfg.PreviewPDFEnabled)
 		// PE-2: office-renderer converts in its own container; 60 s per document there.
 		previewJob.WithOffice(officeclient.New(cfg.OfficeRendererURL, &http.Client{Timeout: 90 * time.Second}), cfg.PreviewOfficeEnabled)
+		// PE-2 Part B: sites are copied (never run) into their own bucket; the sweep deletes them there.
+		previewJob.WithSite(store, cfg.BucketPreviews, cfg.PreviewSiteEnabled)
 		go func() {
 			t := time.NewTicker(cfg.PreviewSweepInterval)
 			defer t.Stop()

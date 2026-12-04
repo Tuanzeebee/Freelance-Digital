@@ -230,6 +230,11 @@ func (j *PreviewJob) Sweep(ctx context.Context) (int, error) {
 				return done, fmt.Errorf("%s: %w", op, err)
 			}
 		}
+		if pj.All && j.sites != nil { // a site's live markers go with its last attempt
+			if err := j.sites.DeletePrefix(ctx, j.siteBkt, siteLivePrefix(pj.ID)); err != nil {
+				return done, fmt.Errorf("%s: %w", op, err)
+			}
+		}
 		if err := j.previews.MarkPurged(ctx, pj.ID, pj.To+1); err != nil {
 			return done, fmt.Errorf("%s: %w", op, err)
 		}
@@ -256,6 +261,9 @@ func (j *PreviewJob) purgeAttempt(ctx context.Context, previewID uuid.UUID, atte
 				return err
 			}
 		}
+	}
+	if j.sites != nil {
+		return j.sites.DeletePrefix(ctx, j.siteBkt, siteAttemptPrefix(previewID, attempt))
 	}
 	return nil
 }

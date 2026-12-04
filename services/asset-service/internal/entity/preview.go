@@ -7,12 +7,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// Preview strategies (PE-1 Part C, spec §8; Part D adds pdf, §9.7; PE-2 adds office, ADR-065).
+// Preview strategies (PE-1 Part C, spec §8; Part D adds pdf, §9.7; PE-2 adds office and site, ADR-065).
 const (
 	PreviewImages   = "images"
 	PreviewWorkflow = "workflow"
 	PreviewPDF      = "pdf"
 	PreviewOffice   = "office"
+	PreviewSite     = "site"
 )
 
 // Preview states (spec §8, D-17). FAILED and DISABLED are terminal; `published` is a separate
@@ -74,6 +75,9 @@ const (
 	PreviewErrOfficeCorrupt    = "OFFICE_CORRUPT"
 	PreviewErrOfficeEncrypted  = "OFFICE_ENCRYPTED"
 	PreviewErrOfficeLimit      = "OFFICE_LIMIT"
+	PreviewErrSiteLimit        = "SITE_LIMIT"    // over 2,000 files or 50 MiB once packaged
+	PreviewErrSiteEmpty        = "SITE_EMPTY"    // index.html missing at the root once packaged
+	PreviewErrSiteInfected     = "SITE_INFECTED" // ClamAV matched a file of the site
 )
 
 // previewMoves is the state table: from → allowed targets. A worker re-claiming its own
@@ -123,11 +127,17 @@ type Preview struct {
 	// office: the PDF office-renderer made and pdf-renderer drew the pages from (P1_RENDER)
 	IntermediateSHA256 string
 	IntermediateSize   int64
-	PurgedBelow        int // objects of attempts below this are deleted
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-	Pages              []PreviewPage      // of the current attempt
-	Candidates         []PreviewCandidate // SELECTING only
+	// site: the directory shipped ("/" or "dir/"), the opt-in the seller ticked, and the
+	// publication counter session labels carry (moves on every publish and unpublish)
+	SiteRoot       string
+	ConsentVersion string
+	ConsentAt      *time.Time
+	Publication    int
+	PurgedBelow    int // objects of attempts below this are deleted
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	Pages          []PreviewPage      // of the current attempt
+	Candidates     []PreviewCandidate // SELECTING only
 }
 
 // PreviewPage is one rendered image of a preview.

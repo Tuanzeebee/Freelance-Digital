@@ -277,6 +277,14 @@ func (f *fakeStore) Delete(_ context.Context, bucket, key string) error {
 	delete(f.objects, bucket+"/"+key)
 	return nil
 }
+func (f *fakeStore) DeletePrefix(_ context.Context, bucket, prefix string) error {
+	for k := range f.objects {
+		if strings.HasPrefix(k, bucket+"/"+prefix) {
+			delete(f.objects, k)
+		}
+	}
+	return nil
+}
 
 type nopObject struct{ *bytes.Reader }
 
