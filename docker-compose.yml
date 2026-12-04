@@ -284,6 +284,39 @@ services:
     cpus: 0.5
     networks: [render]
 
+  preview-gateway:
+    # PE-2 Part B (ADR-065): serves the files of interactive site previews at
+    # <label>.PREVIEW_SITE_DOMAIN to the parent page's sandboxed iframe. Same image as asset-service,
+    # fourth entrypoint. Holds the label key and a MinIO user that can only read
+    # asset-previews/site/* (made by minio-init): no database, Redis, queue or other key. Only on the
+    # internal "preview" network with MinIO (Caddy joins it in production, Part C).
+    # Check: scripts/test-preview-gateway-isolation.sh
+    profiles: ["worker", "full"]
+    build:
+      context: .
+      dockerfile: services/asset-service/Dockerfile
+    entrypoint: ["/preview-gateway"]
+    environment:
+      PREVIEW_SITE_ENABLED: ${PREVIEW_SITE_ENABLED:-false}
+      # dev only; production sets its own (shared with asset-service only)
+      PREVIEW_SITE_KEY: ${PREVIEW_SITE_KEY:-6465762d6f6e6c792d707265766965772d736974652d6b65792d6e6f742d612d736563726574}
+      PREVIEW_SITE_DOMAIN: ${PREVIEW_SITE_DOMAIN:-preview.localhost}
+      PREVIEW_PARENT_ORIGIN: ${PREVIEW_PARENT_ORIGIN:-http://localhost:3000}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${PREVIEW_GATEWAY_MINIO_USER:-preview-gateway}
+      MINIO_SECRET_KEY: ${PREVIEW_GATEWAY_MINIO_PASSWORD:-preview-gateway-dev-secret}
+      MINIO_BUCKET_PREVIEWS: asset-previews
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.5
+    networks: [preview]
+
   office-renderer:
     # PE-2 Part A (ADR-065): converts one seller Office file to a PDF with LibreOffice, which then
     # goes to pdf-renderer. Its own image (LibreOffice does not fit the distroless asset image).
@@ -374,6 +407,7 @@ services:
       # Browsers PUT upload parts directly: allow the web origin.
       MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:3000
     ports: ["9000:9000", "9001:9001"] # S3 API / console
+    networks: [default, preview]
     volumes:
       - minio-data:/data
     healthcheck:
@@ -526,8 +560,12 @@ services:
         condition: service_completed_successfully
 
   minio-init:
-    # Creates the private buckets once; staging objects expire after 1 day.
+    # Creates the private buckets once; staging objects expire after 1 day. With a password set, also
+    # the read-only preview-gateway user (GetObject on asset-previews/site/* only, PE-2 Part B).
     image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z
+    environment:
+      PREVIEW_GATEWAY_MINIO_USER: ${PREVIEW_GATEWAY_MINIO_USER:-preview-gateway}
+      PREVIEW_GATEWAY_MINIO_PASSWORD: ${PREVIEW_GATEWAY_MINIO_PASSWORD:-preview-gateway-dev-secret}
     depends_on:
       minio:
         condition: service_healthy
@@ -550,7 +588,13 @@ services:
       mc ilm rule add --expire-days 45 local/kyc-documents &&
       mc ilm rule add --expire-days 1 local/asset-staging &&
       mc ilm rule add --expire-days 1 local/dispute-staging &&
-      mc ilm rule add --expire-days 1 local/job-staging || true
+      mc ilm rule add --expire-days 1 local/job-staging || true;
+      if [ -n \"$${PREVIEW_GATEWAY_MINIO_PASSWORD}\" ]; then
+      printf '{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::asset-previews/site/*\"]}]}' > /tmp/preview-gateway.json &&
+      mc admin policy create local preview-gateway-read /tmp/preview-gateway.json &&
+      mc admin user add local $${PREVIEW_GATEWAY_MINIO_USER} $${PREVIEW_GATEWAY_MINIO_PASSWORD} &&
+      { mc admin policy attach local preview-gateway-read --user $${PREVIEW_GATEWAY_MINIO_USER} || true; };
+      fi
       "
 
   migrate:
@@ -782,6 +826,9 @@ networks:
     internal: true
   # PE-2 Part A: asset-worker <-> office-renderer only; internal, and not shared with pdf-renderer.
   office:
+    internal: true
+  # PE-2 Part B: preview-gateway <-> MinIO (and Caddy in production) only; internal, no egress.
+  preview:
     internal: true
 
 volumes:

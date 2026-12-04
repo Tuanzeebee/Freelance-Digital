@@ -32,6 +32,9 @@ services:
   pdf-renderer:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-asset-service:${IMAGE_TAG:?set IMAGE_TAG}
     build: !reset null
+  preview-gateway:
+    image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-asset-service:${IMAGE_TAG:?set IMAGE_TAG}
+    build: !reset null
   office-renderer:
     image: ${IMAGE_REGISTRY:?set IMAGE_REGISTRY}/fdasmart-office-renderer:${IMAGE_TAG:?set IMAGE_TAG}
     build: *release

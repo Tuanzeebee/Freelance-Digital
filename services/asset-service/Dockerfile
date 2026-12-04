@@ -16,12 +16,14 @@ COPY services/asset-service/ ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/app ./ \
     && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/asset-worker ./cmd/asset-worker \
-    && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/pdf-renderer ./cmd/pdf-renderer
+    && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/pdf-renderer ./cmd/pdf-renderer \
+    && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/preview-gateway ./cmd/preview-gateway
 
-# One image, three entrypoints: /app (HTTP API), /asset-worker (pipeline) and /pdf-renderer
-# (PE-1 Part D: its own container, no secrets, internal network only).
+# One image, four entrypoints: /app (HTTP API), /asset-worker (pipeline), /pdf-renderer
+# (PE-1 Part D: its own container, no secrets, internal network only) and /preview-gateway (PE-2
+# Part B: serves packaged sites to the parent page's iframe, read-only storage user only).
 FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=builder /out/app /out/asset-worker /out/pdf-renderer /
+COPY --from=builder /out/app /out/asset-worker /out/pdf-renderer /out/preview-gateway /
 COPY services/asset-service/NOTICE /NOTICE
 EXPOSE 8082
 ENTRYPOINT ["/app"]
