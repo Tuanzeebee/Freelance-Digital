@@ -547,4 +547,25 @@ func TestPreviewRepo_SiteStrategy_ConsentAndPublication(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT outcome FROM preview_views WHERE guest_session = $1`, g).Scan(&outcome); err != nil || outcome != "opened" {
 		t.Fatalf("outcome %q %v", outcome, err)
 	}
+	// the daily quota counts opened site sessions of one account, not refusals or other strategies
+	viewer := uuid.New()
+	for _, o := range []string{"opened", "opened", "refused_quota", "refused_flag"} {
+		if err := pr.AddSiteView(ctx, p.ID, viewer, o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	img := newPreview(a, entity.PreviewImages)
+	if err := pr.Create(ctx, img); err != nil {
+		t.Fatal(err)
+	}
+	_ = pr.AddView(ctx, img.ID, &viewer, nil)
+	if n, err := pr.CountSiteSessions(ctx, viewer, time.Now().Add(-time.Hour)); err != nil || n != 2 {
+		t.Fatalf("site sessions %d %v", n, err)
+	}
+	if n, _ := pr.CountSiteSessions(ctx, viewer, time.Now().Add(time.Hour)); n != 0 {
+		t.Fatalf("since the future %d", n)
+	}
+	if err := pr.AddSiteView(ctx, p.ID, viewer, "bogus"); err == nil {
+		t.Fatal("unknown outcome stored")
+	}
 }

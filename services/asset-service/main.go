@@ -158,7 +158,8 @@ func main() {
 			WithServing(redisx.NewPreviewKeys(rdb), store, cfg.BucketMedia). // PE-1 Part C: 404 while the flag is off
 			WithPDF(cfg.PreviewPDFEnabled).                                  // Part D: pdf hidden while off
 			WithOffice(cfg.PreviewOfficeEnabled).                            // PE-2: office hidden while off (or pdf off)
-			WithSite(cfg.PreviewSiteEnabled),                                // PE-2 Part B: sites hidden while off
+			WithSite(cfg.PreviewSiteEnabled).                                // PE-2 Part B: sites hidden while off
+			WithSiteSessions(store, cfg.BucketPreviews, cfg.PreviewSiteKey, cfg.PreviewSiteURL),
 	}, redisx.NewRateLimiter(rdb)).Register(app, requireIdentity, optionalIdentity)
 
 	// --- Run with graceful shutdown

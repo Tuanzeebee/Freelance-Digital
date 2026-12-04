@@ -21,6 +21,34 @@ type fakePreviewRepo struct {
 	views  map[uuid.UUID]time.Time
 	// viewRows records AddView calls in order (no IP column exists to record).
 	viewRows []viewRow
+	// siteViews records AddSiteView calls in order.
+	siteViews []siteViewRow
+}
+
+type siteViewRow struct {
+	preview uuid.UUID
+	account *uuid.UUID
+	outcome string
+	at      time.Time
+}
+
+func (f *fakePreviewRepo) AddSiteView(_ context.Context, previewID, account uuid.UUID, outcome string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.siteViews = append(f.siteViews, siteViewRow{preview: previewID, account: &account, outcome: outcome, at: time.Now()})
+	return nil
+}
+
+func (f *fakePreviewRepo) CountSiteSessions(_ context.Context, account uuid.UUID, since time.Time) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, r := range f.siteViews {
+		if *r.account == account && r.outcome == "opened" && !r.at.Before(since) {
+			n++
+		}
+	}
+	return n, nil
 }
 
 type viewRow struct{ account, guest *uuid.UUID }

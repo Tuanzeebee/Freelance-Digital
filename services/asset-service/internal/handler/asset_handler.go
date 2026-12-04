@@ -187,6 +187,8 @@ func fail(c *fiber.Ctx, op string, err error) error {
 		return Fail(c, fiber.StatusConflict, "PREVIEW_CHANGED", "the preview changed since you reviewed it; review it again")
 	case errors.Is(err, usecase.ErrPreviewQuota):
 		return Fail(c, fiber.StatusTooManyRequests, "PREVIEW_QUOTA", "at most 20 previews per day")
+	case errors.Is(err, usecase.ErrSiteQuota):
+		return Fail(c, fiber.StatusTooManyRequests, "SITE_SESSION_QUOTA", "at most 30 live preview sessions per day")
 	case errors.Is(err, usecase.ErrPreviewToken):
 		return Fail(c, fiber.StatusForbidden, "PREVIEW_TOKEN", "this preview link expired or was revoked")
 	case errors.Is(err, usecase.ErrInvalidState), errors.Is(err, usecase.ErrInvalidTransition), errors.Is(err, repository.ErrStaleState):

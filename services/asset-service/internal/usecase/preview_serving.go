@@ -345,6 +345,9 @@ func (u *PreviewUsecase) Publish(ctx context.Context, owner, assetID, previewID 
 	if !ok {
 		return nil, fmt.Errorf("%s: %w", op, ErrPreviewChanged)
 	}
+	if err := u.killSite(ctx, p); err != nil { // publication moved: the owner's review labels stop too
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
 	if p, err = u.previews.Get(ctx, p.ID); err != nil {
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
@@ -362,6 +365,9 @@ func (u *PreviewUsecase) Unpublish(ctx context.Context, owner, assetID, previewI
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	if err := u.keys.RevokeAll(ctx, p.ID); err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	if err := u.killSite(ctx, p); err != nil {
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	if p, err = u.previews.Get(ctx, p.ID); err != nil {
@@ -388,6 +394,9 @@ func (u *PreviewUsecase) Delete(ctx context.Context, owner, assetID, previewID u
 		}
 	}
 	if err := u.keys.RevokeAll(ctx, p.ID); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	if err := u.killSite(ctx, p); err != nil {
 		return fmt.Errorf("%s: %w", op, err)
 	}
 	return nil
@@ -418,6 +427,9 @@ func (u *PreviewUsecase) Disable(ctx context.Context, moderator, assetID, previe
 		return fmt.Errorf("%s: %w: preview is %s", op, ErrInvalidState, p.Status)
 	}
 	if err := u.keys.RevokeAll(ctx, p.ID); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	if err := u.killSite(ctx, p); err != nil {
 		return fmt.Errorf("%s: %w", op, err)
 	}
 	return nil

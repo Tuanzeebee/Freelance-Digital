@@ -154,6 +154,11 @@ func (j *PreviewJob) supersede(ctx context.Context, parentID, childID uuid.UUID)
 				return err
 			}
 		}
+		if p.Strategy == entity.PreviewSite && j.sites != nil { // its session labels stop at once
+			if err := j.sites.DeletePrefix(ctx, j.siteBkt, siteLivePrefix(p.ID)); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

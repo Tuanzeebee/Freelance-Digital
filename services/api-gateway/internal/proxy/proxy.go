@@ -203,6 +203,8 @@ func Register(app *fiber.App, cfg Config) {
 	api.Get("/assets/*", cfg.OptionalAuth, asset)
 	api.Post("/assets/:id/track", cfg.OptionalAuth, asset)
 	api.Post("/assets/:id/preview-sessions", cfg.OptionalAuth, perAccountLimit(30), asset) // PE-1 Part C: guests may preview
+	// PE-2 Part B: an interactive site session needs a sign-in (Q5); asset-service also counts 30 a day.
+	api.Post("/assets/:id/previews/:pid/site-session", cfg.RequireAuth, perAccountLimit(30), asset)
 	api.All("/assets", cfg.RequireAuth, asset)
 	api.All("/assets/*", cfg.RequireAuth, asset)
 	api.Post("/me/assets/drafts/from-generation", cfg.WebOrMCP(cfg.RequireAuth, "drafts.create"), perAccountLimit(20), asset)

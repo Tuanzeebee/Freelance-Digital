@@ -54,6 +54,11 @@ type PreviewUsecase struct {
 	keys    PreviewKeyStore // WithServing
 	objects PreviewObjects
 	media   string
+
+	siteStore SiteStore // WithSiteSessions (PE-2 Part B)
+	siteBkt   string
+	siteKey   []byte
+	siteURL   string
 }
 
 // NewPreviewUsecase constructs a PreviewUsecase; with enabled false every call is ErrNotFound.

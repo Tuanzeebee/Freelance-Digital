@@ -3,6 +3,7 @@ package config
 import (
 	"crypto/ed25519"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"net/url"
@@ -86,8 +87,13 @@ type Config struct {
 	// PreviewSiteEnabled turns on interactive site previews (PREVIEW_SITE_ENABLED, default false,
 	// PE-2 Part B). BucketPreviews is the private bucket of packaged sites (one bucket per trust
 	// boundary, D-23 R-9): preview-gateway reads only this one.
-	PreviewSiteEnabled   bool
-	BucketPreviews       string
+	PreviewSiteEnabled bool
+	BucketPreviews     string
+	// PreviewSiteKey signs session labels (PREVIEW_SITE_KEY, hex, at least 32 bytes; shared with
+	// preview-gateway only). PreviewSiteURL is the session URL with * for the label
+	// (PREVIEW_SITE_URL, e.g. https://*.provaspace.me/).
+	PreviewSiteKey       []byte
+	PreviewSiteURL       string
 	PreviewSweepInterval time.Duration // how often asset-worker runs the preview sweep
 	PreviewStuckAfter    time.Duration // a scan or render not finished after this is queued again
 }
@@ -159,6 +165,18 @@ func loadEvidence(cfg *Config) error {
 	cfg.OfficeRendererURL = getEnv("OFFICE_RENDERER_URL", "http://office-renderer:8095")
 	cfg.PreviewSiteEnabled = os.Getenv("PREVIEW_SITE_ENABLED") == "true"
 	cfg.BucketPreviews = getEnv("MINIO_BUCKET_PREVIEWS", "asset-previews")
+	cfg.PreviewSiteURL = getEnv("PREVIEW_SITE_URL", "http://*.preview.localhost:28096/")
+	if u, err := url.Parse(strings.Replace(cfg.PreviewSiteURL, "*", "x", 1)); err != nil || (u.Scheme != "http" && u.Scheme != "https") ||
+		strings.Count(cfg.PreviewSiteURL, "*") != 1 || !strings.HasPrefix(cfg.PreviewSiteURL, u.Scheme+"://*.") || u.Path != "/" || u.RawQuery != "" {
+		return fmt.Errorf("config.Load: PREVIEW_SITE_URL must look like https://*.provaspace.me/")
+	}
+	if cfg.PreviewSiteEnabled {
+		key, err := hex.DecodeString(os.Getenv("PREVIEW_SITE_KEY"))
+		if err != nil || len(key) < 32 {
+			return fmt.Errorf("config.Load: PREVIEW_SITE_KEY must be at least 32 bytes, hex, when PREVIEW_SITE_ENABLED")
+		}
+		cfg.PreviewSiteKey = key
+	}
 	if u, err := url.Parse(cfg.OfficeRendererURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("config.Load: OFFICE_RENDERER_URL must be an http(s) URL")
 	}

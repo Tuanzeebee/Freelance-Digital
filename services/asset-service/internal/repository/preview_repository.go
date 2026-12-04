@@ -61,6 +61,11 @@ type PreviewRepository interface {
 	Disable(ctx context.Context, id, by uuid.UUID, reason string) (bool, error)
 	// AddView logs who opened a preview: an account or a random guest session, never an IP.
 	AddView(ctx context.Context, previewID uuid.UUID, account, guest *uuid.UUID) error
+	// AddSiteView logs a signed-in request for a site session and its outcome (opened,
+	// refused_quota, refused_flag; R-10).
+	AddSiteView(ctx context.Context, previewID, account uuid.UUID, outcome string) error
+	// CountSiteSessions counts the site sessions an account opened since a time (daily quota).
+	CountSiteSessions(ctx context.Context, account uuid.UUID, since time.Time) (int, error)
 }
 
 // PreviewFinish is where a preview goes once its last page is moderated.
@@ -565,6 +570,24 @@ func (r *pgPreviewRepository) Disable(ctx context.Context, id, by uuid.UUID, rea
 		return false, fmt.Errorf("pgPreviewRepository.Disable: %w", err)
 	}
 	return tag.RowsAffected() == 1, nil
+}
+
+func (r *pgPreviewRepository) AddSiteView(ctx context.Context, previewID, account uuid.UUID, outcome string) error {
+	if _, err := r.pool.Exec(ctx, `INSERT INTO preview_views (id, preview_id, account_id, outcome) VALUES ($1,$2,$3,$4)`,
+		uuid.New(), previewID, account, outcome); err != nil {
+		return fmt.Errorf("pgPreviewRepository.AddSiteView: %w", err)
+	}
+	return nil
+}
+
+func (r *pgPreviewRepository) CountSiteSessions(ctx context.Context, account uuid.UUID, since time.Time) (int, error) {
+	var n int
+	err := r.pool.QueryRow(ctx, `SELECT count(*) FROM preview_views v JOIN asset_previews p ON p.id = v.preview_id
+	  WHERE v.account_id = $1 AND v.viewed_at >= $2 AND v.outcome = 'opened' AND p.strategy = 'site'`, account, since).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("pgPreviewRepository.CountSiteSessions: %w", err)
+	}
+	return n, nil
 }
 
 func (r *pgPreviewRepository) AddView(ctx context.Context, previewID uuid.UUID, account, guest *uuid.UUID) error {

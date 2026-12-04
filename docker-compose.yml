@@ -223,6 +223,9 @@ services:
       # PE-2 Part B: interactive site previews, copied (never run) into their own private bucket.
       PREVIEW_SITE_ENABLED: ${PREVIEW_SITE_ENABLED:-false}
       MINIO_BUCKET_PREVIEWS: asset-previews
+      # dev only, the same value as preview-gateway's; production sets its own
+      PREVIEW_SITE_KEY: ${PREVIEW_SITE_KEY:-6465762d6f6e6c792d707265766965772d736974652d6b65792d6e6f742d612d736563726574}
+      PREVIEW_SITE_URL: ${PREVIEW_SITE_URL:-http://*.preview.localhost:28096/}
     depends_on:
       postgres:
         condition: service_healthy

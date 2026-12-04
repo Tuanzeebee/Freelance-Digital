@@ -57,6 +57,9 @@ func TestRegister_RoutesAssetPathsToAssetService(t *testing.T) {
 		{"POST", "/api/v1/assets/123/track", false, 200, "asset"},
 		// PE-1 Part C: guests open a preview session; the 15-minute key in ?s= opens the pages.
 		{"POST", "/api/v1/assets/123/preview-sessions", false, 200, "asset"},
+		// PE-2 Part B: interactive site sessions are for signed-in accounts only.
+		{"POST", "/api/v1/assets/123/previews/456/site-session", false, 401, ""},
+		{"POST", "/api/v1/assets/123/previews/456/site-session", true, 200, "asset"},
 		{"GET", "/api/v1/assets/123/previews/456/pages/1/lg?s=k", false, 200, "asset"},
 		{"POST", "/api/v1/assets/123/previews", false, 401, ""},
 		{"POST", "/api/v1/assets/123/previews/456/publish", false, 401, ""},

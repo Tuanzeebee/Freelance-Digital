@@ -11,6 +11,16 @@ services:
     ports: !override ["28025:8025"] # e2e_dispute reads guest report links from the API
   minio:
     ports: !override ["29000:9000"]
+  preview-proxy:
+    # PE-2 Part B, local only: plays Caddy's part (production joins Caddy to the preview network, Part
+    # C) so a browser reaches <label>.preview.localhost:28096 while preview-gateway itself stays on
+    # the internal preview network. Keeps the Host header.
+    image: caddy:2.10.2-alpine
+    profiles: ["worker", "full"]
+    command: ["caddy", "reverse-proxy", "--from", ":8096", "--to", "preview-gateway:8096"]
+    ports: ["28096:8096"]
+    networks: [default, preview]
+    depends_on: [preview-gateway]
   meilisearch:
     ports: !override ["27700:7700"]
   clamav:

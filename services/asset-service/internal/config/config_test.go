@@ -173,7 +173,26 @@ func TestConfig_SitePreviewOffByDefault_OwnBucket(t *testing.T) {
 	}
 	t.Setenv("PREVIEW_SITE_ENABLED", "true")
 	t.Setenv("MINIO_BUCKET_PREVIEWS", "p2")
-	if cfg, err = Load(); err != nil || !cfg.PreviewSiteEnabled || cfg.BucketPreviews != "p2" {
-		t.Fatalf("flag or bucket not read: %+v %v", cfg.PreviewSiteEnabled, err)
+	if _, err = Load(); err == nil {
+		t.Fatal("site previews on without a label key")
+	}
+	t.Setenv("PREVIEW_SITE_KEY", strings.Repeat("ab", 16))
+	if _, err = Load(); err == nil {
+		t.Fatal("a 16-byte label key accepted")
+	}
+	t.Setenv("PREVIEW_SITE_KEY", strings.Repeat("ab", 32))
+	if cfg, err = Load(); err != nil || !cfg.PreviewSiteEnabled || cfg.BucketPreviews != "p2" || len(cfg.PreviewSiteKey) != 32 ||
+		cfg.PreviewSiteURL != "http://*.preview.localhost:28096/" {
+		t.Fatalf("flag, bucket, key or url not read: %+v %v", cfg.PreviewSiteURL, err)
+	}
+	for _, bad := range []string{"https://provaspace.me/", "https://*.provaspace.me/*/", "ftp://*.provaspace.me/", "https://x*.provaspace.me/", "https://*.provaspace.me/path"} {
+		t.Setenv("PREVIEW_SITE_URL", bad)
+		if _, err := Load(); err == nil {
+			t.Errorf("PREVIEW_SITE_URL %q accepted", bad)
+		}
+	}
+	t.Setenv("PREVIEW_SITE_URL", "https://*.provaspace.me/")
+	if cfg, err = Load(); err != nil || cfg.PreviewSiteURL != "https://*.provaspace.me/" {
+		t.Fatalf("url %v", err)
 	}
 }

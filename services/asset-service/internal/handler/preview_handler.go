@@ -23,6 +23,7 @@ func (h *AssetHandler) registerPreviews(app *fiber.App, api fiber.Router, requir
 	api.Post("/:id/previews/:pid/publish", requireIdentity, write, h.previewPublish)
 	api.Post("/:id/previews/:pid/unpublish", requireIdentity, write, h.previewUnpublish)
 	api.Delete("/:id/previews/:pid", requireIdentity, write, h.previewDelete)
+	api.Post("/:id/previews/:pid/site-session", requireIdentity, h.rateLimit("site-session", 30, time.Minute), h.previewSiteSession)
 	api.Post("/:id/preview-sessions", optionalIdentity, h.rateLimit("preview-session", 30, time.Minute), h.previewSession)
 	api.Get("/:id/previews/:pid/pages/:n/:size", pages, h.previewImage(usecase.PreviewPage))
 	api.Get("/:id/previews/:pid/candidates/:n", pages, h.previewImage(usecase.PreviewCandidate))
@@ -211,6 +212,25 @@ func (h *AssetHandler) previewSession(c *fiber.Ctx) error {
 	}
 	c.Set(fiber.HeaderCacheControl, "private, no-store")
 	return success(c, fiber.StatusCreated, fiber.Map{"token": tok, "expires_at": exp.UTC()})
+}
+
+// previewSiteSession opens a 15-minute session on an interactive site preview (PE-2 Part B): signed-in
+// only (Q5), the URL's first DNS label is the session.
+func (h *AssetHandler) previewSiteSession(c *fiber.Ctx) error {
+	ident, err := signedIn(c)
+	if ident == nil {
+		return err
+	}
+	id, pid, err := previewIDs(c)
+	if pid == uuid.Nil {
+		return err
+	}
+	u, exp, err := h.Previews.SiteSession(c.Context(), ident.AccountID, isModerator(c), id, pid)
+	if err != nil {
+		return fail(c, "site session", err)
+	}
+	c.Set(fiber.HeaderCacheControl, "private, no-store")
+	return success(c, fiber.StatusCreated, fiber.Map{"url": u, "expires_at": exp.UTC()})
 }
 
 func (h *AssetHandler) previewImage(kind string) fiber.Handler {

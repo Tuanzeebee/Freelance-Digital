@@ -40,6 +40,8 @@ func TestPreviewRoutes_FlagOff_404(t *testing.T) {
 		{http.MethodPost, "/api/v1/assets/" + id + "/previews/" + pid + "/unpublish", ""},
 		{http.MethodDelete, "/api/v1/assets/" + id + "/previews/" + pid, ""},
 		{http.MethodPost, "/api/v1/assets/" + id + "/preview-sessions", `{"preview_id":"` + pid + `"}`},
+		{http.MethodPost, "/api/v1/assets/" + id + "/previews/" + pid + "/site-session", ""},
+		{http.MethodPost, "/api/v1/assets/" + id + "/previews", `{"strategy":"site","site_root":"dist/","consent_version":"site-v1"}`},
 		{http.MethodGet, "/api/v1/assets/" + id + "/previews/" + pid + "/pages/1/lg?s=x", ""},
 		{http.MethodGet, "/api/v1/assets/" + id + "/previews/" + pid + "/candidates/0?s=x", ""},
 	} {
@@ -61,6 +63,15 @@ func TestRoute_PreviewOptions_NotShadowedByID(t *testing.T) {
 	}
 	if code := status(t, app, httptest.NewRequest(http.MethodGet, "/api/v1/assets/"+id+"/previews", nil)); code != http.StatusNotFound {
 		t.Fatalf("previews as a guest = %d", code)
+	}
+}
+
+// PE-2 Part B (Q5): a site session needs a sign-in; guests get 401, never a label.
+func TestSiteSession_GuestRefused(t *testing.T) {
+	app := previewApp(t)
+	path := "/api/v1/assets/" + uuid.NewString() + "/previews/" + uuid.NewString() + "/site-session"
+	if code := status(t, app, httptest.NewRequest(http.MethodPost, path, nil)); code != http.StatusUnauthorized {
+		t.Fatalf("guest site session = %d", code)
 	}
 }
 
@@ -106,6 +117,7 @@ func TestPreviewErrors_Mapped(t *testing.T) {
 		usecase.ErrPreviewChanged:   {http.StatusConflict, "PREVIEW_CHANGED"},
 		usecase.ErrPreviewQuota:     {http.StatusTooManyRequests, "PREVIEW_QUOTA"},
 		usecase.ErrPreviewToken:     {http.StatusForbidden, "PREVIEW_TOKEN"},
+		usecase.ErrSiteQuota:        {http.StatusTooManyRequests, "SITE_SESSION_QUOTA"},
 		repository.ErrNotFound:      {http.StatusNotFound, "NOT_FOUND"},
 	} {
 		app := fiber.New()
