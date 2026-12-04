@@ -1,6 +1,6 @@
 # ADR-065: Office document previews and interactive static-site previews (PE-2)
 
-- **Status:** Proposed (04/12/2026, branch `feature/verified-pe2`; Accepted only at STOP D)
+- **Status:** Accepted (05/12/2026, D-26; merged into `main` with PR #141, 438c1d5d)
 - **Context:** plan and spec `docs/superpowers/plans/2026-12-03-verified-pe2.md` (owner decisions Q1–Q8 of 03/12 and D-23 of 04/12). Extends ADR-064 (PE-1: receipts, watermarked image/workflow/PDF previews).
 
 ## Context
