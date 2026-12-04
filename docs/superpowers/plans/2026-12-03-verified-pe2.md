@@ -134,7 +134,7 @@ No NSFW pass on HTML (R-2); images inside the site are not machine-moderated eit
 
 **Session API** (asset-service, behind the gateway, signed-in only):
 `POST /api/v1/assets/:id/previews/:pid/site-session` → `{url, expires_at}`. Checks flag, published, consent present, viewer quota (R-3), writes a `preview_views` row (account, preview, time, outcome), returns
-`https://<label>.<PREVIEW_SITE_DOMAIN>/` with `label = base32lower(preview_id[16] ‖ publication[4] ‖ exp[4] ‖ HMAC-SHA256(key, …)[:12])` = 58 characters (DNS limit 63). `publication` changes on every publish, so unpublish/republish kills old labels (the Part C lesson). Owner and moderators get sessions for unpublished READY sites.
+`https://<label>.<PREVIEW_SITE_DOMAIN>/` with `label = base32lower(preview_id[16] ‖ publication[4] ‖ exp[4] ‖ HMAC-SHA256(key, …)[:12])` = 58 characters (DNS limit 63). *Amended in D1 (ledger): `… ‖ exp[4] ‖ nonce[4] ‖ HMAC[:8]`, same 58 characters, because sessions of one preview opened in the same second shared a label.* `publication` changes on every publish, so unpublish/republish kills old labels (the Part C lesson). Owner and moderators get sessions for unpublished READY sites.
 
 **preview-gateway** (`cmd/preview-gateway`, stdlib `net/http`, no Fiber):
 - Env: `PREVIEW_SITE_KEY` (HMAC, shared only with asset-service), a MinIO user **read-only on `asset-previews/site/*`**, `PREVIEW_PARENT_ORIGIN` (`https://provaspace.app`), `PREVIEW_SITE_DOMAIN`. No DB, Redis, queue, KEK, receipt key.

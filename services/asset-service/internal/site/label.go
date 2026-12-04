@@ -2,6 +2,7 @@ package site
 
 import (
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base32"
 	"encoding/binary"
@@ -14,10 +15,12 @@ import (
 )
 
 // A session label is the first DNS label of a session's host, <label>.<PREVIEW_SITE_DOMAIN>
-// (spec 4.2): base32(preview_id[16] ‖ publication[4] ‖ expires[4] ‖ HMAC-SHA256(key, …)[:12]),
+// (spec 4.2): base32(preview_id[16] ‖ publication[4] ‖ expires[4] ‖ nonce[4] ‖ HMAC-SHA256(key, …)[:8]),
 // lower case, 58 characters (a DNS label holds 63). asset-service makes it, preview-gateway reads
 // it; only they hold the key. Every session is its own origin, so pages of two sessions never share
-// storage, and a label stops when the preview's publication moves or it expires.
+// storage, and a label stops when the preview's publication moves or it expires. The random nonce
+// keeps two sessions of one preview opened in the same second apart; a 64-bit tag is enough for a
+// bearer that lives 15 minutes and is only checked online.
 
 // LabelLen is the length of every label.
 const LabelLen = 58
@@ -40,9 +43,9 @@ type Grant struct {
 
 func labelMAC(key, payload []byte) []byte {
 	m := hmac.New(sha256.New, key)
-	m.Write([]byte("prova-site-label-v1\x00"))
+	m.Write([]byte("prova-site-label-v2\x00"))
 	m.Write(payload)
-	return m.Sum(nil)[:12]
+	return m.Sum(nil)[:8]
 }
 
 // NewLabel makes the label of a session.
@@ -51,6 +54,8 @@ func NewLabel(key []byte, previewID uuid.UUID, publication uint32, expires time.
 	raw = append(raw, previewID[:]...)
 	raw = binary.BigEndian.AppendUint32(raw, publication)
 	raw = binary.BigEndian.AppendUint32(raw, uint32(expires.Unix())) // #nosec G115 -- seconds fit uint32 until 2106
+	raw = append(raw, make([]byte, 4)...)
+	_, _ = rand.Read(raw[24:28]) // never fails (crypto/rand panics instead)
 	raw = append(raw, labelMAC(key, raw)...)
 	return strings.ToLower(labelEncoding.EncodeToString(raw))
 }
@@ -62,7 +67,7 @@ func ParseLabel(key []byte, label string, now time.Time) (Grant, error) {
 		return Grant{}, ErrLabel
 	}
 	raw, err := labelEncoding.DecodeString(strings.ToUpper(label))
-	if err != nil || len(raw) != 36 || !hmac.Equal(raw[24:], labelMAC(key, raw[:24])) {
+	if err != nil || len(raw) != 36 || !hmac.Equal(raw[28:], labelMAC(key, raw[:28])) {
 		return Grant{}, ErrLabel
 	}
 	g := Grant{PreviewID: uuid.UUID(raw[:16]), Publication: binary.BigEndian.Uint32(raw[16:20]),

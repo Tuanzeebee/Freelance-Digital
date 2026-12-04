@@ -27,6 +27,23 @@ func TestLabel_RoundTrip_DNSSafe58(t *testing.T) {
 	}
 }
 
+// Two viewers who open the same preview in the same second still get two origins (D1 load run:
+// 40 sessions minted in a few seconds came out as 3 labels, so viewers shared storage and a bucket).
+func TestLabel_SameInputs_DistinctOrigins(t *testing.T) {
+	id, now := uuid.New(), time.Unix(1_800_000_000, 0)
+	seen := map[string]bool{}
+	for range 1000 {
+		l := NewLabel(testKey, id, 1, now.Add(15*time.Minute))
+		if seen[l] {
+			t.Fatalf("label repeated for one second: %q", l)
+		}
+		seen[l] = true
+		if g, err := ParseLabel(testKey, l, now); err != nil || g.PreviewID != id {
+			t.Fatalf("%+v %v", g, err)
+		}
+	}
+}
+
 // Review Focus 2: tampered, foreign-key, overlong or expired labels are refused.
 func TestLabel_Refusals(t *testing.T) {
 	id, now := uuid.New(), time.Unix(1_800_000_000, 0)
