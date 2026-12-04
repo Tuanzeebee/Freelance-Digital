@@ -27,7 +27,11 @@ const (
 	maxPages      = 5
 	wasmMiB       = 192      // guest memory cap (spec §9.5)
 	maxPageHeight = 2 * 1754 // a page fits 1240 × 3508 px, aspect kept
-	childDeadline = 30 * time.Second
+	// The parent kills the child at the real deadline (20 s per document, warmDeadline for the
+	// cold compile of prepare). This is only a backstop and must outlast both: at 30 s the cold
+	// compile failed under -race on CI, and it takes ~24 s on the A1.
+	warmDeadline  = 2 * time.Minute
+	childDeadline = warmDeadline + 10*time.Second
 	jpegQuality   = 85
 )
 

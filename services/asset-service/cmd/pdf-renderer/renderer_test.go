@@ -212,6 +212,7 @@ func TestServer_Deadline_KillsChild_ParentAlive(t *testing.T) {
 	if left := children(t); len(left) != 0 {
 		t.Fatalf("child still running: %v", left)
 	}
+	s.deadline = 20 * time.Second // a normal render alone can pass 1 s under -race (CI)
 	if status, _ := post(t, s, okText); status != 200 {
 		t.Fatalf("parent cannot render after a kill: %d", status)
 	}

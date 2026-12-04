@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 )
 
 const manifestName = "manifest.sha256"
@@ -35,7 +34,7 @@ func (s *server) prepare() error {
 	if err := os.MkdirAll(s.cacheDir, 0o700); err != nil {
 		return fmt.Errorf("prepare: %w", err)
 	}
-	if _, code, _ := s.runChild(context.Background(), 2*time.Minute, []byte(warmPDF), 1, 200); code != exitOK {
+	if _, code, _ := s.runChild(context.Background(), warmDeadline, []byte(warmPDF), 1, 200); code != exitOK {
 		return fmt.Errorf("prepare: warm-up render exited %d", code)
 	}
 	sums, err := hashDir(s.cacheDir)
