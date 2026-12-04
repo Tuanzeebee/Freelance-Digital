@@ -4,17 +4,19 @@
 // through a dialog that names what becomes public, hide again at any time.
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, Info, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Info, PackageCheck, Trash2 } from 'lucide-react';
 
 import { ApiError } from '@/lib/api';
 import type { Asset } from '@/lib/assets';
+import { formatBytes } from '@/lib/format';
 import {
-  MAX_PREVIEW_IMAGES, createPreview, deletePreview, listPreviews, nodeLabel, previewCandidateUrl, previewErrorText, previewKeys, previewOptions,
-  publishPreview, selectPreview, skippedText, toggleSelection, unpublishPreview,
-  type LabelMode, type PreviewOption, type PreviewStatus, type PreviewStrategy, type PreviewView,
+  MAX_PREVIEW_IMAGES, SITE_CONSENT, createPreview, createSitePreview, deletePreview, listPreviews, nodeLabel, previewCandidateUrl, previewErrorText,
+  previewKeys, previewOptions, publishPreview, selectPreview, skippedText, toggleSelection, unpublishPreview,
+  type Graph, type LabelMode, type PreviewOption, type PreviewStatus, type PreviewStrategy, type PreviewView, type SiteManifest,
 } from '@/lib/previews';
 
 import { AssetPages, KeyEnded, usePreviewKey } from './AssetPages';
+import { SitePreview } from './SitePreview';
 import { WorkflowGraph } from './WorkflowGraph';
 import Dialog, { DIALOG_BTN } from '../project-ui/Dialog';
 import { Button, Chip, Lang, Segmented, card, heading, t } from './ui';
@@ -48,8 +50,8 @@ export function PreviewManager({ lang, asset }: { lang: Lang; asset: Asset }) {
   });
   // 404 = previews switched off (or not this seller's asset): the section does not exist.
   if (opts.isPending || (opts.error instanceof ApiError && opts.error.status === 404)) return null;
-  // images and workflow always have a block; pdf and office only while the server offers them (their flags)
-  const offered: PreviewStrategy[] = ['images', 'workflow', ...(['pdf', 'office'] as const).filter((s) => opts.data?.some((o) => o.strategy === s))];
+  // images and workflow always have a block; pdf, office and site only while the server offers them (their flags)
+  const offered: PreviewStrategy[] = ['images', 'workflow', ...(['pdf', 'office', 'site'] as const).filter((s) => opts.data?.some((o) => o.strategy === s))];
 
   return (
     <section className={`${card} p-6 space-y-5`} aria-labelledby="preview-manager-title">
@@ -62,14 +64,18 @@ export function PreviewManager({ lang, asset }: { lang: Lang; asset: Asset }) {
         </p>
         <p className="flex items-start gap-2 text-[12px] text-slate-500 leading-relaxed max-w-prose">
           <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" strokeWidth={2} aria-hidden />
-          {t(lang,
-            'Gói HTML/CSS/JS: Prova không chạy mã của bạn để tự chụp màn hình. Hãy dùng mục Ảnh xem trước ở trên, hoặc đưa ảnh chụp màn hình vào gói.',
-            'HTML/CSS/JS bundles: Prova does not run your code to take screenshots. Use Preview images above, or put screenshots in the bundle.')}
+          {offered.includes('site')
+            ? t(lang,
+              'Gói HTML/CSS/JS: dùng Bản chạy thử bên dưới. Prova chỉ gửi các file tĩnh tới trình duyệt người xem trong một khung cách ly, không chạy máy chủ nào.',
+              'HTML/CSS/JS bundles: use the live preview below. Prova only sends the static files to the viewer\'s browser in an isolated frame and runs no server.')
+            : t(lang,
+              'Gói HTML/CSS/JS: Prova không chạy mã của bạn để tự chụp màn hình. Hãy dùng mục Ảnh xem trước ở trên, hoặc đưa ảnh chụp màn hình vào gói.',
+              'HTML/CSS/JS bundles: Prova does not run your code to take screenshots. Use Preview images above, or put screenshots in the bundle.')}
         </p>
       </div>
       {opts.error ? <Problem lang={lang} error={opts.error} /> : (
         <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
-          {(['images', 'workflow', 'pdf', 'office'] as const).filter((s) => offered.includes(s)).map((s) => (
+          {(['images', 'workflow', 'pdf', 'office', 'site'] as const).filter((s) => offered.includes(s)).map((s) => (
             <StrategyBlock key={s} lang={lang} asset={asset} strategy={s} option={opts.data?.find((o) => o.strategy === s)}
               previews={(list.data ?? []).filter((p) => p.strategy === s)} />
           ))}
@@ -86,8 +92,9 @@ function kinds(lang: Lang, offered: PreviewStrategy[]): string {
     pdf: ['các trang của một file PDF', 'pages of a PDF'],
     office: ['các trang của một tài liệu văn phòng', 'pages of an Office document'],
     workflow: ['sơ đồ workflow n8n', 'an n8n workflow diagram'],
+    site: ['bản chạy thử của một trang web tĩnh', 'a live preview of a static site'],
   };
-  const list = (['images', 'pdf', 'office', 'workflow'] as const).filter((s) => offered.includes(s)).map((s) => t(lang, ...names[s]));
+  const list = (['images', 'pdf', 'office', 'workflow', 'site'] as const).filter((s) => offered.includes(s)).map((s) => t(lang, ...names[s]));
   return `${list.slice(0, -1).join(', ')}, ${t(lang, 'hoặc', 'or')} ${list[list.length - 1]}`;
 }
 
@@ -102,12 +109,13 @@ function StrategyBlock({ lang, asset, strategy, option, previews }: {
         {strategy === 'images' ? t(lang, 'Trang ảnh từ gói', 'Pages from bundled images')
           : strategy === 'pdf' ? t(lang, 'Trang PDF', 'PDF pages')
             : strategy === 'office' ? t(lang, 'Trang tài liệu văn phòng', 'Office document pages')
-              : t(lang, 'Sơ đồ workflow n8n', 'n8n workflow diagram')}
+              : strategy === 'site' ? t(lang, 'Bản chạy thử trang web tĩnh', 'Live preview of a static site')
+                : t(lang, 'Sơ đồ workflow n8n', 'n8n workflow diagram')}
       </h3>
       {live ? <LivePreview lang={lang} asset={asset} p={live} /> : (
         <>
           {ended && <Ended lang={lang} p={ended} />}
-          <Starter lang={lang} asset={asset} strategy={strategy} option={option} />
+          {strategy === 'site' ? <SiteStarter lang={lang} asset={asset} option={option} /> : <Starter lang={lang} asset={asset} strategy={strategy} option={option} />}
         </>
       )}
     </div>
@@ -193,6 +201,109 @@ function Starter({ lang, asset, strategy, option }: { lang: Lang; asset: Asset; 
       )}
       {option.skipped && <p className="text-[12px] text-slate-500">{t(lang, 'Bỏ qua: ', 'Skipped: ')}{skippedText(lang, option.skipped)}.</p>}
       <Problem lang={lang} error={create.error} />
+    </div>
+  );
+}
+
+/**
+ * The seller picks one folder holding index.html and must tick the opt-in naming the consequence
+ * (spec 4.2) before anything is packaged; the server refuses any other consent version.
+ */
+function SiteStarter({ lang, asset, option }: { lang: Lang; asset: Asset; option?: PreviewOption }) {
+  const qc = useQueryClient();
+  const roots = option?.source_paths ?? [];
+  const [root, setRoot] = useState(roots[0] ?? '');
+  const [asking, setAsking] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const create = useMutation({
+    mutationFn: () => createSitePreview(asset.id, root),
+    onSettled: () => { setAsking(false); setAgreed(false); qc.invalidateQueries({ queryKey: previewKeys.list(asset.id) }); },
+  });
+  if (!option?.count) {
+    return <p className="text-[13px] text-slate-500">{t(lang, 'Gói không có thư mục nào chứa index.html.', 'The bundle has no folder holding an index.html.')}</p>;
+  }
+  const label = t(lang, 'Thư mục site', 'Site folder');
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-[13px]">
+          <span className="text-slate-500">{label}</span>
+          <select value={root} onChange={(e) => setRoot(e.target.value)} aria-label={label}
+            className="h-9 rounded-xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-white/[0.04] px-2 font-mono text-[12px] max-w-[18rem]">
+            {roots.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </label>
+        <Button size="sm" variant="secondary" onClick={(e) => { setOpener(e.currentTarget); setAsking(true); }}>
+          <PackageCheck className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />{t(lang, 'Đóng gói bản chạy thử…', 'Package the live preview…')}
+        </Button>
+      </div>
+      <p className="text-[12px] text-slate-500 max-w-prose">
+        {t(lang, 'Prova chỉ sao chép file tĩnh (HTML, CSS, JS, ảnh, font, media, WebAssembly) của thư mục, không chạy mã nào. File ẩn, khoá, source map và loại file khác bị bỏ ra; mỗi file được quét mã độc. Tối đa 2.000 file và 50 MB.',
+          'Prova only copies the folder\'s static files (HTML, CSS, JS, images, fonts, media, WebAssembly) and runs no code. Hidden files, keys, source maps and other types are left out; every file is scanned for malware. At most 2,000 files and 50 MB.')}
+      </p>
+      <Problem lang={lang} error={create.error} />
+      {asking && (
+        <Dialog
+          title={t(lang, `Đóng gói bản chạy thử từ ${root}?`, `Package a live preview from ${root}?`)}
+          onClose={() => { setAsking(false); setAgreed(false); }}
+          returnFocusTo={opener}
+          actions={<>
+            <button type="button" className={DIALOG_BTN.cancel} onClick={() => { setAsking(false); setAgreed(false); }}>{t(lang, 'Huỷ', 'Cancel')}</button>
+            <button type="button" className={DIALOG_BTN.primary} disabled={!agreed || create.isPending} onClick={() => create.mutate()}>{t(lang, 'Đóng gói', 'Package')}</button>
+          </>}
+        >
+          <div className="space-y-3 text-[13px] text-slate-600 dark:text-slate-300">
+            <p className="font-semibold text-slate-900 dark:text-white">{SITE_CONSENT[lang]}</p>
+            <p>{t(lang, 'Sau khi đóng gói, bạn xem lại danh sách file và chạy thử trước khi công khai. Chỉ người đã đăng nhập mới mở được, mỗi phiên 15 phút.',
+              'Once packaged, you review the file list and try it before publishing. Only signed-in people can open it, 15 minutes per session.')}</p>
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#0052FF] cursor-pointer" />
+              <span>{t(lang, 'Tôi hiểu và đồng ý', 'I understand and agree')}</span>
+            </label>
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+/** What a packaged site ships and what it left out, then the site itself for the owner to try. */
+function SiteReview({ lang, asset, p }: { lang: Lang; asset: Asset; p: PreviewView }) {
+  const m = p.review_graph as SiteManifest | undefined;
+  const files = m?.files ?? [];
+  const bytes = files.reduce((n, f) => n + f.size, 0);
+  return (
+    <div className="space-y-3">
+      <p className="text-[13px] font-medium text-slate-700 dark:text-slate-200">
+        {t(lang, `${files.length} file từ ${p.site_root} sẽ tới trình duyệt người xem (${formatBytes(bytes)}).`,
+          `${files.length} file${files.length === 1 ? '' : 's'} from ${p.site_root} will reach the viewer's browser (${formatBytes(bytes)}).`)}
+      </p>
+      <details className="group rounded-xl border border-slate-200 dark:border-white/[0.08]">
+        <summary className="px-3 h-9 flex items-center text-[12px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+          {t(lang, 'Danh sách file sẽ gửi', 'Files that will be sent')}
+        </summary>
+        <ul className="max-h-56 overflow-auto border-t border-slate-100 dark:border-white/[0.06] font-mono text-[12px] divide-y divide-slate-100/70 dark:divide-white/[0.03]">
+          {files.map((f) => (
+            <li key={f.path} className="flex justify-between gap-4 px-3 py-1">
+              <span className="truncate">{f.path}</span><span className="text-slate-400 tabular-nums shrink-0">{formatBytes(f.size)}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+      {(m?.dropped.length ?? 0) > 0 && (
+        <div className="space-y-1">
+          <p className="text-[12px] text-slate-600 dark:text-slate-400">{t(lang, 'Bỏ ra, không gửi: ', 'Left out, never sent: ')}{skippedText(lang, p.skipped, 'site')}.</p>
+          <ul className="flex flex-wrap gap-1.5">
+            {m!.dropped.map((d) => (
+              <li key={d.path} className="px-2 h-6 inline-flex items-center rounded-md bg-slate-100 dark:bg-white/[0.06] font-mono text-[11px] text-slate-600 dark:text-slate-300">{d.path}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="-mx-5 rounded-xl border-y border-slate-100 dark:border-white/[0.06]">
+        <SitePreview lang={lang} assetId={asset.id} preview={p} />
+      </div>
     </div>
   );
 }
@@ -297,7 +408,8 @@ function Review({ lang, asset, p, onDone }: { lang: Lang; asset: Asset; p: Previ
   const [asking, setAsking] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const workflow = p.strategy === 'workflow';
-  const graph = p.review_graph;
+  const site = p.strategy === 'site';
+  const graph = workflow ? (p.review_graph as Graph | undefined) : undefined;
   const approved = p.pages.filter((g) => !g.status || g.status === 'approved');
   const rejected = p.pages.filter((g) => g.status === 'rejected');
   const publish = useMutation({
@@ -311,11 +423,13 @@ function Review({ lang, asset, p, onDone }: { lang: Lang; asset: Asset; p: Previ
     ? t(lang,
       `Sơ đồ gồm ${graph.nodes.length} bước và ${graph.edges.length} kết nối, ${labels === 'generic' ? `với nhãn chung (${nodeLabel(graph.nodes[0] ?? { id: '', name: '', type: '', x: 0, y: 0 }, 0, 'generic', lang)}…)` : 'kèm tên các bước như bạn thấy ở trên'}.`,
       `A diagram of ${plural(graph.nodes.length, 'step')} and ${plural(graph.edges.length, 'connection')}, ${labels === 'generic' ? `with generic labels (${nodeLabel(graph.nodes[0] ?? { id: '', name: '', type: '', x: 0, y: 0 }, 0, 'generic', lang)}…)` : 'with the step names shown above'}.`)
-    : t(lang, `${approved.length} trang ảnh có đóng dấu.`, `${plural(approved.length, 'watermarked page')}.`);
+    : site
+      ? t(lang, `Bản chạy thử từ ${p.site_root}.`, `A live preview of ${p.site_root}.`)
+      : t(lang, `${approved.length} trang ảnh có đóng dấu.`, `${plural(approved.length, 'watermarked page')}.`);
 
   return (
     <div className="space-y-4">
-      {workflow && graph ? (
+      {site ? <SiteReview lang={lang} asset={asset} p={p} /> : workflow && graph ? (
         <div className="space-y-3">
           {!p.published && (
             <Segmented id={`labels-${p.id}`} ariaLabel={t(lang, 'Nhãn các bước', 'Step labels')} value={labels} onChange={setLabels}
@@ -363,9 +477,13 @@ function Review({ lang, asset, p, onDone }: { lang: Lang; asset: Asset; p: Previ
         >
           <div className="space-y-2 text-[13px] text-slate-600 dark:text-slate-300">
             <p className="font-semibold text-slate-900 dark:text-white">{what}</p>
-            <p>{t(lang,
-              'Mọi người xem được tài sản này, kể cả khách chưa đăng nhập, sẽ thấy đúng những gì bạn vừa xem. Bạn có thể ẩn lại bất cứ lúc nào; liên kết đang mở bị thu hồi ngay.',
-              'Everyone who can see this asset, guests included, will see exactly what you just reviewed. You can hide it at any time; open links are revoked at once.')}</p>
+            <p>{site
+              ? t(lang,
+                'Người đã đăng nhập xem được tài sản này sẽ mở được bản chạy thử, mỗi phiên 15 phút; các file trong danh sách tới trình duyệt của họ nguyên vẹn. Bạn có thể ẩn lại bất cứ lúc nào; phiên đang mở dừng ngay.',
+                'Signed-in people who can see this asset can open the live preview, 15 minutes per session; the listed files reach their browser as they are. You can hide it at any time; open sessions stop at once.')
+              : t(lang,
+                'Mọi người xem được tài sản này, kể cả khách chưa đăng nhập, sẽ thấy đúng những gì bạn vừa xem. Bạn có thể ẩn lại bất cứ lúc nào; liên kết đang mở bị thu hồi ngay.',
+                'Everyone who can see this asset, guests included, will see exactly what you just reviewed. You can hide it at any time; open links are revoked at once.')}</p>
           </div>
         </Dialog>
       )}

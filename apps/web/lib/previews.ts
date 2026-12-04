@@ -7,7 +7,7 @@ const tr = (lang: Lang, vn: string, en: string) => (lang === 'VN' ? vn : en);
 
 export const MAX_PREVIEW_IMAGES = 12;
 
-export type PreviewStrategy = 'images' | 'workflow' | 'pdf' | 'office';
+export type PreviewStrategy = 'images' | 'workflow' | 'pdf' | 'office' | 'site';
 export type PreviewStatus = 'SCANNING' | 'SELECTING' | 'QUEUED' | 'RENDERING' | 'MODERATING' | 'READY' | 'FAILED' | 'DISABLED';
 export type LabelMode = 'names' | 'generic';
 
@@ -15,6 +15,13 @@ export interface GraphNode { id: string; name: string; type: string; x: number; 
 export interface Graph { nodes: GraphNode[]; edges: { from: string; to: string }[] }
 
 export interface PreviewPage { n: number; w: number; h: number; status?: 'pending' | 'approved' | 'rejected' }
+
+/** A packaged site as the seller reviews it (PE-2 Part B): the files shipped and those left out. */
+export interface SiteManifest {
+  root: string;
+  files: { path: string; size: number; sha256: string; type: string }[];
+  dropped: { path: string; reason: string }[];
+}
 export interface PreviewCandidate { k: number; source_path: string; w: number; h: number }
 
 /** One preview as GET /assets/:id/previews gives it. Owner-only fields are absent for buyers. */
@@ -31,11 +38,13 @@ export interface PreviewView {
   error_code?: string;
   published?: boolean;
   output_hash?: string;
-  review_graph?: Graph;
+  /** workflow: the diagram the seller reviews; site: the manifest of the packaged files */
+  review_graph?: Graph | SiteManifest;
   candidates?: PreviewCandidate[];
   selection?: string[];
   skipped?: Record<string, number>;
   bundle_version?: number;
+  site_root?: string;
 }
 
 export interface PreviewOption { strategy: PreviewStrategy; count: number; source_paths: string[]; skipped?: Record<string, number>; reason?: string }
@@ -51,6 +60,31 @@ export const CONVERTED_NOTE = {
   VN: 'Prova đã chuyển tài liệu này sang PDF để xem trước. Font và bố cục có thể khác bản gốc.',
   EN: 'Prova converted this document to PDF for the preview. Fonts and layout can differ from the original.',
 } as const;
+
+/** The seller's opt-in before a site is packaged (spec 4.2, version site-v1); the server refuses any other version. */
+export const SITE_CONSENT_VERSION = 'site-v1';
+export const SITE_CONSENT = {
+  VN: 'Mọi file trong thư mục này sẽ được gửi nguyên vẹn tới trình duyệt người xem; người xem có thể sao chép mã nguồn đó.',
+  EN: "Every file in this folder will be sent as it is to the viewer's browser; viewers can copy that source code.",
+} as const;
+
+/** What a live site preview cannot stop (ADR-065): said to buyers and sellers, next to every live preview. */
+export const SITE_LIMITS_NOTE = {
+  VN: 'Bản chạy thử do seller cung cấp và chạy trong một khung cách ly, không đọc được tài khoản Prova của bạn. Mã của trang được gửi nguyên vẹn tới trình duyệt; lớp ghi chú và thời hạn phiên không ngăn được chụp màn hình, quay màn hình hay sao chép mã. Trang vẫn có thể gửi dữ liệu ra ngoài qua đường dẫn ảnh hoặc script, nên đừng nhập mật khẩu hay thông tin cá nhân vào đó.',
+  EN: "This live preview is supplied by the seller and runs in an isolated frame that cannot read your Prova account. The page's code reaches your browser as it is; the overlay and the session limit cannot stop screenshots, screen recording or copying the code. The page can still send data out through an image or script URL, so do not type passwords or personal details into it.",
+} as const;
+
+/** The iframe's sandbox: scripts on the session's own origin, nothing else (no top navigation, popups, downloads, modals or forms). */
+export const SITE_SANDBOX = 'allow-scripts allow-same-origin';
+
+/** "14:32" left in a session; "0:00" once it is over. */
+export function siteRemaining(expiresAt: string, now = Date.now()): string {
+  const s = Math.max(0, Math.floor((Date.parse(expiresAt) - now) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** The per-viewer code shown over a live preview: the first 8 hex digits of the account id. */
+export const siteViewerCode = (accountId: string) => accountId.replace(/-/g, '').slice(0, 8).toUpperCase();
 
 const ERRORS: Record<string, [string, string]> = {
   NOT_PREVIEWABLE: ['Tài sản hoặc file này không tạo được bản xem trước.', 'This asset or file cannot be previewed.'],
@@ -69,6 +103,10 @@ const ERRORS: Record<string, [string, string]> = {
   OFFICE_ENCRYPTED: ['Tài liệu có mật khẩu nên không dựng được trang xem trước.', 'The document is password-protected, so no pages can be rendered.'],
   OFFICE_CORRUPT: ['Tài liệu bị hỏng, không đúng định dạng theo phần mở rộng, hoặc không đọc được.', 'The document is damaged, is not the format its extension says, or cannot be read.'],
   OFFICE_LIMIT: ['Tài liệu quá lớn hoặc quá nặng để chuyển đổi trong 60 giây.', 'The document is too large or too heavy to convert within 60 seconds.'],
+  SITE_LIMIT: ['Thư mục vượt giới hạn bản chạy thử: tối đa 2.000 file và 50 MB sau khi đóng gói.', 'The folder is over the live preview limit: 2,000 files and 50 MB once packaged.'],
+  SITE_EMPTY: ['Không còn index.html ở gốc thư mục sau khi đóng gói nên không có trang để chạy.', 'No index.html was left at the top of the folder once packaged, so there is no page to run.'],
+  SITE_INFECTED: ['Trình quét mã độc phát hiện vấn đề ở một file của thư mục nên bản chạy thử bị từ chối.', 'The malware scanner flagged a file in the folder, so the live preview was refused.'],
+  SITE_SESSION_QUOTA: ['Bạn đã mở 30 phiên chạy thử trong 24 giờ qua. Hãy thử lại sau.', 'You opened 30 live preview sessions in the last 24 hours. Try again later.'],
   RENDERER_OFF: ['Bộ dựng bản xem trước đang tắt. Hãy thử lại sau.', 'The preview renderer is switched off. Try again later.'],
   MODERATION_REJECTED: ['Không trang nào qua được kiểm duyệt nội dung.', 'No page passed content moderation.'],
   INTERNAL: ['Dựng bản xem trước thất bại sau 3 lần thử. Hãy xoá rồi tạo lại.', 'Rendering failed after 3 attempts. Delete it and start again.'],
@@ -96,10 +134,20 @@ const SKIPPED: Record<string, [string, string]> = {
   over_limit: ['vượt giới hạn 48 ảnh', 'over the 48-image limit'],
 };
 
+/** Why a file under a site's root was not shipped. */
+const SITE_SKIPPED: Record<string, [string, string]> = {
+  hidden: ['file hoặc thư mục ẩn', 'hidden file or folder'],
+  secret: ['khoá hoặc chứng chỉ', 'keys or certificates'],
+  source_map: ['source map', 'source map'],
+  not_allowed: ['không phải loại file web', 'not a web file type'],
+  too_large: ['trên 10 MB', 'over 10 MB'],
+};
+
 /** "2 too large, 1 not an image": why files were left out. */
-export function skippedText(lang: Lang, skipped?: Record<string, number>): string {
+export function skippedText(lang: Lang, skipped?: Record<string, number>, strategy?: PreviewStrategy): string {
+  const words = strategy === 'site' ? { ...SKIPPED, ...SITE_SKIPPED } : SKIPPED;
   return Object.entries(skipped ?? {})
-    .map(([reason, n]) => `${n} ${SKIPPED[reason] ? tr(lang, ...SKIPPED[reason]) : tr(lang, 'bỏ qua', 'skipped')}`)
+    .map(([reason, n]) => `${n} ${words[reason] ? tr(lang, ...words[reason]) : tr(lang, 'bỏ qua', 'skipped')}`)
     .join(', ');
 }
 
@@ -124,7 +172,7 @@ export function nodeLabel(node: GraphNode, i: number, mode: LabelMode, lang: Lan
  * The previews buyers see: READY and published (the owner's list also holds drafts). Documents
  * are the PDF and the Office preview, PDF first; they share the Document tab.
  */
-export function publishedPreviews(list: PreviewView[]): { pages?: PreviewView; workflow?: PreviewView; documents?: PreviewView[] } {
+export function publishedPreviews(list: PreviewView[]): { pages?: PreviewView; workflow?: PreviewView; documents?: PreviewView[]; site?: PreviewView } {
   const live = list.filter((p) => p.published_at && p.published !== false && (p.status ?? 'READY') === 'READY');
   const documents = (['pdf', 'office'] as const)
     .map((s) => live.find((p) => p.strategy === s && p.pages.length > 0))
@@ -133,6 +181,7 @@ export function publishedPreviews(list: PreviewView[]): { pages?: PreviewView; w
     pages: live.find((p) => p.strategy === 'images' && p.pages.length > 0),
     workflow: live.find((p) => p.strategy === 'workflow' && p.graph && p.graph.nodes),
     ...(documents.length > 0 && { documents }),
+    site: live.find((p) => p.strategy === 'site'),
   };
 }
 
@@ -158,5 +207,11 @@ export const unpublishPreview = (assetId: string, pid: string) => api<PreviewVie
 export const deletePreview = (assetId: string, pid: string) => api<unknown>(`/assets/${assetId}/previews/${pid}`, { method: 'DELETE' });
 export const openPreviewSession = (assetId: string, pid: string) =>
   api<{ token: string; expires_at: string }>(`/assets/${assetId}/preview-sessions`, { body: { preview_id: pid } });
+/** A site preview of one folder holding index.html, after the seller ticked SITE_CONSENT. */
+export const createSitePreview = (assetId: string, siteRoot: string) =>
+  api<PreviewView>(`/assets/${assetId}/previews`, { body: { strategy: 'site', site_root: siteRoot, consent_version: SITE_CONSENT_VERSION } });
+/** A 15-minute session on a site preview (signed in): the URL's first label is the session. */
+export const openSiteSession = (assetId: string, pid: string) =>
+  api<{ url: string; expires_at: string }>(`/assets/${assetId}/previews/${pid}/site-session`, { method: 'POST' });
 export const disablePreview = (assetId: string, pid: string, reason: string) =>
   api<unknown>(`/moderation/assets/${assetId}/previews/${pid}/disable`, { body: { reason } });

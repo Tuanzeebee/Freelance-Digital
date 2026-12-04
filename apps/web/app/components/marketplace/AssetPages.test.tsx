@@ -65,6 +65,19 @@ function Panel() {
 }
 
 describe('buyer preview tabs', () => {
+  it('show a Live preview tab for a published site, which asks a guest to sign in', async () => {
+    const live: PreviewView = { id: 's1', strategy: 'site', labels: 'names', watermark: false, pages: [], published_at: '2026-12-04T10:00:00Z' };
+    render(<Tabs list={[live]} />);
+    withQuery(<Panel />);
+    fireEvent.click(await screen.findByRole('tab', { name: /Live preview/ }));
+    expect(screen.getByRole('link', { name: /sign in to run the live preview/i })).toBeTruthy();
+    cleanup();
+    render(<Tabs list={[{ ...live, published: false, published_at: undefined }]} />);
+    withQuery(<Panel />);
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
+    expect(screen.queryByRole('tab', { name: /Live preview/ })).toBeNull();
+  });
+
   it('appear only with a published preview', async () => {
     render(<Tabs list={[pages, workflow]} />);
     withQuery(<Panel />);

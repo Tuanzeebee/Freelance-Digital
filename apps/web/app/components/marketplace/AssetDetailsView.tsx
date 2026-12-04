@@ -116,7 +116,8 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
   const availability = useLicenseAvailability(assetId);
   const [picked, setPicked] = useState<License | null>(null);
   const [payPick, setPayPick] = useState<PayChoice | null>(null);
-  const previewTabs = usePreviewTabs(lang, assetId);
+  // the owner never reports their own asset: no report link under their own live preview
+  const previewTabs = usePreviewTabs(lang, assetId, !!q.data && !isFull(q.data.asset));
 
   useEffect(() => {
     track(assetId, 'view'); // server ignores owners and dedupes per viewer

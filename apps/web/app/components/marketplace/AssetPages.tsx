@@ -10,6 +10,7 @@ import {
   type PreviewView,
 } from '@/lib/previews';
 
+import { SitePreview } from './SitePreview';
 import { WorkflowGraph } from './WorkflowGraph';
 import { Lang, heading, t } from './ui';
 
@@ -177,8 +178,11 @@ function Documents({ lang, assetId, documents }: { lang: Lang; assetId: string; 
   );
 }
 
-/** Pages / Workflow / Document tabs for PreviewPanel; empty while nothing is published or previews are off (404). */
-export function usePreviewTabs(lang: Lang, assetId?: string) {
+/**
+ * Pages / Workflow / Document / Live preview tabs for PreviewPanel; empty while nothing is published or
+ * previews are off (404). canReport adds the violation report under a live preview (not for the owner).
+ */
+export function usePreviewTabs(lang: Lang, assetId?: string, canReport = false) {
   const q = useQuery({
     queryKey: previewKeys.list(assetId ?? ''),
     queryFn: () => listPreviews(assetId!),
@@ -186,13 +190,14 @@ export function usePreviewTabs(lang: Lang, assetId?: string) {
     retry: false,
     staleTime: 60_000,
   });
-  const { pages, workflow, documents } = publishedPreviews(q.data ?? []);
+  const { pages, workflow, documents, site } = publishedPreviews(q.data ?? []);
   return {
     pages: pages && assetId ? { count: pages.pages.length, node: <AssetPages key={pages.id} lang={lang} assetId={assetId} preview={pages} /> } : undefined,
     pdf: documents && assetId ? {
       count: documents.reduce((n, d) => n + d.pages.length, 0),
       node: <Documents lang={lang} assetId={assetId} documents={documents} />,
     } : undefined,
+    live: site && assetId ? { node: <SitePreview key={site.id} lang={lang} assetId={assetId} preview={site} canReport={canReport} /> } : undefined,
     workflow: workflow?.graph ? {
       count: workflow.graph.nodes.length,
       node: (

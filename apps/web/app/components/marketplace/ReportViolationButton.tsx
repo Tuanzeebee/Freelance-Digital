@@ -19,7 +19,8 @@ const fieldLabel = 'text-[13px] font-semibold text-slate-700 dark:text-slate-300
 
 const EMPTY: ReportInput ={ claim_type: 'copyright', is_rights_holder: false, original_url: '', statement: '', good_faith_ack: false, email: '' };
 
-export default function ReportViolationButton({ lang, assetId }: { lang: Lang; assetId: string }) {
+/** prefill starts the statement, e.g. naming the preview the report is about (PE-2 Part B). */
+export default function ReportViolationButton({ lang, assetId, prefill }: { lang: Lang; assetId: string; prefill?: string }) {
   // The button that opened it, kept at click time: focus returns there on close.
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   return (
@@ -31,14 +32,16 @@ export default function ReportViolationButton({ lang, assetId }: { lang: Lang; a
       >
         <Flag className="w-3.5 h-3.5" strokeWidth={2} aria-hidden /> {t(lang, 'Báo cáo vi phạm', 'Report a violation')}
       </button>
-      {trigger && <ReportDialog lang={lang} assetId={assetId} onClose={() => setTrigger(null)} returnFocusTo={trigger} />}
+      {trigger && <ReportDialog lang={lang} assetId={assetId} prefill={prefill} onClose={() => setTrigger(null)} returnFocusTo={trigger} />}
     </>
   );
 }
 
-function ReportDialog({ lang, assetId, onClose, returnFocusTo }: { lang: Lang; assetId: string; onClose: () => void; returnFocusTo: HTMLElement | null }) {
+function ReportDialog({ lang, assetId, prefill, onClose, returnFocusTo }: {
+  lang: Lang; assetId: string; prefill?: string; onClose: () => void; returnFocusTo: HTMLElement | null;
+}) {
   const guest = !useSession();
-  const [draft, setDraft] = useState<ReportInput>(EMPTY);
+  const [draft, setDraft] = useState<ReportInput>({ ...EMPTY, statement: prefill ?? '' });
   const [shown, setShown] = useState<ReportDraftError | null>(null); // only after a send attempt
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<SubmitFailure | null>(null);
