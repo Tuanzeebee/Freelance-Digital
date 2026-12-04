@@ -18,6 +18,8 @@ const NAMES: Record<PreviewStrategy, [string, string]> = {
   workflow: ['Sơ đồ workflow n8n', 'n8n workflow diagram'],
   images: ['Ảnh trong gói', 'Images in the bundle'],
 };
+/** A preview type's name, as the form and the review section show it. */
+export const previewTypeName = (lang: Lang, s: PreviewStrategy) => t(lang, ...NAMES[s]);
 const FILE_LABEL: Record<PreviewStrategy, [string, string]> = {
   office: ['File tài liệu', 'Document file'],
   pdf: ['File PDF', 'PDF file'],

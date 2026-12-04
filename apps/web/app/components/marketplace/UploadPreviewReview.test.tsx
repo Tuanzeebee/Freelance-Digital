@@ -1,19 +1,21 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { ApiError } from '@/lib/api';
 import type { PreviewChoice } from '@/lib/previewDetect';
-import { createPreview, createSitePreview, previewKeys, previewOptions, type PreviewOption } from '@/lib/previews';
+import { createPreview, createSitePreview, previewErrorText, previewKeys, previewOptions, type PreviewOption } from '@/lib/previews';
 
-import { useStartPreviews } from './UploadPreviewReview';
+import type { Asset } from '@/lib/assets';
+
+import { UploadPreviewReview, useStartPreviews } from './UploadPreviewReview';
 
 vi.mock('@/lib/previews', async (orig) => ({
   ...(await orig<typeof import('@/lib/previews')>()),
   previewOptions: vi.fn(), createPreview: vi.fn(), createSitePreview: vi.fn(),
 }));
-vi.mock('./PreviewManager', () => ({ PreviewManager: () => null }));
+vi.mock('./PreviewManager', () => ({ PreviewManager: ({ asset }: { asset: { id: string } }) => <div data-testid="preview-manager">{asset.id}</div> }));
 
 const DECK = 'prova-smoke-deck/prova-smoke-deck.pptx';
 const OPTIONS: PreviewOption[] = [
@@ -129,5 +131,47 @@ describe('useStartPreviews', () => {
     const { result } = start('PASSED', [office]);
     await waitFor(() => expect(result.current).toBeDefined());
     expect(spy).toHaveBeenCalledWith({ queryKey: previewKeys.list('a1') });
+  });
+});
+
+describe('UploadPreviewReview', () => {
+  const asset = { id: 'a1', status: 'PASSED', sale_status: 'DRAFT' } as unknown as Asset;
+  const view = (outcomes: Parameters<typeof UploadPreviewReview>[0]['outcomes'], onLater = vi.fn(), onOpenEdit = vi.fn()) =>
+    render(<QueryClientProvider client={qc}><UploadPreviewReview lang="VN" asset={asset} outcomes={outcomes} onLater={onLater} onOpenEdit={onOpenEdit} /></QueryClientProvider>);
+
+  it('lists what happened to each choice above the preview manager', () => {
+    view([
+      { strategy: 'office', result: 'started' }, { strategy: 'pdf', result: 'exists' },
+      { strategy: 'workflow', result: 'unavailable' }, { strategy: 'images', result: 'not_passed' },
+      { strategy: 'site', result: 'failed', code: 'PREVIEW_NOT_PREVIEWABLE' },
+    ]);
+    expect(screen.getByRole('heading', { name: 'Xem lại bản xem trước' })).toBeTruthy();
+    for (const text of ['Đang dựng', 'Đã có bản xem trước loại này', 'Loại này chưa dùng được trên Prova', 'Gói chưa qua kiểm định']) {
+      expect(screen.getByText(new RegExp(text))).toBeTruthy();
+    }
+    expect(screen.getByTestId('preview-manager').textContent).toBe('a1');
+  });
+
+  it('a failed start shows the API error text', () => {
+    view([{ strategy: 'site', result: 'failed', code: 'PREVIEW_NOT_PREVIEWABLE' }]);
+    expect(screen.getByText(previewErrorText('VN', 'PREVIEW_NOT_PREVIEWABLE'))).toBeTruthy();
+  });
+
+  it('"Để sau" hides it; failed and unavailable rows link to the edit page', () => {
+    const onLater = vi.fn();
+    const onOpenEdit = vi.fn();
+    view([{ strategy: 'office', result: 'started' }, { strategy: 'workflow', result: 'unavailable' }, { strategy: 'pdf', result: 'failed', code: 'X' }], onLater, onOpenEdit);
+    const links = screen.getAllByRole('button', { name: /Thử lại ở trang sửa/ });
+    expect(links).toHaveLength(2);
+    fireEvent.click(links[0]);
+    expect(onOpenEdit).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Để sau' }));
+    expect(onLater).toHaveBeenCalledTimes(1);
+  });
+
+  it('before the bundle passes it waits and offers no publish control of its own', () => {
+    view(undefined);
+    expect(screen.getByText(/Đang chờ kiểm định xong/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Công khai/ })).toBeNull();
   });
 });
