@@ -347,6 +347,12 @@ func TestJobRoutingKeys_MatchTopics(t *testing.T) {
 	if len(queue.JobRoutingKeys) != 2 || queue.JobRoutingKeys[0] != TopicAssetProcess || queue.JobRoutingKeys[1] != TopicAssetFinalize {
 		t.Fatalf("queue.JobRoutingKeys %v out of sync with usecase topics", queue.JobRoutingKeys)
 	}
+	if len(queue.EvidenceRoutingKeys) != 1 || queue.EvidenceRoutingKeys[0] != TopicAssetEvidence {
+		t.Fatalf("queue.EvidenceRoutingKeys %v out of sync with TopicAssetEvidence", queue.EvidenceRoutingKeys)
+	}
+	if len(queue.PreviewRoutingKeys) != 1 || queue.PreviewRoutingKeys[0] != TopicAssetPreview {
+		t.Fatalf("queue.PreviewRoutingKeys %v out of sync with TopicAssetPreview", queue.PreviewRoutingKeys)
+	}
 }
 
 func TestProcess_TransientFailure_RetriedInProcess(t *testing.T) {

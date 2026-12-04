@@ -24,7 +24,8 @@ Sample transactions: [register an Asset + mint its NFT](https://testnet.snowtrac
 [anchor of an order history](https://testnet.snowtrace.io/tx/0x348a872ea0b28a09265b37f1a96172bd117d2205291b9e97c8b4500524811115).
 
 **Check it yourself:** `/verify?asset=<id>` compares Prova's record with
-`AssetRegistry` in your browser (it cannot check a file you downloaded yet); `/verify?order=<id>` or `/verify?case=<id>`
+`AssetRegistry` in your browser and, once the asset has signed evidence receipts, checks them and a bundle you downloaded
+(`node scripts/verify_asset.mjs <id> --file bundle.zip` does the same outside the browser); `/verify?order=<id>` or `/verify?case=<id>`
 re-hashes the history and reads the anchor tx from Fuji; `/verify?code=PRV-…`
 checks a license. All contracts are verified on Snowtrace. Design:
 [ADR-063](docs/decisions/063-unihack-avalanche-showcase.md).

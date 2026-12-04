@@ -211,6 +211,21 @@ services:
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-prova-dev-meili-key}
       CLAMD_ADDR: clamav:3310
       ASSET_KEK: ${ASSET_KEK:-}
+      # PE-1 evidence receipts, default off: public half of scripts/gen-receipt-key.sh --evidence.
+      EVIDENCE_ENABLED: ${EVIDENCE_ENABLED:-false}
+      EVIDENCE_PUBLIC_KEYS: ${EVIDENCE_PUBLIC_KEYS:-}
+      # PE-1 Part C watermarked previews, default off (every preview route 404).
+      PREVIEW_ENABLED: ${PREVIEW_ENABLED:-false}
+      # PE-1 Part D PDF previews (needs PREVIEW_ENABLED too), default off; pdf-renderer below.
+      PREVIEW_PDF_ENABLED: ${PREVIEW_PDF_ENABLED:-false}
+      # PE-2 Office previews (needs PREVIEW_PDF_ENABLED too), default off; office-renderer.
+      PREVIEW_OFFICE_ENABLED: ${PREVIEW_OFFICE_ENABLED:-false}
+      # PE-2 Part B: interactive site previews, copied (never run) into their own private bucket.
+      PREVIEW_SITE_ENABLED: ${PREVIEW_SITE_ENABLED:-false}
+      MINIO_BUCKET_PREVIEWS: asset-previews
+      # dev only, the same value as preview-gateway's; production sets its own
+      PREVIEW_SITE_KEY: ${PREVIEW_SITE_KEY:-6465762d6f6e6c792d707265766965772d736974652d6b65792d6e6f742d612d736563726574}
+      PREVIEW_SITE_URL: ${PREVIEW_SITE_URL:-http://*.preview.localhost:28096/}
     depends_on:
       postgres:
         condition: service_healthy
@@ -232,7 +247,10 @@ services:
       context: .
       dockerfile: services/asset-service/Dockerfile
     entrypoint: ["/asset-worker"]
-    environment: *asset-env
+    environment:
+      <<: *asset-env
+      # The private half lives in the worker only; the API process never gets it.
+      EVIDENCE_SIGNING_KEY: ${EVIDENCE_SIGNING_KEY:-}
     depends_on:
       meilisearch:
         condition: service_started
@@ -246,6 +264,84 @@ services:
         condition: service_started
       migrate:
         condition: service_completed_successfully
+    # default: the stack; render: the only way to pdf-renderer (PE-1 Part D); office: the only way
+    # to office-renderer (PE-2), apart from render so the two parsers cannot reach each other
+    networks: [default, render, office]
+
+  pdf-renderer:
+    # PE-1 Part D (spec §9.5): parses seller PDFs into page JPEGs for previews. Same image, third
+    # entrypoint. No secret and no env but its own, read-only, no capability, and only on the
+    # internal "render" network shared with asset-worker: no route to the database, broker,
+    # storage, the Internet or DNS. Check: scripts/test-pdf-renderer-isolation.sh
+    profiles: ["worker", "full"]
+    build:
+      context: .
+      dockerfile: services/asset-service/Dockerfile
+    entrypoint: ["/pdf-renderer"]
+    read_only: true
+    tmpfs: ["/cache:size=256m,mode=0700,uid=65532,gid=65532"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 768m
+    cpus: 0.5
+    networks: [render]
+
+  preview-gateway:
+    # PE-2 Part B (ADR-065): serves the files of interactive site previews at
+    # <label>.PREVIEW_SITE_DOMAIN to the parent page's sandboxed iframe. Same image as asset-service,
+    # fourth entrypoint. Holds the label key and a MinIO user that can only read
+    # asset-previews/site/* (made by minio-init): no database, Redis, queue or other key. Only on the
+    # internal "preview" network with MinIO (Caddy joins it in production, Part C).
+    # Check: scripts/test-preview-gateway-isolation.sh
+    profiles: ["worker", "full"]
+    build:
+      context: .
+      dockerfile: services/asset-service/Dockerfile
+    entrypoint: ["/preview-gateway"]
+    environment:
+      PREVIEW_SITE_ENABLED: ${PREVIEW_SITE_ENABLED:-false}
+      # dev only; production sets its own (shared with asset-service only)
+      PREVIEW_SITE_KEY: ${PREVIEW_SITE_KEY:-6465762d6f6e6c792d707265766965772d736974652d6b65792d6e6f742d612d736563726574}
+      PREVIEW_SITE_DOMAIN: ${PREVIEW_SITE_DOMAIN:-preview.localhost}
+      PREVIEW_PARENT_ORIGIN: ${PREVIEW_PARENT_ORIGIN:-http://localhost:3000}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${PREVIEW_GATEWAY_MINIO_USER:-preview-gateway}
+      MINIO_SECRET_KEY: ${PREVIEW_GATEWAY_MINIO_PASSWORD:-preview-gateway-dev-secret}
+      MINIO_BUCKET_PREVIEWS: asset-previews
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.5
+    networks: [preview]
+
+  office-renderer:
+    # PE-2 Part A (ADR-065): converts one seller Office file to a PDF with LibreOffice, which then
+    # goes to pdf-renderer. Its own image (LibreOffice does not fit the distroless asset image).
+    # No secret and no env but its own, read-only, no capability, only on the internal "render"
+    # network shared with asset-worker. init reaps what LibreOffice leaves behind; LibreOffice
+    # needs a writable /tmp for its pipe. Check: scripts/test-office-renderer-isolation.sh
+    profiles: ["worker", "full"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/office-renderer/Dockerfile
+    init: true
+    read_only: true
+    tmpfs:
+      - /work:size=512m,mode=0700,uid=65532,gid=65532
+      - /tmp:size=16m,mode=0700,uid=65532,gid=65532
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 0.5
+    networks: [office]
 
   # ---------- Module 05 escrow (orders, QR + wallet payments, ADR-004) ----------
   escrow-service:
@@ -314,6 +410,7 @@ services:
       # Browsers PUT upload parts directly: allow the web origin.
       MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:3000
     ports: ["9000:9000", "9001:9001"] # S3 API / console
+    networks: [default, preview]
     volumes:
       - minio-data:/data
     healthcheck:
@@ -466,18 +563,23 @@ services:
         condition: service_completed_successfully
 
   minio-init:
-    # Creates the private buckets once; staging objects expire after 1 day.
+    # Creates the private buckets once; staging objects expire after 1 day. With a password set, also
+    # the read-only preview-gateway user (GetObject on asset-previews/site/* only, PE-2 Part B).
     image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z
+    environment:
+      PREVIEW_GATEWAY_MINIO_USER: ${PREVIEW_GATEWAY_MINIO_USER:-preview-gateway}
+      PREVIEW_GATEWAY_MINIO_PASSWORD: ${PREVIEW_GATEWAY_MINIO_PASSWORD:-preview-gateway-dev-secret}
     depends_on:
       minio:
         condition: service_healthy
     entrypoint: >
       /bin/sh -c "
       mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-prova} $${MINIO_ROOT_PASSWORD:-prova-dev-secret} &&
-      mc mb --ignore-existing local/asset-staging local/asset-originals local/asset-media local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments local/kyc-documents local/chat-staging local/chat-attachments &&
+      mc mb --ignore-existing local/asset-staging local/asset-originals local/asset-media local/asset-previews local/dispute-staging local/dispute-evidence local/job-staging local/job-attachments local/kyc-documents local/chat-staging local/chat-attachments &&
       mc anonymous set none local/asset-staging &&
       mc anonymous set none local/asset-originals &&
       mc anonymous set none local/asset-media &&
+      mc anonymous set none local/asset-previews &&
       mc anonymous set none local/dispute-staging &&
       mc anonymous set none local/dispute-evidence &&
       mc anonymous set none local/job-staging &&
@@ -489,7 +591,13 @@ services:
       mc ilm rule add --expire-days 45 local/kyc-documents &&
       mc ilm rule add --expire-days 1 local/asset-staging &&
       mc ilm rule add --expire-days 1 local/dispute-staging &&
-      mc ilm rule add --expire-days 1 local/job-staging || true
+      mc ilm rule add --expire-days 1 local/job-staging || true;
+      if [ -n \"$${PREVIEW_GATEWAY_MINIO_PASSWORD}\" ]; then
+      printf '{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::asset-previews/site/*\"]}]}' > /tmp/preview-gateway.json &&
+      mc admin policy create local preview-gateway-read /tmp/preview-gateway.json &&
+      mc admin user add local $${PREVIEW_GATEWAY_MINIO_USER} $${PREVIEW_GATEWAY_MINIO_PASSWORD} &&
+      { mc admin policy attach local preview-gateway-read --user $${PREVIEW_GATEWAY_MINIO_USER} || true; };
+      fi
       "
 
   migrate:
@@ -691,6 +799,8 @@ services:
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports: ["9090:9090"]
+    # "preview" only to scrape preview-gateway's admin port (PE-2).
+    networks: [default, preview]
 
   grafana:
     profiles: ["obs", "full"]
@@ -713,6 +823,18 @@ services:
     volumes:
       - ./monitoring/loki/loki-config.yml:/etc/loki/config.yml:ro
     ports: ["3100:3100"]
+
+networks:
+  default: {}
+  # PE-1 Part D: asset-worker <-> pdf-renderer only; internal = no gateway, no egress.
+  render:
+    internal: true
+  # PE-2 Part A: asset-worker <-> office-renderer only; internal, and not shared with pdf-renderer.
+  office:
+    internal: true
+  # PE-2 Part B: preview-gateway <-> MinIO (and Caddy in production) only; internal, no egress.
+  preview:
+    internal: true
 
 volumes:
   postgres-data:

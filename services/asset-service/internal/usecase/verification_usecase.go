@@ -19,11 +19,7 @@ var neverChecked = []string{
 // Verification reports, check by check, what Prova knows about an asset. Who may
 // read it follows the detail page; moderators may read any asset.
 func (u *MarketUsecase) Verification(ctx context.Context, viewer *uuid.UUID, moderator bool, id uuid.UUID) (*entity.Verification, error) {
-	load := func() (*entity.Asset, error) { return u.viewable(ctx, viewer, id) }
-	if moderator {
-		load = func() (*entity.Asset, error) { return u.assets.GetByID(ctx, id) }
-	}
-	a, err := load()
+	a, err := u.reportable(ctx, viewer, moderator, id)
 	if err != nil {
 		return nil, fmt.Errorf("MarketUsecase.Verification: %w", err)
 	}
@@ -31,10 +27,25 @@ func (u *MarketUsecase) Verification(ctx context.Context, viewer *uuid.UUID, mod
 	if err != nil {
 		return nil, fmt.Errorf("MarketUsecase.Verification: %w", err)
 	}
-	return &entity.Verification{
+	v := &entity.Verification{
 		AssetID: a.ID, ContentHash: a.ContentHash, FileCount: a.FileCount, EvidenceStatus: "unavailable",
-		Checks: append(upload, similarityCheck(a.DetectionReport)), NotChecked: neverChecked,
-	}, nil
+		Checks: append(upload, similarityCheck(a.DetectionReport)), NotChecked: neverChecked, Receipts: []entity.ReceiptSummary{},
+	}
+	if u.evidence != nil {
+		if err := u.applyReceipts(ctx, a, v, moderator); err != nil {
+			return nil, fmt.Errorf("MarketUsecase.Verification: %w", err)
+		}
+	}
+	return v, nil
+}
+
+// reportable loads an asset whose report the viewer may read: what the detail page shows, and any
+// asset for moderators.
+func (u *MarketUsecase) reportable(ctx context.Context, viewer *uuid.UUID, moderator bool, id uuid.UUID) (*entity.Asset, error) {
+	if moderator {
+		return u.assets.GetByID(ctx, id)
+	}
+	return u.viewable(ctx, viewer, id)
 }
 
 // uploadChecks derives the upload checks from the one record they leave: the

@@ -1,0 +1,13 @@
+# PE-2 (ADR-065): interactive site previews, one origin per 15-minute session label at
+# <label>.PREVIEW_SITE_DOMAIN, served by preview-gateway (read-only MinIO user, internal network
+# "preview"). preview-gateway sets every response header itself (CSP, frame-ancestors, nosniff...);
+# Caddy adds none. The label is a bearer secret: the global log filter in the Caddyfile redacts it
+# from SNI, Host, Origin and Referer.
+#
+# Loaded only through /etc/caddy/preview-tls/site.caddy, a one-line file the enable step puts next
+# to the Cloudflare Origin CA certificate (docs/runbooks/deploy.md, "PE-2 site previews"): until
+# then the Caddyfile's import matches nothing and Caddy starts exactly as before.
+*.{$PREVIEW_SITE_DOMAIN} {
+	tls /etc/caddy/preview-tls/origin.pem /etc/caddy/preview-tls/origin.key
+	reverse_proxy preview-gateway:8096
+}

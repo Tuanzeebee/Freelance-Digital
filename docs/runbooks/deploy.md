@@ -197,6 +197,125 @@ Package → Package settings → Manage Actions access → Add Repository → `F
 role **Write** (there is no API for it), then re-run the failed jobs. Let CI do the first push
 of a new service and it never happens.
 
+## PE-1 flags: evidence receipts and previews (ADR-064)
+
+Three flags in the environment's `.env`, all `false` in `.env.production.example`. A deploy
+with them off behaves like before PE-1 except Part A's honest report (no flag); `pdf-renderer`
+still starts (profile `full`) and idles at about 15 MB.
+
+| Flag | Turns on | Needs |
+|---|---|---|
+| `EVIDENCE_ENABLED` | signed L1/L2 receipts after sealing, backfill 20 assets per sweep, anchoring of receipt batches, `/verify` verdicts | `EVIDENCE_SIGNING_KEY` (asset-worker only) and `EVIDENCE_PUBLIC_KEYS` (both), from `bash scripts/gen-receipt-key.sh --evidence --print`; production keeps the private key in Vault |
+| `PREVIEW_ENABLED` | watermarked image and n8n workflow previews: seller review, publish by hash, 15-minute viewing keys | ai-service up (NSFW moderation fails closed); `EVIDENCE_ENABLED` for the `P1_RENDER` receipt |
+| `PREVIEW_PDF_ENABLED` | PDF previews rendered in `pdf-renderer` | `PREVIEW_ENABLED=true` |
+| `PREVIEW_SITE_ENABLED` (PE-2, ADR-065) | interactive static-site previews: packaging, signed-in 15-minute sessions on `<label>.PREVIEW_SITE_DOMAIN` served by `preview-gateway` | `PREVIEW_ENABLED=true`; `PREVIEW_SITE_KEY` (hex, at least 32 bytes, asset-service + preview-gateway only), `PREVIEW_GATEWAY_MINIO_PASSWORD` (minio-init makes the read-only user), `PREVIEW_SITE_DOMAIN`, `PREVIEW_SITE_URL`, `PREVIEW_PARENT_ORIGIN`; the wildcard domain, its certificate and Caddy (Part C, each step asked) |
+| `PREVIEW_OFFICE_ENABLED` (PE-2, ADR-065) | Office previews (PPTX DOCX XLSX ODP ODT PPT DOC): `office-renderer` converts to PDF, then the PDF path | `PREVIEW_PDF_ENABLED=true`; the `office-renderer` image (`fdasmart-office-renderer`, about 775 MB) pulled |
+
+**Order** (spec §13), each step on local first, then staging, each with the owner's go-ahead:
+`EVIDENCE_ENABLED` → `PREVIEW_ENABLED` → `PREVIEW_PDF_ENABLED` → `PREVIEW_OFFICE_ENABLED` → `PREVIEW_SITE_ENABLED`. Change the flag in `.env`, then
+recreate asset-service and asset-worker (`docker compose -p freelance-<env> … up -d asset-service asset-worker`)
+and restart api-gateway (its proxy keeps the old container address for a while).
+
+**Anchoring.** Receipt batches go to blockchain-service like escrow, dispute and job-service
+batches and are anchored with its existing key on the chain it is configured for. On staging that
+is Fuji: the first evidence anchor is a Fuji transaction and needs the owner's approval (D-16).
+
+**Checks after each step:**
+
+```bash
+# a sealed asset gets receipts and a report that verifies
+curl -s https://<host>/api/v1/assets/<id>/verification | jq '.data.evidence_status'   # available
+node scripts/verify_asset.mjs <id> --api https://<host> --rpc <rpc>                  # exit 0 = VERIFIED
+# pdf-renderer is still isolated on this host (project freelance-<env>, scripts/deploy.sh)
+bash scripts/test-pdf-renderer-isolation.sh freelance-<env>
+bash scripts/test-office-renderer-isolation.sh freelance-<env>                         # PE-2
+bash scripts/test-preview-gateway-isolation.sh freelance-<env>                          # PE-2 sites
+# nothing failing for want of the renderer
+docker compose logs --since 1h asset-worker | grep -c RENDERER_OFF                    # 0
+```
+
+Dashboard `monitoring/grafana/dashboards/asset-preview.json`; playbooks in
+`services/asset-service/RUNBOOK.md` §3.
+
+**Rollback**, fastest first (master plan, "Rollback"):
+
+| What | How | Data |
+|---|---|---|
+| Site previews | `PREVIEW_SITE_ENABLED=false` on asset-service, asset-worker and preview-gateway, recreate the three: published sites disappear, open sessions stop at their next request | kept; the 0022 down migration refuses while site rows exist |
+| Office previews | `PREVIEW_OFFICE_ENABLED=false`, recreate both processes: published Office previews disappear at once, old keys 403, PDF/images/workflow untouched | kept; the 0021 down migration refuses while office rows exist |
+| PDF previews | `PREVIEW_PDF_ENABLED=false`, recreate both processes: published PDF previews disappear at once, old keys 403, images and workflow untouched (Office previews too: they need it) | kept |
+| All previews | `PREVIEW_ENABLED=false`; one preview: admin asset panel → disable (reason recorded) | kept, private |
+| Receipts | `EVIDENCE_ENABLED=false`: the report falls back to Part A | rows kept; the down migrations refuse while rows exist |
+| Code | previous image tag (above); it runs on the new schema (migrations 0018–0020 are additive) | none |
+
+Resources (office-renderer, A0 on x86-64 with 1 CPU): a 20-slide deck 0.5 s / 60 MiB, a 30-page
+DOCX under 1 s / 105 MiB, capped at 1 GiB and 0.5 CPU. On the A1 at those caps (gate G-A, 04/12/2026):
+20-slide deck 2.0 s / 56 MiB, 30-page DOCX 2.6 s / 101 MiB, 1M-cell sheet 7.4 s / 78 MiB, 1,000-slide
+deck 19.5 s / 839 MiB; api-gateway /health P99 stays under 4 ms while it converts. Resources (pdf-renderer): idle renderer about 15 MB; one PDF up to 768 MB (capped) for 2–5 s on x86-64,
+about 4 s for 5 pages on the A1 (G0, spec §9.6). One document at a time.
+
+## PE-2 site previews: domain, certificate, enable (ADR-065)
+
+Sessions run at `<label>.provaspace.me`, a registrable domain that is not the app's own, so a
+seller's script never shares an origin or a cookie jar with Prova. Only **one** environment can own
+the wildcard record (today: staging on the Oracle A1). The app domain stays DNS-only (ADR-057);
+`provaspace.me` is proxied by Cloudflare because only the proxy's free Universal SSL covers the
+first-level wildcard (`*.provaspace.me`, not deeper; checked against Cloudflare's docs 04/12/2026).
+
+**1. Cloudflare (owner, dashboard of the `provaspace.me` zone):**
+
+1. DNS → Records → Add record: type `A`, name `*`, IPv4 = the VM's public IPv4, proxy status
+   **Proxied** (orange cloud). No other record is needed.
+2. SSL/TLS → Overview → encryption mode **Full (strict)**.
+3. SSL/TLS → Edge Certificates: Universal SSL is *Active* for `provaspace.me, *.provaspace.me`;
+   Always Use HTTPS on; Minimum TLS 1.2.
+4. Turn off everything that rewrites responses (it would change the seller's files and break the
+   gateway's CSP): Scrape Shield → Email Address Obfuscation off; Speed → Optimization →
+   Rocket Loader off. Leave Bot Fight Mode off for this zone (its JS challenge cannot run in the
+   sandboxed frame).
+5. SSL/TLS → Origin Server → Create Certificate: "Generate private key and CSR with Cloudflare",
+   key type ECC, hostnames `*.provaspace.me` and `provaspace.me`, validity 15 years. Save the
+   **Origin Certificate** as `origin.pem` and the **Private Key** (shown once) as `origin.key` on
+   your machine, never in the repo or a chat, and tell Claude the folder: Claude copies both to the
+   server over SSH. Renew before it expires: the zone stays on Full (strict) and shows 526 after.
+
+**2. Server (Claude over SSH, D-25), project `freelance-<env>`, root `/opt/fdasmart/<env>`:**
+
+```bash
+cd /opt/fdasmart/<env>
+install -d -m 700 preview-tls                          # origin.pem 0644, origin.key 0600 copied in here
+echo 'import /etc/caddy/preview-site.caddy' > preview-tls/site.caddy
+# secrets made on the server, never printed
+{ echo "PREVIEW_SITE_KEY=$(openssl rand -hex 32)"; echo "PREVIEW_GATEWAY_MINIO_PASSWORD=$(openssl rand -hex 24)"; } >> .env
+cat >> .env <<'ENV'
+PREVIEW_SITE_DOMAIN=provaspace.me
+PREVIEW_SITE_URL=https://*.provaspace.me/
+PREVIEW_PARENT_ORIGIN=https://provaspace.app
+PREVIEW_TLS_DIR=/opt/fdasmart/<env>/preview-tls
+ENV
+```
+
+Then redeploy the current release (`scripts/deploy.sh <env> $(cat current)`): minio-init makes the
+read-only `preview-gateway` user, Caddy loads the `*.provaspace.me` block. With the flag still off:
+
+```bash
+docker compose -p freelance-<env> logs caddy | grep -i error                 # nothing about preview-tls
+curl -s -o /dev/null -w '%{http_code}\n' https://checkcheckcheck.provaspace.me/   # 404 from preview-gateway
+bash scripts/test-preview-gateway-isolation.sh freelance-<env>                  # ISOLATED
+```
+
+**3. Enable:** `PREVIEW_SITE_ENABLED=true` in `.env`, recreate asset-service, asset-worker and
+preview-gateway, restart api-gateway; smoke test from a real browser: a published site opens in
+the Live preview tab, the session host is `<label>.provaspace.me`, DevTools shows the gateway's CSP
+and no request leaves for another origin except fonts/images over https.
+
+**Rollback:** `PREVIEW_SITE_ENABLED=false` (sessions stop at their next request); to drop the
+domain too, delete `preview-tls/site.caddy` and redeploy (Caddy serves no preview block).
+
+**Public Suffix List** (owner, C3): until `provaspace.me` is on the list, a cookie one session sets
+for `provaspace.me` is visible to other sessions (the gateway never reads cookies; ADR-065 honest
+limits). Draft of the request: `docs/runbooks/psl-provaspace-me.md`.
+
 ## Rollback / manual deploy
 
 Preferred: run CD - Production (or, for staging, re-run an older CD - Staging run) with

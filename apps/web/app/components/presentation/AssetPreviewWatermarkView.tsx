@@ -9,6 +9,7 @@ import {
   AssetCard, BackLink, ErrorBox, Lang, MyAssetPicker, PageHeader, PreviewPanel, Shimmer, card, heading, t,
 } from '../marketplace/ui';
 import { AssetImageGrid } from '../marketplace/AssetImages';
+import { usePreviewTabs } from '../marketplace/AssetPages';
 
 interface AssetPreviewWatermarkViewProps {
   lang: Lang;
@@ -22,12 +23,14 @@ export default function AssetPreviewWatermarkView({ lang, assetId, onBack }: Ass
   const [id, setId] = useState(assetId ?? '');
   const q = useAsset(id || undefined);
   const a = q.data?.asset;
+  const previewTabs = usePreviewTabs(lang, a?.id);
   const asCard: PublicAsset | null = a ? { ...a, seller_id: isFull(a) ? a.owner_id : a.seller_id } : null;
 
   const visible = [
     t(lang, 'Cây thư mục và dung lượng từng file', 'File tree and per-file sizes'),
     t(lang, 'README (dạng văn bản thuần)', 'README (plain text)'),
     t(lang, 'Ảnh xem trước đã được duyệt (tab Preview)', 'Approved preview images (Preview tab)'),
+    t(lang, 'Trang ảnh có đóng dấu và sơ đồ workflow bạn đã công khai (tab Trang, Workflow)', 'Watermarked pages and workflow diagram you published (Pages, Workflow tabs)'),
     t(lang, 'Tỷ lệ ngôn ngữ lập trình', 'Language breakdown'),
     t(lang, 'Tiêu đề, mô tả, giá, giấy phép', 'Title, description, price, license'),
   ];
@@ -54,7 +57,7 @@ export default function AssetPreviewWatermarkView({ lang, assetId, onBack }: Ass
       {a && asCard && (
         <div className="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
           {/* shownImages: approved only, so pending or rejected images stay out, as for a real buyer */}
-          <PreviewPanel lang={lang} preview={a.preview} assetId={a.id}
+          <PreviewPanel lang={lang} preview={a.preview} assetId={a.id} {...previewTabs}
             images={{ count: shownImages(a).length, node: <AssetImageGrid lang={lang} asset={a} /> }} />
           <aside className="space-y-4 lg:sticky lg:top-4">
             <div className="pointer-events-none">

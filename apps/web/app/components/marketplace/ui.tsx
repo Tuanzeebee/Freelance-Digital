@@ -5,9 +5,9 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  AlertCircle, AlertTriangle, ArrowLeft, Check, CheckCircle2, Code2, Copy, ExternalLink, FileText,
+  AlertCircle, AlertTriangle, ArrowLeft, BookOpen, Check, CheckCircle2, Code2, Copy, ExternalLink, FileText,
   Fingerprint, Folder, ImageIcon, Link2, Loader2, Lock, RefreshCw, ScanLine, ShieldCheck, Smartphone, UploadCloud, Wallet,
-  Workflow, XCircle, LayoutTemplate,
+  Workflow, ScrollText, XCircle, LayoutTemplate, MonitorPlay,
 } from 'lucide-react';
 import { useAccount, useConnect, useSignMessage, useSwitchAccount, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from 'wagmi';
 
@@ -749,12 +749,19 @@ export function AssetCard({ lang, asset, onOpen }: { lang: Lang; asset: PublicAs
 /* ---------- preview ---------- */
 
 /** File tree + README excerpt (plain text — never rendered as HTML), and the seller's preview images when given. */
-export function PreviewPanel({ lang, preview, assetId, images }: {
+export function PreviewPanel({ lang, preview, assetId, images, pages, workflow, pdf, live }: {
   lang: Lang; preview?: Preview | null; assetId?: string;
   /** The image tab: how many approved images, and what to show (AssetImageGrid). Left out with none. */
   images?: { count: number; node: React.ReactNode };
+  /** Published watermarked pages and workflow diagram (usePreviewTabs). Left out with none. */
+  pages?: { count: number; node: React.ReactNode };
+  workflow?: { count: number; node: React.ReactNode };
+  /** Published watermarked pages of a PDF in the bundle (PE-1 Part D). */
+  pdf?: { count: number; node: React.ReactNode };
+  /** A published interactive site preview (PE-2 Part B). */
+  live?: { node: React.ReactNode };
 }) {
-  const [tab, setTab] = useState<'tree' | 'readme' | 'images'>('tree');
+  const [tab, setTab] = useState<'tree' | 'readme' | 'images' | 'pages' | 'workflow' | 'document' | 'live'>('tree');
   const [showAll, setShowAll] = useState(false);
   if (!preview) {
     return <EmptyState icon={FileText} title={t(lang, 'Chưa có bản xem trước', 'No preview yet')} body={t(lang, 'Bản xem trước được tạo sau khi gói qua bước quét.', 'The preview is generated once the bundle passes scanning.')} />;
@@ -776,6 +783,10 @@ export function PreviewPanel({ lang, preview, assetId, images }: {
             { value: 'tree', label: <span className="inline-flex items-center gap-1.5"><Folder className="w-3.5 h-3.5" strokeWidth={2} />{t(lang, 'Cấu trúc', 'Files')} <span className="font-mono text-slate-400">{preview.tree.length}</span></span> },
             { value: 'readme', label: <span className="inline-flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" strokeWidth={2} />README</span> },
             ...(images?.count ? [{ value: 'images' as const, label: <span className="inline-flex items-center gap-1.5"><ImageIcon className="w-3.5 h-3.5" strokeWidth={2} />Preview <span className="font-mono text-slate-400">{images.count}</span></span> }] : []),
+            ...(pages?.count ? [{ value: 'pages' as const, label: <span className="inline-flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5" strokeWidth={2} />{t(lang, 'Trang', 'Pages')} <span className="font-mono text-slate-400">{pages.count}</span></span> }] : []),
+            ...(workflow?.count ? [{ value: 'workflow' as const, label: <span className="inline-flex items-center gap-1.5"><Workflow className="w-3.5 h-3.5" strokeWidth={2} />Workflow <span className="font-mono text-slate-400">{workflow.count}</span></span> }] : []),
+            ...(pdf?.count ? [{ value: 'document' as const, label: <span className="inline-flex items-center gap-1.5"><ScrollText className="w-3.5 h-3.5" strokeWidth={2} />{t(lang, 'Tài liệu', 'Document')} <span className="font-mono text-slate-400">{pdf.count}</span></span> }] : []),
+            ...(live ? [{ value: 'live' as const, label: <span className="inline-flex items-center gap-1.5"><MonitorPlay className="w-3.5 h-3.5" strokeWidth={2} />{t(lang, 'Chạy thử', 'Live preview')}</span> }] : []),
           ]}
         />
         <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
@@ -803,7 +814,7 @@ export function PreviewPanel({ lang, preview, assetId, images }: {
       )}
 
       <div className="mt-4 border-t border-slate-100 dark:border-white/[0.06] bg-[#FAFBFD] dark:bg-[#0B111C]">
-        {tab === 'images' && images ? images.node : tab === 'tree' ? (
+        {tab === 'images' && images ? images.node : tab === 'pages' && pages ? pages.node : tab === 'workflow' && workflow ? workflow.node : tab === 'document' && pdf ? pdf.node : tab === 'live' && live ? live.node : tab === 'tree' ? (
           <>
             <ul className="font-mono text-[12px] max-h-[26rem] overflow-auto divide-y divide-slate-100/70 dark:divide-white/[0.03]">
               {tree.map((f) => {

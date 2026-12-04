@@ -1,6 +1,6 @@
 # PE-1 specification: honest verification, signed evidence, static preview
 
-- **Status:** Proposed 01/12/2026. Waiting for the owner. No code, no dependency, no migration exists yet.
+- **Status:** Proposed 01/12/2026. Parts A and B approved (D-14, D-16). Part C architecture approved with the changes of D-17 (02/12/2026), written into §5–§8, §10, §11.
 - **Decisions:** `docs/planning/verified-marketplace/01-decision-log.md` (D-1…D-10, M-1…M-6). **Audit:** `00-audit.md`. **Direction:** `02-preview-engine-design.md`.
 - **Plan:** `docs/superpowers/plans/2026-12-01-verified-pe1.md`.
 - **ADR:** 064 is written when this spec is accepted.
@@ -104,14 +104,16 @@ Migration `0018_evidence` (asset-service, `public` schema, additive):
 | `evidence_receipts` | `id` UUID, `asset_id` FK, `seq` ≥ 1, `level` in (`L1_INTEGRITY`,`L2_CHECKS`,`P1_RENDER`), `content_hash` CHAR(64), `file_root` BYTEA(32) null, `dedupe` TEXT default '' (on-chain id or preview id), `kid`, `jws` TEXT, `prev_hash` BYTEA(32) null, `event_hash` BYTEA(32), `created_at`; UNIQUE(`asset_id`,`seq`) and UNIQUE(`asset_id`,`level`,`content_hash`,`dedupe`); CHECK `(seq = 1) = (prev_hash IS NULL)`; append-only triggers |
 | `evidence_anchor_batches`, `evidence_anchor_leaves` | same shape as `job.anchor_batches` / `job.anchor_leaves` |
 
-Migration `0019_asset_previews`:
+Migration `0019_asset_previews` (changed by D-17):
 
 | Table | Columns (key points) |
 |---|---|
-| `asset_previews` | `id`, `asset_id` FK, `content_hash`, `strategy` in (`images`,`workflow`,`pdf`), `source_path`, `status`, `error_code`, `error_detail` ≤ 2000, `renderer`, `config` JSONB, `metrics` JSONB, `graph` JSONB null, `published` bool default false, `requested_by`, timestamps, `disabled_by/at/reason`; partial UNIQUE(`asset_id`,`strategy`) where status not in (`FAILED`,`DISABLED`) |
-| `preview_pages` | `id`, `preview_id` FK, `n`, `source_path`, `source_sha256`, `w`, `h`, `status` (`pending`,`approved`,`rejected`), `requested_at`, `output_sha256`; UNIQUE(`preview_id`,`n`) |
-| `preview_sessions` | `id`, `preview_id` FK, `account_id` null, `ip_hash` BYTEA(16), `issued_at`, `expires_at`; index on `issued_at`; rows older than 13 months deleted by the sweep |
-| view `admin_read.asset_previews` | granted to `admin_reader` (ADR-036) |
+| `asset_previews` | `id`, `asset_id` FK, `content_hash` (input bundle), `bundle_version`, `strategy` in (`images`,`workflow`), `status`, `attempt` (fencing counter), `error_code`, `error_detail` ≤ 2000, `selection` TEXT[] (≤ 12 confirmed entry names), `labels` in (`names`,`generic`), `graph` TEXT null (owner review, exact bytes), `public_graph` TEXT null (published bytes), `output_hash` CHAR(64) null, `preview_hash` CHAR(64) null (what was published), `published` bool, `published_at`, `requested_by`, timestamps, `disabled_by`, `disabled_at`, `disabled_reason` 5–500; partial UNIQUE(`asset_id`,`strategy`) where status not in (`FAILED`,`DISABLED`) |
+| `preview_candidates` | `preview_id` FK, `k`, `source_path`, `w`, `h`; owner-only candidate thumbnails; deleted when the selection is confirmed or after 24 h |
+| `preview_pages` | `id`, `preview_id` FK, `attempt`, `n`, `source_path`, `source_sha256`, `w`, `h`, `status` (`pending`,`approved`,`rejected`), `requested_at`, `thumb_sha256`, `lg_sha256`; UNIQUE(`preview_id`,`attempt`,`n`) |
+| `preview_views` | `id`, `preview_id` FK, `account_id` null, `guest_session` UUID null (random per key, links nothing else), `viewed_at`; **no IP, no device data**; rows older than 90 days deleted by the sweep |
+
+No admin view: moderators act from the existing admin asset panel (D-17 C-5).
 
 File hashes are **not** published: a small file with a guessable secret could be brute-forced from its hash. Only the root and counts are public; whoever holds the bundle recomputes the root.
 
@@ -141,7 +143,7 @@ Compact EdDSA JWS. Header `{"alg":"EdDSA","typ":"prova-evidence+jwt","kid":…}`
 
 - `event_hash = SHA-256(prev_hash ‖ SHA-256(jws ASCII bytes))`; `prev` in the payload equals the previous `event_hash`. Stored JWS bytes are the only truth; nothing is re-serialised.
 - `onchain` is null until the asset is REGISTERED. Registration after the receipt produces a new L1 receipt.
-- `P1_RENDER` adds `render: {preview_id, strategy, renderer, pages:[{n, source_sha256, output_sha256}]}` and claims only "these images came from these bytes with this renderer".
+- `P1_RENDER` is issued when the seller publishes a preview (dedupe = `preview_id:preview_hash`). `subject` carries asset id, bundle version and input `content_hash`; it adds `render: {preview_id, strategy, preview_hash, sources:[{path, size, sha256}], outputs:[{n, thumb_sha256, lg_sha256}] (images) or graph_sha256 (workflow), labels, renderer:{name, build}, watermark:{policy:"prova-wm-v1", text, opacity:0.18, pattern:"diagonal-tiled", variants:["thumb","lg"]}, rendered_at}`. `preview_hash` = SHA-256 of `"prova-preview-v1" 0x00` followed, for images, by `uint32be(n) ‖ thumb_sha256 ‖ lg_sha256` of each published page in `n` order, and for a workflow by the exact published graph bytes. It claims only "these published bytes came from these files of this bundle version with this renderer and watermark policy". Selected source hashes are public because the seller chose to show those files; the §5 rule against publishing per-file hashes still holds for every other file.
 - Key: `EVIDENCE_SIGNING_KEY` (asset-worker only), `EVIDENCE_PUBLIC_KEYS` (asset-service, `{kid: base64}`); created by `scripts/gen-receipt-key.sh --evidence --print`. In production with `EVIDENCE_ENABLED=true` a missing or malformed key stops the process. Rotated-out kids stay published.
 - Anchoring: every `EVIDENCE_ANCHOR_INTERVAL` (default 10m) unanchored receipts become one Merkle batch and one `anchor.requested`. Same contract-free flow as escrow, dispute and job. Nothing waits on it.
 
@@ -167,17 +169,19 @@ All JSON uses the platform envelope. Listing rules apply: not listed ⇒ 404 exc
 | `GET /api/v1/assets/:id/verification` | optional | `{asset_id, content_hash, file_root, file_count, evidence_status: available\|pending\|unavailable, checks[], not_checked[], receipts[{id, level, seq, created_at, anchor_status, tx_hash?}]}` |
 | `GET /api/v1/assets/:id/receipts` | optional | `{scheme, receipts[{id, level, seq, jws, prev_hash, event_hash, created_at, anchor{status, merkle_root, leaf_index, leaf_count, proof[], chain_id, tx_hash, anchored_by}\|null}]}` |
 | `GET /api/v1/assets/receipt-keys` | none | `{keys:[{kid, kty:"OKP", crv:"Ed25519", x}]}`; rotated-out keys stay listed |
-| `GET /api/v1/assets/:id/previews` | optional | `{previews[{id, strategy, pages[{n,w,h}], graph?, watermark:true, published_at}], disclaimer_code}`; the owner also sees status, error, unpublished |
-| `POST /api/v1/assets/:id/previews` | owner | body `{strategy, source_path?}` → 202 `{preview}`; 409 `PREVIEW_EXISTS`, 422 `NOT_PREVIEWABLE` |
-| `POST /api/v1/assets/:id/previews/:pid/publish` · `/unpublish` · `DELETE …/:pid` | owner | 200 |
-| `GET /api/v1/assets/:id/preview-options` | owner | `{options[{strategy, count, source_paths[≤20], reason?}]}` |
+| `GET /api/v1/assets/:id/previews` | optional | `{previews[{id, strategy, pages[{n,w,h}], graph?, labels, preview_hash, watermark:true, published_at}], disclaimer_code}`: published, READY, not superseded. The owner also sees status, error, attempt, candidates, unpublished previews and the review graph |
+| `POST /api/v1/assets/:id/previews` | owner | body `{strategy, source_path?}` → 202 `{preview}` (images start at `SCANNING`; workflow needs `source_path`); 409 `PREVIEW_EXISTS`, 422 `NOT_PREVIEWABLE` |
+| `POST /api/v1/assets/:id/previews/:pid/selection` | owner | body `{source_paths[1..12]}` from the candidates, only in `SELECTING` → 202; 422 `SELECTION_INVALID` |
+| `POST /api/v1/assets/:id/previews/:pid/publish` | owner | body `{output_hash, labels?}`: the hash the seller reviewed must equal the stored one (else 409 `PREVIEW_CHANGED`); only `READY` |
+| `POST …/:pid/unpublish` · `DELETE …/:pid` | owner | 200; revokes every key |
+| `GET /api/v1/assets/:id/preview-options` | owner | `{options[{strategy, count, source_paths[≤48], reason?}]}` from the stored file tree (no decrypt) |
 | `POST /api/v1/assets/:id/preview-sessions` | optional | body `{preview_id}` → 201 `{token, expires_at}`, TTL 15 min |
-| `GET /api/v1/assets/:id/previews/:pid/pages/:n/:size` (`thumb`\|`lg`) | optional | JPEG. `thumb` open; `lg` needs `?s=<token>` |
-| `POST /api/v1/moderation/previews/:pid/disable` | moderator | body `{reason}` 5–500 chars |
+| `GET /api/v1/assets/:id/previews/:pid/pages/:n/:size` (`thumb`\|`lg`) and `…/candidates/:k` (owner) | key | JPEG; `?s=<token>` for both sizes |
+| `POST /api/v1/moderation/previews/:pid/disable` | moderator | body `{reason}` 5–500 chars; records admin id and time |
 
-Token: `base64url(preview_id[16] ‖ session_id[16] ‖ exp[8] ‖ HMAC-SHA256(PREVIEW_TOKEN_SECRET, prefix)[16])`. Constant-time check; expired, forged or wrong preview ⇒ 403 `PREVIEW_TOKEN`.
+Key (D-17 C-1): 32 random bytes, base64url, stored in Redis for 15 minutes as `{asset_id, preview_id, content_hash, attempt, resource: "pages"}` and added to a per-preview set. Every page request checks the key **and** the live preview row (published, READY, same `content_hash` and `attempt`, asset viewable). Disable, unpublish, delete and supersede delete the whole set, so earlier keys stop at once. Wrong, expired or revoked ⇒ 403 `PREVIEW_TOKEN`.
 
-Rate limits: verification/receipts 120/min, keys 60/min, sessions 30/min per account or IP, pages 600/min, create preview 20/day per seller.
+Rate limits: verification/receipts 120/min, keys 60/min, sessions 30/min per account or IP, pages 600/min, create preview 20/day per seller. The IP used for rate limiting stays in process memory and is never stored (D-17 C-2).
 
 Compatibility: `PublicAsset.detection_level` stops being sent (it was optional; web never read it; mobile hides the line when empty, so installed builds are fixed too). `asset.uploaded`, `registry.*` unchanged. `detection.completed` gains `summary.coverage`; old events still parse. `level` is `""` when nothing was compared. Verdicts and the state machine are unchanged.
 
@@ -194,15 +198,19 @@ Here `full` means every file entry of the bundle was compared with the reference
 
 ## 8. Preview engine (Part C)
 
-**State:** `QUEUED → RENDERING → MODERATING → READY`, or `FAILED`, `DISABLED`. Workflow goes `RENDERING → READY` (no image). The asset state machine does not change; listing never needs a preview.
+**State (D-17):** images `SCANNING → SELECTING → QUEUED → RENDERING → MODERATING → READY`; workflow `QUEUED → RENDERING → READY`; any of them `→ FAILED` or `→ DISABLED`. `published` is a separate flag set only by the seller's explicit confirmation of a READY preview. The asset state machine does not change; listing never needs a preview.
 
-**Job:** decrypt the sealed original to a temp file → re-check `content_hash` → normalise names (backslash to slash; reject absolute, drive letter, `..`, NUL; case-insensitive collision keeps the first and reports it) → select → render → store → moderate. Temp files are removed on every path. Re-delivery is safe (CAS on status, deterministic object keys).
+**Seller confirmations (C-3, C-6):** nothing is pre-selected. `SCANNING` renders owner-only candidate thumbnails (≤ 48, watermarked, never moderated or shown to anyone else). The seller ticks 1–12 and confirms; only then the render starts. After moderation the seller reviews the rendered pages or the whole workflow diagram, chooses `names` or `generic` labels (generic = "Step 1…n"; names are then never served), and publishes by sending back the `output_hash` they reviewed.
+
+**Job:** claim the preview by incrementing `attempt` (CAS from the expected status) → decrypt the sealed original to a temp file → re-check `content_hash` → normalise names (backslash to slash; reject absolute, drive letter, `..`, NUL; case-insensitive collision keeps the first and reports it) → select → render → store under `previews/<preview_id>/<attempt>/…` → moderate. Every write is conditioned on the same `attempt` and on the preview not being `FAILED`/`DISABLED`, so a stale or re-queued worker cannot overwrite a newer attempt or revive a superseded preview. Temp files are removed on every path. Re-delivery is safe.
+
+**New version (C-4):** a new version is a new asset row with `parent_asset_id`. When it is sealed, every preview of the parent asset (same owner) becomes `FAILED: SUPERSEDED`, unpublished, and all its keys are revoked in the same step. Nothing re-renders automatically; the seller may create previews for the new version.
 
 | Strategy | Detect | Output | Limits |
 |---|---|---|---|
-| `images` | PNG/JPEG/WebP by magic bytes | `thumb` 480 px, `lg` 1600 px JPEG, watermark burned in | 12 images, 5 MB and 4096 px each (existing `go-imaging` caps); skipped files are counted with the reason |
-| `workflow` | JSON ≤ 2 MB with `nodes[]` and `connections{}` (n8n) | projection: node id, name (≤ 60 chars, control and bidi characters stripped), type (`^[A-Za-z0-9@/._-]{1,80}$`), position, edges | 300 nodes, 1,000 edges. `parameters`, `credentials`, `pinData`, `staticData`, `webhookId`, `notes`, `meta` are dropped by building a new object, never by deleting keys |
-| `pdf` | `%PDF-` magic | pages as JPEG, same sizes, watermark burned in | Part D |
+| `images` | PNG/JPEG/WebP by magic bytes (never the extension or a header) | `thumb` 480 px, `lg` 1600 px JPEG, watermark burned in | ≤ 48 candidates, 12 selected, 5 MB and 4096 px each; the zip member is read through a 5 MB + 1 limit whatever its header says, and the image header is checked before any pixel is decoded (existing `go-imaging`); skipped files are counted with the reason |
+| `workflow` | valid UTF-8 JSON ≤ 2 MB (member read through a 2 MB + 1 limit) with `nodes[]` and `connections{}` (n8n) | projection: node id, name (≤ 60 chars, control and bidi characters stripped), type (`^[A-Za-z0-9@/._-]{1,80}$`), position, edges | 300 nodes, 1,000 edges. `parameters`, `credentials`, `pinData`, `staticData`, `webhookId`, `notes`, `meta` are dropped by building a new object, never by deleting keys |
+| `pdf` | `%PDF-` magic | pages as JPEG, same sizes, watermark burned in | Part D (adds `pdf` to `strategy`) |
 
 Raw HTML/CSS/JS (D-2): PE-1 offers **seller-provided** screenshots (the existing moderated gallery, ADR-035) and bundled images. Automatic screenshots or video mean running seller code in a browser, so they wait for PE-3; interactive opt-in is PE-2. The seller page says this.
 
@@ -210,11 +218,11 @@ Raw HTML/CSS/JS (D-2): PE-1 offers **seller-provided** screenshots (the existing
 
 **Moderation:** every page image goes through the existing NSFW queue with a new kind `preview` (`image.moderate` → `image.moderated.preview`). Only approved pages are served, fail-closed: model down ⇒ stays `MODERATING`. No approved page ⇒ `FAILED: MODERATION_REJECTED`. Pending pages are asked again after `MODERATION_RETRY_AFTER`.
 
-**Serving on `provaspace.app`:** only bytes Prova encoded itself (JPEG) and JSON rendered as text. No seller byte is served as is. Headers as for gallery images: `nosniff`, `Content-Security-Policy: default-src 'none'`; `lg` is `private, no-store`.
+**Serving on `provaspace.app`:** only bytes Prova encoded itself (JPEG) and JSON rendered as text. No seller byte is served as is. Headers: `image/jpeg`, `nosniff`, `Content-Security-Policy: default-src 'none'`, and `private, no-store` on every size, so a revocation is not outlived by a cache.
 
-**Error codes** (VN and EN text in the web app): `NOT_PREVIEWABLE`, `HASH_MISMATCH`, `NO_USABLE_IMAGE`, `IMAGE_TOO_LARGE`, `WORKFLOW_INVALID`, `WORKFLOW_TOO_LARGE`, `PDF_ENCRYPTED`, `PDF_CORRUPT`, `PDF_LIMIT`, `RENDERER_OFF`, `MODERATION_REJECTED`, `INTERNAL`.
+**Error codes** (VN and EN text in the web app): `NOT_PREVIEWABLE`, `SELECTION_INVALID`, `SELECTION_EXPIRED`, `SUPERSEDED`, `PREVIEW_CHANGED`, `HASH_MISMATCH`, `NO_USABLE_IMAGE`, `IMAGE_TOO_LARGE`, `WORKFLOW_INVALID`, `WORKFLOW_TOO_LARGE`, `PDF_ENCRYPTED`, `PDF_CORRUPT`, `PDF_LIMIT`, `RENDERER_OFF`, `MODERATION_REJECTED`, `INTERNAL`.
 
-**Cleanup:** the sweep deletes objects and pages of `FAILED`, `DISABLED` or deleted previews and of soft-deleted assets, re-queues `QUEUED`/`RENDERING` older than 15 min (max 3 attempts, then `FAILED: INTERNAL`), and prunes sessions.
+**Cleanup:** the sweep deletes objects and pages of `FAILED`, `DISABLED` or deleted previews, of older attempts and of soft-deleted assets; deletes candidate thumbnails once the selection is confirmed and fails `SELECTING` previews older than 24 h (`SELECTION_EXPIRED`); re-queues `SCANNING`/`QUEUED`/`RENDERING` older than 15 min (max 3 attempts, then `FAILED: INTERNAL`); asks again for pages pending longer than `MODERATION_RETRY_AFTER`; deletes `preview_views` older than 90 days.
 
 ## 9. PDF rendering validation (D-5, Part D)
 
@@ -291,6 +299,27 @@ Pages: `min(5, max(1, floor(20 % of page_count)))`, 20 s per document.
 
 **G0 (needs your OK, blocks Part D only):** run the same probe once on the VPS, at a quiet time, under `systemd-run` with 768 MB and half a CPU, no network, about two minutes, files removed after. Pass when: warm init ≤ 0.5 s, 5-page deck ≤ 8 s, cold init ≤ 30 s, peak ≤ 700 MB, gateway P99 unaffected. Fail ⇒ Part D is dropped and I report alternatives.
 
+**G0 result (02/12/2026, 15:04 and 15:07 UTC, Oracle A1 arm64, 2 vCPU, load 0.1, 7.7 GB available).** Probe `fddd8c36…` (sha256 of the arm64 binary) built with Go 1.26.11, go-pdfium v1.21.5, wazero v1.12.0; real deck = `docs/presentations/unihack-2026/prova-unihack.pdf` (13 pages, 1.8 MB). Transient unit `systemd-run -p MemoryMax=768M -p MemorySwapMax=0 -p CPUQuota=50% -p PrivateNetwork=yes`; the second run read its own cgroup: `memory.max=805306368`, `cpu.max=50000 100000`, interfaces `lo` only. The first run's in-unit gateway sampler was broken (script error), so a second, shorter run (41 s: cold, 2 warm, flate bomb) measured the gateway during load and the cgroup peak. `/tmp/g0` removed after each run; no unit left; no container, config or app changed.
+
+| Criterion | Limit | Measured | |
+|---|---|---|---|
+| warm init | ≤ 0.5 s | 0.31–0.47 s (6 runs) | pass |
+| 5 pages of the deck | ≤ 8 s | 4.03–4.22 s | pass |
+| cold init (empty compilation cache) | ≤ 30 s | 24.0 s, 24.4 s | pass |
+| peak memory | ≤ 700 MB | cgroup `memory.peak` 605 MB (flate bomb); per process ≤ 577 MB; tuned deck 187 MB; `oom_kill 0` | pass |
+| gateway `/health` P99 (300 / 3,000 requests, loopback) | P99 during < 10 ms and under ADR-057 (D-19) | before 1.0 / 1.5 ms, during 3.4 ms (p95 1.9 ms, max 37.6 ms), after 1.1 / 1.1 ms | pass (owner, D-19) |
+
+Other: default settings (no cache, no tuning) 478 MB and 9.1 s init; all 13 pages 6.8 s; `many_pages` 5 of 20,000 in 0.7 s; encrypted, corrupt, truncated, not-a-PDF refused at open in ≤ 23 ms; billion laughs, flate bomb, many ops and recursive forms trapped inside WASM in 2.6–8.5 s at ≤ 577 MB; the 20000 × 20000 image hit the 20 s deadline (19.7 s, 257 MB); `/etc/hostname` not readable with the empty `FSConfig`. CPU: 58 s of CPU over 116 s for the whole set (the 50 % quota held).
+
+### 9.7 Part D decisions (D-18, 02/12/2026)
+
+- Pages: the renderer renders the first `min(N, max(1, floor(page_count / 5)))` pages with `N = 5`; there is no page picker. The seller reviews every rendered page before publishing, as for images.
+- A PDF preview names one `.pdf` member of the sealed zip (≤ 10 MiB, `%PDF-` magic checked by the worker before the renderer sees it) and goes straight to `QUEUED`; then `RENDERING → MODERATING → READY` like images.
+- Migration `0020`: `strategy` also allows `pdf`; `renderer_build` (text) records the renderer build that produced the pages, and `P1_RENDER.renderer` for a PDF is `{name: "pdf-renderer/pdfium-wasm", build: renderer_build}`. Down is refused while a `pdf` row exists.
+- Buyers see a published PDF preview in its own tab "Tài liệu / Document", next to "Pages" and "Workflow".
+- Renderer metrics (`cpu_ms`, `peak_rss_kb`, `wall_ms`, pages) go to the asset-worker log only.
+- `PREVIEW_PDF_ENABLED=false` (default): no `pdf` option, create refused (`NOT_PREVIEWABLE`), a queued PDF preview fails `RENDERER_OFF`, and published PDF previews are hidden at once (list, session and page; old keys 403). Images and workflow do not change.
+
 ## 10. UI flows
 
 **Buyer, asset page** (`AssetDetailsView`): "Verification report" becomes a list of checks from `/verification`. Each row: name, status chip with text (never colour alone), one-line coverage ("0 of 11 files compared"), expandable *Checked / Not checked / Does not prove*. A "Not checked" block follows. Below: content hash, receipts with anchor status, link to `/verify?asset=`. Loading skeleton, error with retry, and "Evidence is being prepared" when pending.
@@ -299,9 +328,9 @@ Pages: `min(5, max(1, floor(20 % of page_count)))`, 20 s per document.
 
 **Public `/verify?asset=`:** three blocks: on-chain ownership (existing), receipts (signature, chain, Merkle path, anchor transaction, checked in the browser), and **Check my file** (drop the zip; hashing stays in the browser; result matches / does not match / cannot check, with the limit of 200 MB uncompressed and the script for larger files).
 
-**Seller, My assets → Preview tab:** detected options, create, live status, readable error, private test, publish toggle, page list with moderation state, receipts. Upload step 3 shows the real checks as they complete.
+**Seller, My assets → Preview tab:** detected options, create, candidate thumbnails with nothing ticked, select up to 12 and confirm, live status, readable error, private review of every rendered page or the whole diagram (with the names/generic label choice), publish only by an explicit confirmation, unpublish, page list with moderation state, receipts. Upload step 3 shows the real checks as they complete.
 
-**Admin:** previews list in Prova Admin through the query view, with disable and reason.
+**Admin:** "Disable preview" in the existing admin asset panel with a required reason (5–500 chars); admin id, time and reason recorded; keys revoked at once.
 
 **Mobile:** remove the "kiểm tra trùng" fragment. No preview UI in PE-1.
 
@@ -332,12 +361,14 @@ Pages: `min(5, max(1, floor(20 % of page_count)))`, 20 s per document.
 | Image bomb, polyglot | existing `go-imaging` caps, re-encode |
 | Workflow JSON leaking secrets | allowlist projection, length and charset limits, rendered as text |
 | NSFW or illegal preview | moderation fail-closed, report button, moderator disable, freeze hides previews (listing rule) |
-| Preview scraping | thumbnails small, `lg` by token, rate limits, watermark; stated as a deterrent |
+| Preview scraping | every page by a 15-minute key, rate limits on keys and pages, `no-store`, watermark; stated as a deterrent |
+| Stale or re-queued render job | `attempt` fencing on every write and object key; superseded and disabled previews cannot be revived |
+| Revocation outlived by keys or caches | per-preview key set deleted on disable/unpublish/delete/supersede; every request re-checks the row; `no-store` |
 | Hash brute force | file hashes never published |
 | Zip name tricks | normalisation before any use as a path or key; object keys never contain seller names |
 | Decompression in the browser check | 200 MB cap, streaming inflate, worker thread |
 | Event forgery on RabbitMQ (audit wave B) | `detection.completed` can already be forged by any service; PE-1 does not widen this: it signs the stored report with its source named. Network split and signed events stay on the wave B list |
-| IP privacy | HMAC-truncated IP, 13-month retention |
+| Viewer privacy | no IP or device data stored; account id or random guest session id; 90-day retention (D-17 C-2) |
 
 No control here protects against a seller screenshotting someone else's work; §3 says so.
 

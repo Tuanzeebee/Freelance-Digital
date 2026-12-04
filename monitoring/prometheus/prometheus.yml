@@ -29,11 +29,23 @@ scrape_configs:
   - job_name: "dispute-worker"
     static_configs:
       - targets: ["dispute-worker:9090"]
-  # Queue depth / consumer lag per queue (asset-service.status, .jobs, .search,
-  # blockchain-service.registrar): built-in rabbitmq_prometheus plugin.
+  # Node totals: built-in rabbitmq_prometheus plugin (/metrics has no per-queue label).
   - job_name: "rabbitmq"
     static_configs:
       - targets: ["rabbitmq:15692"]
+  # Depth per queue (asset-worker.jobs, .preview, .evidence, asset-service.status, *.dlq,
+  # blockchain-service.registrar): rabbitmq_detailed_queue_messages_ready{queue=...}.
+  - job_name: "rabbitmq-queues"
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics]
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+  # PE-2 site previews (ADR-065): admin port, only on the internal "preview" network, which
+  # Prometheus joins for this scrape. preview_gateway_requests_total, preview_gateway_refused_total.
+  - job_name: "preview-gateway"
+    static_configs:
+      - targets: ["preview-gateway:9096"]
   - job_name: "blockchain-service"
     static_configs:
       - targets: ["blockchain-service:8083"]

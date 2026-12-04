@@ -1,0 +1,165 @@
+{
+  "title": "Freelance Digital - Asset previews and evidence",
+  "uid": "freelance-asset-preview",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "PDF renderer unavailable (RENDERER_OFF, 15m)",
+      "targets": [
+        {
+          "expr": "sum(increase(asset_preview_failures_total{code=\"RENDERER_OFF\"}[15m]))"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Evidence integrity failures (24h)",
+      "targets": [
+        {
+          "expr": "sum(increase(asset_evidence_integrity_failed_total[24h]))"
+        }
+      ],
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Preview backlog",
+      "targets": [
+        {
+          "expr": "sum(rabbitmq_detailed_queue_messages_ready{queue=\"asset-worker.preview\"})"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Dead-letter queue",
+      "targets": [
+        {
+          "expr": "sum(rabbitmq_detailed_queue_messages_ready{queue=\"asset-service.dlq\"})"
+        }
+      ],
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Failed previews by strategy and code (1h)",
+      "targets": [
+        {
+          "expr": "sum by (strategy, code) (increase(asset_preview_failures_total[1h]))",
+          "legendFormat": "{{strategy}} {{code}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Preview and evidence messages by result (1h)",
+      "targets": [
+        {
+          "expr": "sum by (routing_key, result) (increase(asset_queue_messages_total{routing_key=~\"asset.preview|asset.evidence\"}[1h]))",
+          "legendFormat": "{{routing_key}} {{result}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Preview and evidence job time, p95",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, routing_key) (rate(asset_queue_handle_seconds_bucket{routing_key=~\"asset.preview|asset.evidence\"}[15m])))",
+          "legendFormat": "{{routing_key}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Backlog per queue",
+      "targets": [
+        {
+          "expr": "rabbitmq_detailed_queue_messages_ready{queue=~\"asset-worker.preview|asset-worker.evidence|asset-service.dlq\"}",
+          "legendFormat": "{{queue}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Site preview gateway: requests by status (req/s)",
+      "targets": [
+        {
+          "expr": "sum by (code) (rate(preview_gateway_requests_total[5m]))",
+          "legendFormat": "{{code}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Site preview gateway: refused by reason (1h)",
+      "targets": [
+        {
+          "expr": "sum by (reason) (increase(preview_gateway_refused_total[1h]))",
+          "legendFormat": "{{reason}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      }
+    }
+  ]
+}

@@ -93,11 +93,19 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
       PUBLIC_WEB_HOST: ${PUBLIC_WEB_HOST:?set PUBLIC_WEB_HOST}
       MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
+      PREVIEW_SITE_DOMAIN: ${PREVIEW_SITE_DOMAIN:-provaspace.me}
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes:
       - ./infrastructure/docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # PE-2 site previews (ADR-065): the *.PREVIEW_SITE_DOMAIN block, loaded only once PREVIEW_TLS_DIR
+      # holds the Origin CA certificate, its key and site.caddy (docs/runbooks/deploy.md). The default
+      # directory holds no .caddy file, so Caddy starts as before.
+      - ./infrastructure/docker/caddy/preview-site.caddy:/etc/caddy/preview-site.caddy:ro
+      - ${PREVIEW_TLS_DIR:-./infrastructure/docker/caddy/preview-off}:/etc/caddy/preview-tls:ro
       - caddy-data:/data
       - caddy-config:/config
+    # "preview" is internal: Caddy reaches preview-gateway there, the gateway reaches nothing else.
+    networks: [default, preview]
     depends_on: [web, api-gateway, minio]
 
   user-service:
@@ -129,12 +137,45 @@ services:
       MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:?set MINIO_PUBLIC_ENDPOINT}
       GEN_RECEIPT_PUBLIC_KEYS: ${GEN_RECEIPT_PUBLIC_KEYS:?set GEN_RECEIPT_PUBLIC_KEYS}
       WEB_BASE_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+      EVIDENCE_ENABLED: ${EVIDENCE_ENABLED:-false}
+      EVIDENCE_PUBLIC_KEYS: ${EVIDENCE_PUBLIC_KEYS:-}
+      PREVIEW_ENABLED: ${PREVIEW_ENABLED:-false}
+      PREVIEW_PDF_ENABLED: ${PREVIEW_PDF_ENABLED:-false}
+      # PE-2 Office previews (needs PREVIEW_PDF_ENABLED too), default off; office-renderer.
+      PREVIEW_OFFICE_ENABLED: ${PREVIEW_OFFICE_ENABLED:-false}
+      # PE-2 Part B interactive site previews, default off (bucket asset-previews, preview-gateway).
+      PREVIEW_SITE_ENABLED: ${PREVIEW_SITE_ENABLED:-false}
+      PREVIEW_SITE_KEY: ${PREVIEW_SITE_KEY:-}
+      PREVIEW_SITE_URL: ${PREVIEW_SITE_URL:-https://*.provaspace.me/}
+      BUILD_SHA: ${IMAGE_TAG:-}
     ports: !override ["127.0.0.1:8082:8082"]
 
   asset-worker:
     <<: *run
     mem_limit: 1g
     environment: *asset-prod-env
+
+  pdf-renderer:
+    # PE-1 Part D: limits and hardening come from docker-compose.yml (768 MiB, 0.5 CPU, read-only,
+    # cap_drop ALL, internal network only); here only the restart policy and logging.
+    <<: *run
+
+  office-renderer:
+    # PE-2 Part A: limits and hardening come from docker-compose.yml (1 GiB, 0.5 CPU, read-only,
+    # cap_drop ALL, internal network only); here only the restart policy and logging.
+    <<: *run
+
+  preview-gateway:
+    # PE-2 Part B: hardening and the internal "preview" network come from docker-compose.yml; here the
+    # production values. No dev default survives: key and MinIO password stay empty until the enable
+    # step sets them in .env, and the gateway refuses to start enabled without them.
+    <<: *run
+    environment:
+      PREVIEW_SITE_ENABLED: ${PREVIEW_SITE_ENABLED:-false}
+      PREVIEW_SITE_KEY: ${PREVIEW_SITE_KEY:-}
+      PREVIEW_SITE_DOMAIN: ${PREVIEW_SITE_DOMAIN:-provaspace.me}
+      PREVIEW_PARENT_ORIGIN: ${PREVIEW_PARENT_ORIGIN:-}
+      MINIO_SECRET_KEY: ${PREVIEW_GATEWAY_MINIO_PASSWORD:-}
 
   escrow-service:
     <<: *run
@@ -258,6 +299,9 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+      # PE-2 Part B: the read-only preview-gateway user is made only once a password is set (Part C).
+      PREVIEW_GATEWAY_MINIO_USER: ${PREVIEW_GATEWAY_MINIO_USER:-preview-gateway}
+      PREVIEW_GATEWAY_MINIO_PASSWORD: ${PREVIEW_GATEWAY_MINIO_PASSWORD:-}
 
   migrate:
     <<: *logging

@@ -78,8 +78,14 @@ a = status_of(fowner, SELLER[0], fid, {"FAILED"})
 check("AI ERROR -> FAILED", a["status"] == "FAILED", a)
 psql(f"UPDATE assets SET updated_at = now() - interval '1 hour' WHERE id = '{fid}'")
 subprocess.run(["docker", "restart", "p3e2e-asset-worker-1"], capture_output=True)  # sweep runs at start
-a = status_of(fowner, SELLER[0], fid, {"DETECTING"}, timeout=60)
-check("sweep retried detection: FAILED -> DETECTING", a["status"] == "DETECTING", a)
+# ai-service may answer the retried request within milliseconds, so read the history, not the status
+retried = ""
+for _ in range(30):
+    retried = psql(f"SELECT count(*) FROM asset_status_history WHERE asset_id='{fid}' AND from_status='FAILED' AND to_status='DETECTING' AND cause='cron'")
+    if retried == "1":
+        break
+    time.sleep(2)
+check("sweep retried detection: FAILED -> DETECTING", retried == "1", retried)
 hist = psql(f"SELECT count(*) FROM asset_status_history WHERE asset_id='{fid}' AND to_status='DETECTING'")
 check("history records the retry (2x DETECTING)", hist == "2", hist)
 

@@ -5,3 +5,5 @@ scripts/ai-artifacts.sh text eol=lf
 scripts/deploy.sh text eol=lf
 scripts/health-check.sh text eol=lf
 .claude/hooks/*.sh text eol=lf
+scripts/check-caddy-log-redaction.sh text eol=lf
+scripts/test-pdf-renderer-isolation.sh text eol=lf

@@ -81,3 +81,4 @@ Ngoài ra rà soát phát hiện 3 lỗi hiện hữu phải sửa trước khi 
     - dòng `toolchain` được nâng lên go1.26.9.
   - **Kết quả trên go1.26.9:** 10/10 module pass build, vet và test, và govulncheck báo 0 lỗ hổng ở cả 10.
   - **Thử Go 1.27.2:** 10/10 module pass build, vet và test. Repo vẫn giữ Go 1.26 theo quyết định ở trên. Chuyển sang 1.27 cần một quyết định riêng, vì phải đổi Dockerfile, CI, Jenkins và dòng tech stack trong CLAUDE.md.
+- **asset-service `go 1.26.0` (2026-12-02, PE-1 Part D, D-18/D-19):** go-pdfium ≥ 1.20 đòi `go 1.26.0`, nên directive của asset-service nâng từ 1.25.0. Hai dependency mới chỉ được `cmd/pdf-renderer` import (go-pdfium v1.21.5, wazero v1.12.0); binary API và asset-worker không link chúng. `go mod tidy` nâng theo yêu cầu tối thiểu x/crypto v0.58.0, x/net v0.61.0, x/sync v0.25.0, x/sys v0.49.0, x/text v0.44.0. govulncheck: 0 lỗ hổng reachable.

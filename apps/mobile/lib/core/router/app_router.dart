@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/orders/presentation/my_licenses_screen.dart';
+import '../../features/marketplace/presentation/widgets/asset_preview_pages.dart';
 import '../../features/marketplace/presentation/report_asset_screen.dart';
 import '../config/app_config.dart';
 import '../network/api_client.dart';
@@ -547,6 +548,8 @@ List<RouteBase> _routes(
           key: ValueKey(asset.id),
           asset: asset,
           inbox: inbox,
+          // PE-1/PE-2: watermarked pages the seller published (D-23 R-4)
+          previews: AssetPreviewPages(assetId: asset.id),
         ),
       ),
     ),

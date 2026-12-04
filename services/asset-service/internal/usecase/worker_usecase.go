@@ -41,8 +41,14 @@ type WorkerUsecase struct {
 	buckets Buckets
 	limits  ZipLimits
 	kek     []byte
+	// EvidenceEnabled: after sealing, enqueue asset.evidence (PE-1 Part B, EVIDENCE_ENABLED).
+	EvidenceEnabled bool
+	// PreviewEnabled: sealing a new version supersedes the parent's previews (PE-1 Part C, D-17 C-4).
+	PreviewEnabled bool
 	// Backoff between in-process retries of transient failures.
 	Backoff []time.Duration
+	// TempDir holds decrypted originals while they are read ("" = the OS default).
+	TempDir string
 }
 
 // NewWorkerUsecase constructs a WorkerUsecase.
@@ -258,7 +264,21 @@ func (w *WorkerUsecase) finalize(ctx context.Context, a *entity.Asset) error {
 		if a.OriginalKey != "" || a.StagingKey == "" {
 			return nil // already sealed
 		}
-		return w.seal(ctx, a)
+		if err := w.seal(ctx, a); err != nil {
+			return err
+		}
+		var events []repository.OutboxEvent
+		if w.EvidenceEnabled { // a duplicate (another attempt sealed) is harmless: receipts are idempotent
+			events = append(events, jobEvent(TopicAssetEvidence, a.ID))
+		}
+		if w.PreviewEnabled && a.ParentAssetID != nil { // a new version: the parent's previews go (D-17 C-4)
+			events = append(events, repository.OutboxEvent{Exchange: repository.ExchangeAssetEvents, RoutingKey: TopicAssetPreview,
+				Payload: map[string]any{"event_id": uuid.NewString(), "action": PreviewActionSupersede, "asset_id": a.ParentAssetID.String(), "child_id": a.ID.String()}})
+		}
+		if len(events) == 0 {
+			return nil
+		}
+		return w.assets.Enqueue(ctx, events...)
 	default:
 		return nil
 	}

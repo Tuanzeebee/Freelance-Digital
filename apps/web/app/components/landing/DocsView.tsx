@@ -622,12 +622,12 @@ export default function DocsView({ lang, setLang, onBack, theme, setTheme }: Doc
           bulletPointsVN: [
             'Trang lấy mã on-chain, contentHash và ví từ bản ghi của Prova.',
             'Trình duyệt của bạn gọi verifyOwnership(assetId, contentHash) trên AssetRegistry. Nếu khớp, contract trả về chủ sở hữu và thời điểm đăng ký. Nếu không khớp, contract trả về địa chỉ 0.',
-            'Trang này chưa kiểm được file bạn đã tải: contentHash là SHA-256 của tên và nội dung từng file theo thứ tự, không phải SHA-256 của file .zip, và chưa có công cụ công khai để tính lại.'
+            'Khi tài sản đã có biên nhận ký số, trình duyệt kiểm chữ ký, chuỗi biên nhận và giao dịch neo, rồi tính lại mã băm của gói bạn đã tải (tối đa 200 MB, tệp không rời máy) để so với biên nhận. contentHash là SHA-256 của tên và nội dung từng file theo thứ tự, không phải SHA-256 của file .zip. Gói lớn hơn hoặc muốn kiểm ngoài trình duyệt: node scripts/verify_asset.mjs <mã tài sản> --file bundle.zip (Node 20, không cần cài thêm gì).'
           ],
           bulletPointsEN: [
             'The page takes the on-chain id, contentHash and wallet from Prova’s record.',
             'Your browser calls verifyOwnership(assetId, contentHash) on AssetRegistry. On a match it returns the owner and the registration time; otherwise it returns the zero address.',
-            'It cannot check a file you downloaded yet: contentHash is the SHA-256 of every file name and content in order, not of the .zip file, and there is no public tool to recompute it.'
+            'When the asset has signed receipts, your browser checks their signatures, chain and anchor transactions, then recomputes the hashes of a bundle you downloaded (up to 200 MB; the file never leaves your device) and compares them with the receipt. contentHash is the SHA-256 of every file name and content in order, not of the .zip file. For larger bundles, or to check outside the browser: node scripts/verify_asset.mjs <asset id> --file bundle.zip (Node 20, nothing to install).'
           ]
         }
       ]

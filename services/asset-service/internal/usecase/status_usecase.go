@@ -58,6 +58,8 @@ func StatusForVerdict(verdict string) string {
 // StatusUsecase applies queue events to the assets state machine.
 type StatusUsecase struct {
 	assets repository.AssetRepository
+	// EvidenceEnabled: a confirmed registration asks for an L1 receipt naming the on-chain record.
+	EvidenceEnabled bool
 }
 
 // NewStatusUsecase constructs a StatusUsecase.
@@ -161,6 +163,9 @@ func (u *StatusUsecase) ApplyRegistry(ctx context.Context, payload []byte) error
 	// confirmation (already REGISTERED) is dropped without a second event.
 	if a, err := u.assets.GetByID(ctx, id); err == nil {
 		t.Events = []repository.OutboxEvent{platformEvent(TopicAssetRegistered, registeredPayload(a, evt))}
+	}
+	if u.EvidenceEnabled { // in the transition's transaction: a redelivery adds nothing
+		t.Events = append(t.Events, jobEvent(TopicAssetEvidence, id))
 	}
 	if _, err := move(ctx, u.assets, id, entity.StatusRegistered, t); err != nil {
 		return fmt.Errorf("StatusUsecase.ApplyRegistry: %w", err)
