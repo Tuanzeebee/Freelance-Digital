@@ -253,6 +253,68 @@ DOCX under 1 s / 105 MiB, capped at 1 GiB and 0.5 CPU; the A1 numbers come from 
 with the staging step). Resources (pdf-renderer): idle renderer about 15 MB; one PDF up to 768 MB (capped) for 2–5 s on x86-64,
 about 4 s for 5 pages on the A1 (G0, spec §9.6). One document at a time.
 
+## PE-2 site previews: domain, certificate, enable (ADR-065)
+
+Sessions run at `<label>.provaspace.me`, a registrable domain that is not the app's own, so a
+seller's script never shares an origin or a cookie jar with Prova. Only **one** environment can own
+the wildcard record (today: staging on the Oracle A1). The app domain stays DNS-only (ADR-057);
+`provaspace.me` is proxied by Cloudflare because only the proxy's free Universal SSL covers the
+first-level wildcard (`*.provaspace.me`, not deeper; checked against Cloudflare's docs 04/12/2026).
+
+**1. Cloudflare (owner, dashboard of the `provaspace.me` zone):**
+
+1. DNS → Records → Add record: type `A`, name `*`, IPv4 = the VM's public IPv4, proxy status
+   **Proxied** (orange cloud). No other record is needed.
+2. SSL/TLS → Overview → encryption mode **Full (strict)**.
+3. SSL/TLS → Edge Certificates: Universal SSL is *Active* for `provaspace.me, *.provaspace.me`;
+   Always Use HTTPS on; Minimum TLS 1.2.
+4. Turn off everything that rewrites responses (it would change the seller's files and break the
+   gateway's CSP): Scrape Shield → Email Address Obfuscation off; Speed → Optimization →
+   Rocket Loader off. Leave Bot Fight Mode off for this zone (its JS challenge cannot run in the
+   sandboxed frame).
+5. SSL/TLS → Origin Server → Create Certificate: "Generate private key and CSR with Cloudflare",
+   key type ECC, hostnames `*.provaspace.me` and `provaspace.me`, validity 15 years. Save the
+   **Origin Certificate** as `origin.pem` and the **Private Key** (shown once) as `origin.key` on
+   your machine, never in the repo or a chat, and tell Claude the folder: Claude copies both to the
+   server over SSH. Renew before it expires: the zone stays on Full (strict) and shows 526 after.
+
+**2. Server (Claude over SSH, D-25), project `freelance-<env>`, root `/opt/fdasmart/<env>`:**
+
+```bash
+cd /opt/fdasmart/<env>
+install -d -m 700 preview-tls                          # origin.pem 0644, origin.key 0600 copied in here
+echo 'import /etc/caddy/preview-site.caddy' > preview-tls/site.caddy
+# secrets made on the server, never printed
+{ echo "PREVIEW_SITE_KEY=$(openssl rand -hex 32)"; echo "PREVIEW_GATEWAY_MINIO_PASSWORD=$(openssl rand -hex 24)"; } >> .env
+cat >> .env <<'ENV'
+PREVIEW_SITE_DOMAIN=provaspace.me
+PREVIEW_SITE_URL=https://*.provaspace.me/
+PREVIEW_PARENT_ORIGIN=https://provaspace.app
+PREVIEW_TLS_DIR=/opt/fdasmart/<env>/preview-tls
+ENV
+```
+
+Then redeploy the current release (`scripts/deploy.sh <env> $(cat current)`): minio-init makes the
+read-only `preview-gateway` user, Caddy loads the `*.provaspace.me` block. With the flag still off:
+
+```bash
+docker compose -p freelance-<env> logs caddy | grep -i error                 # nothing about preview-tls
+curl -s -o /dev/null -w '%{http_code}\n' https://checkcheckcheck.provaspace.me/   # 404 from preview-gateway
+bash scripts/test-preview-gateway-isolation.sh freelance-<env>                  # ISOLATED
+```
+
+**3. Enable:** `PREVIEW_SITE_ENABLED=true` in `.env`, recreate asset-service, asset-worker and
+preview-gateway, restart api-gateway; smoke test from a real browser: a published site opens in
+the Live preview tab, the session host is `<label>.provaspace.me`, DevTools shows the gateway's CSP
+and no request leaves for another origin except fonts/images over https.
+
+**Rollback:** `PREVIEW_SITE_ENABLED=false` (sessions stop at their next request); to drop the
+domain too, delete `preview-tls/site.caddy` and redeploy (Caddy serves no preview block).
+
+**Public Suffix List** (owner, C3): until `provaspace.me` is on the list, a cookie one session sets
+for `provaspace.me` is visible to other sessions (the gateway never reads cookies; ADR-065 honest
+limits). Draft of the request: `docs/runbooks/psl-provaspace-me.md`.
+
 ## Rollback / manual deploy
 
 Preferred: run CD - Production (or, for staging, re-run an older CD - Staging run) with

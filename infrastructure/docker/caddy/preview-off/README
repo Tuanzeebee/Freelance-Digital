@@ -1,0 +1,4 @@
+Empty on purpose (PE-2, ADR-065): the default PREVIEW_TLS_DIR of docker-compose.prod.yml.
+It holds no .caddy file, so the Caddyfile's import /etc/caddy/preview-tls/*.caddy matches nothing
+and no site-preview block is served. The real directory is /opt/fdasmart/<env>/preview-tls
+(docs/runbooks/deploy.md, "PE-2 site previews").
