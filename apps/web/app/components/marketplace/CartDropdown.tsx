@@ -10,6 +10,7 @@ import { cartTotalVnd, unavailableLabel, useCart, useCartMutations, type CartIte
 import { formatVND } from '@/lib/format';
 import { requestOpen } from '@/lib/nav';
 import { useSession } from '@/lib/session';
+import { useEscape } from '@/lib/useEscape';
 
 import { t, type Lang } from './ui';
 
@@ -20,6 +21,7 @@ export default function CartDropdown({ lang }: { lang: Lang }) {
   const items = useCart().data ?? [];
   const { remove, clear } = useCartMutations();
   const [open, setOpen] = useState(false);
+  useEscape(open, () => setOpen(false));
   const [pending, setPending] = useState<Pending>(null);
   const [done, setDone] = useState<string | null>(null);
 

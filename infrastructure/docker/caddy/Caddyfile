@@ -25,15 +25,17 @@
 	# /mcp streams Server-Sent Events: never compress or buffer it.
 	@compressible not path /mcp
 	encode @compressible zstd gzip
-	# Security headers (ADR-057). Camera/mic: KYC selfie and chat calls. CSP is report-only
-	# until the violations from Privy, wagmi, Turnstile and WebRTC are listed; no HSTS preload.
+	# Security headers (ADR-057). Camera/mic: KYC selfie and chat calls. No HSTS preload.
+	# CSP stays report-only; the sources below are what the app loads (staging console 04/12/2026
+	# + code): Privy auth iframe/API, Turnstile, WalletConnect, Fuji RPC, DiceBear avatars,
+	# VietQR images, presigned MinIO, self-hosted OCR wasm. Enforcing it is its own change (ADR-057).
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
-		Content-Security-Policy-Report-Only "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://api.dicebear.com https://img.vietqr.io https://{$MINIO_PUBLIC_ENDPOINT}; media-src 'self' blob: https://{$MINIO_PUBLIC_ENDPOINT}; connect-src 'self' data: blob: https://auth.privy.io https://api.avax-test.network https://*.walletconnect.com https://*.walletconnect.org wss://relay.walletconnect.com wss://relay.walletconnect.org https://{$MINIO_PUBLIC_ENDPOINT}; frame-src https://auth.privy.io https://challenges.cloudflare.com https://verify.walletconnect.com https://verify.walletconnect.org; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
 		-Server
 		-X-Powered-By
 	}

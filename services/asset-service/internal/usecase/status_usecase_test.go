@@ -117,6 +117,21 @@ func TestApplyDetection_FromWrongState_Rejected(t *testing.T) {
 	}
 }
 
+// A late or repeated detection.completed (the worker re-sends asset.uploaded for stale DETECTING
+// assets) must not decide an asset a moderator holds: HOLD → PASSED/REJECTED is the moderator's edge.
+func TestApplyDetection_AssetOnHold_LateEventDoesNotBypassModeration(t *testing.T) {
+	for _, verdict := range []string{"PASS", "REJECT"} {
+		uc, repo, id := statusFixture(t, entity.StatusHold)
+		err := uc.ApplyDetection(context.Background(), event(t, map[string]any{"asset_id": id.String(), "verdict": verdict}))
+		if !errors.Is(err, queue.ErrPermanent) || !errors.Is(err, ErrInvalidTransition) {
+			t.Fatalf("%s on HOLD: want a permanent invalid transition, got %v", verdict, err)
+		}
+		if repo.status(id) != entity.StatusHold || len(repo.history) != 0 || len(repo.outbox) != 0 {
+			t.Fatalf("%s on HOLD changed state: %s, %d history, %d events", verdict, repo.status(id), len(repo.history), len(repo.outbox))
+		}
+	}
+}
+
 func TestApplyRegistry_FromRegistering_Registers(t *testing.T) {
 	uc, repo, id := statusFixture(t, entity.StatusRegistering)
 	ok := event(t, map[string]any{"asset_id": id.String(), "tx_hash": "0xabc", "onchain_asset_id": "0xdef"})

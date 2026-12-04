@@ -474,9 +474,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/presentation/AIMatchingView.tsx": {
-    "mtime": 1796137540.9396012,
-    "seen": 1796179404.8545825,
-    "ast_hash": "b71df0ff6fc3488cb6f01d8525b1d044",
+    "mtime": 1796364087.9940932,
+    "seen": 1796364228.6406705,
+    "ast_hash": "17f371f099647ff6017e336a459bfeab",
     "semantic_hash": ""
   },
   "apps/web/app/components/presentation/AssetPreviewWatermarkView.tsx": {
@@ -570,21 +570,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardHeader.tsx": {
-    "mtime": 1796137540.9722705,
-    "seen": 1796179404.8545825,
-    "ast_hash": "6cc437fc4ca722b2311676f89f0f7992",
+    "mtime": 1796364087.9955971,
+    "seen": 1796364228.6486485,
+    "ast_hash": "28dad1eba512d956b8faa14b66293ddc",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.tsx": {
-    "mtime": 1796137540.9732704,
-    "seen": 1796179404.8545825,
-    "ast_hash": "caee2ac0d003af1b60cdf8445588442b",
-    "semantic_hash": ""
-  },
-  "apps/web/app/components/workspace/EscrowView.tsx": {
-    "mtime": 1796137540.9757836,
-    "seen": 1796179404.8545825,
-    "ast_hash": "e8011aae4021f636daa698ae6b20fcea",
+    "mtime": 1796364087.9966185,
+    "seen": 1796364228.6486485,
+    "ast_hash": "63a0b3a35664a44ec2ba90f318c63871",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/FinancialReportExportView.tsx": {
@@ -1530,15 +1524,15 @@
     "semantic_hash": ""
   },
   "services/asset-service/internal/usecase/status_usecase.go": {
-    "mtime": 1796311732.1301389,
-    "seen": 1796333065.807483,
-    "ast_hash": "e35363bf22268b2f87c16a5d4066ab49",
+    "mtime": 1796364088.4593582,
+    "seen": 1796364228.7084918,
+    "ast_hash": "3f6978d6202af0c9c6a4aba1b7a9860a",
     "semantic_hash": ""
   },
   "services/asset-service/internal/usecase/status_usecase_test.go": {
-    "mtime": 1796311732.1307695,
-    "seen": 1796333065.807483,
-    "ast_hash": "630a2667c479cfec7a4a00d573b8af38",
+    "mtime": 1796364088.4604282,
+    "seen": 1796364228.7084918,
+    "ast_hash": "9f5f4c63ee01215cf5eccfba3a634fe0",
     "semantic_hash": ""
   },
   "services/asset-service/internal/usecase/upload_usecase.go": {
@@ -1572,9 +1566,9 @@
     "semantic_hash": ""
   },
   "services/blockchain-service/go.mod": {
-    "mtime": 1796311744.7057273,
-    "seen": 1796333065.8179078,
-    "ast_hash": "b1177d3d32268fc87fa7a17e2d3fb53f",
+    "mtime": 1796364088.4614997,
+    "seen": 1796364228.723676,
+    "ast_hash": "8d409755e6d2954f6f723ad821810e1c",
     "semantic_hash": ""
   },
   "services/blockchain-service/internal/config/config.go": {
@@ -1962,9 +1956,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/repository/refresh_token_repository.go": {
-    "mtime": 1796137558.293437,
-    "seen": 1796179404.856181,
-    "ast_hash": "12c88579ddece209100611e234b93b9c",
+    "mtime": 1796364088.4784598,
+    "seen": 1796364228.7789161,
+    "ast_hash": "92a87a2f6fbb705c927c08a1f97b464d",
     "semantic_hash": ""
   },
   "services/user-service/internal/repository/review_repository.go": {
@@ -2028,9 +2022,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/auth_usecase.go": {
-    "mtime": 1796137558.306298,
-    "seen": 1796179404.856181,
-    "ast_hash": "f561c2c349517a09be4a293d00581748",
+    "mtime": 1796364088.4806209,
+    "seen": 1796364228.7819877,
+    "ast_hash": "fb6307f2ae590ad844129c552d977a57",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/auth_usecase_errpaths_test.go": {
@@ -2046,9 +2040,9 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/auth_usecase_test.go": {
-    "mtime": 1796137558.3073058,
-    "seen": 1796179404.856181,
-    "ast_hash": "dd6f6edead62a7262948451cfac3c3cd",
+    "mtime": 1796364088.4816897,
+    "seen": 1796364228.7819877,
+    "ast_hash": "bc9b64dd87fe5414dcf896778fdf5757",
     "semantic_hash": ""
   },
   "services/user-service/internal/usecase/kyc_usecase.go": {
@@ -2424,9 +2418,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1796311744.7044992,
-    "seen": 1796333065.7122095,
-    "ast_hash": "4d9718fc1aa840694c1bbacd40195d84",
+    "mtime": 1796364087.9920936,
+    "seen": 1796364228.537488,
+    "ast_hash": "52b3737b0b83f768a68e7b5e5ae762e5",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -3216,9 +3210,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/internal/usecase/state.go": {
-    "mtime": 1796311732.1286135,
-    "seen": 1796333065.807483,
-    "ast_hash": "5e2f50cdc4a1c64782ed98bc16ad5726",
+    "mtime": 1796364088.458832,
+    "seen": 1796364228.7084918,
+    "ast_hash": "08dea35bcf3d3faa67f9c3a4f24609f2",
     "semantic_hash": ""
   },
   "services/asset-service/internal/usecase/state_test.go": {
@@ -3630,9 +3624,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/repository/store.go": {
-    "mtime": 1796311744.707726,
-    "seen": 1796333065.831008,
-    "ast_hash": "2d97a10b1a1c9007eff8d2d419eb6058",
+    "mtime": 1796364088.471619,
+    "seen": 1796364228.7367642,
+    "ast_hash": "ec33593a336d5d2da86926c27d84577a",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/repository/store_integration_test.go": {
@@ -3810,9 +3804,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/funding_usecase.go": {
-    "mtime": 1796311744.7087264,
-    "seen": 1796333065.8321037,
-    "ast_hash": "41b69aa5edfffc3cfcaabec292503365",
+    "mtime": 1796364088.4726715,
+    "seen": 1796364228.7372997,
+    "ast_hash": "fec257d654bc67a67648e28cb0a70552",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/integration_test.go": {
@@ -4020,9 +4014,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/HANDOVER.md": {
-    "mtime": 1796311744.707726,
-    "seen": 1796333065.9288938,
-    "ast_hash": "3166133d3699cdce3294bb329e9240c0",
+    "mtime": 1796364088.4690547,
+    "seen": 1796364228.8393776,
+    "ast_hash": "ded4f04255e102e29ccd7525ea003592",
     "semantic_hash": ""
   },
   "services/escrow-service/RUNBOOK.md": {
@@ -4332,9 +4326,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/repository/violation.go": {
-    "mtime": 1796311744.7067258,
-    "seen": 1796333065.8219085,
-    "ast_hash": "3ac0eb4faa3d24eab0e460d2ab7e1531",
+    "mtime": 1796364088.4663415,
+    "seen": 1796364228.7281148,
+    "ast_hash": "8a5c90721dae4bd691ea42910911a345",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/freeze_policy.go": {
@@ -4350,15 +4344,15 @@
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/report_usecase.go": {
-    "mtime": 1796311744.7067258,
-    "seen": 1796333065.8245745,
-    "ast_hash": "a9431f8e9735442362dc94428d27505b",
+    "mtime": 1796364088.467418,
+    "seen": 1796364228.73093,
+    "ast_hash": "236d7e6e84623de29e844dc75e1dec67",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/violation_integration_test.go": {
-    "mtime": 1796311744.707726,
-    "seen": 1796333065.8251786,
-    "ast_hash": "face194c92bd326b265b4a2a87e0ebdc",
+    "mtime": 1796364088.4679413,
+    "seen": 1796364228.73093,
+    "ast_hash": "f86363597b10577c88d487d2169d4e15",
     "semantic_hash": ""
   },
   "services/dispute-service/internal/usecase/violation_usecase.go": {
@@ -4542,9 +4536,9 @@
     "semantic_hash": ""
   },
   "services/dispute-service/HANDOVER.md": {
-    "mtime": 1796311744.7067258,
-    "seen": 1796333065.9288938,
-    "ast_hash": "3612c1ffac7359a40e1e4f42d96b672d",
+    "mtime": 1796364088.4652843,
+    "seen": 1796364228.8393776,
+    "ast_hash": "d785f9d39d23272f4e4396c4dd6934b2",
     "semantic_hash": ""
   },
   "services/dispute-service/RUNBOOK.md": {
@@ -4854,9 +4848,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardView.test.tsx": {
-    "mtime": 1796137540.9722705,
-    "seen": 1796179404.8545825,
-    "ast_hash": "577a1252851cf5a5322007eb6d51f19a",
+    "mtime": 1796364087.9966185,
+    "seen": 1796364228.6486485,
+    "ast_hash": "827fc91817246a557e8ba95fda21f445",
     "semantic_hash": ""
   },
   "apps/web/lib/jobs.test.ts": {
@@ -5304,9 +5298,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/010-independent-login-privy-wallet.md": {
-    "mtime": 1796137541.5836737,
-    "seen": 1796179404.856181,
-    "ast_hash": "fa154f999b519b72612ce41475cc20fc",
+    "mtime": 1796364087.9987042,
+    "seen": 1796364228.8198223,
+    "ast_hash": "6f70501612936d0fd60c9edc94732faa",
     "semantic_hash": ""
   },
   "docs/decisions/011-payment-vietqr-primary-crypto-demo.md": {
@@ -5862,15 +5856,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/notifications/NotificationBell.test.tsx": {
-    "mtime": 1796137540.938596,
-    "seen": 1796179404.8545825,
-    "ast_hash": "7121c32f8c1161bb234e772fd91c6c18",
+    "mtime": 1796364087.9940932,
+    "seen": 1796364228.6406705,
+    "ast_hash": "65b273925eab9e6aa0219f6a1b2845a6",
     "semantic_hash": ""
   },
   "apps/web/app/components/notifications/NotificationBell.tsx": {
-    "mtime": 1796137540.938596,
-    "seen": 1796179404.8545825,
-    "ast_hash": "4a2924be5488cfc98694433efb865f51",
+    "mtime": 1796364087.9940932,
+    "seen": 1796364228.6406705,
+    "ast_hash": "73eee835336c486bea9958fca51512c5",
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/HelpTip.test.tsx": {
@@ -7068,9 +7062,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/shared/UserProfileDropdown.tsx": {
-    "mtime": 1796137540.9541857,
-    "seen": 1796179404.8545825,
-    "ast_hash": "c5a785569aa466f99cd8b2aaf2edcc41",
+    "mtime": 1796364087.9955971,
+    "seen": 1796364228.6454797,
+    "ast_hash": "db42cbb19ad6de5d06de300b8edf6e33",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/ChatMessagesView.test.tsx": {
@@ -7080,9 +7074,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/DashboardHeader.test.tsx": {
-    "mtime": 1796137540.9713013,
-    "seen": 1796179404.8545825,
-    "ast_hash": "0a0dbbdd656e7c340857c737dc3ad0be",
+    "mtime": 1796364087.9955971,
+    "seen": 1796364228.6486485,
+    "ast_hash": "9a3e4110564d9f70262bffe5b7c34d7c",
     "semantic_hash": ""
   },
   "apps/web/app/components/workspace/MyProfileView.test.tsx": {
@@ -23064,9 +23058,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/CartDropdown.tsx": {
-    "mtime": 1796137540.9189506,
-    "seen": 1796179404.8545825,
-    "ast_hash": "e29c20f90b3364a125ed89e1d928692e",
+    "mtime": 1796364087.9940932,
+    "seen": 1796364228.635389,
+    "ast_hash": "df1c734a991fcd90dcf6874d4b3718ef",
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/CartView.test.tsx": {
@@ -23826,9 +23820,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/manage_jobs_real_test.dart": {
-    "mtime": 1796311744.7044992,
-    "seen": 1796333065.7345483,
-    "ast_hash": "dbd5ee5d517a4980f9047362993ca0d2",
+    "mtime": 1796364087.9930925,
+    "seen": 1796364228.5922916,
+    "ast_hash": "379a7610927998bf01988ff22fcd7498",
     "semantic_hash": ""
   },
   "apps/mobile/test/market_orders_api_test.dart": {
@@ -25398,9 +25392,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/tours.test.ts": {
-    "mtime": 1796137541.1140418,
-    "seen": 1796179404.8545825,
-    "ast_hash": "915f70cfeef64900f0212da135c629a4",
+    "mtime": 1796364087.9966185,
+    "seen": 1796364228.6647441,
+    "ast_hash": "2519651da526f59569a53ba5617d062a",
     "semantic_hash": ""
   },
   "apps/web/lib/tours.ts": {
@@ -25830,9 +25824,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/repository/onchain.go": {
-    "mtime": 1796311744.707726,
-    "seen": 1796333065.8301022,
-    "ast_hash": "330f4234b5fd826ebd979f9d927a595e",
+    "mtime": 1796364088.470568,
+    "seen": 1796364228.7357645,
+    "ast_hash": "ba369837adbba38ec0b875fb049849eb",
     "semantic_hash": ""
   },
   "services/escrow-service/internal/repository/topups.go": {
@@ -25866,9 +25860,9 @@
     "semantic_hash": ""
   },
   "services/escrow-service/internal/usecase/topup_usecase.go": {
-    "mtime": 1796311744.7087264,
-    "seen": 1796333065.834106,
-    "ast_hash": "b8973043aa125376671d860f3011c96a",
+    "mtime": 1796364088.4731994,
+    "seen": 1796364228.7398157,
+    "ast_hash": "5c741b2907f1b4e95472ad0f0fb7895d",
     "semantic_hash": ""
   },
   "services/escrow-service/migrations/0019_sandbox_accounts.down.sql": {
@@ -26700,9 +26694,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/057-capacity-single-host.md": {
-    "mtime": 1796137541.6031027,
-    "seen": 1796179404.856181,
-    "ast_hash": "f36b077eb28185103dab1fa4a4134de8",
+    "mtime": 1796364087.9992085,
+    "seen": 1796364228.8238242,
+    "ast_hash": "08c2be174aca09b09de842055ae49b3d",
     "semantic_hash": ""
   },
   "docs/perf/2026-11-20-baseline.md": {
@@ -27528,15 +27522,15 @@
     "semantic_hash": ""
   },
   "services/user-service/internal/oauthsrv/provider_integration_test.go": {
-    "mtime": 1796311744.7087264,
-    "seen": 1796333065.8714197,
-    "ast_hash": "a49ed9574b1d24025076e9491c10e7be",
+    "mtime": 1796364088.4748366,
+    "seen": 1796364228.7778757,
+    "ast_hash": "b3bee2c73a11768067ffc99998b65a7d",
     "semantic_hash": ""
   },
   "services/user-service/internal/oauthsrv/storage.go": {
-    "mtime": 1796311744.7087264,
-    "seen": 1796333065.8714197,
-    "ast_hash": "9d575a60362c58aba565b8f84cd0cf32",
+    "mtime": 1796364088.4753587,
+    "seen": 1796364228.7778757,
+    "ast_hash": "a77155318e2bc74e48acf6122ec13f6e",
     "semantic_hash": ""
   },
   "services/user-service/internal/repository/oauth_server_integration_test.go": {
@@ -29661,6 +29655,48 @@
     "mtime": 1796362207.424147,
     "seen": 1796363825.9865782,
     "ast_hash": "64a7eec12ef1ee29432c93d8500ea61d",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/presentation/AIMatchingView.test.tsx": {
+    "mtime": 1796364087.9940932,
+    "seen": 1796364228.6406705,
+    "ast_hash": "a4d850044dfed7e93b6c6faac700908c",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/useEscape.test.ts": {
+    "mtime": 1796364087.997619,
+    "seen": 1796364228.6657841,
+    "ast_hash": "0a89efed53d0701472c83f7cbd92f545",
+    "semantic_hash": ""
+  },
+  "apps/web/lib/useEscape.ts": {
+    "mtime": 1796364087.997619,
+    "seen": 1796364228.6657841,
+    "ast_hash": "6f57bd72395e89bdc83b3cfcfe890161",
+    "semantic_hash": ""
+  },
+  "services/escrow-service/internal/usecase/one_connection_integration_test.go": {
+    "mtime": 1796364088.4726715,
+    "seen": 1796364228.7388117,
+    "ast_hash": "44dda2c46ed046f46e3e41af01917af3",
+    "semantic_hash": ""
+  },
+  "services/user-service/internal/repository/refresh_token_integration_test.go": {
+    "mtime": 1796364088.476876,
+    "seen": 1796364228.7789161,
+    "ast_hash": "310ead4755e8d4d239632b1c45c3d9aa",
+    "semantic_hash": ""
+  },
+  "services/user-service/migrations/0024_refresh_tokens_prev_index.down.sql": {
+    "mtime": 1796364088.4827397,
+    "seen": 1796364228.792754,
+    "ast_hash": "555f0dd395925a81dea473c610b65863",
+    "semantic_hash": ""
+  },
+  "services/user-service/migrations/0024_refresh_tokens_prev_index.up.sql": {
+    "mtime": 1796364088.483264,
+    "seen": 1796364228.792754,
+    "ast_hash": "dc3d1aedb819de908960ffa95fd72265",
     "semantic_hash": ""
   },
   "package-lock.json": {

@@ -35,6 +35,8 @@ Owner muốn staging/prod chạy được nhiều người dùng mà không sậ
 
 HSTS (1 năm, `includeSubDomains`, không preload), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera/mic chỉ cho chính trang: KYC selfie, gọi video), bỏ `Server` và `X-Powered-By` (Next cũng đặt `poweredByHeader: false`). CSP chỉ ở chế độ **Report-Only** cho tới khi liệt kê xong các vi phạm từ Privy, wagmi, Turnstile và WebRTC.
 
+Bổ sung 04/12/2026 (rà UI trên staging): policy Report-Only cũ chỉ có `default-src 'self'`, nên mọi tải ngoài đều bị báo và nếu bật chặn sẽ hỏng đăng nhập Privy. Policy mới liệt kê các nguồn app thật sự dùng, lấy từ console staging và code: `auth.privy.io` (iframe + API), `challenges.cloudflare.com` (Turnstile), WalletConnect (`*.walletconnect.com/org`, relay `wss`), RPC Fuji `api.avax-test.network`, ảnh `api.dicebear.com` và `img.vietqr.io`, MinIO presigned (`MINIO_PUBLIC_ENDPOINT`), font `fonts.googleapis.com`/`fonts.gstatic.com` (Privy), OCR wasm tự host (`'wasm-unsafe-eval'`, worker `blob:`). Script và style vẫn cần `'unsafe-inline'` (script theme trong `layout.tsx`, inline script của Next, style của motion), nên trước khi bật chặn phải chuyển sang nonce. WebRTC (coturn) không chịu `connect-src`.
+
 ### D5. Quét dependency và secret
 
 - Next 14.2.5 → 14.2.35 (cùng dòng 14.2) để vá advisory critical về cache poisoning.
@@ -81,5 +83,5 @@ Staging 20/11 (release `32a85c4e`, k6 chạy trên chính VM, `docs/perf/2026-11
 
 1. Owner: swap, `CREATE EXTENSION`, nâng A1 (nếu còn quota), chạy k6 trên staging. Tất cả đều trong runbook.
 2. Owner quyết nâng Next 15+/wagmi 3/FastAPI mới, rồi chuyển hai bước audit trong CI sang chặn merge.
-3. CSP thật: tổng hợp vi phạm từ Report-Only, viết policy, plan riêng.
+3. CSP thật: policy Report-Only đã có danh sách nguồn (bổ sung 04/12/2026); còn lại là nonce cho script/style inline, theo dõi báo cáo vài ngày rồi đổi sang header chặn, plan riêng.
 4. Sau khi có `pg_stat_statements` trên staging: xem top 20 query, sửa N+1 hoặc thêm index nếu có.

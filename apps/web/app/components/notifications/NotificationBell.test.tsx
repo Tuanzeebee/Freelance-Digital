@@ -105,3 +105,22 @@ describe('NotificationBell', () => {
     expect(document.querySelector('img')).toBeNull();
   });
 });
+describe('NotificationBell keyboard', () => {
+  beforeEach(() => {
+    page = { items: [item()], unread_count: 1 };
+    m.api.mockReset();
+    m.api.mockImplementation(async (path: string) => (path.startsWith('/me/notifications?') ? page : { updated: 1 }));
+  });
+  afterEach(cleanup);
+
+  it('TestNotificationBell_Escape_ClosesThePanel', async () => {
+    renderBell();
+    const bell = screen.getByRole('button', { name: 'Notifications' });
+    fireEvent.click(bell);
+    expect(bell.getAttribute('aria-expanded')).toBe('true');
+    expect(await screen.findByText('Đã đọc tất cả')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByText('Đã đọc tất cả')).toBeNull());
+    expect(bell.getAttribute('aria-expanded')).toBe('false');
+  });
+});

@@ -448,6 +448,31 @@ func TestRefresh_TenConcurrent_OneSuccessFamilyRevoked(t *testing.T) {
 	}
 }
 
+// With one DB connection, code that asks the pool for another one while its transaction
+// holds this one can never get it; a real pool deadlocks once every connection does it.
+func TestTokens_OneDBConnection_NoDeadlock(t *testing.T) {
+	e := newOAuthEnv(t)
+	code := e.code([]string{"search"})
+	cfg := e.pool.Config()
+	cfg.MaxConns = 1
+	one, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(one.Close)
+	e.st.Repo, e.st.Tx = repository.NewOAuthServerRepository(one), repository.NewTx(one)
+	e.st.Accounts, e.st.Roles = repository.NewAccountRepository(one), repository.NewRBACRepository(one)
+	// Closes the hung request's connection, so its context ends and the test fails here.
+	e.http.Timeout = 10 * time.Second
+	first := e.exchange(code)
+	if first.status != 200 {
+		t.Fatalf("exchange: %+v", first)
+	}
+	if tr := e.refresh(first.Refresh); tr.status != 200 {
+		t.Fatalf("refresh: %+v", tr)
+	}
+}
+
 func TestRefresh_PastFamilyExpiry_InvalidGrant(t *testing.T) {
 	e := newOAuthEnv(t)
 	first := e.exchange(e.code([]string{"search"}))
