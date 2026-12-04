@@ -44,8 +44,8 @@ browser from the ZIP's central directory before upload (no file content is read)
 Pre-selection: the first row present in the order documents (Office, then PDF), site, workflow,
 images; site is never pre-ticked because its consent is not. A bundle with no row shows "Gói này
 không có nội dung xem trước được" and the switch turns off. Changing the ZIP recomputes the rows
-and drops choices that no longer exist. Size limits shown match the server's (10 MB per document,
-50 MB / 2,000 files per site); the server still checks them.
+and drops choices that no longer exist. Files over the server's limits are not offered (Office 20 MB, PDF 10 MB, workflow 2 MB, image 5 MB,
+as `entity.Max*Bytes` and `imaging.MaxBytes`); the server still checks everything.
 
 Detection in the browser mirrors `usecase.DetectOptions` and `site.Roots` only roughly (extension
 and path); it decides what to offer, never what is accepted.
@@ -90,8 +90,9 @@ edit page. Rows marked unavailable or failed link to the edit page's preview sec
 
 ## 4. Errors and edge cases
 
-- ZIP unreadable in the browser (encrypted, over 200 MB for the browser reader): the section says
-  the bundle could not be read here and offers no rows; the seller can still use the edit page.
+- ZIP whose central directory the browser cannot read (corrupt, not a ZIP): the section says the
+  bundle could not be read here and offers no rows; the seller can still use the edit page. Listing
+  reads only the central directory, so it works at any upload size.
 - A strategy switched off on the server, or the bundle failing its checks (`HOLD`, `FAILED`): no
   preview call; rows say why.
 - Two tabs on the same asset, or a preview of that strategy already made on the edit page: one live
