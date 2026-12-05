@@ -55,21 +55,17 @@ async function startAll(assetId: string, choices: PreviewChoice[]): Promise<Star
 export function useStartPreviews(assetId: string | undefined, status: string | undefined, choices: PreviewChoice[]): StartOutcome[] | undefined {
   const [done, setDone] = useState<{ id: string; outcomes: StartOutcome[] }>();
   const ran = useRef<string | undefined>(undefined);
-  const latest = useRef(choices);
-  latest.current = choices;
 
-  useEffect(() => {
+  useEffect(() => { // `ran` makes later runs (new choices, re-polls) return at once
     if (!assetId || !status || ran.current === assetId) return;
     const blocked = BLOCKED.includes(status);
     if (!blocked && !PASSED.includes(status)) return;
     ran.current = assetId;
-    const picked = latest.current;
-    if (blocked || picked.length === 0) {
-      setDone({ id: assetId, outcomes: picked.map((c) => ({ strategy: c.strategy, result: 'not_passed' })) });
-      return;
-    }
-    void startAll(assetId, picked).then((outcomes) => setDone({ id: assetId, outcomes }));
-  }, [assetId, status]);
+    const run = blocked || choices.length === 0
+      ? Promise.resolve(choices.map((c): StartOutcome => ({ strategy: c.strategy, result: 'not_passed' })))
+      : startAll(assetId, choices);
+    void run.then((outcomes) => setDone({ id: assetId, outcomes }));
+  }, [assetId, status, choices]);
 
   return done && done.id === assetId ? done.outcomes : undefined;
 }
