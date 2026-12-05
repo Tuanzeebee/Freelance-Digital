@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import fileroot from '../../../services/asset-service/internal/evidence/testdata/fileroot.json';
 import merkle from '../../../services/asset-service/internal/evidence/testdata/merkle.json';
 
-import { BROWSER_MAX_BYTES, BundleError, Sha256, hashBundle, merkleRootOf, toHex } from './bundleHash';
+import { BROWSER_MAX_BYTES, BundleError, Sha256, hashBundle, listBundle, merkleRootOf, toHex } from './bundleHash';
 
 // ---- a minimal zip writer, enough to produce every layout Go's archive/zip accepts
 interface ZFile { name: string | Buffer; data?: string | Buffer; method?: 0 | 8 | 12; flags?: number; creator?: number; ext?: number; dir?: boolean }
@@ -150,5 +150,29 @@ describe('hashBundle', () => {
     const zip = new Uint8Array(await makeZip([{ name: 'a', data: 'x', method: 0 }]).arrayBuffer());
     new DataView(zip.buffer).setUint32(32 + 24, 5, true); // central directory says 5 bytes, the member holds 1
     expect(await code(hashBundle(new Blob([zip])))).toBe('corrupt');
+  });
+});
+
+describe('listBundle', () => {
+  const sorted = (xs: { path: string; size: number }[]) => [...xs].sort((a, b) => a.path.localeCompare(b.path));
+
+  it('listBundle_ListsFilesWithSizes_SkipsDirectories', async () => {
+    const zip = makeZip([
+      { name: 'a/', dir: true },
+      { name: 'a/index.html', data: 'x'.repeat(12) },
+      { name: 'a/deck.pptx', data: 'y'.repeat(30), method: 0 },
+    ]);
+    expect(sorted(await listBundle(zip))).toEqual([{ path: 'a/deck.pptx', size: 30 }, { path: 'a/index.html', size: 12 }]);
+  });
+
+  it('listBundle_Utf8Names', async () => {
+    const zip = makeZip([{ name: 'tài-liệu/bài giảng.pptx', data: 'x', flags: 0x800 }]);
+    expect(await listBundle(zip)).toEqual([{ path: 'tài-liệu/bài giảng.pptx', size: 1 }]);
+  });
+
+  it('listBundle_NotZip_Throws', async () => {
+    const err = await listBundle(new Blob(['hello'])).catch((e) => e);
+    expect(err).toBeInstanceOf(BundleError);
+    expect(err.code).toBe('not_zip');
   });
 });

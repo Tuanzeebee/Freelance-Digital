@@ -182,6 +182,15 @@ async function centralDirectory(f: Blob): Promise<Entry[]> {
   return out;
 }
 
+export interface BundleEntry { path: string; size: number }
+
+/** The bundle's files (no directories) from its central directory only: names as UTF-8, uncompressed
+ *  sizes. Reads no file content, so it works at any upload size. Throws BundleError like hashBundle. */
+export async function listBundle(file: Blob): Promise<BundleEntry[]> {
+  const utf8 = new TextDecoder('utf-8');
+  return (await centralDirectory(file)).map((e) => ({ path: utf8.decode(e.name), size: e.usize }));
+}
+
 async function memberStream(f: Blob, e: Entry): Promise<ReadableStream<Uint8Array>> {
   if (e.flags & 1) throw new BundleError('encrypted', 'password-protected entry');
   if (e.method !== 0 && e.method !== 8) throw new BundleError('unsupported_method', `compression method ${e.method}`);

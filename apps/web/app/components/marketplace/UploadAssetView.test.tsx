@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   create: vi.fn(), complete: vi.fn(), remove: vi.fn(), hash: vi.fn(), upload: vi.fn(), api: vi.fn(), request: vi.fn(),
   parent: undefined as unknown,
   progress: undefined as unknown, refetch: vi.fn(), list: vi.fn(), register: vi.fn(), walletStep: 'idle' as 'idle' | 'wallet',
+  listBundle: vi.fn(), previewOptions: vi.fn(), createPreview: vi.fn(), createSitePreview: vi.fn(),
 }));
 vi.mock('../billing/AiConfirmDialog', () => ({ default: () => <button type="button">Tối ưu bằng AI</button> }));
 vi.mock('@/lib/session', async original => ({ ...await original<typeof import('@/lib/session')>(), useSession: () => m.session }));
@@ -24,6 +25,13 @@ vi.mock('@/lib/assets', async original => ({
 }));
 vi.mock('./ui', async original => ({ ...await original<typeof import('./ui')>(), WalletGate: ({ children }: { children: React.ReactNode }) => <>{children}</>, RegisterOnChain: ({ onSubmitted, render: renderContent }: { onSubmitted: () => void; render?: (controls: import('./ui').RegistrationControls) => React.ReactNode }) => <>{renderContent?.({ step: m.walletStep, address: '0x1111111111111111111111111111111111111111', onRegister: m.register })}<button onClick={onSubmitted}>Sign registration</button></> }));
 vi.mock('./VerificationReport', () => ({ default: ({ assetId }: { assetId: string }) => <div data-testid="verification-report">{assetId}</div> })); // has its own tests
+vi.mock('@/lib/bundleHash', async original => ({ ...await original<typeof import('@/lib/bundleHash')>(), listBundle: m.listBundle }));
+vi.mock('@/lib/previews', async original => ({ ...await original<typeof import('@/lib/previews')>(), previewOptions: m.previewOptions, createPreview: m.createPreview, createSitePreview: m.createSitePreview }));
+vi.mock('./UploadPreviewReview', async original => ({ // the real hook, a stub section (its own tests cover it; it needs a QueryClient)
+  ...await original<typeof import('./UploadPreviewReview')>(),
+  UploadPreviewReview: ({ outcomes, onLater }: { outcomes?: unknown; onLater: () => void }) => (
+    <section aria-label="Xem lại bản xem trước"><output>{JSON.stringify(outcomes ?? null)}</output><button onClick={onLater}>Để sau</button></section>),
+}));
 vi.mock('@/lib/assist', async original => ({ ...await original<typeof import('@/lib/assist')>(), suggestTags: async () => [] }));
 
 function renderView(parentAssetId?: string) {
@@ -65,6 +73,7 @@ describe('UploadAssetView', () => {
     m.upload.mockReset().mockResolvedValue([{ n: 1, etag: 'part' }]);
     m.api.mockReset().mockResolvedValue({});
     m.request.mockReset().mockResolvedValue({ headers: new Headers({ ETag: 'v1' }) });
+    m.listBundle.mockReset().mockResolvedValue([]);
   });
   afterEach(() => { cleanup(); localStorage.clear(); });
 
@@ -618,6 +627,77 @@ describe('UploadAssetView', () => {
       m.progress = { id: 'created', title: 'Uploaded asset', status: 'REGISTERED', sale_status: 'LISTED', asset_type: 'template_web', license: 'commercial', tags: [], size_bytes: 100, updated_at: new Date().toISOString() };
       renderView();
       await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());
+    });
+  });
+
+  describe('watermarked previews chosen in the form', () => {
+    const DECK = 'prova-smoke-deck/prova-smoke-deck.pptx';
+    const passed = { id: 'created', title: 'Real seller asset', description: 'A seller description.', status: 'PASSED', asset_type: 'template_web', license: 'commercial', tags: [], price_vnd: 500000, price_avax_wei: '1', content_hash: 'abc123', size_bytes: 100, updated_at: new Date().toISOString(), images: [] };
+    beforeEach(() => {
+      m.listBundle.mockReset().mockResolvedValue([{ path: 'prova-smoke-deck/README.md', size: 10 }, { path: DECK, size: 92080 }]);
+      m.previewOptions.mockReset().mockResolvedValue([{ strategy: 'office', count: 1, source_paths: [DECK] }]);
+      m.createPreview.mockReset().mockResolvedValue({});
+      m.createSitePreview.mockReset().mockResolvedValue({});
+    });
+    const toggle = () => fireEvent.click(screen.getByRole('switch', { name: /Tạo bản xem trước/ }));
+
+    it('the section sits in the sale settings, off by default, and lists what the picked ZIP holds', async () => {
+      renderView();
+      const section = screen.getByRole('region', { name: 'Bản xem trước có đóng dấu' });
+      expect(section.closest('aside')).toBeTruthy();
+      expect(within(section).getByRole('switch').getAttribute('aria-checked')).toBe('false');
+      pickFile(new File(['zip'], 'deck.zip'));
+      toggle();
+      expect(((await within(section).findByRole('checkbox', { name: /Tài liệu văn phòng/ })) as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('starts the chosen preview once the bundle passes and shows the review', async () => {
+      renderView();
+      fill();
+      pickFile(new File(['zip'], 'deck.zip'));
+      toggle();
+      await screen.findByRole('checkbox', { name: /Tài liệu văn phòng/ });
+      m.progress = passed;
+      submit();
+      await waitFor(() => expect(m.createPreview).toHaveBeenCalledWith('created', 'office', DECK));
+      expect(m.createPreview).toHaveBeenCalledTimes(1);
+      const review = await screen.findByRole('region', { name: 'Xem lại bản xem trước' }, { timeout: 5000 });
+      await waitFor(() => expect(review.textContent).toContain('started'));
+      fireEvent.click(within(review).getByRole('button', { name: 'Để sau' }));
+      expect(screen.queryByRole('region', { name: 'Xem lại bản xem trước' })).toBeNull();
+    });
+
+    it('switch left off: no preview call and no review', async () => {
+      renderView();
+      fill();
+      pickFile(new File(['zip'], 'deck.zip'));
+      m.progress = passed;
+      submit();
+      await waitFor(() => expect(m.complete).toHaveBeenCalled());
+      await new Promise((r) => setTimeout(r, 30));
+      expect(m.previewOptions).not.toHaveBeenCalled();
+      expect(m.createPreview).not.toHaveBeenCalled();
+      expect(screen.queryByRole('region', { name: 'Xem lại bản xem trước' })).toBeNull();
+    });
+
+    it('an unreadable ZIP says so', async () => {
+      m.listBundle.mockRejectedValue(new Error('corrupt'));
+      renderView();
+      pickFile(new File(['zip'], 'deck.zip'));
+      toggle();
+      expect(await screen.findByText(/Không đọc được danh sách file/)).toBeTruthy();
+    });
+
+    it('a new version shows the same section', () => {
+      m.parent = { id: 'parent', title: 'Workflow gốc', description: 'Mô tả cũ', category: 'web', asset_type: 'workflow', license: 'extended', tags: ['n8n'], version: 2 };
+      renderView('parent');
+      expect(screen.getByRole('region', { name: 'Bản xem trước có đóng dấu' })).toBeTruthy();
+    });
+
+    it('the upload tour explains it right after licenses', async () => {
+      const { tourById } = await import('@/lib/tours');
+      const targets = tourById('asset-upload').steps.map((s) => s.target);
+      expect(targets.indexOf('upload-previews')).toBe(targets.indexOf('upload-licenses') + 1);
     });
   });
 });
