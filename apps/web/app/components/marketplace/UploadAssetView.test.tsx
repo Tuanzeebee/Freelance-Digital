@@ -11,7 +11,7 @@ const m = vi.hoisted(() => ({
   create: vi.fn(), complete: vi.fn(), remove: vi.fn(), hash: vi.fn(), upload: vi.fn(), api: vi.fn(), request: vi.fn(),
   parent: undefined as unknown,
   progress: undefined as unknown, refetch: vi.fn(), list: vi.fn(), register: vi.fn(), walletStep: 'idle' as 'idle' | 'wallet',
-  listBundle: vi.fn(), previewOptions: vi.fn(), createPreview: vi.fn(), createSitePreview: vi.fn(),
+  listBundle: vi.fn(), previewOptions: vi.fn(), createPreview: vi.fn(), createSitePreview: vi.fn(), listPreviews: vi.fn(), publishPreview: vi.fn(),
 }));
 vi.mock('../billing/AiConfirmDialog', () => ({ default: () => <button type="button">Tối ưu bằng AI</button> }));
 vi.mock('@/lib/session', async original => ({ ...await original<typeof import('@/lib/session')>(), useSession: () => m.session }));
@@ -26,12 +26,7 @@ vi.mock('@/lib/assets', async original => ({
 vi.mock('./ui', async original => ({ ...await original<typeof import('./ui')>(), WalletGate: ({ children }: { children: React.ReactNode }) => <>{children}</>, RegisterOnChain: ({ onSubmitted, render: renderContent }: { onSubmitted: () => void; render?: (controls: import('./ui').RegistrationControls) => React.ReactNode }) => <>{renderContent?.({ step: m.walletStep, address: '0x1111111111111111111111111111111111111111', onRegister: m.register })}<button onClick={onSubmitted}>Sign registration</button></> }));
 vi.mock('./VerificationReport', () => ({ default: ({ assetId }: { assetId: string }) => <div data-testid="verification-report">{assetId}</div> })); // has its own tests
 vi.mock('@/lib/bundleHash', async original => ({ ...await original<typeof import('@/lib/bundleHash')>(), listBundle: m.listBundle }));
-vi.mock('@/lib/previews', async original => ({ ...await original<typeof import('@/lib/previews')>(), previewOptions: m.previewOptions, createPreview: m.createPreview, createSitePreview: m.createSitePreview }));
-vi.mock('./UploadPreviewReview', async original => ({ // the real hook, a stub section (its own tests cover it; it needs a QueryClient)
-  ...await original<typeof import('./UploadPreviewReview')>(),
-  UploadPreviewReview: ({ outcomes, onLater }: { outcomes?: unknown; onLater: () => void }) => (
-    <section aria-label="Xem lại bản xem trước"><output>{JSON.stringify(outcomes ?? null)}</output><button onClick={onLater}>Để sau</button></section>),
-}));
+vi.mock('@/lib/previews', async original => ({ ...await original<typeof import('@/lib/previews')>(), previewOptions: m.previewOptions, createPreview: m.createPreview, createSitePreview: m.createSitePreview, listPreviews: m.listPreviews, publishPreview: m.publishPreview }));
 vi.mock('@/lib/assist', async original => ({ ...await original<typeof import('@/lib/assist')>(), suggestTags: async () => [] }));
 
 function renderView(parentAssetId?: string) {
@@ -638,8 +633,14 @@ describe('UploadAssetView', () => {
       m.previewOptions.mockReset().mockResolvedValue([{ strategy: 'office', count: 1, source_paths: [DECK] }]);
       m.createPreview.mockReset().mockResolvedValue({});
       m.createSitePreview.mockReset().mockResolvedValue({});
+      m.listPreviews.mockReset().mockResolvedValue([{ id: 'p1', strategy: 'office', status: 'READY', output_hash: 'h1', pages: [], labels: 'names', watermark: true }]);
+      m.publishPreview.mockReset().mockResolvedValue({ id: 'p1', published: true });
     });
-    const toggle = () => fireEvent.click(screen.getByRole('switch', { name: /Tạo bản xem trước/ }));
+    /** On, through the publish confirmation. */
+    const toggle = () => {
+      fireEvent.click(screen.getByRole('switch', { name: /Tạo bản xem trước/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Bật và tự công khai' }));
+    };
 
     it('the section sits in the sale settings, off by default, and lists what the picked ZIP holds', async () => {
       renderView();
@@ -651,7 +652,7 @@ describe('UploadAssetView', () => {
       expect(((await within(section).findByRole('checkbox', { name: /Tài liệu văn phòng/ })) as HTMLInputElement).checked).toBe(true);
     });
 
-    it('starts the chosen preview once the bundle passes and shows the review', async () => {
+    it('starts the chosen preview once the bundle passes and publishes it when built, with no review step', async () => {
       renderView();
       fill();
       pickFile(new File(['zip'], 'deck.zip'));
@@ -661,13 +662,14 @@ describe('UploadAssetView', () => {
       submit();
       await waitFor(() => expect(m.createPreview).toHaveBeenCalledWith('created', 'office', DECK));
       expect(m.createPreview).toHaveBeenCalledTimes(1);
-      const review = await screen.findByRole('region', { name: 'Xem lại bản xem trước' }, { timeout: 5000 });
-      await waitFor(() => expect(review.textContent).toContain('started'));
-      fireEvent.click(within(review).getByRole('button', { name: 'Để sau' }));
+      await waitFor(() => expect(m.publishPreview).toHaveBeenCalledWith('created', 'p1', 'h1'), { timeout: 5000 });
+      const status = await screen.findByRole('region', { name: 'Tiến độ bản xem trước' }, { timeout: 5000 });
+      await waitFor(() => expect(status.textContent).toMatch(/Đã công khai/));
       expect(screen.queryByRole('region', { name: 'Xem lại bản xem trước' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Để sau' })).toBeNull();
     });
 
-    it('switch left off: no preview call and no review', async () => {
+    it('switch left off: no preview call and no status', async () => {
       renderView();
       fill();
       pickFile(new File(['zip'], 'deck.zip'));
@@ -677,7 +679,8 @@ describe('UploadAssetView', () => {
       await new Promise((r) => setTimeout(r, 30));
       expect(m.previewOptions).not.toHaveBeenCalled();
       expect(m.createPreview).not.toHaveBeenCalled();
-      expect(screen.queryByRole('region', { name: 'Xem lại bản xem trước' })).toBeNull();
+      expect(m.publishPreview).not.toHaveBeenCalled();
+      expect(screen.queryByRole('region', { name: 'Tiến độ bản xem trước' })).toBeNull();
     });
 
     it('an unreadable ZIP says so', async () => {
