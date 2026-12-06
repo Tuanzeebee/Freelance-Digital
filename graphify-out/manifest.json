@@ -462,9 +462,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/UploadAssetView.tsx": {
-    "mtime": 1796412777.8017213,
-    "seen": 1796425176.2586422,
-    "ast_hash": "acb44f7b3c317ea541bc807e1da37bb2",
+    "mtime": 1796571121.0775938,
+    "seen": 1796572577.8964777,
+    "ast_hash": "e1fdfcfb6d6be2f905904f4b78780cc7",
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/VerifyNFTOwnershipView.tsx": {
@@ -3522,9 +3522,9 @@
     "semantic_hash": ""
   },
   "services/asset-service/HANDOVER.md": {
-    "mtime": 1796424094.5002944,
-    "seen": 1796425176.4537926,
-    "ast_hash": "ce06b8c4e7dfb09ad868dbd3ca9269a4",
+    "mtime": 1796572325.1250267,
+    "seen": 1796572578.3339863,
+    "ast_hash": "e71f3e162db7ee3c12057748d7774eb9",
     "semantic_hash": ""
   },
   "services/asset-service/test/e2e/README.md": {
@@ -6960,9 +6960,9 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/UploadAssetView.test.tsx": {
-    "mtime": 1796412777.764022,
-    "seen": 1796425176.2586422,
-    "ast_hash": "9fbfd660afa279c889f9f096b70d62fe",
+    "mtime": 1796570481.619946,
+    "seen": 1796572577.8964777,
+    "ast_hash": "8cc54d0ade3d64f7c6ec5b152f40bbe6",
     "semantic_hash": ""
   },
   "apps/web/public/images/marketplace/upload-header.png": {
@@ -25398,9 +25398,9 @@
     "semantic_hash": ""
   },
   "apps/web/lib/tours.ts": {
-    "mtime": 1796412777.881532,
-    "seen": 1796425176.2817152,
-    "ast_hash": "5c4eb2fee5f604fa5947c8afe5329b45",
+    "mtime": 1796570391.387144,
+    "seen": 1796572577.9629605,
+    "ast_hash": "f2fe1b011fb2add491904286e4e45a45",
     "semantic_hash": ""
   },
   "services/user-service/internal/entity/tour.go": {
@@ -29016,9 +29016,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/064-evidence-receipts.md": {
-    "mtime": 1796311730.4097,
-    "seen": 1796333065.9158897,
-    "ast_hash": "afe7856653685e3e39e279342279fe44",
+    "mtime": 1796571363.6756585,
+    "seen": 1796572578.2956183,
+    "ast_hash": "31211003234577b565875e9be8c42d40",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-02-verified-pe1-part-b.md": {
@@ -29724,27 +29724,15 @@
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/UploadPreviewChoice.test.tsx": {
-    "mtime": 1796412777.5522768,
-    "seen": 1796425176.2586422,
-    "ast_hash": "c50af80937b16f67be4f51d248fa979b",
+    "mtime": 1796570253.496639,
+    "seen": 1796572577.8964777,
+    "ast_hash": "ee3bcad31e856e20cc7e8717ab911e38",
     "semantic_hash": ""
   },
   "apps/web/app/components/marketplace/UploadPreviewChoice.tsx": {
-    "mtime": 1796412777.651721,
-    "seen": 1796425176.2586422,
-    "ast_hash": "f1615a0776a07eb477eae46b8d4d2734",
-    "semantic_hash": ""
-  },
-  "apps/web/app/components/marketplace/UploadPreviewReview.test.tsx": {
-    "mtime": 1796423887.8462672,
-    "seen": 1796425176.2586422,
-    "ast_hash": "feab3a7e7d578f9d692afec7cd441490",
-    "semantic_hash": ""
-  },
-  "apps/web/app/components/marketplace/UploadPreviewReview.tsx": {
-    "mtime": 1796423887.8435514,
-    "seen": 1796425176.2586422,
-    "ast_hash": "6fb1d3d59dc689b52a842c37c2d22284",
+    "mtime": 1796570581.405228,
+    "seen": 1796572577.8964777,
+    "ast_hash": "f24935b55b36746dc657ed92d4b09786",
     "semantic_hash": ""
   },
   "apps/web/lib/previewDetect.test.ts": {
@@ -29766,9 +29754,21 @@
     "semantic_hash": ""
   },
   "docs/superpowers/specs/2026-12-05-upload-preview-design.md": {
-    "mtime": 1796410095.0640795,
-    "seen": 1796425176.45089,
-    "ast_hash": "aaed752868caf3002751df5c4cd68b0a",
+    "mtime": 1796571363.6746523,
+    "seen": 1796572578.3262343,
+    "ast_hash": "49a27c9f815b4ed7f17c4e9b2f7038d1",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/marketplace/UploadPreviewStatus.test.tsx": {
+    "mtime": 1796571908.8981712,
+    "seen": 1796572577.8964777,
+    "ast_hash": "c98fcc9a34977ff8880401ed4f19707d",
+    "semantic_hash": ""
+  },
+  "apps/web/app/components/marketplace/UploadPreviewStatus.tsx": {
+    "mtime": 1796571936.185487,
+    "seen": 1796572577.8964777,
+    "ast_hash": "96792d66279408a135bc79714bc30c89",
     "semantic_hash": ""
   },
   "package-lock.json": {
