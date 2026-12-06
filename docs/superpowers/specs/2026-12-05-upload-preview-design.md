@@ -15,10 +15,10 @@ preview built and a Publish button in front of them, without opening the edit pa
 
 ## 2. Rules that do not change
 
-- Nothing becomes public until the seller confirms (D-17). Changed 06/12/2026 by the owner: in the
-  upload form the confirmation is the dialog shown when the switch is turned on, before the output
-  exists; the web then publishes each preview with the output hash it reads once READY. The edit
-  page keeps review-then-publish (`PreviewManager`).
+- Nothing becomes public until the seller confirms (D-17). Changed 06–07/12/2026 by the owner: in
+  the upload form the confirmation is the dialog shown when the switch is turned on, before the
+  output exists; the previews are created with `auto_publish` and the server publishes each once
+  READY. The edit page keeps review-then-publish (`PreviewManager`).
 - Site previews need the `site-v1` consent ticked by the seller (ADR-065 B1). Images keep the
   seller's own pick of at most 12. Office/PDF keep 20 % of pages, 1 to 5.
 - P1 receipts, moderation, watermarking, server flags: unchanged. The server stays the authority on
@@ -71,13 +71,13 @@ nothing is created; the edit page works as today.
 
 ### 3.3 Review and publish at the end of the form
 
-> **Superseded 06/12/2026 (owner):** no review section. Turning the switch on opens a confirmation
-> ("Tự công khai bản xem trước?"); after upload the progress page polls `GET previews` every 3 s
-> (up to 10 min, while the page is open; a reload in the same tab resumes from sessionStorage) and
-> publishes each READY preview with its `output_hash`. A compact "Tiến độ bản xem trước" list shows
-> building / published / failed / still building, with a link to the edit page. Images are not
-> offered in the form (they need the seller's own pick). Code: `UploadPreviewStatus.tsx`
-> (`useAutoPreviews`), replacing `UploadPreviewReview.tsx`. The text below is the original design.
+> **Superseded 06–07/12/2026 (owner):** no review section and nothing to watch. Turning the switch on
+> opens a confirmation ("Tự công khai bản xem trước?"). Once the bundle passes, the form creates the
+> chosen previews with `auto_publish: true` (retrying `preview-options` while it answers 422 right
+> after PASSED; a reload in the same tab resumes from sessionStorage), and asset-worker publishes
+> each one as soon as it is READY, even after the page is closed. Images are not offered in the form
+> (they need the seller's own pick). Code: `useUploadPreviews.ts` (web), `PreviewJob.autoPublish` +
+> migration 0023 (asset-service). The text below is the original design.
 
 When the switch was on and the asset is listed (`sale_status === 'LISTED'`), the form's final
 screen shows **"Xem lại bản xem trước"**: the per-row outcomes of 3.2 and, below them, the existing
