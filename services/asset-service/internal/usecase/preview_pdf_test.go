@@ -107,7 +107,7 @@ func TestPDF_Create_QueuedWithItsFile_FlagOffNotOffered(t *testing.T) {
 	if err != nil || slices.ContainsFunc(opts, func(o PreviewOption) bool { return o.Strategy == entity.PreviewPDF }) {
 		t.Fatalf("pdf offered with PREVIEW_PDF_ENABLED off: %+v %v", opts, err)
 	}
-	if _, err := off.Create(ctx, a.OwnerID, a.ID, entity.PreviewPDF, "docs/guide.pdf"); !errors.Is(err, ErrNotPreviewable) {
+	if _, err := off.Create(ctx, a.OwnerID, a.ID, entity.PreviewPDF, "docs/guide.pdf", false); !errors.Is(err, ErrNotPreviewable) {
 		t.Fatalf("create with the flag off: %v", err)
 	}
 	on := NewPreviewUsecase(f.repo, f.previews, true).WithPDF(true)
@@ -115,10 +115,10 @@ func TestPDF_Create_QueuedWithItsFile_FlagOffNotOffered(t *testing.T) {
 	if o := option(opts, entity.PreviewPDF); o.Count != 1 || o.SourcePaths[0] != "docs/guide.pdf" {
 		t.Fatalf("pdf option %+v", o)
 	}
-	if _, err := on.Create(ctx, a.OwnerID, a.ID, entity.PreviewPDF, "README.md"); !errors.Is(err, ErrSelectionInvalid) {
+	if _, err := on.Create(ctx, a.OwnerID, a.ID, entity.PreviewPDF, "README.md", false); !errors.Is(err, ErrSelectionInvalid) {
 		t.Fatalf("not a pdf candidate: %v", err)
 	}
-	p, err := on.Create(ctx, a.OwnerID, a.ID, entity.PreviewPDF, `docs\guide.pdf`)
+	p, err := on.Create(ctx, a.OwnerID, a.ID, entity.PreviewPDF, `docs\guide.pdf`, false)
 	if err != nil || p.Status != entity.PreviewQueued || !slices.Equal(p.Selection, []string{"docs/guide.pdf"}) {
 		t.Fatalf("%+v %v", p, err)
 	}

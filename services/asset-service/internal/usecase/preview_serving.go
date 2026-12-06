@@ -313,30 +313,9 @@ func (u *PreviewUsecase) Publish(ctx context.Context, owner, assetID, previewID 
 	if labels == "" {
 		labels = entity.LabelsNames
 	}
-	var public []byte
-	var previewHash string
-	switch {
-	case p.Strategy == entity.PreviewWorkflow && (labels == entity.LabelsNames || labels == entity.LabelsGeneric):
-		var g Graph
-		if err := json.Unmarshal(p.Graph, &g); err != nil {
-			return nil, fmt.Errorf("%s: %w", op, err)
-		}
-		if public, err = json.Marshal(g.WithLabels(labels)); err != nil {
-			return nil, fmt.Errorf("%s: %w", op, err)
-		}
-		previewHash = previewHashGraph(public)
-	case p.Strategy == entity.PreviewSite && labels == entity.LabelsNames:
-		previewHash = previewHashGraph(p.Graph) // the manifest the seller reviewed; never made public
-	case (p.Strategy == entity.PreviewImages || p.Strategy == entity.PreviewPDF || p.Strategy == entity.PreviewOffice) && labels == entity.LabelsNames:
-		var approved []entity.PreviewPage
-		for _, g := range p.Pages {
-			if g.Status == entity.PageApproved {
-				approved = append(approved, g)
-			}
-		}
-		previewHash = previewHashPages(approved)
-	default:
-		return nil, fmt.Errorf("%s: %w: labels %q", op, ErrSelectionInvalid, labels)
+	public, previewHash, err := publishPayload(p, labels)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	ok, err := u.previews.Publish(ctx, p.ID, p.Attempt, labels, public, previewHash, previewEvent(PreviewActionReceipt, p))
 	if err != nil {
@@ -352,6 +331,34 @@ func (u *PreviewUsecase) Publish(ctx context.Context, owner, assetID, previewID 
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	return p, nil
+}
+
+// publishPayload is what a READY preview publishes with labels: the public graph (workflow) and
+// the preview hash the P1_RENDER receipt binds. Shared by Publish and the worker's auto-publish.
+func publishPayload(p *entity.Preview, labels string) (public []byte, previewHash string, err error) {
+	switch {
+	case p.Strategy == entity.PreviewWorkflow && (labels == entity.LabelsNames || labels == entity.LabelsGeneric):
+		var g Graph
+		if err := json.Unmarshal(p.Graph, &g); err != nil {
+			return nil, "", err
+		}
+		if public, err = json.Marshal(g.WithLabels(labels)); err != nil {
+			return nil, "", err
+		}
+		return public, previewHashGraph(public), nil
+	case p.Strategy == entity.PreviewSite && labels == entity.LabelsNames:
+		return nil, previewHashGraph(p.Graph), nil // the manifest the seller reviewed; never made public
+	case (p.Strategy == entity.PreviewImages || p.Strategy == entity.PreviewPDF || p.Strategy == entity.PreviewOffice) && labels == entity.LabelsNames:
+		var approved []entity.PreviewPage
+		for _, g := range p.Pages {
+			if g.Status == entity.PageApproved {
+				approved = append(approved, g)
+			}
+		}
+		return nil, previewHashPages(approved), nil
+	default:
+		return nil, "", fmt.Errorf("%w: labels %q", ErrSelectionInvalid, labels)
+	}
 }
 
 // Unpublish hides the preview and revokes every key at once.

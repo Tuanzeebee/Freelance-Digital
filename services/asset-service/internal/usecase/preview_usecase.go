@@ -160,15 +160,16 @@ func (u *PreviewUsecase) Options(ctx context.Context, owner, assetID uuid.UUID) 
 }
 
 // Create records a preview request. Images start at SCANNING with nothing selected (D-17
-// C-3); a workflow names its one JSON file and goes straight to the render queue.
-func (u *PreviewUsecase) Create(ctx context.Context, owner, assetID uuid.UUID, strategy, sourcePath string) (*entity.Preview, error) {
+// C-3); a workflow names its one JSON file and goes straight to the render queue. autoPublish is
+// the seller's confirmation given before the build (upload form): the worker publishes at READY.
+func (u *PreviewUsecase) Create(ctx context.Context, owner, assetID uuid.UUID, strategy, sourcePath string, autoPublish bool) (*entity.Preview, error) {
 	const op = "PreviewUsecase.Create"
 	a, opts, err := u.ownedPreviewable(ctx, owner, assetID)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	p := &entity.Preview{ID: uuid.New(), AssetID: a.ID, ContentHash: a.ContentHash, BundleVersion: max(a.Version, 1),
-		Strategy: strategy, Labels: entity.LabelsNames, RequestedBy: owner}
+		Strategy: strategy, Labels: entity.LabelsNames, RequestedBy: owner, AutoPublish: autoPublish}
 	action := PreviewActionScan
 	switch strategy {
 	case entity.PreviewImages:
@@ -194,7 +195,7 @@ func (u *PreviewUsecase) Create(ctx context.Context, owner, assetID uuid.UUID, s
 // CreateSite records an interactive site preview of one directory holding an index.html (PE-2
 // Part B). consent must be the current opt-in version: the seller accepts that every file under
 // the root reaches the viewer's browser as it is.
-func (u *PreviewUsecase) CreateSite(ctx context.Context, owner, assetID uuid.UUID, root, consent string) (*entity.Preview, error) {
+func (u *PreviewUsecase) CreateSite(ctx context.Context, owner, assetID uuid.UUID, root, consent string, autoPublish bool) (*entity.Preview, error) {
 	const op = "PreviewUsecase.CreateSite"
 	a, opts, err := u.ownedPreviewable(ctx, owner, assetID)
 	if err != nil {
@@ -212,7 +213,7 @@ func (u *PreviewUsecase) CreateSite(ctx context.Context, owner, assetID uuid.UUI
 	now := u.now().UTC()
 	p := &entity.Preview{ID: uuid.New(), AssetID: a.ID, ContentHash: a.ContentHash, BundleVersion: max(a.Version, 1),
 		Strategy: entity.PreviewSite, Status: entity.PreviewQueued, Labels: entity.LabelsNames, RequestedBy: owner,
-		SiteRoot: root, ConsentVersion: consent, ConsentAt: &now}
+		SiteRoot: root, ConsentVersion: consent, ConsentAt: &now, AutoPublish: autoPublish}
 	return u.store(ctx, op, p, PreviewActionRender)
 }
 

@@ -116,6 +116,9 @@ type Preview struct {
 	PreviewHash    string // what was published
 	Published      bool
 	PublishedAt    *time.Time
+	// AutoPublish: the seller confirmed publishing before the build (upload form); the worker
+	// publishes at READY, and any publish spends it.
+	AutoPublish    bool
 	RequestedBy    uuid.UUID
 	DisabledBy     *uuid.UUID
 	DisabledAt     *time.Time

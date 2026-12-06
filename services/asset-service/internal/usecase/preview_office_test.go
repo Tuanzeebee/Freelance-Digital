@@ -104,7 +104,7 @@ func TestOffice_Create_NeedsBothFlags(t *testing.T) {
 		if err != nil || slices.ContainsFunc(opts, func(o PreviewOption) bool { return o.Strategy == entity.PreviewOffice }) {
 			t.Fatalf("%s: office offered: %+v %v", name, opts, err)
 		}
-		if _, err := uc.Create(ctx, a.OwnerID, a.ID, entity.PreviewOffice, "slides/deck.pptx"); !errors.Is(err, ErrNotPreviewable) {
+		if _, err := uc.Create(ctx, a.OwnerID, a.ID, entity.PreviewOffice, "slides/deck.pptx", false); !errors.Is(err, ErrNotPreviewable) {
 			t.Fatalf("%s: create: %v", name, err)
 		}
 	}
@@ -113,10 +113,10 @@ func TestOffice_Create_NeedsBothFlags(t *testing.T) {
 	if o := option(opts, entity.PreviewOffice); o.Count != 1 || o.SourcePaths[0] != "slides/deck.pptx" {
 		t.Fatalf("office option %+v", o)
 	}
-	if _, err := on.Create(ctx, a.OwnerID, a.ID, entity.PreviewOffice, "README.md"); !errors.Is(err, ErrSelectionInvalid) {
+	if _, err := on.Create(ctx, a.OwnerID, a.ID, entity.PreviewOffice, "README.md", false); !errors.Is(err, ErrSelectionInvalid) {
 		t.Fatalf("not an office candidate: %v", err)
 	}
-	p, err := on.Create(ctx, a.OwnerID, a.ID, entity.PreviewOffice, "slides/deck.pptx")
+	p, err := on.Create(ctx, a.OwnerID, a.ID, entity.PreviewOffice, "slides/deck.pptx", false)
 	if err != nil || p.Status != entity.PreviewQueued || !slices.Equal(p.Selection, []string{"slides/deck.pptx"}) {
 		t.Fatalf("%+v %v", p, err)
 	}

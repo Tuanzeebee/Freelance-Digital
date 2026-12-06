@@ -53,7 +53,7 @@ type PreviewRepository interface {
 	DeleteViewsBefore(ctx context.Context, t time.Time) (int64, error)
 
 	// Publish marks a READY preview at attempt published with what the public will get, and
-	// queues events, in one transaction.
+	// queues events, in one transaction. It spends auto_publish: a later READY never republishes.
 	Publish(ctx context.Context, id uuid.UUID, attempt int, labels string, publicGraph []byte, previewHash string, events ...OutboxEvent) (bool, error)
 	// Unpublish hides a published preview; false when it was not published.
 	Unpublish(ctx context.Context, id uuid.UUID) (bool, error)
@@ -117,7 +117,7 @@ func NewPreviewRepository(pool *pgxpool.Pool) PreviewRepository {
 const previewCols = `id, asset_id, content_hash, bundle_version, strategy, status, attempt, error_code, error_detail,
   selection, skipped, labels, graph, public_graph, output_hash, preview_hash, published, published_at, rendered_at,
   source_sha256, source_size, purged_below, requested_by, disabled_by, disabled_at, disabled_reason, created_at, updated_at,
-  renderer_build, intermediate_sha256, intermediate_size, site_root, consent_version, consent_at, publication`
+  renderer_build, intermediate_sha256, intermediate_size, site_root, consent_version, consent_at, publication, auto_publish`
 
 func scanPreview(row pgx.Row) (*entity.Preview, error) {
 	var p entity.Preview
@@ -126,7 +126,7 @@ func scanPreview(row pgx.Row) (*entity.Preview, error) {
 	err := row.Scan(&p.ID, &p.AssetID, &p.ContentHash, &p.BundleVersion, &p.Strategy, &p.Status, &p.Attempt, &p.ErrorCode,
 		&p.ErrorDetail, &p.Selection, &p.Skipped, &p.Labels, &graph, &public, &output, &previewHash, &p.Published, &p.PublishedAt,
 		&p.RenderedAt, &sourceSHA, &sourceSize, &p.PurgedBelow, &p.RequestedBy, &p.DisabledBy, &p.DisabledAt, &p.DisabledReason, &p.CreatedAt, &p.UpdatedAt,
-		&p.RendererBuild, &midSHA, &midSize, &siteRoot, &consent, &p.ConsentAt, &p.Publication)
+		&p.RendererBuild, &midSHA, &midSize, &siteRoot, &consent, &p.ConsentAt, &p.Publication, &p.AutoPublish)
 	if err != nil {
 		return nil, err
 	}
@@ -166,10 +166,10 @@ func (r *pgPreviewRepository) Create(ctx context.Context, p *entity.Preview, eve
 	}
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `INSERT INTO asset_previews (id, asset_id, content_hash, bundle_version, strategy, status, attempt,
-		    selection, labels, requested_by, disabled_by, disabled_at, disabled_reason, site_root, consent_version, consent_at)
-		  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14,''),NULLIF($15,''),$16) RETURNING created_at, updated_at`,
+		    selection, labels, requested_by, disabled_by, disabled_at, disabled_reason, site_root, consent_version, consent_at, auto_publish)
+		  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14,''),NULLIF($15,''),$16,$17) RETURNING created_at, updated_at`,
 			p.ID, p.AssetID, p.ContentHash, p.BundleVersion, p.Strategy, p.Status, p.Attempt, p.Selection, p.Labels,
-			p.RequestedBy, p.DisabledBy, p.DisabledAt, p.DisabledReason, p.SiteRoot, p.ConsentVersion, p.ConsentAt).Scan(&p.CreatedAt, &p.UpdatedAt)
+			p.RequestedBy, p.DisabledBy, p.DisabledAt, p.DisabledReason, p.SiteRoot, p.ConsentVersion, p.ConsentAt, p.AutoPublish).Scan(&p.CreatedAt, &p.UpdatedAt)
 		if err != nil {
 			return err
 		}
@@ -542,7 +542,7 @@ func (r *pgPreviewRepository) Publish(ctx context.Context, id uuid.UUID, attempt
 	done := false
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE asset_previews SET published = TRUE, published_at = NOW(), labels = $3, public_graph = $4,
-		    preview_hash = $5, publication = publication + 1, updated_at = NOW() WHERE id = $1 AND attempt = $2 AND status = 'READY'`, id, attempt, labels, public, previewHash)
+		    preview_hash = $5, publication = publication + 1, auto_publish = FALSE, updated_at = NOW() WHERE id = $1 AND attempt = $2 AND status = 'READY'`, id, attempt, labels, public, previewHash)
 		if err != nil || tag.RowsAffected() == 0 {
 			return err
 		}

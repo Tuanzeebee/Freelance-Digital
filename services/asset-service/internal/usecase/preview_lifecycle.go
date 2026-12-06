@@ -95,7 +95,30 @@ func (j *PreviewJob) HandleModerated(ctx context.Context, payload []byte) error 
 	if changed && status == entity.PageRejected {
 		j.deletePage(ctx, p.ID, p.Attempt, page.N)
 	}
+	if changed {
+		j.autoPublish(ctx, p.ID)
+	}
 	return nil
+}
+
+// autoPublish publishes a READY preview the seller already confirmed in the upload form
+// (auto_publish), with names labels, under the same rules as a manual publish: READY at its
+// attempt, its current hash, the P1_RENDER receipt queued. Publishing spends the flag, so a later
+// READY never undoes an unpublish. A failure is logged: the preview stays for the edit page.
+func (j *PreviewJob) autoPublish(ctx context.Context, id uuid.UUID) {
+	p, err := j.previews.Get(ctx, id)
+	if err != nil || !p.AutoPublish || p.Published || p.Status != entity.PreviewReady {
+		logErr("auto-publish preview: load", err)
+		return
+	}
+	public, previewHash, err := publishPayload(p, entity.LabelsNames)
+	if err != nil {
+		logErr("auto-publish preview: payload", err)
+		return
+	}
+	// ponytail: no killSite here: at READY no owner review session of this publication is open yet.
+	_, err = j.previews.Publish(ctx, p.ID, p.Attempt, entity.LabelsNames, public, previewHash, previewEvent(PreviewActionReceipt, p))
+	logErr("auto-publish preview", err)
 }
 
 func (j *PreviewJob) deletePage(ctx context.Context, previewID uuid.UUID, attempt, n int) {

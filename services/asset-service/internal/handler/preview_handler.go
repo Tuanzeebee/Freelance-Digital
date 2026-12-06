@@ -99,15 +99,16 @@ func (h *AssetHandler) previewCreate(c *fiber.Ctx) error {
 		SourcePath     string `json:"source_path"`
 		SiteRoot       string `json:"site_root"`       // site
 		ConsentVersion string `json:"consent_version"` // site: the opt-in the seller ticked
+		AutoPublish    bool   `json:"auto_publish"`    // confirmed in the upload form: publish once READY
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return Fail(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "invalid JSON body")
 	}
 	var p *entity.Preview
 	if body.Strategy == entity.PreviewSite {
-		p, err = h.Previews.CreateSite(c.Context(), ident.AccountID, id, body.SiteRoot, body.ConsentVersion)
+		p, err = h.Previews.CreateSite(c.Context(), ident.AccountID, id, body.SiteRoot, body.ConsentVersion, body.AutoPublish)
 	} else {
-		p, err = h.Previews.Create(c.Context(), ident.AccountID, id, body.Strategy, body.SourcePath)
+		p, err = h.Previews.Create(c.Context(), ident.AccountID, id, body.Strategy, body.SourcePath, body.AutoPublish)
 	}
 	if err != nil {
 		return fail(c, "create preview", err)

@@ -169,5 +169,8 @@ func (j *PreviewJob) renderSite(ctx context.Context, p *entity.Preview, attempt 
 	if err == nil && !moved {
 		j.lostClaim(ctx, p.ID, attempt)
 	}
+	if moved {
+		j.autoPublish(ctx, p.ID)
+	}
 	return err
 }

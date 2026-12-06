@@ -694,8 +694,11 @@ func (j *PreviewJob) renderWorkflow(ctx context.Context, p *entity.Preview, atte
 	if err != nil {
 		return err
 	}
-	_, err = j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: attempt,
+	moved, err := j.previews.Move(ctx, repository.PreviewMove{ID: p.ID, From: []string{entity.PreviewRendering}, Attempt: attempt,
 		To: entity.PreviewReady, Graph: b, OutputHash: previewHashGraph(b), Source: &source})
+	if moved {
+		j.autoPublish(ctx, p.ID)
+	}
 	return err
 }
 

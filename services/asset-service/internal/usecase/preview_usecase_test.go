@@ -43,7 +43,7 @@ func newPreviewFixture(t *testing.T, enabled bool) *previewFixture {
 
 func (f *previewFixture) create(t *testing.T, strategy, source string) *entity.Preview {
 	t.Helper()
-	p, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, strategy, source)
+	p, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, strategy, source, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestCreate_Images_StartsScanning_NothingSelected(t *testing.T) {
 func TestCreate_Workflow_NeedsSourcePath(t *testing.T) {
 	f := newPreviewFixture(t, true)
 	for _, src := range []string{"", "README.md", "shots/a.png", "../flow.json"} {
-		if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, entity.PreviewWorkflow, src); !errors.Is(err, ErrSelectionInvalid) {
+		if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, entity.PreviewWorkflow, src, false); !errors.Is(err, ErrSelectionInvalid) {
 			t.Fatalf("%q: err = %v", src, err)
 		}
 	}
@@ -105,7 +105,7 @@ func TestCreate_Workflow_NeedsSourcePath(t *testing.T) {
 
 func TestCreate_UnknownStrategy_NotPreviewable(t *testing.T) {
 	f := newPreviewFixture(t, true)
-	if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, "pdf", ""); !errors.Is(err, ErrNotPreviewable) {
+	if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, "pdf", "", false); !errors.Is(err, ErrNotPreviewable) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -113,7 +113,7 @@ func TestCreate_UnknownStrategy_NotPreviewable(t *testing.T) {
 func TestCreate_Twice_409(t *testing.T) {
 	f := newPreviewFixture(t, true)
 	f.create(t, entity.PreviewImages, "")
-	if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, entity.PreviewImages, ""); !errors.Is(err, ErrPreviewExists) {
+	if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, entity.PreviewImages, "", false); !errors.Is(err, ErrPreviewExists) {
 		t.Fatalf("err = %v", err)
 	}
 	f.create(t, entity.PreviewWorkflow, "flow.json") // another strategy is fine
@@ -128,7 +128,7 @@ func TestCreate_NotSealed_422(t *testing.T) {
 	} {
 		f := newPreviewFixture(t, true)
 		mutate(f.asset)
-		if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, entity.PreviewImages, ""); !errors.Is(err, ErrNotPreviewable) {
+		if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, entity.PreviewImages, "", false); !errors.Is(err, ErrNotPreviewable) {
 			t.Fatalf("err = %v", err)
 		}
 	}
@@ -141,14 +141,14 @@ func TestCreate_NoImages_NotPreviewable(t *testing.T) {
 	f := newPreviewFixture(t, true)
 	raw, _ := json.Marshal(Preview{Tree: []PreviewEntry{{Path: "main.go", Size: 10}}})
 	f.asset.Preview = raw
-	if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, entity.PreviewImages, ""); !errors.Is(err, ErrNotPreviewable) {
+	if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, entity.PreviewImages, "", false); !errors.Is(err, ErrNotPreviewable) {
 		t.Fatalf("err = %v", err)
 	}
 }
 
 func TestCreate_FlagOff_404(t *testing.T) {
 	f := newPreviewFixture(t, false)
-	if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, entity.PreviewImages, ""); !errors.Is(err, repository.ErrNotFound) {
+	if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, entity.PreviewImages, "", false); !errors.Is(err, repository.ErrNotFound) {
 		t.Fatalf("err = %v", err)
 	}
 	if _, err := f.uc.Options(context.Background(), f.owner, f.asset.ID); !errors.Is(err, repository.ErrNotFound) {
@@ -164,7 +164,7 @@ func TestCreate_RateLimit20PerDay(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		f.previews.byID[uuid.New()] = &entity.Preview{RequestedBy: f.owner, AssetID: uuid.New(), Status: entity.PreviewFailed, CreatedAt: f.uc.now().Add(-23 * time.Hour)}
 	}
-	if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, entity.PreviewImages, ""); !errors.Is(err, ErrPreviewQuota) {
+	if _, err := f.uc.Create(context.Background(), f.owner, f.asset.ID, entity.PreviewImages, "", false); !errors.Is(err, ErrPreviewQuota) {
 		t.Fatalf("err = %v", err)
 	}
 }

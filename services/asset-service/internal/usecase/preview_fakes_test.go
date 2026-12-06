@@ -304,6 +304,7 @@ func (f *fakePreviewRepo) Publish(_ context.Context, id uuid.UUID, attempt int, 
 	now := time.Now().UTC()
 	p.Published, p.PublishedAt, p.Labels, p.PublicGraph, p.PreviewHash = true, &now, labels, slices.Clone(publicGraph), previewHash
 	p.Publication++
+	p.AutoPublish = false
 	f.events = append(f.events, events...)
 	return true, nil
 }

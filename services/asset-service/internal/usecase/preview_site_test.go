@@ -78,32 +78,32 @@ func TestSite_CreateSite_FlagConsentAndRoot(t *testing.T) {
 	if opts, _ := off.Options(ctx, a.OwnerID, a.ID); slices.ContainsFunc(opts, func(o PreviewOption) bool { return o.Strategy == entity.PreviewSite }) {
 		t.Fatal("site offered with the flag off")
 	}
-	if _, err := off.CreateSite(ctx, a.OwnerID, a.ID, "dist/", site.ConsentVersion); !errors.Is(err, ErrNotPreviewable) {
+	if _, err := off.CreateSite(ctx, a.OwnerID, a.ID, "dist/", site.ConsentVersion, false); !errors.Is(err, ErrNotPreviewable) {
 		t.Fatalf("flag off: %v", err)
 	}
 	on := NewPreviewUsecase(f.repo, f.previews, true).WithSite(true)
 	var ve *ValidationError
 	for _, consent := range []string{"", "site-v0"} {
-		if _, err := on.CreateSite(ctx, a.OwnerID, a.ID, "dist/", consent); !errors.As(err, &ve) || ve.Field != "consent_version" {
+		if _, err := on.CreateSite(ctx, a.OwnerID, a.ID, "dist/", consent, false); !errors.As(err, &ve) || ve.Field != "consent_version" {
 			t.Fatalf("consent %q: %v", consent, err)
 		}
 	}
 	for _, root := range []string{"src/", "/", "../", "dist"} {
-		if _, err := on.CreateSite(ctx, a.OwnerID, a.ID, root, site.ConsentVersion); !errors.Is(err, ErrSelectionInvalid) {
+		if _, err := on.CreateSite(ctx, a.OwnerID, a.ID, root, site.ConsentVersion, false); !errors.Is(err, ErrSelectionInvalid) {
 			t.Fatalf("root %q: %v", root, err)
 		}
 	}
-	if _, err := on.CreateSite(ctx, uuid.New(), a.ID, "dist/", site.ConsentVersion); err == nil {
+	if _, err := on.CreateSite(ctx, uuid.New(), a.ID, "dist/", site.ConsentVersion, false); err == nil {
 		t.Fatal("not the owner")
 	}
-	p, err := on.CreateSite(ctx, a.OwnerID, a.ID, "dist/", site.ConsentVersion)
+	p, err := on.CreateSite(ctx, a.OwnerID, a.ID, "dist/", site.ConsentVersion, false)
 	if err != nil || p.Status != entity.PreviewQueued || p.SiteRoot != "dist/" || p.ConsentVersion != site.ConsentVersion || p.ConsentAt == nil {
 		t.Fatalf("create %+v %v", p, err)
 	}
 	if ev := f.previews.previewEvents(); !slices.Equal(ev, []string{PreviewActionRender}) {
 		t.Fatalf("events %v", ev)
 	}
-	if _, err := on.Create(ctx, a.OwnerID, a.ID, entity.PreviewSite, "dist/"); !errors.Is(err, ErrNotPreviewable) {
+	if _, err := on.Create(ctx, a.OwnerID, a.ID, entity.PreviewSite, "dist/", false); !errors.Is(err, ErrNotPreviewable) {
 		t.Fatalf("site through Create (no consent): %v", err)
 	}
 }

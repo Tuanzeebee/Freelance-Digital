@@ -569,3 +569,27 @@ func TestPreviewRepo_SiteStrategy_ConsentAndPublication(t *testing.T) {
 		t.Fatal("unknown outcome stored")
 	}
 }
+
+func TestPreviewRepo_AutoPublish_StoredAndSpentByPublish(t *testing.T) {
+	ctx := context.Background()
+	pool := testPool(t)
+	pr := NewPreviewRepository(pool)
+	a := sealedAsset(t, NewAssetRepository(pool), uuid.New())
+	p := newPreview(a, entity.PreviewWorkflow)
+	p.AutoPublish = true
+	if err := pr.Create(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := pr.Get(ctx, p.ID); err != nil || !got.AutoPublish {
+		t.Fatalf("not stored: %+v %v", got, err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE asset_previews SET status = 'READY', attempt = 1 WHERE id = $1`, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := pr.Publish(ctx, p.ID, 1, entity.LabelsNames, []byte(`{"nodes":[]}`), strings.Repeat("c", 64)); !ok || err != nil {
+		t.Fatalf("publish %v %v", ok, err)
+	}
+	if got, _ := pr.Get(ctx, p.ID); got.AutoPublish || !got.Published {
+		t.Fatalf("publish must spend auto_publish: %+v", got)
+	}
+}
