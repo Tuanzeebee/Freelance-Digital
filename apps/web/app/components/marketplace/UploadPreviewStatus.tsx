@@ -19,6 +19,13 @@ const PASSED = ['PASSED', 'REGISTERING', 'REGISTERED'];
 const BLOCKED = ['HOLD', 'REJECTED', 'UPLOAD_FAILED', 'FAILED', 'ABANDONED'];
 const ERR = (e: unknown) => (e instanceof ApiError ? e.code : 'NETWORK');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const TIMING = { pollMs: 3000, limitMs: 10 * 60_000 };
+
+/** The choices of an asset still being built, kept in this tab so a reload resumes them. */
+const savedKey = (assetId: string) => `prova_upload_previews:${assetId}`;
+function readSaved(assetId: string): PreviewChoice[] {
+  try { return JSON.parse(sessionStorage.getItem(savedKey(assetId)) ?? '[]'); } catch { return []; }
+}
 
 /** Creates each choice; the server's options are the authority. 409 = one of that type exists already. */
 async function startAll(assetId: string, choices: PreviewChoice[]): Promise<AutoOutcome[]> {
@@ -82,28 +89,36 @@ async function publishWhenReady(assetId: string, out: AutoOutcome[], emit: (o: A
 /**
  * The previews chosen in the upload form, which the seller agreed to publish when turning them on:
  * once the bundle passes they are created (once per asset id, whatever the polling does), then each
- * is published as soon as it is built. Only while this page is open; past `limitMs`, or closed,
- * what is left stays a draft for the edit page. `undefined` until the bundle passed or failed.
+ * is published as soon as it is built. Only while this page is open (a reload in this tab resumes
+ * from sessionStorage); past `limitMs`, or closed, what is left stays a draft for the edit page.
+ * `undefined` until the bundle passed or failed.
  */
 export function useAutoPreviews(assetId: string | undefined, status: string | undefined, choices: PreviewChoice[],
-  timing = { pollMs: 3000, limitMs: 10 * 60_000 }): AutoOutcome[] | undefined {
+  timing = TIMING): AutoOutcome[] | undefined {
   const [done, setDone] = useState<{ id: string; outcomes: AutoOutcome[] }>();
   const ran = useRef<string | undefined>(undefined);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => { // from upload on: a reload before the end must not lose what the seller agreed to
+    if (assetId && choices.length > 0 && ran.current !== assetId) sessionStorage.setItem(savedKey(assetId), JSON.stringify(choices));
+  }, [assetId, choices]);
 
   useEffect(() => { // `ran` makes later runs (new choices, status changes) return at once
     if (!assetId || !status || ran.current === assetId) return;
     const blocked = BLOCKED.includes(status);
     if (!blocked && !PASSED.includes(status)) return;
     ran.current = assetId;
+    const picked = choices.length > 0 ? choices : readSaved(assetId);
     const alive = () => mounted.current && ran.current === assetId;
-    const emit = (outcomes: AutoOutcome[]) => setDone({ id: assetId, outcomes });
-    if (blocked || choices.length === 0) {
-      void Promise.resolve().then(() => emit(choices.map((c) => ({ strategy: c.strategy, result: 'not_passed' }))));
+    const emit = (outcomes: AutoOutcome[]) => {
+      if (!outcomes.some((o) => o.result === 'building')) sessionStorage.removeItem(savedKey(assetId));
+      setDone({ id: assetId, outcomes });
+    };
+    if (blocked || picked.length === 0) {
+      void Promise.resolve().then(() => emit(picked.map((c) => ({ strategy: c.strategy, result: 'not_passed' }))));
       return;
     }
-    void startAll(assetId, choices).then((started) => {
+    void startAll(assetId, picked).then((started) => {
       if (!alive()) return;
       emit(started);
       return publishWhenReady(assetId, started, emit, alive, timing);

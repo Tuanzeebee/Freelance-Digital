@@ -38,7 +38,7 @@ beforeEach(() => {
   vi.mocked(listPreviews).mockResolvedValue([view('office', 'READY'), view('site', 'READY'), view('pdf', 'READY')]);
   vi.mocked(publishPreview).mockImplementation(async (_a, pid) => ({ id: pid, published: true }) as never);
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear(); });
 
 describe('useAutoPreviews', () => {
   it('no asset yet, or still scanning: nothing', async () => {
@@ -137,6 +137,17 @@ describe('useAutoPreviews', () => {
     const calls = vi.mocked(listPreviews).mock.calls.length;
     await new Promise((r) => setTimeout(r, 40));
     expect(vi.mocked(listPreviews).mock.calls.length).toBeLessThanOrEqual(calls + 1);
+  });
+
+  it('survives a reload: the choices are kept for the asset in this tab and resumed without the form', async () => {
+    const before = start('DETECTING', [office], 'a7');
+    await new Promise((r) => setTimeout(r, 10));
+    before.unmount(); // the page reloads while the bundle is checked: the form comes back with the switch off
+    const after = start('PASSED', [], 'a7');
+    await waitFor(() => expect(after.result.current).toEqual([{ strategy: 'office', result: 'published' }]));
+    expect(createPreview).toHaveBeenCalledWith('a7', 'office', DECK);
+    expect(sessionStorage.getItem('prova_upload_previews:a7')).toBeNull(); // done: nothing left to resume
+    expect(start('PASSED', [], 'a8').result.current).toBeUndefined();
   });
 
   it('a bundle that did not pass: no call, every choice says so', async () => {

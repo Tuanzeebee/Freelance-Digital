@@ -494,7 +494,7 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
   const onChain = ['REGISTERING', 'REGISTERED'].includes(uploadedStatus ?? '');
   // Chosen previews start once the bundle passes and publish when built: the seller agreed when turning them on.
   const previewOutcomes = useAutoPreviews(assetId, uploadedStatus, preview.on ? preview.choices : []);
-  const previewStatus = preview.on && assetId
+  const previewStatus = assetId && (preview.on || previewOutcomes?.length) // also after a reload resumed them
     ? <UploadPreviewStatus lang={lang} outcomes={previewOutcomes} onOpenEdit={() => (onEditAsset ?? onOpenAsset)?.(assetId)} />
     : undefined;
   // The asset behind a stored id is gone (deleted elsewhere): back to the form, keeping the input.
