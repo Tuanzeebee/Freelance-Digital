@@ -3,7 +3,9 @@
 import React, { useEffect, useId, useState } from 'react';
 
 import { defaultPick, type PreviewChoice, type PreviewRow } from '@/lib/previewDetect';
-import { MAX_PREVIEW_IMAGES, SITE_CONSENT, type PreviewStrategy } from '@/lib/previews';
+import { PREVIEW_NOTE, SITE_CONSENT, type PreviewStrategy } from '@/lib/previews';
+
+import Dialog, { DIALOG_BTN } from '../project-ui/Dialog';
 
 import styles from './upload-asset.module.css';
 import { type Lang, t } from './ui';
@@ -32,7 +34,7 @@ const hint = (lang: Lang, s: PreviewStrategy): string => ({
   pdf: t(lang, 'Dựng 20 % số trang đầu, từ 1 đến 5 trang.', 'The first 20 % of pages, 1 to 5.'),
   site: t(lang, 'Người đã đăng nhập chạy thử trang trong khung cách ly, mỗi phiên 15 phút.', 'Signed-in people try the page in an isolated frame, 15 minutes per session.'),
   workflow: t(lang, 'Sơ đồ các bước, không chạy workflow.', 'A diagram of the steps; the workflow never runs.'),
-  images: t(lang, `Bạn chọn tối đa ${MAX_PREVIEW_IMAGES} ảnh ở bước xem lại.`, `You pick up to ${MAX_PREVIEW_IMAGES} images at the review step.`),
+  images: t(lang, 'Chọn ảnh ở trang sửa.', 'Pick the images from the edit page.'),
 }[s]);
 
 /** Choices that still exist in these rows (another ZIP was picked). */
@@ -42,7 +44,9 @@ const stillThere = (choices: PreviewChoice[], rows: PreviewRow[]) =>
 /**
  * "Bản xem trước có đóng dấu" in the upload form (spec 2026-12-05 §3.1). Rows come from the ZIP's
  * listing in the browser; `undefined` = no ZIP yet, 'unreadable' = its directory could not be read.
- * A site is a choice only once its own consent is ticked; nothing here publishes anything.
+ * Turning it on asks first: the previews are published as soon as they are built, with no review
+ * step (UploadPreviewStatus). A site is a choice only once its own consent is ticked. Images need a
+ * pick of the seller's own, so they stay on the edit page.
  */
 export function UploadPreviewChoice({ lang, rows, value, onChange, disabled }: {
   lang: Lang;
@@ -52,7 +56,11 @@ export function UploadPreviewChoice({ lang, rows, value, onChange, disabled }: {
   disabled?: boolean;
 }) {
   const id = useId();
-  const list = Array.isArray(rows) ? rows : [];
+  /** The switch that opened the publish confirmation (focus returns to it), or null when closed. */
+  const [asking, setAsking] = useState<HTMLElement | null>(null);
+  const usable = Array.isArray(rows) ? rows.filter((r) => r.strategy !== 'images') : rows;
+  const imagesOnly = Array.isArray(rows) && rows.length > 0 && usable?.length === 0;
+  const list = Array.isArray(usable) ? usable : [];
   const [siteWanted, setSiteWanted] = useState(false);
   const [siteRoot, setSiteRoot] = useState<string>();
   const siteChoice = value.choices.find((c) => c.strategy === 'site');
@@ -60,11 +68,11 @@ export function UploadPreviewChoice({ lang, rows, value, onChange, disabled }: {
 
   // A bundle with nothing to preview turns the switch off; another ZIP drops what is gone.
   useEffect(() => {
-    if (!value.on || !Array.isArray(rows)) return;
-    if (rows.length === 0) { onChange({ on: false, choices: [] }); return; }
-    const kept = stillThere(value.choices, rows);
+    if (!value.on || !Array.isArray(usable)) return;
+    if (usable.length === 0) { onChange({ on: false, choices: [] }); return; }
+    const kept = stillThere(value.choices, usable);
     if (kept.length === 0) { // switched on before this listing, or nothing of the old ZIP is left: its default
-      const row = rows.find((r) => r.strategy === defaultPick(rows));
+      const row = usable.find((r) => r.strategy === defaultPick(usable));
       const next = row ? [{ strategy: row.strategy, path: row.paths[0] }] : [];
       if (next.length || value.choices.length) onChange({ on: true, choices: next });
       return;
@@ -76,8 +84,12 @@ export function UploadPreviewChoice({ lang, rows, value, onChange, disabled }: {
   const set = (s: PreviewStrategy, path: string | undefined) =>
     onChange({ on: true, choices: [...value.choices.filter((c) => c.strategy !== s), ...(path ? [{ strategy: s, path }] : [])] });
 
-  const toggle = () => {
+  const toggle = (e: React.MouseEvent<HTMLElement>) => {
     if (value.on) { onChange({ on: false, choices: [] }); setSiteWanted(false); return; }
+    setAsking(e.currentTarget);
+  };
+  const turnOn = () => {
+    setAsking(null);
     const pick = defaultPick(list);
     const row = list.find((r) => r.strategy === pick);
     onChange({ on: true, choices: row ? [{ strategy: row.strategy, path: row.paths[0] }] : [] });
@@ -95,14 +107,17 @@ export function UploadPreviewChoice({ lang, rows, value, onChange, disabled }: {
           className={styles.previewSwitch} onClick={toggle} />
       </div>
       <p className={styles.sectionIntro}>
-        {t(lang, 'Người mua xem thử nội dung có đóng dấu. Không có gì được công khai trước khi bạn xem lại và xác nhận ở cuối trang.',
-          'Buyers get a watermarked look at the content. Nothing is public until you review and confirm it at the end of this page.')}
+        {t(lang, 'Người mua xem thử nội dung có đóng dấu. Bản xem trước tự công khai khi dựng xong; bạn ẩn hoặc xoá được ở trang sửa.',
+          'Buyers get a watermarked look at the content. Previews are published as soon as they are built; you can hide or delete them from the edit page.')}
       </p>
 
       {value.on && rows === undefined && <p className={styles.previewNote}>{t(lang, 'Chọn gói .zip để xem các loại có thể tạo.', 'Pick the .zip to see what can be previewed.')}</p>}
       {rows === 'unreadable' && <p className={styles.previewNote} data-tone="warn">{t(lang,
         'Không đọc được danh sách file của gói trên trình duyệt. Bạn vẫn tạo bản xem trước được ở trang sửa sau khi đăng.',
         'This browser could not read the bundle\'s file list. You can still make previews from the edit page after uploading.')}</p>}
+      {imagesOnly && <p className={styles.previewNote}>{t(lang,
+        'Ảnh xem trước có đóng dấu chọn ở trang sửa sau khi đăng.',
+        'Watermarked image previews are picked from the edit page after uploading.')}</p>}
       {Array.isArray(rows) && rows.length === 0 && <p className={styles.previewNote}>{t(lang, 'Gói này không có nội dung xem trước được.', 'This bundle has nothing that can be previewed.')}</p>}
 
       {value.on && list.length > 0 && (
@@ -144,6 +159,19 @@ export function UploadPreviewChoice({ lang, rows, value, onChange, disabled }: {
             );
           })}
         </ul>
+      )}
+
+      {asking && (
+        <Dialog title={t(lang, 'Tự công khai bản xem trước?', 'Publish previews automatically?')} onClose={() => setAsking(null)} returnFocusTo={asking}
+          actions={<>
+            <button type="button" className={DIALOG_BTN.cancel} onClick={() => setAsking(null)}>{t(lang, 'Huỷ', 'Cancel')}</button>
+            <button type="button" className={DIALOG_BTN.primary} onClick={turnOn}>{t(lang, 'Bật và tự công khai', 'Turn on and publish')}</button>
+          </>}>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{t(lang,
+            'Khi gói qua kiểm định, Prova dựng bản xem trước có đóng dấu từ các file bạn chọn và công khai ngay khi dựng xong, không cần bạn xem lại trước. Bạn ẩn hoặc xoá chúng ở trang sửa bất cứ lúc nào.',
+            'Once the bundle passes its checks, Prova builds watermarked previews from the files you pick and publishes them as soon as they are built, without a review first. You can hide or delete them from the edit page at any time.')}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{PREVIEW_NOTE[lang]}</p>
+        </Dialog>
       )}
     </div>
   );

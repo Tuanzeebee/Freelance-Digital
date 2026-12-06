@@ -31,7 +31,7 @@ import { LicensesEditor } from './LicensesEditor';
 import { DIALOG_BTN, Dialog } from '../project-ui';
 import { AssetImagesManager, ImagePicker } from './AssetImages';
 import { UploadPreviewChoice, type UploadPreviewValue } from './UploadPreviewChoice';
-import { UploadPreviewReview, useStartPreviews } from './UploadPreviewReview';
+import { UploadPreviewStatus, useAutoPreviews } from './UploadPreviewStatus';
 
 interface UploadAssetViewProps {
   lang: Lang;
@@ -281,7 +281,7 @@ function BundleUpload({ lang, file, phase, progress, onCancel }: {
  * Steps 3–4: watch the pipeline, then register on-chain and list. Only polls
  * GET /assets/:id, so coming back here never re-runs the scan.
  */
-export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onReset, view, onStep, previousName, onRestore, queuedImages, previewReview }: {
+export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onReset, view, onStep, previousName, onRestore, queuedImages, previewStatus }: {
   lang: Lang; assetId: string; bundle?: { name: string; size: number; hash?: string };
   onBack: () => void; onOpenAsset?: (id: string) => void;
   /** Failed checks: back to the form, keeping what was typed, to upload a fixed bundle. */
@@ -295,8 +295,8 @@ export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onR
   onRestore?: () => void;
   /** Preview images picked in step 1, uploaded now that the asset exists. */
   queuedImages?: File[];
-  /** Watermarked previews chosen in step 1: review and publish (UploadPreviewReview). */
-  previewReview?: React.ReactNode;
+  /** Watermarked previews chosen in step 1: built and published on their own (UploadPreviewStatus). */
+  previewStatus?: React.ReactNode;
 }) {
   const q = useAsset(assetId);
   const a = q.data?.asset;
@@ -413,7 +413,7 @@ export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onR
         <p className={progressStyles.subtitle}>{t(lang, 'Trong lúc chờ kiểm định, thêm ảnh xem trước để người mua thấy sản phẩm của bạn.', 'While the checks run, add preview images so buyers can see your product.')}</p>
         <AssetImagesManager lang={lang} asset={asset} queued={queuedImages} />
       </section>
-      {previewReview}
+      {previewStatus}
     </div>
   );
 }
@@ -481,8 +481,6 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
   const [preview, setPreview] = useState<UploadPreviewValue>({ on: false, choices: [] });
   /** What the picked ZIP can be previewed as: undefined = no ZIP, 'unreadable' = its directory could not be read. */
   const [previewRows, setPreviewRows] = useState<PreviewRow[] | 'unreadable'>();
-  /** "Để sau" on the review section. */
-  const [previewLater, setPreviewLater] = useState(false);
   const draftRef = useRef<string | undefined>(undefined);
   const abort = useRef<AbortController | undefined>(undefined);
 
@@ -494,11 +492,10 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
   const verified = ['PASSED', 'REGISTERING', 'REGISTERED'].includes(uploadedStatus ?? '');
   /** On-chain already (or being registered): the asset can't be deleted, the bundle only changes through a new version. */
   const onChain = ['REGISTERING', 'REGISTERED'].includes(uploadedStatus ?? '');
-  // Chosen previews start once the bundle passes (spec 2026-12-05 §3.2); shown for review from upload on (ledger D1).
-  const previewOutcomes = useStartPreviews(assetId, uploadedStatus, preview.on ? preview.choices : []);
-  const previewReview = preview.on && !previewLater && assetId && isFull(uploaded)
-    ? <UploadPreviewReview lang={lang} asset={uploaded} outcomes={previewOutcomes} onLater={() => setPreviewLater(true)}
-      onOpenEdit={() => (onEditAsset ?? onOpenAsset)?.(assetId)} />
+  // Chosen previews start once the bundle passes and publish when built: the seller agreed when turning them on.
+  const previewOutcomes = useAutoPreviews(assetId, uploadedStatus, preview.on ? preview.choices : []);
+  const previewStatus = preview.on && assetId
+    ? <UploadPreviewStatus lang={lang} outcomes={previewOutcomes} onOpenEdit={() => (onEditAsset ?? onOpenAsset)?.(assetId)} />
     : undefined;
   // The asset behind a stored id is gone (deleted elsewhere): back to the form, keeping the input.
   if (assetId && tracked.error instanceof ApiError && tracked.error.status === 404) setAssetId(undefined);
@@ -651,7 +648,7 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
         onStep={(step) => (step <= 1 ? toForm() : setProgressView(step))}
         onReset={() => { toForm(); setReplacing(true); }}
         previousName={previous ? previous.bundle?.name ?? t(lang, 'gói trước', 'previous bundle') : undefined}
-        onRestore={restorePrevious} queuedImages={images} previewReview={previewReview} />
+        onRestore={restorePrevious} queuedImages={images} previewStatus={previewStatus} />
     );
   }
 

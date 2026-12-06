@@ -19,7 +19,9 @@ function Harness({ rows, start, spy }: { rows: PreviewRow[] | 'unreadable' | und
   return <UploadPreviewChoice lang="VN" rows={rows} value={value} onChange={(v) => { spy(v); setValue(v); }} />;
 }
 const last = (spy: ReturnType<typeof vi.fn>) => spy.mock.calls.at(-1)?.[0] as UploadPreviewValue;
-const turnOn = () => fireEvent.click(screen.getByRole('switch', { name: /Tạo bản xem trước/ }));
+const flip = () => fireEvent.click(screen.getByRole('switch', { name: /Tạo bản xem trước/ }));
+/** Off → on goes through the publish confirmation. */
+const turnOn = () => { flip(); fireEvent.click(screen.getByRole('button', { name: 'Bật và tự công khai' })); };
 
 afterEach(cleanup);
 
@@ -55,10 +57,41 @@ describe('UploadPreviewChoice', () => {
     expect(last(spy).choices).toEqual([]);
   });
 
-  it('the images row tells the seller where the pick happens', () => {
+  it('turning it on asks first: the dialog says previews go public once built; cancel keeps it off', () => {
+    const spy = vi.fn();
+    render(<Harness rows={DECK} spy={spy} />);
+    flip();
+    const dialog = screen.getByRole('dialog', { name: /Tự công khai bản xem trước/ });
+    expect(dialog.textContent).toMatch(/công khai ngay khi dựng xong/);
+    expect(dialog.textContent).toMatch(/trang sửa/);
+    expect(spy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Huỷ' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false');
+    turnOn();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(last(spy).on).toBe(true);
+  });
+
+  it('switching off needs no confirmation', () => {
+    const spy = vi.fn();
+    render(<Harness rows={DECK} spy={spy} />);
+    turnOn();
+    flip();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(last(spy)).toEqual({ on: false, choices: [] });
+  });
+
+  it('images are left to the edit page: no images row, and an images-only bundle says where to go', () => {
     render(<Harness rows={MANY} spy={vi.fn()} />);
     turnOn();
-    expect(screen.getByText(/chọn tối đa 12 ảnh ở bước xem lại/)).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /Ảnh trong gói/ })).toBeNull();
+    cleanup();
+    const spy = vi.fn();
+    render(<Harness rows={[{ strategy: 'images', paths: ['a.png'] }]} start={{ on: true, choices: [] }} spy={spy} />);
+    expect(screen.getByText(/Ảnh xem trước có đóng dấu chọn ở trang sửa/)).toBeTruthy();
+    expect(last(spy)).toEqual({ on: false, choices: [] });
   });
 
   it('no ZIP yet: asks for one', () => {
@@ -110,7 +143,7 @@ describe('UploadPreviewChoice', () => {
     const spy = vi.fn();
     render(<Harness rows={DECK} spy={spy} />);
     turnOn();
-    turnOn();
+    flip();
     expect(last(spy)).toEqual({ on: false, choices: [] });
   });
 });
