@@ -91,6 +91,23 @@ describe('useAutoPreviews', () => {
     expect(createPreview).toHaveBeenCalledWith('a1', 'pdf', 'kit/a.pdf');
   });
 
+  it('right after PASSED the server may not list the bundle yet (422): asks again, then starts', async () => {
+    vi.mocked(previewOptions).mockRejectedValueOnce(new ApiError(422, 'NOT_PREVIEWABLE', 'not yet'))
+      .mockRejectedValueOnce(new ApiError(422, 'NOT_PREVIEWABLE', 'not yet'));
+    const { result } = start('PASSED', [office]);
+    await waitFor(() => expect(result.current).toEqual([{ strategy: 'office', result: 'published' }]));
+    expect(previewOptions).toHaveBeenCalledTimes(3);
+    expect(createPreview).toHaveBeenCalledWith('a1', 'office', DECK);
+  });
+
+  it('a bundle that stays not previewable fails with that code after a few tries', async () => {
+    vi.mocked(previewOptions).mockRejectedValue(new ApiError(422, 'NOT_PREVIEWABLE', 'no'));
+    const { result } = start('PASSED', [office]);
+    await waitFor(() => expect(result.current).toEqual([{ strategy: 'office', result: 'failed', code: 'NOT_PREVIEWABLE' }]));
+    expect(vi.mocked(previewOptions).mock.calls.length).toBeGreaterThan(1);
+    expect(createPreview).not.toHaveBeenCalled();
+  });
+
   it('a strategy the server does not offer, or previews off, is unavailable and never polled', async () => {
     const { result } = start('PASSED', [{ strategy: 'workflow', path: 'w.json' }]);
     await waitFor(() => expect(result.current).toEqual([{ strategy: 'workflow', result: 'unavailable' }]));

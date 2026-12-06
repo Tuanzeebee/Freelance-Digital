@@ -27,14 +27,22 @@ function readSaved(assetId: string): PreviewChoice[] {
   try { return JSON.parse(sessionStorage.getItem(savedKey(assetId)) ?? '[]'); } catch { return []; }
 }
 
+/** Tries for `NOT_YET_TRIES` polls: right after PASSED the server may not have stored the bundle's tree yet (422). */
+const NOT_YET_TRIES = 10;
+
 /** Creates each choice; the server's options are the authority. 409 = one of that type exists already. */
-async function startAll(assetId: string, choices: PreviewChoice[]): Promise<AutoOutcome[]> {
+async function startAll(assetId: string, choices: PreviewChoice[], pollMs: number, alive: () => boolean): Promise<AutoOutcome[]> {
   let options: PreviewOption[] | undefined;
   let optionsError: string | undefined;
-  try {
-    options = await previewOptions(assetId);
-  } catch (e) {
-    if (!(e instanceof ApiError && e.status === 404)) optionsError = ERR(e);
+  for (let i = 1; ; i++) {
+    try {
+      options = await previewOptions(assetId);
+      break;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 422 && i < NOT_YET_TRIES && alive()) { await sleep(pollMs); continue; }
+      if (!(e instanceof ApiError && e.status === 404)) optionsError = ERR(e);
+      break;
+    }
   }
   const out: AutoOutcome[] = [];
   for (const c of choices) { // one at a time: one render job per strategy, no burst
@@ -118,7 +126,7 @@ export function useAutoPreviews(assetId: string | undefined, status: string | un
       void Promise.resolve().then(() => emit(picked.map((c) => ({ strategy: c.strategy, result: 'not_passed' }))));
       return;
     }
-    void startAll(assetId, picked).then((started) => {
+    void startAll(assetId, picked, timing.pollMs, alive).then((started) => {
       if (!alive()) return;
       emit(started);
       return publishWhenReady(assetId, started, emit, alive, timing);
