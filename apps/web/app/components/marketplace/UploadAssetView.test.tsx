@@ -652,7 +652,7 @@ describe('UploadAssetView', () => {
       expect(((await within(section).findByRole('checkbox', { name: /Tài liệu văn phòng/ })) as HTMLInputElement).checked).toBe(true);
     });
 
-    it('starts the chosen preview once the bundle passes and publishes it when built, with no review step', async () => {
+    it('starts the chosen preview once the bundle passes, for the server to publish, with nothing to watch', async () => {
       renderView();
       fill();
       pickFile(new File(['zip'], 'deck.zip'));
@@ -660,16 +660,15 @@ describe('UploadAssetView', () => {
       await screen.findByRole('checkbox', { name: /Tài liệu văn phòng/ });
       m.progress = passed;
       submit();
-      await waitFor(() => expect(m.createPreview).toHaveBeenCalledWith('created', 'office', DECK));
+      await waitFor(() => expect(m.createPreview).toHaveBeenCalledWith('created', 'office', DECK, true)); // the server publishes it when built
       expect(m.createPreview).toHaveBeenCalledTimes(1);
-      await waitFor(() => expect(m.publishPreview).toHaveBeenCalledWith('created', 'p1', 'h1'), { timeout: 5000 });
-      const status = await screen.findByRole('region', { name: 'Tiến độ bản xem trước' }, { timeout: 5000 });
-      await waitFor(() => expect(status.textContent).toMatch(/Đã công khai/));
-      expect(screen.queryByRole('region', { name: 'Xem lại bản xem trước' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Để sau' })).toBeNull();
+      await new Promise((r) => setTimeout(r, 30));
+      expect(m.listPreviews).not.toHaveBeenCalled();
+      expect(m.publishPreview).not.toHaveBeenCalled();
+      expect(screen.queryByRole('region', { name: /Xem lại bản xem trước|Tiến độ bản xem trước/ })).toBeNull();
     });
 
-    it('switch left off: no preview call and no status', async () => {
+    it('switch left off: no preview call', async () => {
       renderView();
       fill();
       pickFile(new File(['zip'], 'deck.zip'));
@@ -680,7 +679,6 @@ describe('UploadAssetView', () => {
       expect(m.previewOptions).not.toHaveBeenCalled();
       expect(m.createPreview).not.toHaveBeenCalled();
       expect(m.publishPreview).not.toHaveBeenCalled();
-      expect(screen.queryByRole('region', { name: 'Tiến độ bản xem trước' })).toBeNull();
     });
 
     it('an unreadable ZIP says so', async () => {

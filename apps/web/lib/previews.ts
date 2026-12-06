@@ -197,8 +197,9 @@ export const previewKeys = {
 
 export const listPreviews = (assetId: string) => api<{ previews: PreviewView[] }>(`/assets/${assetId}/previews`).then((d) => d.previews);
 export const previewOptions = (assetId: string) => api<{ options: PreviewOption[] }>(`/assets/${assetId}/preview-options`).then((d) => d.options);
-export const createPreview = (assetId: string, strategy: PreviewStrategy, sourcePath?: string) =>
-  api<PreviewView>(`/assets/${assetId}/previews`, { body: { strategy, ...(sourcePath && { source_path: sourcePath }) } });
+/** autoPublish: the seller confirmed publishing in the upload form; the server publishes it once built. */
+export const createPreview = (assetId: string, strategy: PreviewStrategy, sourcePath?: string, autoPublish?: boolean) =>
+  api<PreviewView>(`/assets/${assetId}/previews`, { body: { strategy, ...(sourcePath && { source_path: sourcePath }), ...(autoPublish && { auto_publish: true }) } });
 export const selectPreview = (assetId: string, pid: string, paths: string[]) =>
   api<PreviewView>(`/assets/${assetId}/previews/${pid}/selection`, { body: { source_paths: paths } });
 export const publishPreview = (assetId: string, pid: string, outputHash: string, labels?: LabelMode) =>
@@ -208,8 +209,8 @@ export const deletePreview = (assetId: string, pid: string) => api<unknown>(`/as
 export const openPreviewSession = (assetId: string, pid: string) =>
   api<{ token: string; expires_at: string }>(`/assets/${assetId}/preview-sessions`, { body: { preview_id: pid } });
 /** A site preview of one folder holding index.html, after the seller ticked SITE_CONSENT. */
-export const createSitePreview = (assetId: string, siteRoot: string) =>
-  api<PreviewView>(`/assets/${assetId}/previews`, { body: { strategy: 'site', site_root: siteRoot, consent_version: SITE_CONSENT_VERSION } });
+export const createSitePreview = (assetId: string, siteRoot: string, autoPublish?: boolean) =>
+  api<PreviewView>(`/assets/${assetId}/previews`, { body: { strategy: 'site', site_root: siteRoot, consent_version: SITE_CONSENT_VERSION, ...(autoPublish && { auto_publish: true }) } });
 /** A 15-minute session on a site preview (signed in): the URL's first label is the session. */
 export const openSiteSession = (assetId: string, pid: string) =>
   api<{ url: string; expires_at: string }>(`/assets/${assetId}/previews/${pid}/site-session`, { method: 'POST' });

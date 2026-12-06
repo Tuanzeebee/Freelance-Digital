@@ -178,18 +178,7 @@
 select.previewPath { height: 1.9rem; padding: 0 .5rem; border: 1px solid var(--upload-line); border-radius: .5rem; background: var(--upload-surface); }
 .previewConsent { margin: .45rem 0 0 1.55rem; padding: .5rem .65rem; border-radius: .6rem; background: var(--upload-soft); font-size: .75rem; line-height: 1.45; }
 .previewConsent label { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; font-weight: 600; cursor: pointer; }
-.previewOutcomes { display: flex; flex-direction: column; gap: .35rem; list-style: none; padding: 0; margin: 0; }
-.previewOutcomes li { display: flex; align-items: flex-start; gap: .5rem; font-size: .8125rem; line-height: 1.4; }
-.previewOutcomes li svg { width: 1rem; height: 1rem; flex-shrink: 0; margin-top: .1rem; }
-.previewOutcomes [data-result='published'] svg { color: #007c55; }
-.previewOutcomes [data-result='building'] svg { color: var(--upload-blue); }
-.previewOutcomes [data-result='unavailable'] svg, .previewOutcomes [data-result='not_passed'] svg, .previewOutcomes [data-result='still_building'] svg { color: #b45309; }
-.previewOutcomes [data-result='failed'] svg { color: #e11d48; }
-.previewOutcomes small { display: block; color: var(--upload-muted); font-size: .75rem; }
-.previewLink { border: 0; background: none; padding: 0; color: var(--upload-blue); font: inherit; font-size: .75rem; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 :global(.dark) .previewSwitch { background: #3a4d70; }
 :global(.dark) .previewSwitch[aria-checked='true'] { background: var(--upload-blue); }
-:global(.dark) .previewNote[data-tone='warn'], :global(.dark) .previewOutcomes [data-result='unavailable'] svg, :global(.dark) .previewOutcomes [data-result='not_passed'] svg, :global(.dark) .previewOutcomes [data-result='still_building'] svg { color: #fbbf24; }
-:global(.dark) .previewOutcomes [data-result='published'] svg { color: #4ad8a0; }
-:global(.dark) .previewOutcomes [data-result='failed'] svg { color: #fb7185; }
+:global(.dark) .previewNote[data-tone='warn'] { color: #fbbf24; }
 @media (prefers-reduced-motion: reduce) { .previewSwitch, .previewSwitch::after, .previewRow { transition: none; } }

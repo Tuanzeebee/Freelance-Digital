@@ -886,7 +886,6 @@ export default function DashboardView({
                   draftAssetId={uploadDraftId || undefined}
                   onNavigateToMarketplace={() => setActiveSidebar('asset-marketplace')}
                   onOpenAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-details'); }}
-                  onEditAsset={(id) => { setSelectedAssetId(id); setActiveSidebar('asset-update'); }}
                 />
               </motion.div>
             )}

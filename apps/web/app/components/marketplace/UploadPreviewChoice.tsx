@@ -44,8 +44,8 @@ const stillThere = (choices: PreviewChoice[], rows: PreviewRow[]) =>
 /**
  * "Bản xem trước có đóng dấu" in the upload form (spec 2026-12-05 §3.1). Rows come from the ZIP's
  * listing in the browser; `undefined` = no ZIP yet, 'unreadable' = its directory could not be read.
- * Turning it on asks first: the previews are published as soon as they are built, with no review
- * step (UploadPreviewStatus). A site is a choice only once its own consent is ticked. Images need a
+ * Turning it on asks first: the previews are created with auto_publish and the server publishes
+ * each as soon as it is built, with no review step (useUploadPreviews). A site is a choice only once its own consent is ticked. Images need a
  * pick of the seller's own, so they stay on the edit page.
  */
 export function UploadPreviewChoice({ lang, rows, value, onChange, disabled }: {

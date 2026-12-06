@@ -31,7 +31,7 @@ import { LicensesEditor } from './LicensesEditor';
 import { DIALOG_BTN, Dialog } from '../project-ui';
 import { AssetImagesManager, ImagePicker } from './AssetImages';
 import { UploadPreviewChoice, type UploadPreviewValue } from './UploadPreviewChoice';
-import { UploadPreviewStatus, useAutoPreviews } from './UploadPreviewStatus';
+import { useUploadPreviews } from './useUploadPreviews';
 
 interface UploadAssetViewProps {
   lang: Lang;
@@ -42,8 +42,6 @@ interface UploadAssetViewProps {
   draftAssetId?: string;
   onNavigateToMarketplace: () => void;
   onOpenAsset?: (assetId: string) => void;
-  /** Opens the asset's edit page (its preview section); falls back to onOpenAsset. */
-  onEditAsset?: (assetId: string) => void;
 }
 
 const TYPES: AssetType[] = ['source_code', 'template_web', 'mobile_app', 'workflow'];
@@ -281,7 +279,7 @@ function BundleUpload({ lang, file, phase, progress, onCancel }: {
  * Steps 3–4: watch the pipeline, then register on-chain and list. Only polls
  * GET /assets/:id, so coming back here never re-runs the scan.
  */
-export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onReset, view, onStep, previousName, onRestore, queuedImages, previewStatus }: {
+export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onReset, view, onStep, previousName, onRestore, queuedImages }: {
   lang: Lang; assetId: string; bundle?: { name: string; size: number; hash?: string };
   onBack: () => void; onOpenAsset?: (id: string) => void;
   /** Failed checks: back to the form, keeping what was typed, to upload a fixed bundle. */
@@ -295,8 +293,6 @@ export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onR
   onRestore?: () => void;
   /** Preview images picked in step 1, uploaded now that the asset exists. */
   queuedImages?: File[];
-  /** Watermarked previews chosen in step 1: built and published on their own (UploadPreviewStatus). */
-  previewStatus?: React.ReactNode;
 }) {
   const q = useAsset(assetId);
   const a = q.data?.asset;
@@ -413,7 +409,6 @@ export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onR
         <p className={progressStyles.subtitle}>{t(lang, 'Trong lúc chờ kiểm định, thêm ảnh xem trước để người mua thấy sản phẩm của bạn.', 'While the checks run, add preview images so buyers can see your product.')}</p>
         <AssetImagesManager lang={lang} asset={asset} queued={queuedImages} />
       </section>
-      {previewStatus}
     </div>
   );
 }
@@ -429,7 +424,7 @@ export default function UploadAssetView(props: UploadAssetViewProps) {
 /** The "draft restored" notice hides itself after this long. */
 const RESTORED_NOTICE_MS = 10_000;
 
-function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketplace, onOpenAsset, onEditAsset, draftKey }: UploadAssetViewProps & { draftKey: string }) {
+function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketplace, onOpenAsset, draftKey }: UploadAssetViewProps & { draftKey: string }) {
   const categories = useCategories();
   const parent = useAsset(parentAssetId);
   const aiDraft = useAsset(parentAssetId ? undefined : draftAssetId);
@@ -492,11 +487,8 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
   const verified = ['PASSED', 'REGISTERING', 'REGISTERED'].includes(uploadedStatus ?? '');
   /** On-chain already (or being registered): the asset can't be deleted, the bundle only changes through a new version. */
   const onChain = ['REGISTERING', 'REGISTERED'].includes(uploadedStatus ?? '');
-  // Chosen previews start once the bundle passes and publish when built: the seller agreed when turning them on.
-  const previewOutcomes = useAutoPreviews(assetId, uploadedStatus, preview.on ? preview.choices : []);
-  const previewStatus = assetId && (preview.on || previewOutcomes?.length) // also after a reload resumed them
-    ? <UploadPreviewStatus lang={lang} outcomes={previewOutcomes} onOpenEdit={() => (onEditAsset ?? onOpenAsset)?.(assetId)} />
-    : undefined;
+  // Chosen previews start once the bundle passes; the server publishes each when built (the seller agreed in the dialog).
+  useUploadPreviews(assetId, uploadedStatus, preview.on ? preview.choices : []);
   // The asset behind a stored id is gone (deleted elsewhere): back to the form, keeping the input.
   if (assetId && tracked.error instanceof ApiError && tracked.error.status === 404) setAssetId(undefined);
 
@@ -648,7 +640,7 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
         onStep={(step) => (step <= 1 ? toForm() : setProgressView(step))}
         onReset={() => { toForm(); setReplacing(true); }}
         previousName={previous ? previous.bundle?.name ?? t(lang, 'gói trước', 'previous bundle') : undefined}
-        onRestore={restorePrevious} queuedImages={images} previewStatus={previewStatus} />
+        onRestore={restorePrevious} queuedImages={images} />
     );
   }
 
