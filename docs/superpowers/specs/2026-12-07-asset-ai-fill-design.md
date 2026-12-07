@@ -1,6 +1,9 @@
 # AI fills the asset upload form from the bundle — design
 
-Status: DRAFT for owner review (07/12/2026). Branch `feature/asset-ai-fill` (from main 4f5e1f60).
+Status: APPROVED by the owner 07/12/2026 with D1–D6 as recommended in the plan (bar at the top of
+the form, review before filling, license/price only when the README states them, a new category saved
+as `other` + the AI's name, 50 Credits, local E2E with a stand-in OpenAI server). Branch
+`feature/asset-ai-fill` (from main 4f5e1f60).
 
 ## 1. What the owner asked
 
