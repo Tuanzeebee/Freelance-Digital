@@ -103,10 +103,13 @@ async function readText(file: Blob, path: string): Promise<string> {
 }
 
 export async function readBundleDigest(file: File): Promise<BundleDigest> {
-  const paths = (await listBundle(file))
+  const every = (await listBundle(file))
     .map((e) => e.path.replaceAll('\\', '/'))
-    .filter((p) => p && !SKIP.test(p) && !JUNK.test(p))
+    .filter((p) => p && !JUNK.test(p))
     .sort((a, b) => depth(a) - depth(b) || a.localeCompare(b));
+  // A bundle that is only a built site (dist/, build/) keeps those files: they are all there is.
+  const own = every.filter((p) => !SKIP.test(p));
+  const paths = own.length ? own : every;
   if (!paths.length) throw new ApiError(422, 'EMPTY_DOCUMENT', 'The bundle has no files');
   let truncated = false;
 
@@ -121,7 +124,9 @@ export async function readBundleDigest(file: File): Promise<BundleDigest> {
     manifests.push(`${path}:\n${c.s}`);
   }
   const jsons = paths.filter((p) => p.toLowerCase().endsWith('.json') && depth(p) <= 2
-    && !['package.json', 'composer.json', 'package-lock.json', 'tsconfig.json'].includes(base(p).toLowerCase())).slice(0, MAX_JSON_PROBES);
+    && !['package.json', 'composer.json', 'package-lock.json', 'tsconfig.json'].includes(base(p).toLowerCase()))
+    .sort((a, b) => Number(!/workflow|n8n/i.test(base(a))) - Number(!/workflow|n8n/i.test(base(b)))) // named like a workflow first
+    .slice(0, MAX_JSON_PROBES);
   for (const path of jsons) {
     const kept = n8n(await readText(file, path));
     if (kept) manifests.push(`${path}:\n${cut(kept, MAX_MANIFEST_CHARS).s}`);

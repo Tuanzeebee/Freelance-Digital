@@ -104,6 +104,18 @@ describe('readBundleDigest', () => {
     for (const s of ['leak1', 'leak2', 'leak3', 'leak4']) expect(d.text).not.toContain(s);
   });
 
+  it('reads a bundle that is only a built site (dist/) instead of calling it empty', async () => {
+    const d = await readBundleDigest(zip([['site/dist/index.html', '<title>Coffee Landing</title>'], ['site/dist/app.js', '1']]));
+    expect(d.files).toBe(2);
+    expect(d.text).toContain('site/dist/app.js');
+  });
+
+  it('looks at a JSON named like a workflow before other config JSON', async () => {
+    const wf = JSON.stringify({ name: 'Lead router', nodes: [{ type: 'n8n-nodes-base.webhook' }] });
+    const d = await readBundleDigest(zip([['a.json', '{}'], ['app.json', '{}'], ['b.json', '{}'], ['c.json', '{}'], ['zz-workflow.json', wf]]));
+    expect(d.text).toContain('n8n-nodes-base.webhook');
+  });
+
   it('throws not_zip for a file that is not a zip', async () => {
     await expect(readBundleDigest(new File(['hello'], 'a.zip'))).rejects.toMatchObject({ code: 'not_zip' });
     await expect(readBundleDigest(new File(['hello'], 'a.zip'))).rejects.toBeInstanceOf(BundleError);
