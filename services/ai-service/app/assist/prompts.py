@@ -69,8 +69,11 @@ PROMPTS: dict[str, str] = {
         "For every field set status: found when the text states it, inferred when you deduce it, unclear "
         "when the text is vague. Never guess the price or the license: if the text does not state them, use "
         "null with status unclear. Prices are in VND (integers). Do not invent features, numbers or "
-        "technologies. List in missing what the seller still has to add. Reply with JSON matching the "
-        "schema only."
+        "technologies. List in missing what the seller still has to add. The text may also be a digest of "
+        "the uploaded bundle: its file tree, its README and its manifest files (package.json, pubspec.yaml, "
+        "go.mod, an n8n workflow's node types…); read the stack and purpose from them. When none of the "
+        "categories fits, set category to other and give new_name, a short category name (at most 4 words) "
+        "in the output language; otherwise new_name is null. Reply with JSON matching the schema only."
     ),
 }
 
