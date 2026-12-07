@@ -84,6 +84,9 @@ export interface Asset extends Omit<PublicAsset, 'seller_id'> {
 
 export const isFull = (a: Asset | PublicAsset | undefined): a is Asset => !!a && 'status' in a;
 
+export const MAX_TAGS = 10;
+export const normalizeTag = (s: string) => s.trim().toLowerCase().replace(/\s+/g, '-').slice(0, 32);
+
 export interface Category {
   slug: string;
   name_vi: string;

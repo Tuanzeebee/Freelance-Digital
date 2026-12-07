@@ -202,6 +202,31 @@ async function memberStream(f: Blob, e: Entry): Promise<ReadableStream<Uint8Arra
   return e.method === 0 ? raw : raw.pipeThrough(new DecompressionStream('deflate-raw') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>);
 }
 
+/** The first `maxBytes` inflated bytes of the member at `path` ('\' read as '/'), or null when the
+ *  bundle has no such file. Stops inflating at `maxBytes`, so a huge member costs no more than that. */
+export async function readBundleMember(file: Blob, path: string, maxBytes: number): Promise<Uint8Array | null> {
+  const utf8 = new TextDecoder('utf-8');
+  const e = (await centralDirectory(file)).find((x) => utf8.decode(x.name).replaceAll('\\', '/') === path);
+  if (!e) return null;
+  const out = new Uint8Array(Math.min(maxBytes, e.usize));
+  let size = 0;
+  const reader = (await memberStream(file, e)).getReader();
+  try {
+    while (size < out.length) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const take = value.subarray(0, out.length - size);
+      out.set(take, size);
+      size += take.length;
+    }
+  } catch (err) {
+    throw new BundleError('corrupt', `cannot inflate: ${(err as Error).message}`);
+  } finally {
+    void reader.cancel().catch(() => undefined);
+  }
+  return out.subarray(0, size);
+}
+
 /** Hashes a downloaded bundle. Throws BundleError; 'too_large' above maxBytes (use the script then). */
 export async function hashBundle(file: Blob, opts: { maxBytes?: number; onProgress?: (done: number, total: number) => void } = {}): Promise<BundleHash> {
   const max = opts.maxBytes ?? BROWSER_MAX_BYTES;

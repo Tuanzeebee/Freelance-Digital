@@ -9,15 +9,14 @@ import { Check, ChevronDown, Plus, RotateCcw, Search, Sparkles, Tag, Undo2, Wand
 import {
   ASSIST_IS_MOCK, AssistInput, PriceRecommendation, PriceTier, TAG_GROUPS, recommendPrice, suggestTags,
 } from '@/lib/assist';
-import type { Category } from '@/lib/assets';
+import { MAX_TAGS, normalizeTag, type Category } from '@/lib/assets';
 import { formatVND } from '@/lib/format';
 
 import AiOptimizeButton from '../billing/AiConfirmDialog';
 
 import { Button, Lang, card, heading, input, t } from './ui';
 
-export const MAX_TAGS = 10;
-export const normalizeTag = (s: string) => s.trim().toLowerCase().replace(/\s+/g, '-').slice(0, 32);
+export { MAX_TAGS, normalizeTag };
 
 function useClickOutside(ref: React.RefObject<HTMLElement | null>, onOutside: () => void) {
   useEffect(() => {

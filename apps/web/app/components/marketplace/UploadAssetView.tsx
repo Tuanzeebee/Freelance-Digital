@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, CheckCircle2, Clock, Box, FileArchive, FileLock2, History, Info, Link2, Loader2, Lock, RotateCcw, ShieldCheck, Store, Trash2, UploadCloud, X } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Clock, Box, FileArchive, FileLock2, History, Info, Link2, Loader2, Lock, RotateCcw, ShieldCheck, Sparkles, Store, Trash2, UploadCloud, X } from 'lucide-react';
 
 import { ApiError, api, request } from '@/lib/api';
 import { DraftBundle, assetDraftKey, clearAssetDraft, loadAssetDraft, sameBundle, saveAssetDraft } from '@/lib/assetDraft';
 import {
   Asset, AssetType, UploadPlan, isFull, isZipFile, sha256Hex, uploadParts, useAsset, useAssetMutations, useCategories,
 } from '@/lib/assets';
+import { parseAssetAiOutput, type AssetAiOutput } from '@/lib/assetAi';
+import { loadRun, useBillingMe, usePlans } from '@/lib/billing';
 import { listBundle } from '@/lib/bundleHash';
 import { formatBytes } from '@/lib/format';
 import {
@@ -32,6 +34,8 @@ import { DIALOG_BTN, Dialog } from '../project-ui';
 import { AssetImagesManager, ImagePicker } from './AssetImages';
 import { UploadPreviewChoice, type UploadPreviewValue } from './UploadPreviewChoice';
 import { UploadPreviewStatus, useAutoPreviews } from './UploadPreviewStatus';
+import AssetImportPanel from './AssetImportPanel';
+import AssetAiSuggestions from './AssetAiSuggestions';
 
 interface UploadAssetViewProps {
   lang: Lang;
@@ -483,6 +487,16 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
   const [previewRows, setPreviewRows] = useState<PreviewRow[] | 'unreadable'>();
   const draftRef = useRef<string | undefined>(undefined);
   const abort = useRef<AbortController | undefined>(undefined);
+  // AI fills the form from the bundle (spec 2026-12-07). A run confirmed before a reload reopens the panel.
+  const accountId = useSession()?.accountId;
+  const aiRun = `asset_draft_fill:${parentAssetId ?? draftAssetId ?? 'new'}`;
+  const [aiOpen, setAiOpen] = useState(() => !!loadRun(accountId, aiRun));
+  const [aiFile, setAiFile] = useState<File>();
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiReview, setAiReview] = useState<AssetAiOutput | null>(null);
+  const [aiFilled, setAiFilled] = useState(false);
+  const aiCost = usePlans().data?.ai_actions?.find((a) => a.code === 'asset_draft_fill')?.short_cost;
+  const balance = useBillingMe().data?.wallet?.balance;
 
   // Same query (and cache) UploadProgress polls; read here for the ETag and to know when we're done.
   const tracked = useAsset(assetId);
@@ -855,6 +869,52 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
             onPick={reviewing && !busy ? (step) => (step === 1
               ? document.querySelector('[data-section="4"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
               : toProgress(step)) : undefined} />
+          {!reviewing && (
+            <section className={styles.aiBar} data-tour="upload-ai-fill" aria-label={t(lang, 'AI điền giúp từ gói', 'AI fills it in from your bundle')}>
+              <span className={styles.aiBarIcon}><Sparkles className="w-5 h-5" strokeWidth={1.75} aria-hidden /></span>
+              <div className="min-w-0">
+                <h2>{t(lang, 'Tải gói lên để AI điền giúp', 'Pick your bundle and let AI fill this in')}</h2>
+                <p>{t(lang,
+                  `AI đọc cây thư mục, README và file cấu hình rồi đề xuất tiêu đề, mô tả, danh mục, loại và tag.${aiCost ? ` ${aiCost} Credit mỗi lần, chỉ trừ khi bạn xác nhận.` : ''} Gói này cũng là gói bạn tải lên.`,
+                  `The AI reads the file tree, README and config files, then suggests the title, description, category, type and tags.${aiCost ? ` ${aiCost} Credits a run, only after you confirm.` : ''} The same .zip becomes your bundle.`)}</p>
+              </div>
+              <label className={styles.aiPick} aria-disabled={busy || aiBusy}>
+                <FileArchive className="w-4 h-4" aria-hidden />
+                {file ? t(lang, 'Chọn gói khác', 'Choose another .zip') : t(lang, 'Chọn gói .zip', 'Choose a .zip')}
+                <input type="file" accept=".zip,application/zip" className="sr-only" disabled={busy || aiBusy}
+                  aria-label={t(lang, 'Chọn gói .zip cho AI đọc', 'Choose the .zip for the AI to read')}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f) return;
+                    pickFile(f);
+                    setAiFile(f);
+                    setAiOpen(true);
+                    setAiReview(null);
+                    setAiFilled(false);
+                  }} />
+              </label>
+              {aiFilled && <p className={styles.aiNote} role="status">{t(lang, 'Đã điền vào form. Kiểm tra lại từng mục trước khi tải lên.', 'Filled in. Check each field before you upload.')}</p>}
+            </section>
+          )}
+          {aiOpen && !reviewing && (
+            <AssetImportPanel key={aiFile ? `${aiFile.name}-${aiFile.lastModified}` : 'resume'} lang={lang} file={aiFile} resumeKey={aiRun}
+              onBusy={setAiBusy}
+              onClose={() => { setAiOpen(false); setAiFile(undefined); }}
+              onResult={(raw) => {
+                setAiBusy(false);
+                setAiOpen(false);
+                setAiFile(undefined);
+                const out = parseAssetAiOutput(raw);
+                if (out) setAiReview(out);
+                else setError(new Error(t(lang, 'Không đọc được kết quả của AI. Hãy thử lại.', 'The AI result could not be read. Try again.')));
+              }} />
+          )}
+          {aiReview && !reviewing && (
+            <AssetAiSuggestions lang={lang} output={aiReview} categories={categories.data ?? []} form={form} balance={balance}
+              onClose={() => setAiReview(null)}
+              onApply={(patch) => { setForm((f) => ({ ...f, ...patch })); setAiReview(null); setAiFilled(true); }} />
+          )}
           <fieldset disabled={busy} className={styles.mainFields}>
             <Section n={1} tour="upload-details" title={t(lang, 'Thông tin tài sản', 'Asset details')}>
               <p className={styles.sectionIntro}>{t(lang, 'Cung cấp thông tin chi tiết để giúp khách hàng hiểu rõ về sản phẩm của bạn.', 'Help buyers understand your product with clear details.')}</p>

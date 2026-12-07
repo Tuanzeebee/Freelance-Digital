@@ -11,14 +11,26 @@ const m = vi.hoisted(() => ({
   create: vi.fn(), complete: vi.fn(), remove: vi.fn(), hash: vi.fn(), upload: vi.fn(), api: vi.fn(), request: vi.fn(),
   parent: undefined as unknown,
   progress: undefined as unknown, refetch: vi.fn(), list: vi.fn(), register: vi.fn(), walletStep: 'idle' as 'idle' | 'wallet',
+  aiOut: '' as string,
   listBundle: vi.fn(), previewOptions: vi.fn(), createPreview: vi.fn(), createSitePreview: vi.fn(), listPreviews: vi.fn(), publishPreview: vi.fn(),
 }));
 vi.mock('../billing/AiConfirmDialog', () => ({ default: () => <button type="button">Tối ưu bằng AI</button> }));
+// The panel has its own tests (reading, paid run, offline, refund); here it only hands a result over.
+vi.mock('./AssetImportPanel', () => ({
+  default: ({ file, onResult }: { file?: File; onResult: (raw: string) => void }) => (
+    <div data-testid="ai-panel">{file?.name}<button type="button" onClick={() => onResult(m.aiOut)}>AI xong</button></div>
+  ),
+}));
+vi.mock('@/lib/billing', async original => ({
+  ...await original<typeof import('@/lib/billing')>(),
+  usePlans: () => ({ data: { ai_actions: [{ code: 'asset_draft_fill', short_cost: 50, long_cost: 50, long_threshold_chars: 8000, max_input_chars: 8000 }] } }),
+  useBillingMe: () => ({ data: undefined }),
+}));
 vi.mock('@/lib/session', async original => ({ ...await original<typeof import('@/lib/session')>(), useSession: () => m.session }));
 vi.mock('@/lib/api', async original => ({ ...await original<typeof import('@/lib/api')>(), api: m.api, request: m.request }));
 vi.mock('@/lib/assets', async original => ({
   ...await original<typeof import('@/lib/assets')>(),
-  useCategories: () => ({ data: [{ slug: 'web', name_vi: 'Web', name_en: 'Web' }] }),
+  useCategories: () => ({ data: [{ slug: 'web', name_vi: 'Web', name_en: 'Web' }, { slug: 'other', name_vi: 'Khác', name_en: 'Other' }] }),
   useAsset: (id?: string) => ({ data: id === 'parent' ? { asset: m.parent } : id ? { asset: m.progress, etag: 'v2' } : undefined, refetch: m.refetch }),
   useAssetMutations: () => ({ create: { mutateAsync: m.create }, update: { mutateAsync: m.update }, completeUpload: { mutateAsync: m.complete }, remove: { mutate: (id: string, o?: { onSettled?: () => void }) => { m.remove(id); o?.onSettled?.(); }, mutateAsync: m.remove }, list: { mutate: m.list }, uploadImage: { mutateAsync: m.uploadImage }, removeImage: { mutate: vi.fn() }, setCover: { mutate: vi.fn() } }),
   sha256Hex: m.hash, uploadParts: m.upload, isZipFile: m.isZip,
@@ -701,6 +713,81 @@ describe('UploadAssetView', () => {
       const { tourById } = await import('@/lib/tours');
       const targets = tourById('asset-upload').steps.map((s) => s.target);
       expect(targets.indexOf('upload-previews')).toBe(targets.indexOf('upload-licenses') + 1);
+    });
+  });
+
+  describe('AI fills the form from the bundle (spec 2026-12-07)', () => {
+    const f = (value: unknown, status = 'found') => ({ value, status, reason: '' });
+    const out = (over: Record<string, unknown> = {}) => JSON.stringify({
+      title: f('Bộ quản trị kho Next.js'), description: f('Dashboard kho hàng.', 'inferred'),
+      category: { ...f('web', 'inferred'), new_name: null }, asset_type: f('template_web', 'inferred'),
+      tags: f(['nextjs', 'admin']), license: f(null, 'unclear'), suggested_price_vnd: f(null, 'unclear'),
+      missing: ['license'], ...over,
+    });
+    const bar = () => screen.getByRole('region', { name: 'AI điền giúp từ gói' });
+    const pickForAi = (file: File) => fireEvent.change(within(bar()).getByLabelText('Chọn gói .zip cho AI đọc'), { target: { files: [file] } });
+
+    it('sits at the top of step 1 with its cost and a tour step before the details', async () => {
+      renderView();
+      const region = bar();
+      expect(region.compareDocumentPosition(screen.getByRole('region', { name: 'Thông tin tài sản' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      within(region).getByText(/50 Credit/);
+      expect(region.getAttribute('data-tour')).toBe('upload-ai-fill');
+      const { tourById } = await import('@/lib/tours');
+      const targets = tourById('asset-upload').steps.map((s) => s.target);
+      expect(targets.indexOf('upload-ai-fill')).toBe(targets.indexOf('upload-details') - 1);
+    });
+
+    it('uses the picked .zip as the bundle and opens the panel', async () => {
+      renderView();
+      pickForAi(new File(['zip'], 'kit.zip'));
+      expect(screen.getByTestId('ai-panel').textContent).toContain('kit.zip');
+      const bundle = screen.getByRole('region', { name: 'Gói mã nguồn' });
+      expect(await within(bundle).findByText('kit.zip')).toBeTruthy();
+    });
+
+    it('fills title, category, type, description and tags only after Apply', async () => {
+      m.aiOut = out();
+      renderView();
+      pickForAi(new File(['zip'], 'kit.zip'));
+      fireEvent.click(screen.getByRole('button', { name: 'AI xong' }));
+      const review = await screen.findByRole('region', { name: 'AI đề xuất cho form' });
+      expect((screen.getByLabelText(/Tiêu đề/, { selector: 'input[maxlength="120"]:not([aria-label])' }) as HTMLInputElement).value).toBe('');
+      fireEvent.click(within(review).getByRole('button', { name: /^Điền vào form/ }));
+      expect(screen.queryByRole('region', { name: 'AI đề xuất cho form' })).toBeNull();
+      expect((screen.getByPlaceholderText(/VD: Bộ dashboard/) as HTMLInputElement).value).toBe('Bộ quản trị kho Next.js');
+      expect(screen.getByLabelText('Mô tả')).toHaveProperty('value', 'Dashboard kho hàng.');
+      screen.getByText('nextjs');
+      screen.getByText(/Đã điền vào form/);
+    });
+
+    it('saves a new category as other plus its name as a tag', async () => {
+      m.aiOut = out({ category: { ...f('other'), new_name: 'Chatbot AI' } });
+      renderView();
+      pickForAi(new File(['zip'], 'kit.zip'));
+      fireEvent.click(screen.getByRole('button', { name: 'AI xong' }));
+      fireEvent.click(within(await screen.findByRole('region', { name: 'AI đề xuất cho form' })).getByRole('button', { name: /^Điền vào form/ }));
+      expect((screen.getByRole('combobox', { name: 'Danh mục' }) as HTMLInputElement).value).toBe('Chatbot AI');
+      fireEvent.click(screen.getByRole('button', { name: /^Thương mại/ }));
+      fireEvent.change(screen.getByLabelText(/^Giá \(VND\)/), { target: { value: '1.500.000' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Bán gói này' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: /Tôi cam kết/ }));
+      await waitFor(() => expect(screen.getByText('Sẵn sàng tải lên')).toBeTruthy());
+      submit();
+      await waitFor(() => expect(m.create).toHaveBeenCalled());
+      expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ category: 'other', asset_type: 'template_web', tags: ['nextjs', 'admin', 'chatbot-ai'] }));
+    });
+
+    it('is hidden when an uploaded asset is reopened (a picked .zip would replace its bundle)', () => {
+      const off = { on: false, price_vnd: '', price_avax: '', slots: 3, attribution: false, prior: '', note: '' };
+      localStorage.setItem('prova_asset_draft:acc-1:new', JSON.stringify({ v: 1, savedAt: Date.now(), assetId: 'created',
+        bundle: { name: 'source.zip', size: 3, lastModified: 1, hash: 'abc123' },
+        form: { title: 'Bộ dashboard Next.js', description: '', category: 'web', asset_type: 'source_code', tags: [], customCategory: '', warranty: true, licenses: { personal: off, commercial: off, extended: off } } }));
+      m.progress = { id: 'created', title: 'Bộ dashboard Next.js', status: 'DETECTING', size_bytes: 100, updated_at: new Date().toISOString() };
+      renderView();
+      fireEvent.click(screen.getByRole('button', { name: 'Xem bước 1: Thông tin' }));
+      screen.getByRole('region', { name: 'Thông tin tài sản' });
+      expect(screen.queryByRole('region', { name: 'AI điền giúp từ gói' })).toBeNull();
     });
   });
 });
