@@ -55,6 +55,7 @@
 **Files:**
 - Modify: `apps/web/lib/bundleHash.ts` (export `readBundleMember`)
 - Create: `apps/web/lib/assetImport.ts`, `apps/web/lib/assetImport.test.ts`
+- Move: `makeZip` from `apps/web/lib/bundleHash.test.ts` to `apps/web/lib/testZip.ts` (test helper, shared by both tests)
 
 **Interfaces:**
 - Produces: `readBundleMember(file: Blob, path: string, maxBytes: number): Promise<Uint8Array | null>` (null when absent; reads at most `maxBytes` inflated bytes).
