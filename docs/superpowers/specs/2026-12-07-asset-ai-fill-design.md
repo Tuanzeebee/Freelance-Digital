@@ -72,3 +72,14 @@ ai-service pytest for `new_name`; web vitest for the digest (made with `makeZip`
 and apply, the panel states (reading, error, offline, failed + refund, resume) and the form wiring;
 tsc, lint. Local E2E on p3e2e with a stand-in OpenAI server (`OPENAI_BASE_URL`, test only): Credit
 charged 50, form filled, failure refunds 50. The real model is tried on staging by the owner.
+
+## 6. As built (07/12/2026)
+
+- The panel has no file picker of its own: the bar picks the .zip (and sets the bundle); the panel takes it as `file`.
+  `AssetAiSuggestions` takes the whole form and the category list instead of `current`/`filled`;
+  `applyAssetPicks(picks, form)` gets the listed slugs through `buildAssetRows(output, slugs)`.
+- License and price are one review row, "Giấy phép & giá": a stated tier turns on, with the stated price if there is one.
+  A price without a stated tier is not applied. "Filled" means that tier is already on.
+- Dependency and build folders (`node_modules/`, `dist/`, `build/`, `.git/`, `__MACOSX/`…) are left out of the tree;
+  JSON files near the root are opened only to check for an n8n workflow, and only its name and node types are kept.
+- The bar is hidden when an uploaded asset is reopened (picking a .zip there would replace its bundle).
