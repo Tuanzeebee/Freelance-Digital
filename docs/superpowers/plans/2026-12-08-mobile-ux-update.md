@@ -1,6 +1,17 @@
 # Mobile UX update (onboarding, Google login, hero, back buttons, language + dark mode) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (owner rule: native, no subagents, STOP after each phase for approval). Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (native, no subagents). Steps use checkbox (`- [ ]`) syntax for tracking.
+
+## Owner decisions (08/12/2026) — run mode
+
+- Runs as one `/goal`: Phases 1 → 5 back to back, **no stop between phases**. Each phase still ends with its own self-check (`flutter analyze`, `flutter test`, renders/goldens, graphify, commit).
+- No device per phase: the APK goes on the owner's phone (adb, USB) **once, at the very end** (Task 14); the owner then does the UAT. If no phone shows in `adb devices` at that point, install on the `Pixel_9` emulator and say so.
+- No Android 7–8 emulator download: old-phone behaviour is covered by unit/widget tests only and reported as "not checked on a device".
+- Hero image: generate several with Codex, pick the best one myself; keep the rest in the scratchpad for the owner.
+- Dark palette: "Navy Prova" (values in Task 7).
+- Language: Vietnamese by default; choices **Tiếng Việt / English** only (no "follow the phone").
+- Display: **Light by default**; choices Sáng / Tối / Theo hệ thống.
+- Hand-over (Task 14): version `1.0.1+6` (Play's highest uploaded versionCode is 5), AAB via `scripts/build-play.sh`, push `feature/mobile-ux-update` + open PR into `main` (no merge), install the APK on the phone, report.
 
 **Goal:** Fix the onboarding that returns on every launch, bring Google login back on Android 9+ (email OTP only below), give the home hero a trust image, add Back to the job screens, and add VI/EN + light/dark to the whole app in phases.
 
@@ -26,7 +37,7 @@
 
 ## Review Focus
 
-1. Android 7–8 phone (API 24–27): app starts, no Google button, email OTP signs in — Task 2 tests the config + button; device smoke needs an API 26 emulator image (Task 5 step, owner OK to download ~1 GB).
+1. Android 7–8 phone (API 24–27): app starts, no Google button, email OTP signs in — Task 2 tests the config + button and a `main()` fallback (channel error → SDK 0 → no Privy); no old-Android device check (owner declined the emulator download).
 2. User signs out then reopens: intro must not come back (flag survives `device.clear()`) — Task 1 test `sign-out keeps the intro seen`.
 3. Notification opens the job list with `go` (nothing to pop): Back must land on the Jobs tab, not exit — Task 3 test `job list Back without history goes to Jobs`.
 4. Dark mode on a screen with a hard-coded white card: text must stay readable — Task 8 sweep + render check of every screen group.
@@ -34,7 +45,7 @@
 
 ---
 
-# PHASE 1 — items 1, 2, 3, 5 (STOP for owner approval + device UAT after Task 5)
+# PHASE 1 — items 1, 2, 3, 5
 
 ### Task 1: Skip the intro once this phone has signed in (item 1)
 
@@ -131,19 +142,18 @@ override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
   > Square 1024×1024 3D illustration in the same style as the reference (glossy translucent cobalt-blue glass, soft cyan rim light, deep blue gradient background #0A2A8C→#0052FF, circular glowing podium at the bottom). Subject: digital trust — a large glass shield with a check mark in front, a signed contract document with a seal ribbon, a small padlock and two hands meeting in a handshake outline, floating UI cards behind. The left 25% stays plain background (it fades out in the app). No text, no letters, no logos, no NFT, no coins, no tokens, no chain links.
   Pass the current `hero.png` as the style reference image.
 - [ ] **Step 3:** Pick the best of the outputs, resize to 680×680 and compress (`python -I` + Pillow, quantize/optimize) to ≤ 300 KB; view it next to the old one.
-- [ ] **Step 4:** Update the store-build home test to expect `HomeArtwork('hero')`; `flutter test test/home_screen_test.dart test/mobile_tour_test.dart` → PASS; render home with `tool/render_*.dart` if one covers it, else screenshot on device.
+- [ ] **Step 4:** Update the store-build home test to expect `HomeArtwork('hero')`; `flutter test test/home_screen_test.dart test/mobile_tour_test.dart` → PASS; render home (light) with a `tool/render_*.dart` script and look at the PNG.
 - [ ] **Step 5: Commit** `feat(mobile): trust hero artwork, shown in the Play build too`.
 
-### Task 5: Phase 1 verification + STOP
+### Task 5: Phase 1 self-check
 
 - [ ] `flutter analyze` → no issues; `flutter test` → all pass; restore `GeneratedPluginRegistrant.java`.
-- [ ] Build `flutter build apk --release --dart-define-from-file=dart_defines.local.json --dart-define=PROVA_STORE_BUILD=true`, install on the owner's phone (`adb devices`), check: cold start twice → second time opens login; Google button signs in; job Back buttons; hero.
-- [ ] API 24–27: no such emulator image is installed (only android-36/37). Ask the owner before `sdkmanager "system-images;android-26;google_apis;x86_64"` (~1 GB); if yes: create AVD, install the APK, check no Google button + email OTP login.
-- [ ] `graphify update .`, commit graph. Update memory. **STOP — report to the owner, wait for approval.**
+- [ ] `flutter build apk --release --dart-define-from-file=dart_defines.local.json --dart-define=PROVA_STORE_BUILD=true` builds (no install yet).
+- [ ] `graphify update .`, commit graph. Update memory. Go on to Phase 2.
 
 ---
 
-# PHASE 2 — item 4 base: VI/EN + System/Light/Dark for the whole app's colours; translate the core screens (STOP after Task 10)
+# PHASE 2 — item 4 base: VI/EN + Light/Dark/System for the whole app's colours; translate the core screens
 
 Dark mode is done for the whole app in this phase (a half-dark app has unreadable screens); language goes screen group by screen group (an untranslated string just stays Vietnamese).
 
@@ -156,12 +166,13 @@ Dark mode is done for the whole app in this phase (a half-dark app has unreadabl
 - Test: `apps/mobile/test/app_prefs_test.dart`, `apps/mobile/test/settings_display_language_test.dart`
 
 **Interfaces:**
-- `enum AppThemeChoice { system, light, dark }`, `enum AppLangChoice { system, vi, en }`.
-- `class AppPrefs` (static, `ValueNotifier`-backed): `static AppThemeChoice theme`, `static AppLangChoice lang`, `static Future<void> load()`, `static Future<void> setTheme(AppThemeChoice)`, `static Future<void> setLang(AppLangChoice)`, `static Listenable get changes`, `static bool get dark` (resolved, `system` reads `PlatformDispatcher.instance.platformBrightness`), `static bool get english` (resolved, `system` = device locale starts with `en`). Storage: `FlutterSecureStorage` namespace `prova_prefs`, keys `theme`, `lang`; a test seam `static PrefsStore store` with an in-memory fake.
+- `enum AppThemeChoice { light, dark, system }` (default `light`), `enum AppLangChoice { vi, en }` (default `vi`).
+- `class AppPrefs` (static, `ValueNotifier`-backed): `static AppThemeChoice theme`, `static AppLangChoice lang`, `static Future<void> load()`, `static Future<void> setTheme(AppThemeChoice)`, `static Future<void> setLang(AppLangChoice)`, `static Listenable get changes`, `static bool get dark` (resolved; `system` reads `PlatformDispatcher.instance.platformBrightness`), `static bool get english => lang == AppLangChoice.en`. Storage: `FlutterSecureStorage` namespace `prova_prefs`, keys `theme`, `lang`; unknown/missing value → default; a test seam `static PrefsStore store` with an in-memory fake.
 - `String tr(String vi, String en) => AppPrefs.english ? en : vi;` (same file). No BuildContext.
-- `ProvaApp` becomes a `StatefulWidget` with `WidgetsBindingObserver.didChangePlatformBrightness`/`didChangeLocales` → rebuild when the choice is `system`.
+- `ProvaApp` becomes a `StatefulWidget` with `WidgetsBindingObserver.didChangePlatformBrightness` → rebuild when the choice is `system`.
+- Settings sheets: "Chế độ hiển thị" lists Sáng / Tối / Theo hệ thống; "Ngôn ngữ" lists Tiếng Việt / English (each label shown in its own language).
 
-- [ ] **Step 1: Failing tests:** `prefs default to system and Vietnamese on a Vietnamese phone`; `setLang(en) is saved and tr returns English`; `setTheme(dark) is saved and AppPrefs.dark is true`; settings test `picking Tối switches the app to dark` (tap "Chế độ hiển thị" → "Tối" → `Theme.of(context).brightness == Brightness.dark`); `picking English relabels the settings row` (row title becomes "Language").
+- [ ] **Step 1: Failing tests:** `prefs default to light and Vietnamese`; `setLang(en) is saved and tr returns English`; `setTheme(dark) is saved and AppPrefs.dark is true`; `system theme follows the phone brightness`; settings test `picking Tối switches the app to dark` (tap "Chế độ hiển thị" → "Tối" → `Theme.of(context).brightness == Brightness.dark`); `picking English relabels the settings row` (row title becomes "Language").
 - [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
 - [ ] **Step 5: Commit** `feat(mobile): language and display mode settings`.
 
@@ -175,9 +186,9 @@ Dark mode is done for the whole app in this phase (a half-dark app has unreadabl
 - Modify: `apps/mobile/DESIGN.md` — dark column for each neutral token.
 - Test: `apps/mobile/test/app_colors_dark_test.dart`
 
-Dark values (slate scale, contrast ≥ 4.5:1 on `surface`): `surface #0F172A`, `surfaceSecondary #0B1222`, `backgroundLight #0B1222`, `textPrimary #F1F5F9`, `textSecondary #94A3B8`, `textHint #64748B`, `border #1E293B`, `borderSoft #172033`, `divider #1E293B`, `aiSurface #1E1A3A`, explore neutrals mapped to the same slate steps.
+Dark values — "Navy Prova" (owner pick; same navy as onboarding/login, cobalt accents unchanged; contrast ≥ 4.5:1 on `surface`): page `surfaceSecondary #020617` and `backgroundLight #020617`, cards `surface #0F172A`, `textPrimary #F1F5F9`, `textSecondary #94A3B8`, `textHint #64748B`, `border #1E293B`, `borderSoft #172033`, `divider #1E293B`, `aiSurface #1E1A3A`, `exploreCanvas #020617`, `exploreSelected #10204A`, other explore neutrals mapped to the same steps. Bottom nav + app bars use `surface`.
 
-- [ ] **Step 1: Failing test** `neutral colours switch with the theme` (set dark → `AppColors.surface == Color(0xFF0F172A)`, `textPrimary == Color(0xFFF1F5F9)`; light → old values) and `body text keeps 4.5:1 contrast in dark` (compute WCAG ratio `textPrimary`/`textSecondary` on `surface`).
+- [ ] **Step 1: Failing test** `neutral colours switch with the theme` (set dark → `AppColors.surface == Color(0xFF0F172A)`, `surfaceSecondary == Color(0xFF020617)`, `textPrimary == Color(0xFFF1F5F9)`; light → old values) and `body text keeps 4.5:1 contrast in dark` (compute WCAG ratio `textPrimary`/`textSecondary` on `surface` and on `surfaceSecondary`).
 - [ ] **Step 2: Run** → FAIL.
 - [ ] **Step 3: Implement** the getters, then remove the `const` that now break: loop `flutter analyze --no-fatal-infos` → for each `invalid_constant` / `const_with_non_constant_argument` / `non_constant_*` error at `file:line:col`, `strip_const.py` deletes the nearest preceding `const ` token that opens the enclosing expression; repeat until analyze is clean, then `dart format lib`.
 - [ ] **Step 4: Run** `flutter analyze` (clean) + `flutter test` (all pass).
@@ -192,7 +203,7 @@ Dark values (slate scale, contrast ≥ 4.5:1 on `surface`): `surface #0F172A`, `
 - [ ] **Step 1: Failing test** `main screens have no white page in dark mode`: dark on, pump home, jobs tab, job list, marketplace, inbox, profile, more, settings, wallet; for each assert no `Scaffold`/`Container` background `== Colors.white` and no `Text` whose resolved colour has contrast < 3 against its nearest painted background (walk ancestors for `ColoredBox`/`DecoratedBox`/`Material`).
 - [ ] **Step 2: Run** → FAIL.
 - [ ] **Step 3: Implement** the sweep feature by feature (map to `AppColors.surface`/`surfaceSecondary`/`textPrimary`/`textSecondary`/`border`), status bars to `AppColors.statusBarStyle`.
-- [ ] **Step 4: Run** test + `flutter test` → PASS; `tool/render_*.dart` renders + install APK, screenshot each tab in dark, fix what looks wrong.
+- [ ] **Step 4: Run** test + `flutter test` → PASS; render every tab and the main detail screens in dark with `tool/render_*.dart` (add one `tool/render_dark.dart` if none fits), look at each PNG, fix what looks wrong.
 - [ ] **Step 5: Commit** `feat(mobile): dark mode across all screens`.
 
 ### Task 9: English for the core screens
@@ -206,35 +217,54 @@ Dark values (slate scale, contrast ≥ 4.5:1 on `surface`): `surface #0F172A`, `
 - [ ] **Step 2: Run** → FAIL. **Step 3:** wrap strings `tr('…vi…', '…en…')`. **Step 4: Run** test + `flutter test` → PASS.
 - [ ] **Step 5: Commit** `feat(mobile): English for shell, onboarding, sign-in, home and settings`.
 
-### Task 10: Docs + Phase 2 verification + STOP
+### Task 10: Docs + Phase 2 self-check
 
 - [ ] ADR `docs/decisions/066-mobile-language-and-dark-mode.md` (take the next free number at write time): app-wide prefs + `tr()` instead of ARB/intl (no new dependency), neutral colour getters + key rebuild, secure-storage prefs, phased translation, Play wording rule in English.
 - [ ] `apps/mobile/AGENTS.md`: new strings go through `tr()`, new colours use `AppColors` neutrals (never `Colors.white` for a page), dark tokens in `DESIGN.md`. Root `CLAUDE.md` web line unchanged; add one mobile line "ngôn ngữ VI/EN + sáng/tối (ADR-066)" and copy to `AGENTS.md`.
-- [ ] `flutter analyze`, `flutter test`, APK on phone (light + dark, VI + EN). `graphify update .`, commit. **STOP — report, wait for approval.**
+- [ ] `flutter analyze`, `flutter test`, release APK builds. `graphify update .`, commit. Go on.
 
 ---
 
-# PHASE 3 — English for jobs + contracts (STOP)
+# PHASE 3 — English for jobs + contracts
 
 ### Task 11: Jobs, job detail/apply/post/manage/matching/pricing/status, contracts, board, terms
 
 **Files:** `lib/features/jobs/**/presentation/**`, `lib/features/jobs/data/job_catalog.dart` (category/skill labels shown to the user), `lib/features/contracts/**/presentation/**`, `contracts/data/contract_rules.dart` user-facing texts.
 - Test: `apps/mobile/test/english_jobs_test.dart` — English on: job list title `'Job list'`, applications `'Jobs I applied to'`, contracts tabs `'I am the client' / 'I am the freelancer'`; store build + English wording check as in Task 9.
-- [ ] Failing test → wrap with `tr()` → tests + `flutter test` pass → commit `feat(mobile): English for jobs and contracts` → analyze, APK, graphify. **STOP.**
+- [ ] Failing test → wrap with `tr()` → tests + `flutter test` pass → commit `feat(mobile): English for jobs and contracts` → analyze, graphify. Go on.
 
-# PHASE 4 — English for marketplace, orders, cases, wallet, billing, NFT, project (STOP)
+# PHASE 4 — English for marketplace, orders, cases, wallet, billing, NFT, project
 
 ### Task 12: Same pattern
 
 **Files:** `lib/features/{marketplace,orders,cases,wallet,billing,nft,project}/**/presentation/**` + user-facing texts in their `data/` (`license_rules.dart`, `problem_report.dart`).
 - Test: `apps/mobile/test/english_market_test.dart` — marketplace title, order statuses, case statuses in English; Play build wording check.
-- [ ] Failing test → `tr()` → pass → commit `feat(mobile): English for marketplace, orders, cases and wallet` → verify. **STOP.**
+- [ ] Failing test → `tr()` → pass → commit `feat(mobile): English for marketplace, orders, cases and wallet` → analyze, graphify. Go on.
 
-# PHASE 5 — English for inbox, notifications, profile, account settings, explore + final sweep (STOP)
+# PHASE 5 — English for inbox, notifications, profile, account settings, explore + final sweep
 
 ### Task 13: Remaining groups
 
 **Files:** `lib/features/{inbox,profile,account_settings,explore}/**`, `inbox/data/notification_text.dart` (push texts too: `phone_push.dart` uses it), date/number formats that print Vietnamese words (`core/utils/formatters.dart`).
 - Test: `apps/mobile/test/english_rest_test.dart` — a notification text per kind in English; profile headings.
 - Final sweep check (script, scratchpad): list Vietnamese-diacritic string literals in `lib/**` not inside a `tr(` call; the list must be empty except API-bound values (enum wire names, Vietnamese bank names, legal templates) which get a `// vi-only:` comment.
-- [ ] Failing test → `tr()` → pass → commit `feat(mobile): English for inbox, profile and settings` → ADR-066 status note "all screens done" → verify, APK, graphify. **STOP — owner UAT for the whole of item 4.**
+- [ ] Failing test → `tr()` → pass → commit `feat(mobile): English for inbox, profile and settings` → ADR-066 status note "all screens done" → analyze, graphify. Go on to Task 14.
+
+# HAND-OVER
+
+### Task 14: Version, AAB, push + PR, install on the phone, report
+
+- [ ] `apps/mobile/pubspec.yaml` `version: 1.0.1+6`; commit `chore(mobile): 1.0.1+6 for Google Play`.
+- [ ] Full check: `flutter analyze` clean, `flutter test` all pass, restore `GeneratedPluginRegistrant.java`.
+- [ ] `bash scripts/build-play.sh` (needs `android/key.properties` + `dart_defines.local.json`; copy `key.properties` from the main checkout if missing, never commit it) → AAB path printed, bundle checks pass. Check the merged manifest still has `minSdkVersion 24`.
+- [ ] Release APK with the same defines (`--dart-define=PROVA_STORE_BUILD=true`), `adb devices` → `adb install -r` on the owner's phone (fallback: `Pixel_9` emulator, say so). Smoke: app opens, login screen shows Google on this Android 9+ phone.
+- [ ] `graphify update .`, commit; `git push -u origin feature/mobile-ux-update` (HTTPS via gh if SSH is refused); `gh pr create --base main` with a body listing the 5 items, the decisions above, test counts, "Android 7–8 not checked on a device", AAB path, and the UAT list below. Do not merge.
+- [ ] Update memory. Report to the owner with the UAT list:
+  1. Cold start, sign in with OTP, close the app, open again → login screen, no intro.
+  2. Sign out, reopen → still no intro.
+  3. Google sign-in works on the phone (Android 9+).
+  4. Home hero shows the trust image (store build too).
+  5. Job đang ứng tuyển + Tất cả công việc: Back works, no tab header on the list.
+  6. Settings → Tối / Theo hệ thống: every tab readable; Sáng back to normal.
+  7. Settings → English: every screen in English; no Escrow/NFT/on-chain wording in the Play build.
+  8. Restart the app → language and display mode kept.
