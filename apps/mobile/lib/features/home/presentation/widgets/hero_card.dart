@@ -120,27 +120,27 @@ class _HeroCardState extends State<HeroCard> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // The artwork shows an NFT badge, so the Play build leaves it out.
-              if (!store)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  height: height * 0.94,
-                  // The artwork is near square: cap its width on wide screens
-                  // so BoxFit.fill does not stretch it.
-                  width: math.min(width * 0.47, height * 0.94 * 1.1),
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [Colors.transparent, Colors.white, Colors.white],
-                      stops: [0, 0.19, 1],
-                    ).createShader(bounds),
-                    child: Opacity(
-                      opacity: compact ? 0.2 : 1,
-                      child: const HomeArtwork('hero', fit: BoxFit.fill),
-                    ),
+              // Trust artwork (shield, signed contract, lock): no NFT or
+              // crypto imagery, so the Play build shows it too.
+              Positioned(
+                top: 0,
+                right: 0,
+                height: height * 0.94,
+                // The artwork is near square: cap its width on wide screens
+                // so BoxFit.fill does not stretch it.
+                width: math.min(width * 0.47, height * 0.94 * 1.1),
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (bounds) => const LinearGradient(
+                    colors: [Colors.transparent, Colors.white, Colors.white],
+                    stops: [0, 0.19, 1],
+                  ).createShader(bounds),
+                  child: Opacity(
+                    opacity: compact ? 0.2 : 1,
+                    child: const HomeArtwork('hero', fit: BoxFit.fill),
                   ),
                 ),
+              ),
               PageView.builder(
                 itemCount: slides.length,
                 onPageChanged: (page) => setState(() => _active = page),
