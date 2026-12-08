@@ -253,16 +253,19 @@ class LoginScreen extends StatelessWidget {
                                 ),
                                 SizedBox(height: 14 * scale),
                               ],
-                              // Privy Flutter has no GitHub OAuth (ADR-045).
-                              SizedBox(
-                                width: double.infinity,
-                                child: _socialButton(
-                                  context,
-                                  scale,
-                                  'Google',
-                                  const Rect.fromLTWH(180, 1320, 49, 47),
+                              // Privy Flutter has no GitHub OAuth (ADR-045);
+                              // phones below Android 9 cannot run Privy.
+                              if (auth?.api.configured != true ||
+                                  auth!.privy.configured)
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: _socialButton(
+                                    context,
+                                    scale,
+                                    'Google',
+                                    const Rect.fromLTWH(180, 1320, 49, 47),
+                                  ),
                                 ),
-                              ),
                               if (auth?.api.configured != true) ...[
                                 SizedBox(height: 8 * scale),
                                 TextButton(

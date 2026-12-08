@@ -529,6 +529,9 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.loginSocial,
+      redirect: (_, __) => auth.api.configured && !auth.privy.configured
+          ? RouteNames.loginMethods
+          : null,
       builder: (_, state) => SocialLoginScreen(
         initialProvider: state.uri.queryParameters['provider'],
         auth: auth,

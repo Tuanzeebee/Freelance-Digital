@@ -8,6 +8,7 @@ class AppConfig {
     required this.privyClientId,
     required this.reownProjectId,
     this.storeBuild = false,
+    this.androidSdk,
   });
 
   factory AppConfig.fromEnvironment() {
@@ -18,8 +19,13 @@ class AppConfig {
       privyClientId: const String.fromEnvironment('PRIVY_CLIENT_ID'),
       reownProjectId: const String.fromEnvironment('REOWN_PROJECT_ID'),
       storeBuild: storeBuildDefine,
+      androidSdk: deviceSdk,
     );
   }
+
+  /// Android API level, read once by `main()` before anything builds the
+  /// auth controller; null off Android (tests, desktop).
+  static int? deviceSdk;
 
   /// `PROVA_STORE_BUILD`, for code that runs before providers exist.
   static const storeBuildDefine = bool.fromEnvironment('PROVA_STORE_BUILD');
@@ -31,13 +37,21 @@ class AppConfig {
   /// Google Play build (ADR-055): view and use only, no purchases, no crypto.
   final bool storeBuild;
 
+  /// Android API level of this phone; null when not on Android.
+  final int? androidSdk;
+
   bool get apiConfigured => apiOrigin.isNotEmpty;
-  /// The Play build skips Privy: its SDK needs Android 9 and the Play build
-  /// runs on Android 7+, so login there is email OTP through the Gateway.
-  // ponytail: Play build has no Google login; drop `!storeBuild` and set
-  // minSdk back to 28 in android/app/build.gradle to bring Privy back.
+
+  /// privy_flutter needs Android 9 (API 28) while the app installs from
+  /// Android 7, so older phones sign in with email OTP through the Gateway
+  /// and get no Google button. The Play build uses Privy too, but never
+  /// creates the embedded wallet (ADR-055, AuthController._accept).
   bool get privyConfigured =>
-      !storeBuild && privyAppId.isNotEmpty && privyClientId.isNotEmpty;
+      privyAppId.isNotEmpty &&
+      privyClientId.isNotEmpty &&
+      (androidSdk == null || androidSdk! >= privyMinSdk);
+
+  static const privyMinSdk = 28;
   bool get walletsConfigured => reownProjectId.isNotEmpty;
 
   /// Deep-link scheme for the Privy OAuth return and the WalletConnect

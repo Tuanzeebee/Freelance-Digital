@@ -40,6 +40,8 @@ Bản Play không có nút mua, QR, tiếp tục trả tiền, nâng gói, gia h
 
 Bản Play không tạo ví nhúng, không đăng nhập bằng ví, không hiện ví liên kết, AVAX hay Fuji. NFT chỉ là bằng chứng kỹ thuật, không có giá hay giao dịch.
 
+Cập nhật 08/12/2026: bản Play dùng lại Privy (đăng nhập Google và email) trên máy Android 9 trở lên; máy Android 7–8 vẫn cài được và đăng nhập bằng email OTP qua Gateway. Privy trong bản Play vẫn không tạo ví nhúng.
+
 ### D4. An toàn nội dung
 
 Notification-service lưu chặn và báo cáo. Chặn có hiệu lực ở server cho tin nhắn và cuộc gọi. Báo cáo đọc qua `admin_read.safety_reports`. Người dùng phải đồng ý `PlatformTermsVersion` trước khi dùng app.
