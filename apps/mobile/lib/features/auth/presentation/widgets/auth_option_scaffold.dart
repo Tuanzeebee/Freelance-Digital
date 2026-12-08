@@ -8,6 +8,7 @@ import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/router/route_names.dart';
 import 'login_reference_icon.dart';
 import '../../../../core/config/theme/app_colors.dart';
+import '../../../../core/config/app_prefs.dart';
 
 enum AuthOptionPage { email, wallet, social }
 
@@ -190,7 +191,7 @@ class AuthOptionScaffold extends StatelessWidget {
                                 width: 36 * scale,
                                 height: 36 * scale,
                                 child: IconButton(
-                                  tooltip: 'Quay lại',
+                                  tooltip: tr('Quay lại', 'Back'),
                                   padding: EdgeInsets.zero,
                                   onPressed: () => context.canPop()
                                       ? context.pop()
@@ -256,7 +257,10 @@ class AuthOptionScaffold extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Đăng nhập bằng Ví',
+                                    tr(
+                                      'Đăng nhập bằng Ví',
+                                      'Sign in with a wallet',
+                                    ),
                                     style: authText(
                                       24,
                                       color: Colors.white,
@@ -266,7 +270,10 @@ class AuthOptionScaffold extends StatelessWidget {
                                   ),
                                   SizedBox(height: 7 * scale),
                                   Text(
-                                    'Kết nối ví để truy cập tài khoản của bạn',
+                                    tr(
+                                      'Kết nối ví để truy cập tài khoản của bạn',
+                                      'Connect a wallet to open your account',
+                                    ),
                                     style: authText(
                                       14,
                                       color: const Color(0xFFC4CEE0),

@@ -5,6 +5,7 @@ import '../../core/config/theme/app_spacing.dart';
 import '../../core/config/theme/app_typography.dart';
 import '../../core/network/api_exception.dart';
 import 'app_text.dart';
+import '../../core/config/app_prefs.dart';
 
 /// `GET /me/jobs/limit` and `/me/assets/limit`; [limit] null means no limit.
 class ProjectLimit {
@@ -49,7 +50,10 @@ class ProjectLimitLine extends StatelessWidget {
         children: [
           AppText.label(
             max == null
-                ? '${limit.active} $noun, không giới hạn'
+                ? tr(
+                    '${limit.active} $noun, không giới hạn',
+                    '${limit.active} $noun, no limit',
+                  )
                 : '${limit.active}/$max $noun',
             color: color,
           ),
@@ -80,13 +84,16 @@ bool showProjectLimitSheet(BuildContext context, Object error) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Đã đạt hạn mức', style: AppTypography.headingLG),
+            Text(
+              tr('Đã đạt hạn mức', 'Limit reached'),
+              style: AppTypography.headingLG,
+            ),
             const SizedBox(height: AppSpacing.sm),
             Text(error.message, style: AppTypography.bodyMD),
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
               onPressed: () => Navigator.pop(sheet),
-              child: const Text('Đã hiểu'),
+              child: Text(tr('Đã hiểu', 'Got it')),
             ),
           ],
         ),

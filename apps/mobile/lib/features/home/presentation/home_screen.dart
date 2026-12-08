@@ -26,6 +26,7 @@ import 'widgets/home_icons.dart';
 import 'widgets/home_tour.dart';
 import 'widgets/project_card.dart';
 import '../../auth/presentation/widgets/complete_sign_in.dart';
+import '../../../core/config/app_prefs.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.inbox, this.illustratedBackground});
@@ -59,7 +60,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             (
               id: 'a3',
-              title: 'Ứng dụng quản lý dự án (Flutter)',
+              title: tr(
+                'Ứng dụng quản lý dự án (Flutter)',
+                'Project management app (Flutter)',
+              ),
               cover: 'mobile',
             ),
           ]
@@ -156,7 +160,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: AppSpacing.md),
                       _HomeSection(
                         key: HomeTour.featured,
-                        title: 'Tài sản số nổi bật',
+                        title: tr(
+                          'Tài sản số nổi bật',
+                          'Featured digital assets',
+                        ),
                         icon: HomeIcons.code,
                         onSeeAll: () => _open(RouteNames.marketplace),
                         child: Material(
@@ -167,10 +174,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             builder: (context, ref, _) {
                               final featured = _featured(ref);
                               if (featured.isEmpty) {
-                                return const Padding(
-                                  padding: EdgeInsets.all(AppSpacing.md),
+                                return Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.md),
                                   child: AppText.bodySM(
-                                    'Chưa có tài sản đang bán.',
+                                    tr(
+                                      'Chưa có tài sản đang bán.',
+                                      'No assets for sale yet.',
+                                    ),
                                   ),
                                 );
                               }
@@ -279,11 +289,11 @@ class _HomeSection extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 6),
                 textStyle: AppTypography.labelMD,
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Xem tất cả'),
-                  Icon(HomeIcons.chevronRight, size: 17),
+                  Text(tr('Xem tất cả', 'See all')),
+                  const Icon(HomeIcons.chevronRight, size: 17),
                 ],
               ),
             ),
@@ -308,15 +318,17 @@ class _HomeActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final hire = _HomeAction(
       key: HomeTour.hire,
-      title: 'Thuê Freelancer',
-      subtitle: 'Đăng dự án, nhận đề xuất',
+      title: tr('Thuê Freelancer', 'Hire a freelancer'),
+      subtitle: tr('Đăng dự án, nhận đề xuất', 'Post a project, get proposals'),
       icon: HomeIcons.briefcase,
       onTap: onHire,
       primary: true,
     );
     final buy = _HomeAction(
       key: HomeTour.buy,
-      title: storeBuildOf(context) ? 'Xem tài sản số' : 'Mua tài sản số',
+      title: storeBuildOf(context)
+          ? tr('Xem tài sản số', 'Browse digital assets')
+          : tr('Mua tài sản số', 'Buy digital assets'),
       subtitle: 'Source code, template, plugin…',
       icon: HomeIcons.box,
       onTap: onBuy,

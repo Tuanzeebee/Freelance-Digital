@@ -29,9 +29,12 @@ class ProvaSettings extends StatefulWidget {
 class _ProvaSettingsState extends State<ProvaSettings> {
   void _showDevices() => showProvaSettingsSheet<void>(
     context,
-    title: 'Thiết bị đăng nhập',
-    content: (_) => const AppText.body(
-      'Danh sách thiết bị sẽ xuất hiện khi Prova kết nối đăng nhập.',
+    title: tr('Thiết bị đăng nhập', 'Signed-in devices'),
+    content: (_) => AppText.body(
+      tr(
+        'Danh sách thiết bị sẽ xuất hiện khi Prova kết nối đăng nhập.',
+        'Your devices will appear here once Prova links sign-ins.',
+      ),
     ),
   );
 
@@ -39,12 +42,12 @@ class _ProvaSettingsState extends State<ProvaSettings> {
     final current = widget.preview.illustratedHome.value;
     final choice = await showProvaSettingsSheet<bool>(
       context,
-      title: 'Ảnh nền trang chủ',
+      title: tr('Ảnh nền trang chủ', 'Home background'),
       content: (sheetContext) => Column(
         children: [
           for (final (illustrated, label) in [
-            (true, 'Sóng xanh Prova'),
-            (false, 'Xanh tối giản'),
+            (true, tr('Sóng xanh Prova', 'Prova blue wave')),
+            (false, tr('Xanh tối giản', 'Plain blue')),
           ])
             ListTile(
               title: AppText(label),
@@ -75,9 +78,19 @@ class _ProvaSettingsState extends State<ProvaSettings> {
           content: Text(
             success
                 ? (enabled
-                      ? 'Đã bật đăng nhập sinh trắc học.'
-                      : 'Đã tắt đăng nhập sinh trắc học.')
-                : auth.error ?? 'Chưa thể thay đổi cài đặt.',
+                      ? tr(
+                          'Đã bật đăng nhập sinh trắc học.',
+                          'Biometric sign-in turned on.',
+                        )
+                      : tr(
+                          'Đã tắt đăng nhập sinh trắc học.',
+                          'Biometric sign-in turned off.',
+                        ))
+                : auth.error ??
+                      tr(
+                        'Chưa thể thay đổi cài đặt.',
+                        'Could not change the setting.',
+                      ),
           ),
         ),
       );
@@ -87,7 +100,14 @@ class _ProvaSettingsState extends State<ProvaSettings> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(content: Text('Tuỳ chọn sinh trắc học đang mô phỏng.')),
+        SnackBar(
+          content: Text(
+            tr(
+              'Tuỳ chọn sinh trắc học đang mô phỏng.',
+              'The biometric option is simulated in this preview.',
+            ),
+          ),
+        ),
       );
   }
 
@@ -143,48 +163,69 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                         ),
                         children: [
                           AppText.bodySM(
-                            'Kiểm soát tài khoản, bảo mật và trải nghiệm của bạn.',
+                            tr(
+                              'Kiểm soát tài khoản, bảo mật và trải nghiệm của bạn.',
+                              'Control your account, security and experience.',
+                            ),
                             color: AppColors.textSecondary,
                           ),
                           const SizedBox(height: 21),
                           _SettingsGroup(
-                            title: 'Tài khoản & bảo mật',
+                            title: tr(
+                              'Tài khoản & bảo mật',
+                              'Account & security',
+                            ),
                             rows: [
                               ProvaSettingsRow(
                                 icon: HomeIcons.user,
-                                title: 'Thông tin tài khoản',
+                                title: tr(
+                                  'Thông tin tài khoản',
+                                  'Account details',
+                                ),
                                 onTap: () =>
                                     context.push(RouteNames.profileEdit),
                               ),
                               ProvaSettingsRow(
                                 icon: HomeIcons.monitorSmartphone,
-                                title: 'Thiết bị đăng nhập',
+                                title: tr(
+                                  'Thiết bị đăng nhập',
+                                  'Signed-in devices',
+                                ),
                                 onTap: _showDevices,
                               ),
                               ProvaSettingsRow(
                                 icon: HomeIcons.shieldCheck,
-                                title: 'Xác thực hai bước',
-                                subtitle: 'Tăng bảo vệ khi đăng nhập',
+                                title: tr(
+                                  'Xác thực hai bước',
+                                  'Two-step verification',
+                                ),
+                                subtitle: tr(
+                                  'Tăng bảo vệ khi đăng nhập',
+                                  'Extra protection when signing in',
+                                ),
                                 onTap: () =>
                                     context.push(RouteNames.profileTotp),
                               ),
                               ProvaSettingsRow(
                                 icon: Icons.block_rounded,
-                                title: 'Người đã chặn',
+                                title: tr('Người đã chặn', 'Blocked people'),
                                 onTap: () =>
                                     context.push(RouteNames.settingsBlocked),
                               ),
                               if (!storeBuildOf(context))
                                 ProvaSettingsRow(
                                   icon: HomeIcons.wallet,
-                                  title: 'Ví đã liên kết',
+                                  title: tr('Ví đã liên kết', 'Linked wallets'),
                                   onTap: () =>
                                       context.push(RouteNames.settingsWallets),
                                 ),
                               MergeSemantics(
                                 child: ProvaSettingsRow(
                                   icon: HomeIcons.fingerprint,
-                                  title: 'Đăng nhập sinh trắc học',
+                                  title: tr(
+                                    'Đăng nhập sinh trắc học',
+                                    'Biometric sign-in',
+                                  ),
                                   trailing: Transform.scale(
                                     alignment: AlignmentDirectional.centerEnd,
                                     scale: 0.86,
@@ -206,7 +247,7 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                               ),
                               ProvaSettingsRow(
                                 icon: Icons.delete_outline_rounded,
-                                title: 'Xoá tài khoản',
+                                title: tr('Xoá tài khoản', 'Delete account'),
                                 onTap: () =>
                                     context.push(RouteNames.settingsDelete),
                               ),
@@ -214,7 +255,7 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                           ),
                           const SizedBox(height: 20),
                           _SettingsGroup(
-                            title: 'Giao diện',
+                            title: tr('Giao diện', 'Appearance'),
                             rows: [
                               ProvaSettingsRow(
                                 icon: HomeIcons.palette,
@@ -224,8 +265,14 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                               ),
                               ProvaSettingsRow(
                                 icon: HomeIcons.image,
-                                title: 'Ảnh nền trang chủ',
-                                subtitle: 'Cá nhân hoá giao diện Prova',
+                                title: tr(
+                                  'Ảnh nền trang chủ',
+                                  'Home background',
+                                ),
+                                subtitle: tr(
+                                  'Cá nhân hoá giao diện Prova',
+                                  'Personalize how Prova looks',
+                                ),
                                 onTap: _pickBackground,
                               ),
                               ProvaSettingsRow(
@@ -238,17 +285,20 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                           ),
                           const SizedBox(height: 20),
                           _SettingsGroup(
-                            title: 'Pháp lý',
+                            title: tr('Pháp lý', 'Legal'),
                             rows: [
                               ProvaSettingsRow(
                                 icon: Icons.description_outlined,
-                                title: 'Điều khoản',
+                                title: tr('Điều khoản', 'Terms'),
                                 onTap: () =>
                                     openLegalPage(context, LegalPage.terms),
                               ),
                               ProvaSettingsRow(
                                 icon: Icons.privacy_tip_outlined,
-                                title: 'Chính sách bảo mật',
+                                title: tr(
+                                  'Chính sách bảo mật',
+                                  'Privacy Policy',
+                                ),
                                 onTap: () =>
                                     openLegalPage(context, LegalPage.privacy),
                               ),
@@ -285,7 +335,7 @@ class _SettingsHeader extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Quay lại',
+            tooltip: tr('Quay lại', 'Back'),
             onPressed: onBack,
             icon: const Icon(
               HomeIcons.chevronLeft,
@@ -298,14 +348,14 @@ class _SettingsHeader extends StatelessWidget {
             child: Semantics(
               header: true,
               child: AppText.headingXL(
-                'Cài đặt',
+                tr('Cài đặt', 'Settings'),
                 weight: FontWeight.w800,
                 color: provaSettingsInk,
               ),
             ),
           ),
           IconButton(
-            tooltip: 'Về Trang chủ',
+            tooltip: tr('Về Trang chủ', 'Back to Home'),
             onPressed: onHome,
             style: IconButton.styleFrom(
               backgroundColor: AppColors.primary.withValues(alpha: 0.06),

@@ -5,10 +5,12 @@ import '../../core/config/theme/app_radius.dart';
 import '../../core/config/theme/app_spacing.dart';
 import '../../core/config/theme/app_typography.dart';
 import '../../core/network/network_status.dart';
+import '../../core/config/app_prefs.dart';
 
-const offlineMessage =
-    'Không có kết nối Internet. Vui lòng kiểm tra Wi-Fi hoặc dữ liệu di động '
-    'rồi thử lại.';
+String get offlineMessage => tr(
+  'Không có kết nối Internet. Vui lòng kiểm tra Wi-Fi hoặc dữ liệu di động rồi thử lại.',
+  'No internet connection. Check Wi-Fi or mobile data, then try again.',
+);
 
 /// Covers the app with a notice while the device is offline, and checks the
 /// network again when the app comes back to the foreground.
@@ -114,7 +116,7 @@ class _OfflineCard extends StatelessWidget {
                           dimension: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Thử lại'),
+                      : Text(tr('Thử lại', 'Try again')),
                 ),
               ],
             ),

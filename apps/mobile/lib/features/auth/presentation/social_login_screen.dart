@@ -5,6 +5,7 @@ import 'widgets/auth_option_scaffold.dart';
 import 'widgets/complete_sign_in.dart';
 import 'widgets/login_reference_icon.dart';
 import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/app_prefs.dart';
 
 class SocialLoginScreen extends StatefulWidget {
   const SocialLoginScreen({super.key, this.initialProvider, this.auth});
@@ -29,12 +30,15 @@ class _SocialLoginScreenState extends State<SocialLoginScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Đăng nhập nhanh',
+            tr('Đăng nhập nhanh', 'Quick sign-in'),
             style: authText(24, weight: FontWeight.w700, height: 1.2),
           ),
           SizedBox(height: 8 * scale),
           Text(
-            'Sử dụng tài khoản có sẵn để tiếp tục',
+            tr(
+              'Sử dụng tài khoản có sẵn để tiếp tục',
+              'Use an existing account to continue',
+            ),
             style: authText(
               14,
               color: AppColors.tone(
@@ -69,7 +73,10 @@ class _SocialLoginScreenState extends State<SocialLoginScreen> {
                   } else {
                     authUnavailable(
                       context,
-                      'Đăng nhập với ${_providers[i].$2} sẽ sớm khả dụng.',
+                      tr(
+                        'Đăng nhập với ${_providers[i].$2} sẽ sớm khả dụng.',
+                        'Sign-in with ${_providers[i].$2} is coming soon.',
+                      ),
                     );
                   }
                 },
@@ -88,7 +95,10 @@ class _SocialLoginScreenState extends State<SocialLoginScreen> {
                       SizedBox(width: 25 * scale),
                       Expanded(
                         child: Text(
-                          'Đăng nhập với ${_providers[i].$2}',
+                          tr(
+                            'Đăng nhập với ${_providers[i].$2}',
+                            'Sign in with ${_providers[i].$2}',
+                          ),
                           style: authText(15, weight: FontWeight.w600),
                         ),
                       ),

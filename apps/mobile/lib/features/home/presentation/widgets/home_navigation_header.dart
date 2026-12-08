@@ -12,6 +12,7 @@ import '../../../inbox/data/inbox_preview.dart';
 import '../../../marketplace/data/marketplace_preview.dart';
 import 'home_app_bar.dart';
 import 'home_icons.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// Shared logo and actions, with the glass style preserved for Home.
 class HomeNavigationHeader extends StatefulWidget {
@@ -37,10 +38,10 @@ class HomeNavigationHeader extends StatefulWidget {
 class _HomeNavigationHeaderState extends State<HomeNavigationHeader> {
   final _search = TextEditingController();
 
-  static const _categories = [
-    ('Mã nguồn', AssetKind.sourceCode),
+  static List<(String, AssetKind)> get _categories => [
+    (tr('Mã nguồn', 'Source code'), AssetKind.sourceCode),
     ('Template', AssetKind.templateWeb),
-    ('Ứng dụng', AssetKind.mobileApp),
+    (tr('Ứng dụng', 'Apps'), AssetKind.mobileApp),
     ('Workflow', AssetKind.workflow),
   ];
 
@@ -74,17 +75,26 @@ class _HomeNavigationHeaderState extends State<HomeNavigationHeader> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Tìm tài sản số', style: AppTypography.headingMD),
+                Text(
+                  tr('Tìm tài sản số', 'Search digital assets'),
+                  style: AppTypography.headingMD,
+                ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _search,
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => submit(),
                   decoration: InputDecoration(
-                    hintText: 'Tìm mã nguồn, template, ứng dụng…',
+                    hintText: tr(
+                      'Tìm mã nguồn, template, ứng dụng…',
+                      'Search source code, templates, apps…',
+                    ),
                     prefixIcon: const Icon(HomeIcons.search),
                     suffixIcon: IconButton(
-                      tooltip: 'Tìm trong Marketplace',
+                      tooltip: tr(
+                        'Tìm trong Marketplace',
+                        'Search the Marketplace',
+                      ),
                       onPressed: submit,
                       icon: const Icon(HomeIcons.arrowRight),
                     ),

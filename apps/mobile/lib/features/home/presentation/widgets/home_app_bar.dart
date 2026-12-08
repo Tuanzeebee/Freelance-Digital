@@ -12,6 +12,7 @@ import '../../../../shared/widgets/prova_logo.dart';
 import '../../../../shared/widgets/store_purchase_notice.dart';
 import 'home_icons.dart';
 import 'home_tour.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class HomeAppBar extends StatelessWidget {
   const HomeAppBar({
@@ -97,7 +98,7 @@ class HomeAppBar extends StatelessWidget {
                       _HomeHeaderAction(
                         key: tourTargets ? HomeTour.search : null,
                         icon: HomeIcons.search,
-                        label: 'Tìm kiếm',
+                        label: tr('Tìm kiếm', 'Search'),
                         onTap: onSearch,
                         plain: plain,
                       ),
@@ -106,14 +107,14 @@ class HomeAppBar extends StatelessWidget {
                       icon: storeBuildOf(context)
                           ? HomeIcons.receipt
                           : HomeIcons.shoppingCart,
-                      label: 'Đơn hàng của tôi',
+                      label: tr('Đơn hàng của tôi', 'My orders'),
                       onTap: onOpenOrders,
                       plain: plain,
                     ),
                     _HomeHeaderAction(
                       key: tourTargets ? HomeTour.bell : null,
                       icon: HomeIcons.bell,
-                      label: 'Thông báo',
+                      label: tr('Thông báo', 'Notifications'),
                       hasUnread: hasUnreadNotifications,
                       onTap: onOpenNotifications,
                       plain: plain,
@@ -121,7 +122,7 @@ class HomeAppBar extends StatelessWidget {
                     _HomeHeaderAction(
                       key: tourTargets ? HomeTour.menu : null,
                       icon: HomeIcons.menu,
-                      label: 'Menu Trang chủ',
+                      label: tr('Menu Trang chủ', 'Home menu'),
                       onTap: onOpenMenu,
                       plain: plain,
                     ),
@@ -177,7 +178,7 @@ class HomeAppBar extends StatelessWidget {
               child: onBack == null
                   ? wordmark
                   : Tooltip(
-                      message: 'Quay lại',
+                      message: tr('Quay lại', 'Back'),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
                         onTap: onBack,
@@ -199,7 +200,7 @@ class HomeAppBar extends StatelessWidget {
           else
             IconButton(
               onPressed: onOpenProfile,
-              tooltip: 'Tài khoản',
+              tooltip: tr('Tài khoản', 'Account'),
               padding: EdgeInsets.zero,
               icon: avatar,
             ),
@@ -234,8 +235,8 @@ class _HomeHeaderAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: switch (hasUnread) {
-      true => 'Có thông báo chưa đọc',
-      false => 'Không có thông báo chưa đọc',
+      true => tr('Có thông báo chưa đọc', 'You have unread notifications'),
+      false => tr('Không có thông báo chưa đọc', 'No unread notifications'),
       null => null,
     },
     child: IconButton(

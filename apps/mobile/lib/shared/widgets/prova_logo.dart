@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/config/theme/app_colors.dart';
 import '../../core/config/theme/app_shadows.dart';
 import '../../core/config/theme/app_typography.dart';
+import '../../core/config/app_prefs.dart';
 
 /// Pure-Flutter rendering of the Prova logo (cobalt variant, as on the web for
 /// light backgrounds). Used in the app bar and job cards; the onboarding
@@ -323,9 +324,11 @@ class NotificationBell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: hasUnread ? 'Có thông báo chưa đọc' : 'Không có thông báo chưa đọc',
+    label: hasUnread
+        ? tr('Có thông báo chưa đọc', 'You have unread notifications')
+        : tr('Không có thông báo chưa đọc', 'No unread notifications'),
     child: IconButton(
-      tooltip: 'Thông báo',
+      tooltip: tr('Thông báo', 'Notifications'),
       onPressed: onTap,
       icon: Badge(
         isLabelVisible: hasUnread,

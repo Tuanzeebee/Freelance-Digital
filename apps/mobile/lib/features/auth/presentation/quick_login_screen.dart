@@ -21,6 +21,7 @@ import '../data/auth_session.dart';
 import 'widgets/complete_sign_in.dart';
 import 'widgets/login_reference_icon.dart';
 import 'widgets/otp_code_input.dart';
+import '../../../core/config/app_prefs.dart';
 
 class QuickLoginScreen extends StatefulWidget {
   const QuickLoginScreen({
@@ -62,7 +63,10 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Đã gửi mã xác thực đến ${widget.account.maskedEmail}.',
+            tr(
+              'Đã gửi mã xác thực đến ${widget.account.maskedEmail}.',
+              'A verification code was sent to ${widget.account.maskedEmail}.',
+            ),
           ),
         ),
       );
@@ -79,7 +83,12 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
 
   Future<void> _verify() async {
     if (_code.text.length != 6) {
-      setState(() => _inputError = 'Vui lòng nhập đủ 6 số xác thực.');
+      setState(
+        () => _inputError = tr(
+          'Vui lòng nhập đủ 6 số xác thực.',
+          'Please enter all 6 digits.',
+        ),
+      );
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
@@ -176,14 +185,17 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                                 ),
                               ),
                               const SizedBox(height: 38),
-                              const AppText.headingXL(
-                                'Đăng nhập nhanh',
+                              AppText.headingXL(
+                                tr('Đăng nhập nhanh', 'Quick sign-in'),
                                 color: AppColors.textOnDark,
                                 weight: FontWeight.w700,
                               ),
                               const SizedBox(height: AppSpacing.sm),
-                              const AppText.body(
-                                'Tiếp tục bằng tài khoản đã lưu',
+                              AppText.body(
+                                tr(
+                                  'Tiếp tục bằng tài khoản đã lưu',
+                                  'Continue with your saved account',
+                                ),
                                 color: AppColors.textOnDarkSub,
                               ),
                               const SizedBox(height: AppSpacing.xl),
@@ -215,27 +227,30 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                         Text.rich(
                           TextSpan(
                             children: [
-                              const TextSpan(
-                                text: 'Bằng việc tiếp tục, bạn đồng ý với\n',
+                              TextSpan(
+                                text: tr(
+                                  'Bằng việc tiếp tục, bạn đồng ý với\n',
+                                  'By continuing, you agree to Prova’s\n',
+                                ),
                               ),
                               legalLinkSpan(
                                 context,
-                                'Điều khoản',
+                                tr('Điều khoản', 'Terms'),
                                 LegalPage.terms,
                                 AppTypography.bodySM.copyWith(
                                   color: AppColors.primary,
                                 ),
                               ),
-                              const TextSpan(text: ' và '),
+                              TextSpan(text: tr(' và ', ' and ')),
                               legalLinkSpan(
                                 context,
-                                'Chính sách bảo mật',
+                                tr('Chính sách bảo mật', 'Privacy Policy'),
                                 LegalPage.privacy,
                                 AppTypography.bodySM.copyWith(
                                   color: AppColors.primary,
                                 ),
                               ),
-                              const TextSpan(text: ' của Prova.'),
+                              TextSpan(text: tr(' của Prova.', '.')),
                             ],
                           ),
                           textAlign: TextAlign.center,
@@ -285,7 +300,7 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const AppText.headingLG('Xin chào,'),
+                    AppText.headingLG(tr('Xin chào,', 'Hello,')),
                     const SizedBox(height: AppSpacing.xs),
                     AppText.headingXL(
                       widget.account.displayName,
@@ -303,7 +318,10 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                   children: [
                     IconButton(
                       key: const Key('quick-login-biometric'),
-                      tooltip: 'Đăng nhập bằng sinh trắc học',
+                      tooltip: tr(
+                        'Đăng nhập bằng sinh trắc học',
+                        'Sign in with biometrics',
+                      ),
                       onPressed:
                           auth.busy ||
                               !auth.biometricAvailable ||
@@ -321,8 +339,8 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                       icon: const Icon(HomeIcons.fingerprint, size: 44),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    const AppText.labelSM(
-                      'Sinh trắc học',
+                    AppText.labelSM(
+                      tr('Sinh trắc học', 'Biometrics'),
                       color: AppColors.primary,
                       align: TextAlign.center,
                     ),
@@ -334,7 +352,9 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
           const SizedBox(height: AppSpacing.xl),
           if (auth.needsMfa || widget.account.email.isNotEmpty) ...[
             AppText.label(
-              auth.needsMfa ? 'Nhập mã xác thực hai bước' : 'Nhập mã xác thực',
+              auth.needsMfa
+                  ? tr('Nhập mã xác thực hai bước', 'Enter your two-step code')
+                  : tr('Nhập mã xác thực', 'Enter the verification code'),
               color: AppColors.textSecondary,
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -347,8 +367,8 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                 if (_inputError != null) setState(() => _inputError = null);
               },
               label: auth.needsMfa
-                  ? 'Mã xác thực hai bước 6 số'
-                  : 'Mã xác thực email 6 số',
+                  ? tr('Mã xác thực hai bước 6 số', '6-digit two-step code')
+                  : tr('Mã xác thực email 6 số', '6-digit email code'),
             ),
           ],
           if (error != null)
@@ -361,13 +381,20 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
             ),
           const SizedBox(height: AppSpacing.md),
           if (auth.needsMfa)
-            const AppText.bodySM('Mở ứng dụng xác thực của bạn để lấy mã 6 số.')
+            AppText.bodySM(
+              tr(
+                'Mở ứng dụng xác thực của bạn để lấy mã 6 số.',
+                'Open your authenticator app to get the 6-digit code.',
+              ),
+            )
           else if (widget.account.email.isEmpty &&
               widget.account.method == 'wallet')
-            const AppText.bodySM(
-              'Tài khoản này đăng nhập bằng ví. '
-              'Hãy dùng sinh trắc học hoặc "Đăng nhập bằng Ví".',
-              key: Key('quick-login-wallet'),
+            AppText.bodySM(
+              tr(
+                'Tài khoản này đăng nhập bằng ví. Hãy dùng sinh trắc học hoặc "Đăng nhập bằng Ví".',
+                'This account signs in with a wallet. Use biometrics or "Sign in with a wallet".',
+              ),
+              key: const Key('quick-login-wallet'),
             )
           else if (widget.account.email.isEmpty)
             // Google (or saved before the method was recorded): a code sent
@@ -394,7 +421,7 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                 width: 22,
                 height: 22,
               ),
-              label: const Text('Tiếp tục với Google'),
+              label: Text(tr('Tiếp tục với Google', 'Continue with Google')),
             )
           else
             OutlinedButton.icon(
@@ -414,8 +441,14 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
               icon: const Icon(Icons.send_outlined, size: 20),
               label: Text(
                 _remaining > 0
-                    ? 'Gửi lại sau ${_remaining}s'
-                    : 'Gửi yêu cầu mã xác nhận',
+                    ? tr(
+                        'Gửi lại sau ${_remaining}s',
+                        'Resend in ${_remaining}s',
+                      )
+                    : tr(
+                        'Gửi yêu cầu mã xác nhận',
+                        'Request a verification code',
+                      ),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -436,10 +469,10 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         color: AppColors.surface,
-                        semanticsLabel: 'Đang xác thực',
+                        semanticsLabel: tr('Đang xác thực', 'Verifying'),
                       ),
                     )
-                  : const Text('Đăng nhập'),
+                  : Text(tr('Đăng nhập', 'Sign in')),
             ),
           ],
           const SizedBox(height: AppSpacing.md),
@@ -449,12 +482,12 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
             children: [
               _alternative(
                 HomeIcons.wallet,
-                'Đăng nhập bằng Ví',
+                tr('Đăng nhập bằng Ví', 'Sign in with a wallet'),
                 RouteNames.loginWallet,
               ),
               _alternative(
                 Icons.sync_rounded,
-                'Đổi phương thức',
+                tr('Đổi phương thức', 'Use another method'),
                 RouteNames.loginMethods,
               ),
             ],

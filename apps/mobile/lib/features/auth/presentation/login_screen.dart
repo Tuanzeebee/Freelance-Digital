@@ -14,6 +14,7 @@ import '../data/auth_controller.dart';
 import 'widgets/auth_option_scaffold.dart' show authUnavailable;
 import 'widgets/complete_sign_in.dart';
 import 'widgets/login_reference_icon.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Native login selector measured inside the phone frame at 384 × 784.
 class LoginScreen extends StatelessWidget {
@@ -157,7 +158,10 @@ class LoginScreen extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Chọn cách đăng nhập',
+                                      tr(
+                                        'Chọn cách đăng nhập',
+                                        'Choose how to sign in',
+                                      ),
                                       style: _text(
                                         23,
                                         color: Colors.white,
@@ -167,7 +171,10 @@ class LoginScreen extends StatelessWidget {
                                     ),
                                     SizedBox(height: 5 * scale),
                                     Text(
-                                      'Tiếp tục với phương thức phù hợp cho bạn',
+                                      tr(
+                                        'Tiếp tục với phương thức phù hợp cho bạn',
+                                        'Continue with the method that suits you',
+                                      ),
                                       style: _text(
                                         13.5,
                                         color: const Color(0xFFC4CEE0),
@@ -204,8 +211,14 @@ class LoginScreen extends StatelessWidget {
                                 context,
                                 scale,
                                 key: const Key('login-email-card'),
-                                title: 'Đăng nhập bằng Email',
-                                subtitle: 'Nhận mã OTP qua email',
+                                title: tr(
+                                  'Đăng nhập bằng Email',
+                                  'Sign in with email',
+                                ),
+                                subtitle: tr(
+                                  'Nhận mã OTP qua email',
+                                  'Get a code by email',
+                                ),
                                 leading: LoginReferenceIcon(
                                   region: const Rect.fromLTWH(
                                     151,
@@ -224,7 +237,10 @@ class LoginScreen extends StatelessWidget {
                                 _card(
                                   context,
                                   scale,
-                                  title: 'Đăng nhập bằng Ví',
+                                  title: tr(
+                                    'Đăng nhập bằng Ví',
+                                    'Sign in with a wallet',
+                                  ),
                                   subtitle: 'Core.app, MetaMask, OKX Wallet',
                                   leading: LoginReferenceIcon(
                                     region: const Rect.fromLTWH(
@@ -280,7 +296,9 @@ class LoginScreen extends StatelessWidget {
                                 SizedBox(height: 8 * scale),
                                 TextButton(
                                   onPressed: () => context.go(RouteNames.home),
-                                  child: const Text('Xem trước Prova'),
+                                  child: Text(
+                                    tr('Xem trước Prova', 'Preview Prova'),
+                                  ),
                                 ),
                               ],
                               SizedBox(height: 8 * scale),
@@ -333,13 +351,15 @@ class LoginScreen extends StatelessWidget {
                                 key: const Key('login-legal'),
                                 TextSpan(
                                   children: [
-                                    const TextSpan(
-                                      text:
-                                          'Bằng việc tiếp tục, bạn đồng ý với\n',
+                                    TextSpan(
+                                      text: tr(
+                                        'Bằng việc tiếp tục, bạn đồng ý với\n',
+                                        'By continuing, you agree to Prova’s\n',
+                                      ),
                                     ),
                                     legalLinkSpan(
                                       context,
-                                      'Điều khoản',
+                                      tr('Điều khoản', 'Terms'),
                                       LegalPage.terms,
                                       _text(
                                         11,
@@ -347,10 +367,13 @@ class LoginScreen extends StatelessWidget {
                                         weight: FontWeight.w600,
                                       ),
                                     ),
-                                    const TextSpan(text: ' và '),
+                                    TextSpan(text: tr(' và ', ' and ')),
                                     legalLinkSpan(
                                       context,
-                                      'Chính sách bảo mật',
+                                      tr(
+                                        'Chính sách bảo mật',
+                                        'Privacy Policy',
+                                      ),
                                       LegalPage.privacy,
                                       _text(
                                         11,
@@ -358,7 +381,7 @@ class LoginScreen extends StatelessWidget {
                                         weight: FontWeight.w600,
                                       ),
                                     ),
-                                    const TextSpan(text: ' của Prova.'),
+                                    TextSpan(text: tr(' của Prova.', '.')),
                                   ],
                                 ),
                                 textAlign: TextAlign.center,
@@ -522,7 +545,13 @@ class LoginScreen extends StatelessWidget {
       if (auth != null && auth.privy.configured) {
         runSignIn(context, auth, auth.signInWithGoogle);
       } else {
-        authUnavailable(context, 'Đăng nhập với $label sẽ sớm khả dụng.');
+        authUnavailable(
+          context,
+          tr(
+            'Đăng nhập với $label sẽ sớm khả dụng.',
+            'Sign-in with $label is coming soon.',
+          ),
+        );
       }
     },
     style: OutlinedButton.styleFrom(

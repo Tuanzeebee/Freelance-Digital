@@ -6,6 +6,7 @@ import 'widgets/auth_option_scaffold.dart';
 import 'widgets/complete_sign_in.dart';
 import 'widgets/login_reference_icon.dart';
 import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/app_prefs.dart';
 
 class WalletLoginScreen extends StatefulWidget {
   const WalletLoginScreen({super.key, this.initialProvider, this.auth});
@@ -17,24 +18,24 @@ class WalletLoginScreen extends StatefulWidget {
 
 class _WalletLoginScreenState extends State<WalletLoginScreen> {
   late String? _selected = widget.initialProvider;
-  static const _wallets = <(String, String, String, Rect)>[
+  static List<(String, String, String, Rect)> get _wallets => [
     (
       'core',
       'Core.app',
-      'Kết nối với ví Core.app',
-      Rect.fromLTWH(180, 1025, 49, 48),
+      tr('Kết nối với ví Core.app', 'Connect with Core.app'),
+      const Rect.fromLTWH(180, 1025, 49, 48),
     ),
     (
       'metamask',
       'MetaMask',
-      'Kết nối với ví MetaMask',
-      Rect.fromLTWH(404, 1027, 47, 45),
+      tr('Kết nối với ví MetaMask', 'Connect with MetaMask'),
+      const Rect.fromLTWH(404, 1027, 47, 45),
     ),
     (
       'okx',
       'OKX Wallet',
-      'Kết nối với ví OKX Wallet',
-      Rect.fromLTWH(633, 1025, 51, 48),
+      tr('Kết nối với ví OKX Wallet', 'Connect with OKX Wallet'),
+      const Rect.fromLTWH(633, 1025, 51, 48),
     ),
   ];
 
@@ -69,7 +70,10 @@ class _WalletLoginScreenState extends State<WalletLoginScreen> {
                 } else {
                   authUnavailable(
                     context,
-                    'Kết nối ${_wallets[i].$2} sẽ sớm khả dụng.',
+                    tr(
+                      'Kết nối ${_wallets[i].$2} sẽ sớm khả dụng.',
+                      'Connecting ${_wallets[i].$2} is coming soon.',
+                    ),
                   );
                 }
               },
@@ -147,12 +151,15 @@ class _WalletLoginScreenState extends State<WalletLoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Kết nối ví an toàn',
+                      tr('Kết nối ví an toàn', 'Safe wallet connection'),
                       style: authText(13, weight: FontWeight.w600),
                     ),
                     SizedBox(height: 5 * scale),
                     Text(
-                      'Chúng tôi chỉ yêu cầu quyền xem địa chỉ ví.\nKhông truy cập và không thể chuyển tài sản của bạn.',
+                      tr(
+                        'Chúng tôi chỉ yêu cầu quyền xem địa chỉ ví.\nKhông truy cập và không thể chuyển tài sản của bạn.',
+                        'We only ask to see your wallet address.\nWe cannot access or move your assets.',
+                      ),
                       style: authText(
                         12,
                         color: AppColors.tone(

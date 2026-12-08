@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/config/theme/app_colors.dart';
 import '../../core/config/theme/app_radius.dart';
 import '../../core/config/theme/app_typography.dart';
+import '../../core/config/app_prefs.dart';
 
 /// Pill chip showing a skill keyword ("Figma", "UI/UX Design", …) on the
 /// project detail screen.
@@ -66,7 +67,7 @@ class MatchScoreChip extends StatelessWidget {
         borderRadius: AppRadius.badge,
       ),
       child: Text(
-        '$percent% phù hợp',
+        tr('$percent% phù hợp', '$percent% match'),
         style: AppTypography.labelSM.copyWith(color: color),
       ),
     );

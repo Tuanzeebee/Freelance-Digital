@@ -5,30 +5,49 @@ import 'widgets/onboarding_choice_grid.dart';
 import 'widgets/onboarding_grid_card.dart';
 import 'widgets/onboarding_icon_tile.dart';
 import 'widgets/onboarding_scaffold.dart';
+import '../../../core/config/app_prefs.dart';
 
 enum OnboardingInterest {
   sourceCode('fullstack_dev', 'Source code\nFullstack', OnboardingGlyph.code),
-  music('audio_music', 'Âm nhạc', OnboardingGlyph.music),
+  music('audio_music', 'Âm nhạc', OnboardingGlyph.music, 'Music'),
   gameAssets('audio_3d', 'Assets game', OnboardingGlyph.game),
   ai('ai_ml', 'LLM / AI', OnboardingGlyph.brain),
   web3('web3_blockchain', 'Web3', OnboardingGlyph.box),
   uiUx('ui_ux_design', 'UI/UX', OnboardingGlyph.design),
   mobileApp('mobile_app', 'Mobile App', OnboardingGlyph.phone),
   saasTemplate('templates_no_code', 'SaaS Template', OnboardingGlyph.layers),
-  marketing('digital_marketing', 'Marketing số', OnboardingGlyph.megaphone),
-  writing('writing_translation', 'Viết & dịch thuật', OnboardingGlyph.pen),
+  marketing(
+    'digital_marketing',
+    'Marketing số',
+    OnboardingGlyph.megaphone,
+    'Digital marketing',
+  ),
+  writing(
+    'writing_translation',
+    'Viết & dịch thuật',
+    OnboardingGlyph.pen,
+    'Writing & translation',
+  ),
   education(
     'education_coaching',
     'Giáo dục & coaching',
     OnboardingGlyph.graduation,
+    'Education & coaching',
   ),
-  other('other', 'Khác', OnboardingGlyph.more);
+  other('other', 'Khác', OnboardingGlyph.more, 'Other');
 
-  const OnboardingInterest(this.apiValue, this.label, this.icon);
+  const OnboardingInterest(
+    this.apiValue,
+    this._label,
+    this.icon, [
+    this._labelEn,
+  ]);
 
   /// Value of `entity.OnboardingDomains` in user-service.
   final String apiValue;
-  final String label;
+  final String _label;
+  final String? _labelEn;
+  String get label => _labelEn == null ? _label : tr(_label, _labelEn);
   final OnboardingGlyph icon;
 }
 
@@ -61,9 +80,14 @@ class _InterestSelectionScreenState extends State<InterestSelectionScreen> {
   @override
   Widget build(BuildContext context) => OnboardingScaffold(
     step: 3,
-    title: 'Lĩnh vực hoặc kỹ năng bạn quan tâm?',
-    description:
-        'Chọn một hoặc nhiều lĩnh vực để cá nhân hóa sản phẩm, job và đề xuất AI.',
+    title: tr(
+      'Lĩnh vực hoặc kỹ năng bạn quan tâm?',
+      'Which fields or skills interest you?',
+    ),
+    description: tr(
+      'Chọn một hoặc nhiều lĩnh vực để cá nhân hóa sản phẩm, job và đề xuất AI.',
+      'Pick one or more fields to tailor products, jobs and AI suggestions.',
+    ),
     onContinue: _interests.isEmpty
         ? null
         : () => widget.onContinue(Set.unmodifiable(_interests)),

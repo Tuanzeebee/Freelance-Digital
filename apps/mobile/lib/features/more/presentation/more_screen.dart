@@ -19,6 +19,7 @@ import '../../home/presentation/widgets/home_icons.dart';
 import '../../home/presentation/widgets/home_navigation_header.dart';
 import '../../inbox/data/inbox_preview.dart';
 import 'widgets/more_menu.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Function directory. Custom shortcuts stay on this device for this session.
 class MoreScreen extends ConsumerStatefulWidget {
@@ -79,13 +80,16 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     final draft = {..._quickIds};
     final selected = await showProvaSettingsSheet<Set<String>>(
       context,
-      title: 'Tùy chỉnh truy cập nhanh',
+      title: tr('Tùy chỉnh truy cập nhanh', 'Customize quick access'),
       content: (sheetContext) => StatefulBuilder(
         builder: (_, update) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AppText.bodySM(
-              'Chọn các mục muốn hiển thị. Lựa chọn áp dụng trong phiên này.',
+            AppText.bodySM(
+              tr(
+                'Chọn các mục muốn hiển thị. Lựa chọn áp dụng trong phiên này.',
+                'Pick the items to show. Your choice lasts for this session.',
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             for (final entry in quickMenu)
@@ -107,11 +111,11 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                   ..clear()
                   ..addAll(quickMenu.map((entry) => entry.id));
               }),
-              child: const Text('Khôi phục mặc định'),
+              child: Text(tr('Khôi phục mặc định', 'Restore defaults')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(sheetContext, draft),
-              child: const Text('Lưu thay đổi'),
+              child: Text(tr('Lưu thay đổi', 'Save changes')),
             ),
           ],
         ),
@@ -142,27 +146,39 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
 
   void _showHelp() => showProvaSettingsSheet<void>(
     context,
-    title: 'Trung tâm trợ giúp',
+    title: tr('Trung tâm trợ giúp', 'Help center'),
     content: (sheetContext) => Column(
       children: [
         for (final (label, description, path) in [
           (
             storeBuildOf(context)
-                ? 'Xem tài sản số'
-                : 'Hướng dẫn mua tài sản số',
+                ? tr('Xem tài sản số', 'Browse digital assets')
+                : tr('Hướng dẫn mua tài sản số', 'How to buy digital assets'),
             storeBuildOf(context)
-                ? 'Xem sản phẩm và thông tin người bán.'
-                : 'Xem sản phẩm, tạo đơn và thanh toán.',
+                ? tr(
+                    'Xem sản phẩm và thông tin người bán.',
+                    'See products and seller details.',
+                  )
+                : tr(
+                    'Xem sản phẩm, tạo đơn và thanh toán.',
+                    'See products, place an order and pay.',
+                  ),
             RouteNames.marketplace,
           ),
           (
-            'Thuê Freelancer',
-            'Đăng Job và nhận đề xuất phù hợp.',
+            tr('Thuê Freelancer', 'Hire a freelancer'),
+            tr(
+              'Đăng Job và nhận đề xuất phù hợp.',
+              'Post a job and get matching proposals.',
+            ),
             RouteNames.jobCreate,
           ),
           (
-            'Bảo mật tài khoản',
-            'Xem các lựa chọn bảo vệ tài khoản.',
+            tr('Bảo mật tài khoản', 'Account security'),
+            tr(
+              'Xem các lựa chọn bảo vệ tài khoản.',
+              'See the ways to protect your account.',
+            ),
             RouteNames.settings,
           ),
         ])
@@ -272,12 +288,18 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                                     size: 32,
                                   ),
                                   const SizedBox(height: AppSpacing.md),
-                                  const AppText.headingMD(
-                                    'Không tìm thấy chức năng',
+                                  AppText.headingMD(
+                                    tr(
+                                      'Không tìm thấy chức năng',
+                                      'No matching feature',
+                                    ),
                                   ),
                                   const SizedBox(height: AppSpacing.sm),
-                                  const AppText.body(
-                                    'Thử tên chức năng hoặc từ khóa khác.',
+                                  AppText.body(
+                                    tr(
+                                      'Thử tên chức năng hoặc từ khóa khác.',
+                                      'Try another feature name or keyword.',
+                                    ),
                                     align: TextAlign.center,
                                   ),
                                 ],
@@ -285,17 +307,17 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                             ),
                           if (query.isEmpty || quick.isNotEmpty)
                             _MenuGroup(
-                              title: 'Truy cập nhanh',
+                              title: tr('Truy cập nhanh', 'Quick access'),
                               entries: quick,
                               onOpen: _open,
                               action: TextButton(
                                 onPressed: _customize,
-                                child: const Row(
+                                child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text('Tùy chỉnh'),
-                                    SizedBox(width: AppSpacing.xs),
-                                    Icon(HomeIcons.settings, size: 17),
+                                    Text(tr('Tùy chỉnh', 'Customize')),
+                                    const SizedBox(width: AppSpacing.xs),
+                                    const Icon(HomeIcons.settings, size: 17),
                                   ],
                                 ),
                               ),
@@ -304,7 +326,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                             if (query.isEmpty || quick.isNotEmpty)
                               const SizedBox(height: AppSpacing.lg),
                             _MenuGroup(
-                              title: 'Quản lý & tiện ích',
+                              title: tr('Quản lý & tiện ích', 'Manage & tools'),
                               entries: utilities,
                               onOpen: _open,
                             ),
@@ -340,7 +362,10 @@ class _MoreHeaderSearch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Tìm chức năng, dịch vụ trên Prova',
+    label: tr(
+      'Tìm chức năng, dịch vụ trên Prova',
+      'Search Prova features and services',
+    ),
     child: LayoutBuilder(
       builder: (context, constraints) => TextField(
         key: const Key('more-header-search'),
@@ -352,7 +377,9 @@ class _MoreHeaderSearch extends StatelessWidget {
         onSubmitted: (_) => focusNode.unfocus(),
         onTapOutside: (_) => focusNode.unfocus(),
         decoration: InputDecoration(
-          hintText: constraints.maxWidth < 190 ? 'Tìm…' : 'Tìm chức năng',
+          hintText: constraints.maxWidth < 190
+              ? tr('Tìm…', 'Search…')
+              : tr('Tìm chức năng', 'Search features'),
           hintStyle: AppTypography.bodyMD,
           filled: true,
           fillColor: AppColors.surfaceSecondary,
@@ -380,7 +407,9 @@ class _MoreHeaderSearch extends StatelessWidget {
             minHeight: 44,
           ),
           suffixIcon: IconButton(
-            tooltip: hasQuery ? 'Xóa tìm kiếm' : 'Đóng tìm kiếm',
+            tooltip: hasQuery
+                ? tr('Xóa tìm kiếm', 'Clear search')
+                : tr('Đóng tìm kiếm', 'Close search'),
             onPressed: onClear,
             icon: const Icon(HomeIcons.x, size: 18),
           ),
@@ -434,10 +463,13 @@ class _MenuGroup extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             if (entries.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(AppSpacing.sm),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.sm),
                 child: AppText.body(
-                  'Chọn Tùy chỉnh để thêm mục truy cập nhanh.',
+                  tr(
+                    'Chọn Tùy chỉnh để thêm mục truy cập nhanh.',
+                    'Tap Customize to add quick-access items.',
+                  ),
                 ),
               )
             else

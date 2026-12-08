@@ -3,6 +3,7 @@ import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import 'home_icons.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class HomeBottomNav extends StatelessWidget {
   static const messagesIndex = 2;
@@ -21,12 +22,12 @@ class HomeBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const items = <(IconData, String)>[
-      (HomeIcons.house, 'Trang chủ'),
-      (HomeIcons.compass, 'Khám phá'),
-      (HomeIcons.message, 'Tin nhắn'),
-      (HomeIcons.user, 'Tài khoản'),
-      (Icons.grid_view_rounded, 'Thêm'),
+    final items = <(IconData, String)>[
+      (HomeIcons.house, tr('Trang chủ', 'Home')),
+      (HomeIcons.compass, tr('Khám phá', 'Explore')),
+      (HomeIcons.message, tr('Tin nhắn', 'Messages')),
+      (HomeIcons.user, tr('Tài khoản', 'Account')),
+      (Icons.grid_view_rounded, tr('Thêm', 'More')),
     ];
     return _navigationBar(items);
   }
@@ -50,7 +51,10 @@ class HomeBottomNav extends StatelessWidget {
                     button: true,
                     selected: index == currentIndex,
                     value: index == messagesIndex && unreadMessages > 0
-                        ? '$unreadMessages tin nhắn chưa đọc'
+                        ? tr(
+                            '$unreadMessages tin nhắn chưa đọc',
+                            '$unreadMessages unread messages',
+                          )
                         : null,
                     child: Material(
                       color: index == currentIndex

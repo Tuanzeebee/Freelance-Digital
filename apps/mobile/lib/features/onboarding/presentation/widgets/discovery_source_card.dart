@@ -1,23 +1,26 @@
 import 'package:flutter/material.dart';
 import 'discovery_source_icon.dart';
 import 'onboarding_grid_card.dart';
+import '../../../../core/config/app_prefs.dart';
 
 enum DiscoverySource {
   youtube('youtube', 'YouTube'),
   tiktok('tiktok', 'TikTok'),
   facebook('facebook_x', 'Facebook'),
   google('google', 'Google Search'),
-  friends('friend_referral', 'Bạn bè giới thiệu'),
+  friends('friend_referral', 'Bạn bè giới thiệu', 'A friend'),
   // ponytail: user-service has no Web3 community source, so it counts as
   // `other` until the backend adds one.
-  web3('other', 'Cộng đồng Web3'),
-  other('other', 'Khác');
+  web3('other', 'Cộng đồng Web3', 'Web3 community'),
+  other('other', 'Khác', 'Other');
 
-  const DiscoverySource(this.apiValue, this.label);
+  const DiscoverySource(this.apiValue, this._label, [this._labelEn]);
 
   /// Value of `entity.OnboardingSources` in user-service.
   final String apiValue;
-  final String label;
+  final String _label;
+  final String? _labelEn;
+  String get label => _labelEn == null ? _label : tr(_label, _labelEn);
 }
 
 class DiscoverySourceCard extends StatelessWidget {
