@@ -39,9 +39,10 @@ class NftOwnershipScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(
+      value: AppColors.statusBarStyle.copyWith(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness:
+            AppColors.statusBarStyle.statusBarIconBrightness,
       ),
       child: Scaffold(
         backgroundColor: AppColors.surface,

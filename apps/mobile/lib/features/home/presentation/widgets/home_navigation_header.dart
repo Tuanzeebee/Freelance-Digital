@@ -158,7 +158,7 @@ class ProvaTabAppBar extends StatelessWidget implements PreferredSizeWidget {
         bottom: Radius.circular(AppRadius.xxl),
       );
       return AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark.copyWith(
+        value: AppColors.statusBarStyle.copyWith(
           statusBarColor: Colors.transparent,
           systemNavigationBarColor: AppColors.surface,
           systemNavigationBarIconBrightness: Brightness.dark,

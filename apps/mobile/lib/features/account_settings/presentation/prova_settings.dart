@@ -95,7 +95,7 @@ class _ProvaSettingsState extends State<ProvaSettings> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.surfaceSecondary,
     body: AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: AppColors.statusBarStyle,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -297,7 +297,7 @@ class _SettingsHeader extends StatelessWidget {
           Expanded(
             child: Semantics(
               header: true,
-              child: const AppText.headingXL(
+              child: AppText.headingXL(
                 'Cài đặt',
                 weight: FontWeight.w800,
                 color: provaSettingsInk,
@@ -311,11 +311,7 @@ class _SettingsHeader extends StatelessWidget {
               backgroundColor: AppColors.primary.withValues(alpha: 0.06),
               shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
             ),
-            icon: const Icon(
-              HomeIcons.house,
-              size: 22,
-              color: provaSettingsInk,
-            ),
+            icon: Icon(HomeIcons.house, size: 22, color: provaSettingsInk),
           ),
         ],
       ),

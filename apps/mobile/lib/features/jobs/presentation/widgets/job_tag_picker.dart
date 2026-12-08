@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'jobs_ui.dart';
+import '../../../../core/config/theme/app_colors.dart';
 
 /// A list the client types into (Enter adds the text) or ticks from
 /// [catalog]: + drops the list down to scroll through, without the
@@ -69,12 +70,12 @@ class _JobTagPickerState extends State<JobTagPicker> {
           style: MenuStyle(
             minimumSize: WidgetStatePropertyAll(Size(box.maxWidth, 0)),
             maximumSize: WidgetStatePropertyAll(Size(box.maxWidth, 300)),
-            backgroundColor: const WidgetStatePropertyAll(Colors.white),
+            backgroundColor: WidgetStatePropertyAll(AppColors.surface),
             elevation: const WidgetStatePropertyAll(4),
             shape: WidgetStatePropertyAll(
               RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: JobsStyle.line),
+                side: BorderSide(color: JobsStyle.line),
               ),
             ),
           ),

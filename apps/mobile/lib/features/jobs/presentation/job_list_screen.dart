@@ -9,6 +9,7 @@ import '../../home/presentation/widgets/home_icons.dart';
 import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
 import 'widgets/jobs_ui.dart';
+import '../../../core/config/theme/app_colors.dart';
 
 class JobListScreen extends ConsumerStatefulWidget {
   const JobListScreen({super.key});
@@ -99,7 +100,7 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
             decoration: JobsStyle.input(
               context,
               hint: 'Tìm kiếm job (ví dụ: React, Web3, UI/UX...)',
-              prefix: const Icon(
+              prefix: Icon(
                 Icons.search_rounded,
                 size: 20,
                 color: JobsStyle.muted,
@@ -124,7 +125,7 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
                     style: TextButton.styleFrom(
                       backgroundColor: _category == category
                           ? JobsStyle.blue
-                          : Colors.white,
+                          : AppColors.surface,
                       foregroundColor: _category == category
                           ? Colors.white
                           : JobsStyle.muted,

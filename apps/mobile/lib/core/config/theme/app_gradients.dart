@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../app_prefs.dart';
+
 import 'app_colors.dart';
 
 /// Gradient presets used throughout the app.
@@ -45,9 +47,13 @@ class AppGradients {
     end: Alignment.topRight,
   );
 
-  static const LinearGradient homeBackground = LinearGradient(
-    colors: [Color(0x59FFFFFF), Color(0x35FFFFFF), Color(0x1FFFFFFF)],
-    stops: [0, 0.29, 1],
+  /// Veil over the home artwork: white in light mode, Navy Prova in dark
+  /// mode so section titles stay readable below the header.
+  static LinearGradient get homeBackground => LinearGradient(
+    colors: AppPrefs.dark
+        ? const [Color(0x99020617), Color(0xE6020617), Color(0xFF020617)]
+        : const [Color(0x59FFFFFF), Color(0x35FFFFFF), Color(0x1FFFFFFF)],
+    stops: const [0, 0.29, 1],
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
   );

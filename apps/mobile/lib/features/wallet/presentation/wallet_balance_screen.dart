@@ -132,7 +132,7 @@ class WalletBalanceScreen extends ConsumerWidget {
                   WalletFlow.spending,
                 ),
             ].indexed) ...[
-          if (i > 0) const Divider(height: 1, color: RefTokens.statDivider),
+          if (i > 0) Divider(height: 1, color: RefTokens.statDivider),
           _BalanceRow(
             title,
             caption,
@@ -315,11 +315,7 @@ class _BalanceRow extends StatelessWidget {
               align: TextAlign.end,
             ),
           ),
-          const Icon(
-            Icons.chevron_right_rounded,
-            size: 18,
-            color: RefTokens.ink,
-          ),
+          Icon(Icons.chevron_right_rounded, size: 18, color: RefTokens.ink),
         ],
       ),
     ),

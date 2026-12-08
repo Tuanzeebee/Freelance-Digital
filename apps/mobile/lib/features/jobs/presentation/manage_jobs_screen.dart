@@ -189,7 +189,7 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
                         onPressed: () => context.push(
                           RouteNames.jobStatusPath(entry.job.id),
                         ),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.more_horiz_rounded,
                           color: JobsStyle.ink,
                           size: 20,

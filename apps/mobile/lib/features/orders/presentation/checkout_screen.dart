@@ -203,7 +203,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 8,
                       children: [
-                        const AppText.body(
+                        AppText.body(
                           'Tổng thanh toán',
                           color: RefTokens.cardMeta,
                         ),
@@ -396,16 +396,16 @@ class _PaymentPanel extends StatelessWidget {
             _Countdown(left!),
           ],
           SizedBox(height: 12 * scale),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.verified_user_outlined,
                   color: AppColors.primary,
                   size: 28,
                 ),
-                SizedBox(width: 14),
+                const SizedBox(width: 14),
                 Expanded(
                   child: AppText.body(
                     'Tiền được giữ trung gian đến khi bạn xác nhận hoặc hết hạn '
@@ -433,13 +433,10 @@ class _TransferSummary extends StatelessWidget {
     final fields = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const AppText.bodySM('Số tiền', color: RefTokens.cardMeta),
+        AppText.bodySM('Số tiền', color: RefTokens.cardMeta),
         AppText.price(formatVnd(payment.amountVnd)),
         const SizedBox(height: 9),
-        const AppText.bodySM(
-          'Nội dung chuyển khoản',
-          color: RefTokens.cardMeta,
-        ),
+        AppText.bodySM('Nội dung chuyển khoản', color: RefTokens.cardMeta),
         Row(
           children: [
             Flexible(
@@ -466,7 +463,7 @@ class _TransferSummary extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        const AppText.bodySM('Đơn hàng', color: RefTokens.cardMeta),
+        AppText.bodySM('Đơn hàng', color: RefTokens.cardMeta),
         AppText.mono(order.code, color: RefTokens.ink, weight: FontWeight.w700),
       ],
     );
@@ -560,10 +557,7 @@ class _BankDetails extends StatelessWidget {
     tilePadding: EdgeInsets.symmetric(horizontal: 8 * scale),
     shape: const Border(),
     collapsedShape: const Border(),
-    title: const AppText.label(
-      'Thông tin chuyển khoản mẫu',
-      color: RefTokens.ink,
-    ),
+    title: AppText.label('Thông tin chuyển khoản mẫu', color: RefTokens.ink),
     children: [
       RefInfoCard(
         scale: scale,

@@ -3,27 +3,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/app_prefs.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../shared/widgets/prova_logo.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../data/job_models.dart';
+import '../../../../core/config/theme/app_colors.dart';
 
 class JobsStyle {
-  static const ink = Color(0xFF0C1047);
-  static const muted = Color(0xFF53658C);
+  static Color get ink =>
+      AppPrefs.dark ? const Color(0xFFF1F5F9) : const Color(0xFF0C1047);
+  static Color get muted =>
+      AppPrefs.dark ? const Color(0xFF94A3B8) : const Color(0xFF53658C);
   static const blue = Color(0xFF005BFF);
-  static const line = Color(0xFFDFE6F2);
-  static const tint = Color(0xFFE7F2FF);
+  static Color get line =>
+      AppPrefs.dark ? const Color(0xFF1E293B) : const Color(0xFFDFE6F2);
+  static Color get tint =>
+      AppPrefs.dark ? const Color(0xFF10204A) : const Color(0xFFE7F2FF);
   static double scale(BuildContext context) =>
       MediaQuery.sizeOf(context).width.clamp(320, 480) / 384;
   static TextStyle text(
     double size, {
-    Color color = ink,
+    Color? color,
     FontWeight weight = FontWeight.w400,
   }) => AppTypography.sized(
     size,
-  ).copyWith(color: color, fontWeight: weight, height: 1.35);
+  ).copyWith(color: color ?? ink, fontWeight: weight, height: 1.35);
   static InputDecoration input(
     BuildContext context, {
     String? hint,
@@ -32,7 +38,7 @@ class JobsStyle {
   }) => InputDecoration(
     isDense: true,
     filled: true,
-    fillColor: Colors.white.withValues(alpha: 0.7),
+    fillColor: AppColors.surface.withValues(alpha: 0.7),
     hintText: hint,
     hintStyle: text(12.5, color: muted.withValues(alpha: 0.7)),
     contentPadding: EdgeInsets.symmetric(
@@ -45,11 +51,11 @@ class JobsStyle {
     suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 32),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: const BorderSide(color: line),
+      borderSide: BorderSide(color: line),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: const BorderSide(color: line),
+      borderSide: BorderSide(color: line),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
@@ -89,19 +95,26 @@ class JobsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = JobsStyle.scale(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(
+      value: AppColors.statusBarStyle.copyWith(
         statusBarColor: Colors.transparent,
-        systemNavigationBarColor: Colors.white,
+        systemNavigationBarColor: AppColors.surface,
       ),
       child: Scaffold(
         appBar: appBar,
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.backgroundLight,
         body: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.white, Color(0xFFF5F9FF), Colors.white],
+              colors: [
+                AppColors.backgroundLight,
+                AppColors.tone(
+                  const Color(0xFFF5F9FF),
+                  const Color(0xFF07113A),
+                ),
+                AppColors.backgroundLight,
+              ],
             ),
           ),
           alignment: Alignment.topCenter,
@@ -273,10 +286,15 @@ class JobPanel extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(padding * s),
       decoration: BoxDecoration(
-        color: color ?? Colors.white.withValues(alpha: 0.88),
+        color: color ?? AppColors.surface.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(15 * s),
         border: Border.all(
-          color: highlighted ? JobsStyle.blue : const Color(0xFFEDF2FA),
+          color: highlighted
+              ? JobsStyle.blue
+              : AppColors.tone(
+                  const Color(0xFFEDF2FA),
+                  const Color(0xFF1E293B),
+                ),
           width: highlighted ? 1.3 : 1,
         ),
         boxShadow: [
@@ -317,10 +335,10 @@ class JobAction extends StatelessWidget {
         horizontal: (compact ? 5 : 10) * s,
         vertical: (compact ? 4 : 8) * s,
       ),
-      backgroundColor: outlined ? Colors.white : JobsStyle.blue,
+      backgroundColor: outlined ? AppColors.surface : JobsStyle.blue,
       foregroundColor: outlined ? JobsStyle.blue : Colors.white,
       disabledBackgroundColor: outlined
-          ? Colors.white
+          ? AppColors.surface
           : JobsStyle.blue.withValues(alpha: 0.45),
       disabledForegroundColor: outlined
           ? JobsStyle.muted
@@ -390,7 +408,10 @@ class JobTags extends StatelessWidget {
                       label,
                       style: JobsStyle.text(
                         dense ? 10.5 : 11.5,
-                        color: JobsStyle.blue,
+                        color: AppColors.tone(
+                          JobsStyle.blue,
+                          AppColors.brandCobaltVibrant,
+                        ),
                       ),
                     ),
                   ),

@@ -513,7 +513,10 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
                     decoration: BoxDecoration(
                       color: m.party == c.role
                           ? JobsStyle.tint
-                          : const Color(0xFFF2F4F8),
+                          : AppColors.tone(
+                              const Color(0xFFF2F4F8),
+                              const Color(0xFF1E293B),
+                            ),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(m.body, style: workspaceText(11.5)),

@@ -98,7 +98,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       AppColors.surface,
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(
+      value: AppColors.statusBarStyle.copyWith(
         statusBarColor: Colors.transparent,
         systemNavigationBarColor: AppColors.surface,
         systemNavigationBarIconBrightness: Brightness.dark,

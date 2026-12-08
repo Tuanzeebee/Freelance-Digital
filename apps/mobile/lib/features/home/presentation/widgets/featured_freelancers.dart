@@ -23,7 +23,7 @@ class FreelancerPill extends StatelessWidget {
     constraints: const BoxConstraints(minHeight: 44),
     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.89),
+      color: AppColors.surface.withValues(alpha: 0.89),
       borderRadius: AppRadius.cardMD,
       boxShadow: AppShadows.card,
     ),
@@ -43,7 +43,7 @@ class FreelancerPill extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppColors.verified,
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white),
+                    border: Border.all(color: AppColors.surface),
                   ),
                 ),
               ),

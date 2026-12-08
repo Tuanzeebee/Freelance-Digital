@@ -32,7 +32,7 @@ class ExplorePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.dark.copyWith(
+    value: AppColors.statusBarStyle.copyWith(
       statusBarColor: Colors.transparent,
       systemNavigationBarColor: AppColors.surface,
       systemNavigationBarIconBrightness: Brightness.dark,

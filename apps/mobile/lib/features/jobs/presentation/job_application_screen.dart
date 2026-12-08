@@ -15,6 +15,7 @@ import '../providers/jobs_providers.dart';
 import 'widgets/apply_profile_sheet.dart';
 import 'widgets/job_attachments.dart';
 import 'widgets/jobs_ui.dart';
+import '../../../core/config/theme/app_colors.dart';
 
 /// A job's detail and the proposal form (T4: an NDA job shows only its
 /// summary until the reader signs).
@@ -306,7 +307,7 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
                               ),
                               decoration: JobsStyle.input(
                                 context,
-                                prefix: const Icon(
+                                prefix: Icon(
                                   Icons.calendar_month_outlined,
                                   size: 17,
                                   color: JobsStyle.muted,
@@ -444,7 +445,7 @@ class _VerifiedBox extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(9 * s),
       decoration: BoxDecoration(
-        color: const Color(0xFFEDFCF5),
+        color: AppColors.tone(const Color(0xFFEDFCF5), const Color(0xFF0B2E22)),
         border: Border.all(color: const Color(0xFFC4EEDD)),
         borderRadius: BorderRadius.circular(11),
       ),

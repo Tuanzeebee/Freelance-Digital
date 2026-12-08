@@ -161,7 +161,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                             SizedBox(height: 6 * s),
                             Semantics(
                               header: true,
-                              child: const AppText.headingXL(
+                              child: AppText.headingXL(
                                 'Prova Marketplace',
                                 color: RefTokens.ink,
                                 weight: FontWeight.w800,
@@ -295,10 +295,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
         hintText: 'Tìm kiếm mã nguồn, template, ứng dụng...',
         hintStyle: AppTypography.bodyMD.copyWith(color: RefTokens.iconMuted),
         contentPadding: EdgeInsets.symmetric(vertical: 10 * s),
-        prefixIcon: const Icon(
-          Icons.search_rounded,
-          color: RefTokens.iconMuted,
-        ),
+        prefixIcon: Icon(Icons.search_rounded, color: RefTokens.iconMuted),
         prefixIconConstraints: const BoxConstraints(minWidth: 44),
         suffixIconConstraints: const BoxConstraints(
           minWidth: 44,
@@ -412,7 +409,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                             child: Wrap(
                               spacing: 4,
                               children: [
-                                const AppText.bodySM(
+                                AppText.bodySM(
                                   'Sắp xếp:',
                                   color: RefTokens.ink,
                                 ),
@@ -459,7 +456,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
     final sort = await showModalBottomSheet<MarketSort>(
       context: context,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -516,7 +513,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       builder: (_) => _FilterSheet(filter: _filter, assets: _last, scale: s),
     );
     if (mounted && next != null) _set(next);

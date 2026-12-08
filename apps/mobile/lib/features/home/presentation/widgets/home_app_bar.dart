@@ -154,8 +154,8 @@ class HomeAppBar extends StatelessWidget {
     final avatar = Container(
       width: 36 * scale,
       height: 36 * scale,
-      decoration: const BoxDecoration(
-        color: Color(0xFFECEFF6),
+      decoration: BoxDecoration(
+        color: AppColors.tone(const Color(0xFFECEFF6), const Color(0xFF1E293B)),
         shape: BoxShape.circle,
       ),
       child: Icon(

@@ -17,7 +17,7 @@ String get provaDisplayMode => switch (AppPrefs.theme) {
   AppThemeChoice.dark => tr('Tối', 'Dark'),
   AppThemeChoice.system => tr('Theo hệ thống', 'System'),
 };
-const provaSettingsInk = AppColors.gradientDarkStart;
+Color get provaSettingsInk => AppColors.inkDeep;
 
 class ProvaSettingsRow extends StatelessWidget {
   const ProvaSettingsRow({

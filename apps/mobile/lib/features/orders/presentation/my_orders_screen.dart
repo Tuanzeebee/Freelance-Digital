@@ -154,16 +154,16 @@ class _EscrowNotice extends StatelessWidget {
       color: RefTokens.panelBg,
       borderRadius: AppRadius.cardMD,
     ),
-    child: const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       child: Row(
         children: [
-          Icon(
+          const Icon(
             Icons.verified_user_outlined,
             size: 28,
             color: AppColors.primary,
           ),
-          SizedBox(width: 12),
+          const SizedBox(width: 12),
           Expanded(
             child: AppText.body(
               'Tiền được giữ trung gian đến khi người mua xác nhận hoặc '
@@ -208,7 +208,7 @@ class _OrderCard extends StatelessWidget {
         color: AppColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.cardMD,
-          side: const BorderSide(color: RefTokens.cardBorder),
+          side: BorderSide(color: RefTokens.cardBorder),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -262,7 +262,7 @@ class _OrderCard extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: 8 * s),
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
                   size: 21,
                   color: RefTokens.ink,

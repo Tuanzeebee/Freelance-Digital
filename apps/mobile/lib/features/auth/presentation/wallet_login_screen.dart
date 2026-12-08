@@ -5,6 +5,7 @@ import '../data/wallet_connector.dart';
 import 'widgets/auth_option_scaffold.dart';
 import 'widgets/complete_sign_in.dart';
 import 'widgets/login_reference_icon.dart';
+import '../../../core/config/theme/app_colors.dart';
 
 class WalletLoginScreen extends StatefulWidget {
   const WalletLoginScreen({super.key, this.initialProvider, this.auth});
@@ -45,13 +46,16 @@ class _WalletLoginScreenState extends State<WalletLoginScreen> {
         for (int i = 0; i < _wallets.length; i++) ...[
           if (i != 0) SizedBox(height: 14 * scale),
           Material(
-            color: Colors.white,
+            color: AppColors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(15 * scale),
               side: BorderSide(
                 color: _selected == _wallets[i].$1
                     ? const Color(0xFF005BFF)
-                    : const Color(0xFFE1E8F4),
+                    : AppColors.tone(
+                        const Color(0xFFE1E8F4),
+                        const Color(0xFF1E293B),
+                      ),
               ),
             ),
             clipBehavior: Clip.antiAlias,
@@ -94,14 +98,23 @@ class _WalletLoginScreenState extends State<WalletLoginScreen> {
                           SizedBox(height: 5 * scale),
                           Text(
                             _wallets[i].$3,
-                            style: authText(13, color: const Color(0xFF7B8AA8)),
+                            style: authText(
+                              13,
+                              color: AppColors.tone(
+                                const Color(0xFF7B8AA8),
+                                const Color(0xFF94A3B8),
+                              ),
+                            ),
                           ),
                         ],
                       ),
                     ),
                     Icon(
                       Icons.chevron_right_rounded,
-                      color: const Color(0xFF7585A2),
+                      color: AppColors.tone(
+                        const Color(0xFF7585A2),
+                        const Color(0xFF94A3B8),
+                      ),
                       size: 22 * scale,
                     ),
                   ],
@@ -114,7 +127,10 @@ class _WalletLoginScreenState extends State<WalletLoginScreen> {
         Container(
           padding: EdgeInsets.all(16 * scale),
           decoration: BoxDecoration(
-            color: const Color(0xFFF0F5FE),
+            color: AppColors.tone(
+              const Color(0xFFF0F5FE),
+              const Color(0xFF0F172A),
+            ),
             borderRadius: BorderRadius.circular(14 * scale),
           ),
           child: Row(
@@ -139,7 +155,10 @@ class _WalletLoginScreenState extends State<WalletLoginScreen> {
                       'Chúng tôi chỉ yêu cầu quyền xem địa chỉ ví.\nKhông truy cập và không thể chuyển tài sản của bạn.',
                       style: authText(
                         12,
-                        color: const Color(0xFF7B8AA8),
+                        color: AppColors.tone(
+                          const Color(0xFF7B8AA8),
+                          const Color(0xFF94A3B8),
+                        ),
                         height: 1.45,
                       ),
                     ),

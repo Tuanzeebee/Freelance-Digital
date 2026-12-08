@@ -84,7 +84,7 @@ class _WalletHistoryScreenState extends ConsumerState<WalletHistoryScreen> {
               children: [
                 for (final (index, (flow, entry)) in rows.indexed) ...[
                   if (index != 0)
-                    const Divider(height: 1, color: RefTokens.statDivider),
+                    Divider(height: 1, color: RefTokens.statDivider),
                   _ActivityRow(flow: flow, entry: entry),
                 ],
                 if (rows.isEmpty)
@@ -160,10 +160,7 @@ class _ActivityRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   entry.held
-                      ? const WalletTag(
-                          'Đang bảo chứng',
-                          color: RefTokens.warnText,
-                        )
+                      ? WalletTag('Đang bảo chứng', color: RefTokens.warnText)
                       : const WalletTag(
                           'Hoàn tất',
                           color: RefTokens.successText,

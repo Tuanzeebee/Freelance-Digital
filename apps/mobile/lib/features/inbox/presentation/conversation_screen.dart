@@ -401,7 +401,7 @@ class _ConversationHeader extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.bodySM.copyWith(
-                    color: AppColors.darkBgMid,
+                    color: AppColors.inkNavy,
                   ),
                 ),
             ],
@@ -716,7 +716,7 @@ class _ConversationComposer extends StatelessWidget {
             style: IconButton.styleFrom(
               minimumSize: const Size(44, 44),
               backgroundColor: InboxUi.tint(0.045),
-              foregroundColor: AppColors.darkBgMid,
+              foregroundColor: AppColors.inkNavy,
             ),
             onPressed: onAttach,
             icon: const Icon(Icons.add_rounded),

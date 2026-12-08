@@ -221,7 +221,7 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
               Material(
                 color: AppColors.surfaceSecondary,
                 shape: RoundedRectangleBorder(
-                  side: const BorderSide(color: JobsStyle.line),
+                  side: BorderSide(color: JobsStyle.line),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: InkWell(
@@ -240,7 +240,7 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
                               ? Text('Chọn kỹ năng', style: workspaceText(12))
                               : JobTags(labels: _skills.toList(), dense: true),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.expand_more,
                           size: 18,
                           color: JobsStyle.muted,

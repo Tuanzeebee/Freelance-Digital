@@ -8,6 +8,7 @@ import '../../../../shared/widgets/app_text.dart';
 import '../../../../shared/widgets/store_purchase_notice.dart';
 import '../../data/marketplace_preview.dart';
 import 'asset_thumb.dart';
+import '../../../../core/config/theme/app_colors.dart';
 
 class MarketAssetCard extends StatelessWidget {
   const MarketAssetCard(
@@ -31,10 +32,10 @@ class MarketAssetCard extends StatelessWidget {
         boxShadow: AppShadows.card,
       ),
       child: Material(
-        color: Colors.white,
+        color: AppColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.cardMD,
-          side: const BorderSide(color: RefTokens.cardBorder),
+          side: BorderSide(color: RefTokens.cardBorder),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -102,7 +103,7 @@ class MarketAssetCard extends StatelessWidget {
                           ),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.link_rounded,
                                 size: 14,
                                 color: RefTokens.successInk,

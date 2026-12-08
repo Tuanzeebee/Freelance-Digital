@@ -10,6 +10,7 @@ import '../../../jobs/presentation/widgets/jobs_ui.dart';
 import '../../data/contract_models.dart';
 import '../../data/contract_rules.dart';
 import '../../providers/contracts_providers.dart';
+import '../../../../core/config/theme/app_colors.dart';
 
 /// Errors of the contract screens: the shared copy, except where the code
 /// means something else here.
@@ -86,7 +87,7 @@ Future<T?> _show<T>(BuildContext context, Widget sheet) {
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.surface,
     builder: (_) => sheet,
   );
 }

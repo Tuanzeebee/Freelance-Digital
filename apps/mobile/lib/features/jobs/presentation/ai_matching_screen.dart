@@ -11,6 +11,7 @@ import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
 import 'manage_jobs_screen.dart' show cardName;
 import 'widgets/jobs_ui.dart';
+import '../../../core/config/theme/app_colors.dart';
 
 /// AI matching for one of my jobs and invitations to apply (T6). Without a
 /// job it uses my first open job, with a picker to switch.
@@ -414,9 +415,17 @@ class _MatchCard extends StatelessWidget {
                         height: 25 * s,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: top ? JobsStyle.blue : const Color(0xFFEAF0FA),
+                          color: top
+                              ? JobsStyle.blue
+                              : AppColors.tone(
+                                  const Color(0xFFEAF0FA),
+                                  const Color(0xFF10204A),
+                                ),
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
+                          border: Border.all(
+                            color: AppColors.surface,
+                            width: 2,
+                          ),
                         ),
                         child: Text(
                           '${rank + 1}',
@@ -497,7 +506,10 @@ class _MatchCard extends StatelessWidget {
                       child: CircularProgressIndicator(
                         value: percent / 100,
                         strokeWidth: 4 * s,
-                        backgroundColor: const Color(0xFFE0EBFC),
+                        backgroundColor: AppColors.tone(
+                          const Color(0xFFE0EBFC),
+                          const Color(0xFF10204A),
+                        ),
                         color: top ? const Color(0xFF00AFF2) : JobsStyle.blue,
                       ),
                     ),

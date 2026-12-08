@@ -193,7 +193,7 @@ class _HeroCardState extends State<HeroCard> {
                             onPressed: () => widget.onExplorePressed(index),
                             style: FilledButton.styleFrom(
                               backgroundColor: Colors.white,
-                              foregroundColor: AppColors.textPrimary,
+                              foregroundColor: AppColors.textOnLight,
                               minimumSize: const Size(44, 44),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,

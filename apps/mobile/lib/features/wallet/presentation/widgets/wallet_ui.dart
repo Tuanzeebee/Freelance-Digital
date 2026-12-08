@@ -7,6 +7,7 @@ import '../../../../core/router/route_names.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../../home/presentation/widgets/home_navigation_header.dart';
 import '../../../inbox/data/inbox_preview.dart';
+import '../../../../core/config/theme/app_colors.dart';
 
 class WalletFrame extends StatelessWidget {
   const WalletFrame({
@@ -96,10 +97,10 @@ class WalletPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.white,
+    color: AppColors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: AppRadius.cardMD,
-      side: const BorderSide(color: RefTokens.cardBorder),
+      side: BorderSide(color: RefTokens.cardBorder),
     ),
     clipBehavior: Clip.antiAlias,
     child: Padding(padding: padding, child: child),

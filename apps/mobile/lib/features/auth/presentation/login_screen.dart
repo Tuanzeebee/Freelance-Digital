@@ -24,12 +24,16 @@ class LoginScreen extends StatelessWidget {
 
   TextStyle _text(
     double size, {
-    Color color = const Color(0xFF07172F),
+    Color? color,
     FontWeight weight = FontWeight.w400,
     double height = 1.3,
-  }) => AppTypography.sized(
-    size,
-  ).copyWith(color: color, fontWeight: weight, height: height);
+  }) => AppTypography.sized(size).copyWith(
+    color:
+        color ??
+        AppColors.tone(const Color(0xFF07172F), const Color(0xFFF1F5F9)),
+    fontWeight: weight,
+    height: height,
+  );
 
   void _openWallet(BuildContext context, [String? provider]) {
     context.push(
@@ -44,7 +48,10 @@ class LoginScreen extends StatelessWidget {
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: SystemUiOverlayStyle.light.copyWith(
       statusBarColor: Colors.transparent,
-      systemNavigationBarColor: const Color(0xFFFAFCFF),
+      systemNavigationBarColor: AppColors.tone(
+        const Color(0xFFFAFCFF),
+        const Color(0xFF020617),
+      ),
       systemNavigationBarIconBrightness: Brightness.dark,
     ),
     child: Scaffold(
@@ -177,7 +184,10 @@ class LoginScreen extends StatelessWidget {
                           key: const Key('login-methods-panel'),
                           constraints: BoxConstraints(minHeight: panelHeight),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFAFCFF),
+                            color: AppColors.tone(
+                              const Color(0xFFFAFCFF),
+                              const Color(0xFF020617),
+                            ),
                             borderRadius: BorderRadius.vertical(
                               top: Radius.circular(28 * scale),
                             ),
@@ -280,8 +290,13 @@ class LoginScreen extends StatelessWidget {
                                 ),
                                 child: Row(
                                   children: [
-                                    const Expanded(
-                                      child: Divider(color: Color(0xFFDDE6F4)),
+                                    Expanded(
+                                      child: Divider(
+                                        color: AppColors.tone(
+                                          const Color(0xFFDDE6F4),
+                                          const Color(0xFF1E293B),
+                                        ),
+                                      ),
                                     ),
                                     Container(
                                       margin: EdgeInsets.symmetric(
@@ -289,8 +304,11 @@ class LoginScreen extends StatelessWidget {
                                       ),
                                       width: 30 * scale,
                                       height: 30 * scale,
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFEDF4FF),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.tone(
+                                          const Color(0xFFEDF4FF),
+                                          const Color(0xFF10204A),
+                                        ),
                                         shape: BoxShape.circle,
                                       ),
                                       child: Icon(
@@ -299,8 +317,13 @@ class LoginScreen extends StatelessWidget {
                                         size: 18 * scale,
                                       ),
                                     ),
-                                    const Expanded(
-                                      child: Divider(color: Color(0xFFDDE6F4)),
+                                    Expanded(
+                                      child: Divider(
+                                        color: AppColors.tone(
+                                          const Color(0xFFDDE6F4),
+                                          const Color(0xFF1E293B),
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -341,7 +364,10 @@ class LoginScreen extends StatelessWidget {
                                 textAlign: TextAlign.center,
                                 style: _text(
                                   11,
-                                  color: const Color(0xFF7889A9),
+                                  color: AppColors.tone(
+                                    const Color(0xFF7889A9),
+                                    const Color(0xFF94A3B8),
+                                  ),
                                   height: 1.35,
                                 ),
                               ),
@@ -371,10 +397,12 @@ class LoginScreen extends StatelessWidget {
     List<Widget> providers = const [],
   }) => Material(
     key: key,
-    color: Colors.white,
+    color: AppColors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14 * scale),
-      side: const BorderSide(color: Color(0xFFE1E8F4)),
+      side: BorderSide(
+        color: AppColors.tone(const Color(0xFFE1E8F4), const Color(0xFF1E293B)),
+      ),
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -405,7 +433,10 @@ class LoginScreen extends StatelessWidget {
                         subtitle,
                         style: _text(
                           13,
-                          color: const Color(0xFF7B8AA8),
+                          color: AppColors.tone(
+                            const Color(0xFF7B8AA8),
+                            const Color(0xFF94A3B8),
+                          ),
                           height: 1.3,
                         ),
                       ),
@@ -415,7 +446,10 @@ class LoginScreen extends StatelessWidget {
                 SizedBox(width: 7 * scale),
                 Icon(
                   Icons.chevron_right_rounded,
-                  color: const Color(0xFF6B7C9B),
+                  color: AppColors.tone(
+                    const Color(0xFF6B7C9B),
+                    const Color(0xFF94A3B8),
+                  ),
                   size: 22 * scale,
                 ),
               ],
@@ -449,8 +483,13 @@ class LoginScreen extends StatelessWidget {
       minimumSize: Size(0, 35 * scale),
       padding: EdgeInsets.symmetric(horizontal: 9 * scale, vertical: 5 * scale),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      backgroundColor: const Color(0xFFF9FBFF),
-      side: const BorderSide(color: Color(0xFFE1E8F4)),
+      backgroundColor: AppColors.tone(
+        const Color(0xFFF9FBFF),
+        const Color(0xFF1E293B),
+      ),
+      side: BorderSide(
+        color: AppColors.tone(const Color(0xFFE1E8F4), const Color(0xFF1E293B)),
+      ),
       shape: const StadiumBorder(),
     ),
     child: Row(
@@ -458,7 +497,16 @@ class LoginScreen extends StatelessWidget {
       children: [
         LoginReferenceIcon(region: icon, width: 24 * scale, height: 24 * scale),
         SizedBox(width: 8 * scale),
-        Text(label, style: _text(11.5, color: const Color(0xFF1B365F))),
+        Text(
+          label,
+          style: _text(
+            11.5,
+            color: AppColors.tone(
+              const Color(0xFF1B365F),
+              const Color(0xFFCBD5E1),
+            ),
+          ),
+        ),
       ],
     ),
   );

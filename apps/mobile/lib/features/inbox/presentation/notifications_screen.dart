@@ -260,7 +260,7 @@ class _NotificationTile extends StatelessWidget {
                           item.detail,
                           style: AppTypography.sized(
                             13,
-                          ).copyWith(color: AppColors.darkBgMid),
+                          ).copyWith(color: AppColors.inkNavy),
                         ),
                       ],
                       const SizedBox(height: AppSpacing.xs),

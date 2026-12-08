@@ -37,15 +37,18 @@ enum OrderTone {
   Color get foreground => switch (this) {
     progress => AppColors.primary,
     info => AppColors.sky,
-    warn => const Color(0xFF8A5300),
-    success => const Color(0xFF08734B),
+    warn => AppColors.tone(const Color(0xFF8A5300), const Color(0xFFFBBF24)),
+    success => AppColors.tone(const Color(0xFF08734B), const Color(0xFF34D399)),
     neutral => AppColors.textSecondary,
   };
 
   Color get background => switch (this) {
-    progress => const Color(0xFFEAF1FF),
-    info => const Color(0xFFE6F4FB),
-    warn => const Color(0xFFFFF4DC),
+    progress => AppColors.tone(
+      const Color(0xFFEAF1FF),
+      const Color(0xFF10204A),
+    ),
+    info => AppColors.tone(const Color(0xFFE6F4FB), const Color(0xFF0B2A3A)),
+    warn => AppColors.tone(const Color(0xFFFFF4DC), const Color(0xFF3A2A0A)),
     success => AppColors.verifiedBg,
     neutral => AppColors.surfaceSecondary,
   };

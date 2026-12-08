@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/theme/app_typography.dart';
 import '../../core/config/theme/ref_tokens.dart';
+import '../../core/config/theme/app_colors.dart';
 
 /// Widgets copied from the reference screens; every size is multiplied by
 /// [scale] (`RefTokens.scale`). See `docs/ui/MOBILE_PORT_REFERENCE.md`.
@@ -388,8 +389,8 @@ class RefBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: Colors.white,
+    decoration: BoxDecoration(
+      color: AppColors.surface,
       border: Border(top: BorderSide(color: RefTokens.barBorder)),
     ),
     child: SafeArea(
@@ -459,7 +460,7 @@ class RefPanelRow extends StatelessWidget {
       Container(
         width: 34 * scale,
         height: 34 * scale,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: RefTokens.panelIconBg,
           shape: BoxShape.circle,
         ),

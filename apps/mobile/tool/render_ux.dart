@@ -3,7 +3,7 @@
 // Output: RENDER_OUT env var, default build/render_ux. Routes: RENDER_ROUTES
 // (comma separated, no leading slash: `home,jobs/list`), default the tabs +
 // main screens.
-// Store build: RENDER_STORE=1.
+// Store build: RENDER_STORE=1. Dark mode: RENDER_DARK=1. English: RENDER_EN=1.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -13,7 +13,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freelance_digital_mobile/core/config/app_config.dart';
-import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
+import 'package:freelance_digital_mobile/app.dart';
+import 'package:freelance_digital_mobile/core/config/app_prefs.dart';
 import 'package:freelance_digital_mobile/core/providers/core_providers.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
@@ -49,6 +50,15 @@ void main() {
     final env = Platform.environment;
     final out = env['RENDER_OUT'] ?? 'build/render_ux';
     final store = env['RENDER_STORE'] == '1';
+    // Secure storage never answers inside a widget test: keep prefs in memory.
+    AppPrefs.store = _MemoryPrefs();
+    if (env['RENDER_DARK'] == '1') await AppPrefs.setTheme(AppThemeChoice.dark);
+    if (env['RENDER_EN'] == '1') await AppPrefs.setLang(AppLangChoice.en);
+    final tag = [
+      store ? 'store' : 'dev',
+      if (AppPrefs.dark) 'dark',
+      if (AppPrefs.english) 'en',
+    ].join('-');
     final routes = (env['RENDER_ROUTES'] ?? '').isEmpty
         ? _defaultRoutes
         // Without the leading '/': Git Bash rewrites '/x' into a Windows path.
@@ -78,11 +88,7 @@ void main() {
           ],
           child: RepaintBoundary(
             key: boundaryKey,
-            child: MaterialApp.router(
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.light(),
-              routerConfig: router,
-            ),
+            child: ProvaApp(router: router),
           ),
         ),
       );
@@ -101,7 +107,7 @@ void main() {
         final image = await boundary.toImage(pixelRatio: 2);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
         final name = route.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
-        final file = File('$out/${store ? 'store' : 'dev'}$name.png');
+        final file = File('$out/$tag$name.png');
         await file.parent.create(recursive: true);
         await file.writeAsBytes(bytes!.buffer.asUint8List());
         image.dispose();
@@ -109,4 +115,12 @@ void main() {
       router.dispose();
     }
   });
+}
+
+class _MemoryPrefs implements PrefsStore {
+  final _values = <String, String>{};
+  @override
+  Future<String?> read(String key) async => _values[key];
+  @override
+  Future<void> write(String key, String value) async => _values[key] = value;
 }

@@ -198,9 +198,10 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         .where(matches)
         .toList();
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(
+      value: AppColors.statusBarStyle.copyWith(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness:
+            AppColors.statusBarStyle.statusBarIconBrightness,
         statusBarBrightness: Brightness.light,
         systemNavigationBarColor: AppColors.surface,
       ),

@@ -103,7 +103,7 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.dark,
+    value: AppColors.statusBarStyle,
     child: Scaffold(
       backgroundColor: AppColors.surfaceSecondary,
       body: Container(
@@ -132,7 +132,7 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
                     children: [
                       IconButton(
                         tooltip: 'Quay lại',
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.arrow_back_rounded,
                           color: JobsStyle.ink,
                         ),

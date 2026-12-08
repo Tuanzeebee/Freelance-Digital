@@ -157,7 +157,7 @@ class _OrderDetailView extends StatelessWidget {
                   _OrderFacts(order, counterpartLabel: counterpartLabel),
                   if (canDownload) _LicenseLink(order),
                   SizedBox(height: 14 * scale),
-                  const AppText.headingLG(
+                  AppText.headingLG(
                     'Lịch sử đơn',
                     color: RefTokens.ink,
                     weight: FontWeight.w800,
@@ -247,7 +247,7 @@ class _OrderDetailView extends StatelessWidget {
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: RefTokens.ink,
-                      side: const BorderSide(color: RefTokens.searchBorder),
+                      side: BorderSide(color: RefTokens.searchBorder),
                       minimumSize: const Size.fromHeight(46),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -286,7 +286,7 @@ class _OrderDetailView extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: const Border(top: BorderSide(color: RefTokens.cardBorder)),
+        border: Border(top: BorderSide(color: RefTokens.cardBorder)),
       ),
       child: SafeArea(
         top: false,
@@ -737,11 +737,7 @@ class _OrderFacts extends StatelessWidget {
           children: [
             for (final (i, (label, value, style)) in facts.indexed) ...[
               if (i > 0)
-                const Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: RefTokens.statDivider,
-                ),
+                Divider(height: 1, thickness: 1, color: RefTokens.statDivider),
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 24),
                 child: Row(

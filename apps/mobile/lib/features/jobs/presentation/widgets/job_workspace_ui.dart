@@ -40,7 +40,7 @@ class JobWorkspaceFrame extends StatelessWidget {
       toolbarHeight: 54,
       leading: IconButton(
         tooltip: 'Quay lại',
-        icon: const Icon(Icons.arrow_back_rounded, color: JobsStyle.ink),
+        icon: Icon(Icons.arrow_back_rounded, color: JobsStyle.ink),
         onPressed: () =>
             context.canPop() ? context.pop() : context.go(backFallback),
       ),
@@ -157,7 +157,12 @@ class WorkspaceBadge extends StatelessWidget {
         textAlign: TextAlign.center,
         style: JobsStyle.text(
           10,
-          color: neutral ? Colors.white : const Color(0xFF08734B),
+          color: neutral
+              ? Colors.white
+              : AppColors.tone(
+                  const Color(0xFF08734B),
+                  const Color(0xFF34D399),
+                ),
           weight: FontWeight.w600,
         ),
       ),
@@ -204,7 +209,7 @@ class WorkspaceTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       border: Border(bottom: BorderSide(color: JobsStyle.line)),
     ),
     child: SingleChildScrollView(

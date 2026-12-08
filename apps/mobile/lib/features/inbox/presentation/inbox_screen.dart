@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../../core/config/app_prefs.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/theme/app_colors.dart';
@@ -212,10 +214,21 @@ class _InboxHeader extends StatelessWidget {
               top: 0,
               bottom: 0,
               width: 118,
-              child: Image.asset(
-                'assets/images/inbox/mail.png',
-                fit: BoxFit.contain,
-                excludeFromSemantics: true,
+              // The art has a light ground: on the dark page its edges fade out.
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => RadialGradient(
+                  radius: 0.62,
+                  colors: AppPrefs.dark
+                      ? const [Colors.white, Colors.white, Colors.transparent]
+                      : const [Colors.white, Colors.white, Colors.white],
+                  stops: const [0, 0.55, 1],
+                ).createShader(bounds),
+                child: Image.asset(
+                  'assets/images/inbox/mail.png',
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                ),
               ),
             ),
             Align(
@@ -235,7 +248,7 @@ class _InboxHeader extends StatelessWidget {
                     Text(
                       'Trao đổi về sản phẩm và công việc',
                       style: AppTypography.bodyMD.copyWith(
-                        color: AppColors.darkBgMid,
+                        color: AppColors.inkNavy,
                       ),
                     ),
                   ],
@@ -326,7 +339,7 @@ class _ConversationTile extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.bodySM.copyWith(
-                                    color: AppColors.darkBgMid,
+                                    color: AppColors.inkNavy,
                                   ),
                                 ),
                               ],

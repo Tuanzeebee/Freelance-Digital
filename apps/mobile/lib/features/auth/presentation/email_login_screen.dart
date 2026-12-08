@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../data/auth_controller.dart';
 import 'widgets/auth_option_scaffold.dart';
 import 'widgets/complete_sign_in.dart';
+import '../../../core/config/theme/app_colors.dart';
 
 class EmailLoginScreen extends StatefulWidget {
   const EmailLoginScreen({super.key, this.auth, this.mfaOnly = false});
@@ -151,7 +152,13 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                   SizedBox(height: 8 * scale),
                   Text(
                     'Nhập email để nhận mã xác thực',
-                    style: authText(14, color: const Color(0xFF7B8AA8)),
+                    style: authText(
+                      14,
+                      color: AppColors.tone(
+                        const Color(0xFF7B8AA8),
+                        const Color(0xFF94A3B8),
+                      ),
+                    ),
                   ),
                   SizedBox(height: 24 * scale),
                   Text(
@@ -177,11 +184,14 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                     decoration: InputDecoration(
                       hintStyle: authText(15),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: AppColors.surface,
                       prefixIcon: Icon(
                         Icons.mail_outline_rounded,
                         size: 21 * scale,
-                        color: const Color(0xFF536987),
+                        color: AppColors.tone(
+                          const Color(0xFF536987),
+                          const Color(0xFFCBD5E1),
+                        ),
                       ),
                       contentPadding: EdgeInsets.symmetric(
                         horizontal: 14 * scale,
@@ -189,7 +199,12 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(11 * scale),
-                        borderSide: const BorderSide(color: Color(0xFFDAE3F1)),
+                        borderSide: BorderSide(
+                          color: AppColors.tone(
+                            const Color(0xFFDAE3F1),
+                            const Color(0xFF1E293B),
+                          ),
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(11 * scale),
@@ -219,9 +234,14 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                   16 * scale,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(21 * scale),
-                  border: Border.all(color: const Color(0xFFEBF0F7)),
+                  border: Border.all(
+                    color: AppColors.tone(
+                      const Color(0xFFEBF0F7),
+                      const Color(0xFF1E293B),
+                    ),
+                  ),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x080C2850),
@@ -244,7 +264,13 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                       widget.auth?.needsMfa == true
                           ? 'Nhập mã 6 số từ ứng dụng xác thực của bạn'
                           : 'Nhập mã 6 số từ email của bạn',
-                      style: authText(13, color: const Color(0xFF7B8AA8)),
+                      style: authText(
+                        13,
+                        color: AppColors.tone(
+                          const Color(0xFF7B8AA8),
+                          const Color(0xFF94A3B8),
+                        ),
+                      ),
                     ),
                     SizedBox(height: 24 * scale),
                     Row(
@@ -279,7 +305,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                                   hintStyle: authText(18),
                                   contentPadding: EdgeInsets.zero,
                                   filled: true,
-                                  fillColor: Colors.white,
+                                  fillColor: AppColors.surface,
                                   enabledBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(
                                       12 * scale,
@@ -287,7 +313,10 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                                     borderSide: BorderSide(
                                       color: i == 0
                                           ? const Color(0xFF005BFF)
-                                          : const Color(0xFFDEE5F1),
+                                          : AppColors.tone(
+                                              const Color(0xFFDEE5F1),
+                                              const Color(0xFF1E293B),
+                                            ),
                                     ),
                                   ),
                                   focusedBorder: OutlineInputBorder(
@@ -325,7 +354,10 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                               'Không nhận được mã?',
                               style: authText(
                                 12,
-                                color: const Color(0xFF7B8AA8),
+                                color: AppColors.tone(
+                                  const Color(0xFF7B8AA8),
+                                  const Color(0xFF94A3B8),
+                                ),
                               ),
                             ),
                             TextButton(
@@ -364,13 +396,19 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                   child: Container(
                     width: 28 * scale,
                     height: 28 * scale,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFFAFCFF),
+                    decoration: BoxDecoration(
+                      color: AppColors.tone(
+                        const Color(0xFFFAFCFF),
+                        const Color(0xFF020617),
+                      ),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.arrow_downward_rounded,
-                      color: const Color(0xFFBFCCE1),
+                      color: AppColors.tone(
+                        const Color(0xFFBFCCE1),
+                        const Color(0xFF334155),
+                      ),
                       size: 19 * scale,
                     ),
                   ),

@@ -8,6 +8,7 @@ import '../../../../core/config/theme/ref_tokens.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../../../shared/widgets/prova_logo.dart';
 import '../../data/orders_preview.dart';
+import '../../../../core/config/theme/app_colors.dart';
 
 /// White card with the template card border holding label/value rows.
 class RefInfoCard extends StatelessWidget {
@@ -18,7 +19,7 @@ class RefInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: AppColors.surface,
       border: Border.all(color: RefTokens.cardBorder),
       borderRadius: BorderRadius.circular(11 * scale),
     ),
@@ -26,11 +27,7 @@ class RefInfoCard extends StatelessWidget {
       children: [
         for (final (i, row) in rows.indexed) ...[
           if (i > 0)
-            const Divider(
-              height: 1,
-              thickness: 1,
-              color: RefTokens.statDivider,
-            ),
+            Divider(height: 1, thickness: 1, color: RefTokens.statDivider),
           row,
         ],
       ],

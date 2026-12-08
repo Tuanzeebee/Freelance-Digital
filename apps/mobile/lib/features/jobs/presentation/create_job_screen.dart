@@ -634,7 +634,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
                                 JobsStyle.input(
                                   context,
                                   hint: 'Chọn ngày',
-                                  suffix: const Icon(
+                                  suffix: Icon(
                                     Icons.calendar_month_outlined,
                                     size: 18,
                                     color: JobsStyle.muted,
@@ -856,7 +856,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
             vertical: 8 * JobsStyle.scale(context),
           ),
         ),
-    icon: const Icon(
+    icon: Icon(
       Icons.keyboard_arrow_down_rounded,
       size: 16,
       color: JobsStyle.muted,

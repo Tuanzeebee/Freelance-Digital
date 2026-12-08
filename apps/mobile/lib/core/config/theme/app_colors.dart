@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app_prefs.dart';
 
@@ -86,10 +86,28 @@ class AppColors {
   static Color get textHint =>
       AppPrefs.dark ? const Color(0xFF64748B) : const Color(0xFFB0B7C3);
   static const Color textOnDark = Color(0xFFFFFFFF);
+
+  /// Text on a surface that stays white in dark mode (the hero's button).
+  static const Color textOnLight = Color(0xFF101426);
   static const Color textOnDarkSub = Color(0xFFB8C0E0);
   static const Color textPrimaryDark = Color(0xFFFFFFFF);
   static const Color textSecondaryDark = Color(0xFFCBD5E1);
   static const Color textMutedDark = Color(0xFF94A3B8);
+
+  /// Status bar icons for pages on the plain surface: dark icons on the light
+  /// page, light icons on the dark page.
+  static SystemUiOverlayStyle get statusBarStyle =>
+      AppPrefs.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
+
+  /// A screen's own light tint and its dark-mode pair (badges, chips, panels
+  /// measured from reference images).
+  static Color tone(Color light, Color dark) => AppPrefs.dark ? dark : light;
+
+  /// Navy text some screens use instead of [textPrimary] (inbox, settings).
+  static Color get inkNavy =>
+      AppPrefs.dark ? const Color(0xFFF1F5F9) : const Color(0xFF07113A);
+  static Color get inkDeep =>
+      AppPrefs.dark ? const Color(0xFFF1F5F9) : const Color(0xFF0A2540);
 
   // ── Border / Divider ───────────────────────────────
   static Color get border =>

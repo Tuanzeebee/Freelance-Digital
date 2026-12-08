@@ -235,21 +235,17 @@ class _AccountHeader extends StatelessWidget {
               child: IconButton(
                 tooltip: 'Đóng menu',
                 onPressed: onClose,
-                icon: const Icon(
-                  HomeIcons.x,
-                  color: provaSettingsInk,
-                  size: 25,
-                ),
+                icon: Icon(HomeIcons.x, color: provaSettingsInk, size: 25),
               ),
             ),
             const SizedBox(height: 6),
             InkWell(
               onTap: onProfile,
               borderRadius: AppRadius.cardMD,
-              child: const Row(
+              child: Row(
                 children: [
-                  _ProvaAvatar(),
-                  SizedBox(width: 11),
+                  const _ProvaAvatar(),
+                  const SizedBox(width: 11),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,8 +255,8 @@ class _AccountHeader extends StatelessWidget {
                           color: provaSettingsInk,
                           weight: FontWeight.w800,
                         ),
-                        SizedBox(height: 3),
-                        Row(
+                        const SizedBox(height: 3),
+                        const Row(
                           children: [
                             Flexible(
                               child: AppText.label(
