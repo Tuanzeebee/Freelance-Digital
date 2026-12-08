@@ -87,7 +87,7 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text(
+      Text(
         'Đã nhận báo cáo. Prova sẽ xem xét.',
         style: AppTypography.headingLG,
       ),

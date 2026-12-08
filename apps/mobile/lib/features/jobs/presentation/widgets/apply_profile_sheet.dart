@@ -89,9 +89,9 @@ class _ApplyProfileSheetState extends ConsumerState<_ApplyProfileSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Bổ sung hồ sơ', style: AppTypography.headingLG),
+        Text('Bổ sung hồ sơ', style: AppTypography.headingLG),
         const SizedBox(height: AppSpacing.xs),
-        const Text(
+        Text(
           'Khách hàng đọc phần này đầu tiên khi xem ứng tuyển.',
           style: AppTypography.bodySM,
         ),
@@ -107,7 +107,7 @@ class _ApplyProfileSheetState extends ConsumerState<_ApplyProfileSheet> {
           const SizedBox(height: AppSpacing.sm),
         ],
         if (_needsSkill) ...[
-          const Text('Kỹ năng', style: AppTypography.headingSM),
+          Text('Kỹ năng', style: AppTypography.headingSM),
           const SizedBox(height: AppSpacing.xs),
           AsyncView(
             value: ref.watch(skillCatalogProvider),

@@ -13,7 +13,8 @@ class ExploreBackgroundTheme extends ThemeExtension<ExploreBackgroundTheme> {
     required this.ribbon,
   });
 
-  static const cobalt = ExploreBackgroundTheme(
+  // A getter: the explore neutrals follow light/dark mode.
+  static ExploreBackgroundTheme get cobalt => ExploreBackgroundTheme(
     canvas: AppColors.exploreCanvas,
     top: AppColors.exploreAmbientTop,
     bottom: AppColors.exploreAmbientBottom,

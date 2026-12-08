@@ -28,7 +28,7 @@ class AppGradients {
     colors: [AppColors.primary, AppColors.aiAccent],
   );
 
-  static const LinearGradient quickLoginBackground = LinearGradient(
+  static LinearGradient get quickLoginBackground => LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [
@@ -36,7 +36,7 @@ class AppGradients {
       AppColors.walletNavy,
       AppColors.surfaceSecondary,
     ],
-    stops: [0, 0.26, 0.62],
+    stops: const [0, 0.26, 0.62],
   );
 
   static const LinearGradient homeHero = LinearGradient(
@@ -52,11 +52,11 @@ class AppGradients {
     end: Alignment.bottomCenter,
   );
 
-  static const LinearGradient homeBackgroundSimple = LinearGradient(
+  static LinearGradient get homeBackgroundSimple => LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [AppColors.secondary, AppColors.surfaceSecondary],
-    stops: [0, 0.46],
+    stops: const [0, 0.46],
   );
 
   static const LinearGradient wallet = LinearGradient(

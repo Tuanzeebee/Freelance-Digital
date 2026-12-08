@@ -38,7 +38,7 @@ class ProfileFrame extends StatelessWidget {
     appBar: navigationHeader
         ? ProvaTabAppBar.plain(inbox: inbox)
         : AppBar(
-            title: const ProvaWordmark(
+            title: ProvaWordmark(
               markSize: 27,
               textStyle: AppTypography.headingLG,
             ),
@@ -109,7 +109,7 @@ class ProfileAvatar extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size,
     child: DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: AppColors.surface,
       ),
@@ -159,16 +159,15 @@ class ProfileImage extends StatelessWidget {
           imageUrl: image,
           fit: fit,
           errorWidget: (_, _, _) =>
-              const ColoredBox(color: AppColors.surfaceSecondary),
-          placeholder: (_, _) =>
-              const ColoredBox(color: AppColors.surfaceSecondary),
+              ColoredBox(color: AppColors.surfaceSecondary),
+          placeholder: (_, _) => ColoredBox(color: AppColors.surfaceSecondary),
         )
       : Image.asset(
           '$profileMedia$image.png',
           fit: fit,
           excludeFromSemantics: true,
           errorBuilder: (_, _, _) =>
-              const ColoredBox(color: AppColors.surfaceSecondary),
+              ColoredBox(color: AppColors.surfaceSecondary),
         );
 }
 
@@ -213,7 +212,7 @@ class ProfileIdentity extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.location_on_outlined,
                 size: 15,
                 color: AppColors.textSecondary,
@@ -334,7 +333,7 @@ class ProfileTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       border: Border(bottom: BorderSide(color: AppColors.divider)),
     ),
     child: Row(
@@ -477,7 +476,7 @@ class ProfileStats extends StatelessWidget {
               color: tinted ? AppColors.surfaceSecondary : AppColors.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: AppRadius.cardSM,
-                side: const BorderSide(color: AppColors.borderSoft),
+                side: BorderSide(color: AppColors.borderSoft),
               ),
               child: InkWell(
                 borderRadius: AppRadius.cardSM,
@@ -507,7 +506,7 @@ class ProfileStats extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(child: text),
                             if (onSelected != null)
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right_rounded,
                                 size: 15,
                                 color: AppColors.textSecondary,
@@ -565,9 +564,9 @@ class ProfileAssetStrip extends StatelessWidget {
                             AspectRatio(
                               aspectRatio: 1.45,
                               child: item.thumbnailUrl == null
-                                  ? const ColoredBox(
+                                  ? ColoredBox(
                                       color: AppColors.surfaceSecondary,
-                                      child: Icon(
+                                      child: const Icon(
                                         Icons.view_in_ar_outlined,
                                         color: AppColors.primary,
                                       ),
@@ -717,7 +716,7 @@ class ProfileChainCard extends StatelessWidget {
           children: [
             const Icon(Icons.link_rounded, color: AppColors.primary, size: 22),
             const SizedBox(width: 6),
-            const Expanded(
+            Expanded(
               flex: 3,
               child: Text(
                 'Bằng chứng on-chain',

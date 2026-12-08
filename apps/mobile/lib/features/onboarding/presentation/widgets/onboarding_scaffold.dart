@@ -214,7 +214,7 @@ class _BrandLabel extends StatelessWidget {
     children: [
       Text('Prova', style: AppTypography.displayLarge.copyWith(height: 1)),
       const SizedBox(height: 3),
-      const Text(
+      Text(
         'Decentralized Digital Assets Marketplace',
         style: AppTypography.bodySM,
       ),

@@ -75,10 +75,7 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
     appBar: AppBar(
       backgroundColor: AppColors.surface,
       scrolledUnderElevation: 0,
-      title: const AppText.headingSM(
-        'Báo cáo vi phạm',
-        color: AppColors.textPrimary,
-      ),
+      title: AppText.headingSM('Báo cáo vi phạm', color: AppColors.textPrimary),
     ),
     body: SafeArea(child: _receipt == null ? _form() : _done(_receipt!)),
   );
@@ -88,7 +85,7 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AppText.headingMD('Đã gửi báo cáo', color: AppColors.textPrimary),
+        AppText.headingMD('Đã gửi báo cáo', color: AppColors.textPrimary),
         const SizedBox(height: AppSpacing.sm),
         AppText.body(
           receipt.caseNo == null
@@ -131,7 +128,7 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
                 'Tài sản vẫn được bán trong lúc kiểm duyệt xem xét, trừ khi có căn cứ rõ ràng. Báo cáo sai sự thật có chủ ý sẽ bị ghi lỗi.',
               ),
               const SizedBox(height: AppSpacing.lg),
-              const AppText.label('Loại vi phạm', color: AppColors.textPrimary),
+              AppText.label('Loại vi phạm', color: AppColors.textPrimary),
               RadioGroup<String>(
                 groupValue: _type,
                 onChanged: (v) => setState(() => _type = v ?? _type),
@@ -156,13 +153,13 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
                 controlAffinity: ListTileControlAffinity.leading,
                 value: _holder,
                 onChanged: (v) => setState(() => _holder = v ?? false),
-                title: const AppText.body(
+                title: AppText.body(
                   'Tôi là chủ sở hữu quyền, hoặc được chủ sở hữu uỷ quyền.',
                   color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              const AppText.label(
+              AppText.label(
                 'Link tới bản gốc (không bắt buộc)',
                 color: AppColors.textPrimary,
               ),
@@ -180,10 +177,7 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              const AppText.label(
-                'Mô tả vi phạm',
-                color: AppColors.textPrimary,
-              ),
+              AppText.label('Mô tả vi phạm', color: AppColors.textPrimary),
               const SizedBox(height: AppSpacing.xs),
               TextField(
                 key: const Key('report-statement'),
@@ -212,7 +206,7 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
                 controlAffinity: ListTileControlAffinity.leading,
                 value: _goodFaith,
                 onChanged: (v) => setState(() => _goodFaith = v ?? false),
-                title: const AppText.body(
+                title: AppText.body(
                   'Tôi cam kết thông tin trên là trung thực, gửi với thiện chí.',
                   color: AppColors.textPrimary,
                 ),
@@ -229,7 +223,7 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
           ),
         ),
       ),
-      const Divider(height: 1, color: AppColors.borderSoft),
+      Divider(height: 1, color: AppColors.borderSoft),
       Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.screenH,

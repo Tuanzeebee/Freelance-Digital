@@ -179,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   for (final (index, item)
                                       in featured.indexed) ...[
                                     if (index > 0)
-                                      const Divider(
+                                      Divider(
                                         height: 1,
                                         indent: AppSpacing.md,
                                         endIndent: AppSpacing.md,
@@ -369,9 +369,7 @@ class _HomeAction extends StatelessWidget {
       color: primary ? AppColors.primary : AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.cardMD,
-        side: primary
-            ? BorderSide.none
-            : const BorderSide(color: AppColors.border),
+        side: primary ? BorderSide.none : BorderSide(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

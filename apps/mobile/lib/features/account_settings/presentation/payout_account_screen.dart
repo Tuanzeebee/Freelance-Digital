@@ -176,7 +176,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
         decoration: accountField(hint: 'Tên chủ tài khoản (như trên thẻ)'),
       ),
       const SizedBox(height: 8),
-      const Text(
+      Text(
         'Để an toàn, đổi tài khoản cần phiên vừa đăng nhập bằng mã email hoặc mã 2FA (trong 15 phút).',
         style: AppTypography.bodySM,
       ),

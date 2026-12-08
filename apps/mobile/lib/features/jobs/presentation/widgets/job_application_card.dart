@@ -354,19 +354,21 @@ class _JobMark extends StatelessWidget {
 }
 
 class _IconLabel extends StatelessWidget {
-  const _IconLabel(this.icon, this.label, {this.color = AppColors.textPrimary});
+  const _IconLabel(this.icon, this.label, {this.color});
 
   final IconData icon;
   final String label;
-  final Color color;
+  final Color? color; // null: AppColors.textPrimary, follows light/dark
 
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, color: color, size: 13),
+      Icon(icon, color: (color ?? AppColors.textPrimary), size: 13),
       const SizedBox(width: 4),
-      Flexible(child: AppText.labelSM(label, color: color)),
+      Flexible(
+        child: AppText.labelSM(label, color: (color ?? AppColors.textPrimary)),
+      ),
     ],
   );
 }

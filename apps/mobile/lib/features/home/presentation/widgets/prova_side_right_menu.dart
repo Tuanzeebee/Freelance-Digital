@@ -101,8 +101,8 @@ class ProvaSideRightMenu extends StatelessWidget {
                   chevronColor: AppColors.textSecondary,
                   onTap: () => open(route),
                 ),
-              const Padding(
-                padding: EdgeInsets.only(top: 14, bottom: 12),
+              Padding(
+                padding: const EdgeInsets.only(top: 14, bottom: 12),
                 child: Divider(height: 1, color: AppColors.borderSoft),
               ),
               const _SectionLabel('Tài khoản'),
@@ -148,13 +148,13 @@ class ProvaSideRightMenu extends StatelessWidget {
                 minimumSize: const Size(44, 44),
                 padding: EdgeInsets.zero,
               ),
-              child: const AppText.bodySM(
+              child: AppText.bodySM(
                 'Hướng dẫn sử dụng',
                 color: AppColors.textSecondary,
               ),
             ),
           ),
-          const Divider(height: 10, color: AppColors.borderSoft),
+          Divider(height: 10, color: AppColors.borderSoft),
           ProvaSettingsRow(
             icon: HomeIcons.logOut,
             title: 'Đăng xuất',
@@ -164,7 +164,7 @@ class ProvaSideRightMenu extends StatelessWidget {
             onTap: () => _confirmLogout(context),
           ),
           const SizedBox(height: 12),
-          const AppText(
+          AppText(
             'PROVA  ·  DIGITAL ASSETS MARKETPLACE',
             style: AppTypography.labelSM,
             color: AppColors.textSecondary,

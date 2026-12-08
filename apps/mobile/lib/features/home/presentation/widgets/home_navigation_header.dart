@@ -74,7 +74,7 @@ class _HomeNavigationHeaderState extends State<HomeNavigationHeader> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Tìm tài sản số', style: AppTypography.headingMD),
+                Text('Tìm tài sản số', style: AppTypography.headingMD),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _search,

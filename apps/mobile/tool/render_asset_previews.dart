@@ -65,9 +65,9 @@ void main() {
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
             theme: AppTheme.light(),
-            home: const Scaffold(
+            home: Scaffold(
               backgroundColor: AppColors.surface,
-              body: SingleChildScrollView(
+              body: const SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(18, 24, 18, 24),
                 child: AssetPreviewPages(assetId: 'a1'),
               ),

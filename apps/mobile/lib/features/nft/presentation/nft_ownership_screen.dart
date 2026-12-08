@@ -204,7 +204,7 @@ class _OwnerRow extends StatelessWidget {
                         ).copyWith(color: AppColors.textSecondary),
                       ),
                       const SizedBox(width: 6),
-                      const Icon(
+                      Icon(
                         Icons.copy_outlined,
                         size: 12,
                         color: AppColors.textHint,

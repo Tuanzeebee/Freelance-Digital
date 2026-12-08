@@ -124,7 +124,7 @@ class _ConfirmCompletionSheetState extends State<ConfirmCompletionSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const AppText.headingMD(
+                    AppText.headingMD(
                       'Bạn đã kiểm tra sản phẩm chưa?',
                       color: AppColors.textPrimary,
                     ),
@@ -169,7 +169,7 @@ class _ConfirmCompletionSheetState extends State<ConfirmCompletionSheet> {
                 ),
               ),
             ),
-            const Divider(height: 1, color: AppColors.borderSoft),
+            Divider(height: 1, color: AppColors.borderSoft),
             SafeArea(
               top: false,
               child: Padding(
@@ -190,7 +190,7 @@ class _ConfirmCompletionSheetState extends State<ConfirmCompletionSheet> {
                       onChanged: _sending
                           ? null
                           : (v) => setState(() => _checked = v ?? false),
-                      title: const AppText.label(
+                      title: AppText.label(
                         'Tôi đã kiểm tra sản phẩm và đồng ý xác nhận hoàn tất.',
                         color: AppColors.textPrimary,
                       ),
@@ -214,7 +214,7 @@ class _ConfirmCompletionSheetState extends State<ConfirmCompletionSheet> {
                                 horizontal: AppSpacing.sm,
                               ),
                               foregroundColor: AppColors.textPrimary,
-                              side: const BorderSide(color: AppColors.border),
+                              side: BorderSide(color: AppColors.border),
                               shape: RoundedRectangleBorder(
                                 borderRadius: AppRadius.button,
                               ),

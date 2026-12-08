@@ -103,7 +103,7 @@ class LoadMoreFooter extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Chưa tải được phần tiếp theo.',
             textAlign: TextAlign.center,
             style: AppTypography.bodySM,

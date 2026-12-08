@@ -133,7 +133,7 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
               ),
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text('Số năm', style: AppTypography.headingSM),
                   ),
                   IconButton(
@@ -283,7 +283,7 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      const Text(
+                      Text(
                         'Kỹ năng giúp AI gợi ý dự án phù hợp với năng lực và kinh nghiệm của Freelancer.',
                         style: AppTypography.bodySM,
                       ),
@@ -298,7 +298,7 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
             key: const Key('account-skill-search'),
             decoration: accountField(
               hint: 'Tìm kỹ năng (React, UI/UX, Solidity…)',
-              prefixIcon: const Icon(
+              prefixIcon: Icon(
                 Icons.search_rounded,
                 color: AppColors.textSecondary,
               ),
@@ -326,16 +326,13 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
             ],
           ),
           if (_selected.isEmpty)
-            const Text('Chưa chọn kỹ năng.', style: AppTypography.bodySM),
+            Text('Chưa chọn kỹ năng.', style: AppTypography.bodySM),
           for (final skill in _selected)
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(skill.name, style: AppTypography.labelLG),
               subtitle: skillDetail(skill).isEmpty
-                  ? const Text(
-                      'Chạm để chọn trình độ',
-                      style: AppTypography.bodySM,
-                    )
+                  ? Text('Chạm để chọn trình độ', style: AppTypography.bodySM)
                   : Text(skillDetail(skill), style: AppTypography.bodySM),
               trailing: skill.pending
                   ? Text(
@@ -348,20 +345,20 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
               onTap: () => _edit(skill),
             ),
           const SizedBox(height: 10),
-          const Divider(color: AppColors.borderSoft),
+          Divider(color: AppColors.borderSoft),
           const SizedBox(height: 5),
           Text(
             _query.isEmpty ? 'Kỹ năng gợi ý phổ biến' : 'Kết quả tìm kiếm',
             style: AppTypography.headingSM,
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Chọn từ danh sách kỹ năng chuẩn hóa của Prova.',
             style: AppTypography.bodySM,
           ),
           const SizedBox(height: 5),
           if (suggestions.isEmpty)
-            const Text(
+            Text(
               'Không tìm thấy kỹ năng để thêm.',
               style: AppTypography.bodySM,
             ),
@@ -396,7 +393,7 @@ class _SkillTagsState extends ConsumerState<_SkillTags> {
                   labelPadding: const EdgeInsets.symmetric(horizontal: 2),
                   padding: const EdgeInsets.symmetric(horizontal: 7),
                   shape: const StadiumBorder(),
-                  side: const BorderSide(color: AppColors.border),
+                  side: BorderSide(color: AppColors.border),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => _add(skill),
                 ),

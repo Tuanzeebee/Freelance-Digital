@@ -108,10 +108,7 @@ class _ClaimAmounts extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const AppText.label(
-            'Khiếu nại sau hoàn tất',
-            color: AppColors.textPrimary,
-          ),
+          AppText.label('Khiếu nại sau hoàn tất', color: AppColors.textPrimary),
           const SizedBox(height: 4),
           row('Yêu cầu hoàn', dispute.amountVnd),
           row('Tối đa', dispute.maxAmountVnd),

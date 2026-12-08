@@ -42,7 +42,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Hồ sơ cá nhân', style: AppTypography.headingLG),
+            Text('Hồ sơ cá nhân', style: AppTypography.headingLG),
             const SizedBox(height: 12),
             AsyncView(
               value: profile,

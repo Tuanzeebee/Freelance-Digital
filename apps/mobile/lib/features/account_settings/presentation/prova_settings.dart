@@ -142,7 +142,7 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                           24,
                         ),
                         children: [
-                          const AppText.bodySM(
+                          AppText.bodySM(
                             'Kiểm soát tài khoản, bảo mật và trải nghiệm của bạn.',
                             color: AppColors.textSecondary,
                           ),
@@ -193,7 +193,7 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                                       value:
                                           widget.auth?.quickLoginEnabled ??
                                           widget.preview.biometricEnabled,
-                                      thumbColor: const WidgetStatePropertyAll(
+                                      thumbColor: WidgetStatePropertyAll(
                                         AppColors.surface,
                                       ),
                                       activeTrackColor: AppColors.primary,
@@ -276,7 +276,7 @@ class _SettingsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       color: AppColors.surface,
       border: Border(bottom: BorderSide(color: AppColors.borderSoft)),
     ),
@@ -354,15 +354,14 @@ class _SettingsGroup extends StatelessWidget {
           color: AppColors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: AppRadius.cardMD,
-            side: const BorderSide(color: AppColors.borderSoft),
+            side: BorderSide(color: AppColors.borderSoft),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Column(
               children: [
                 for (var i = 0; i < rows.length; i++) ...[
-                  if (i != 0)
-                    const Divider(height: 1, color: AppColors.borderSoft),
+                  if (i != 0) Divider(height: 1, color: AppColors.borderSoft),
                   rows[i],
                 ],
               ],

@@ -258,7 +258,7 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
                   },
                 ),
               ),
-              const Divider(height: 1, color: AppColors.borderSoft),
+              Divider(height: 1, color: AppColors.borderSoft),
               SafeArea(top: false, child: _footer()),
             ],
           ),
@@ -335,23 +335,23 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
             AppSpacing.md,
           ),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          title: const AppText.label(
+          title: AppText.label(
             'Khiếu nại dùng khi nào',
             color: AppColors.textPrimary,
           ),
           children: [
-            const AppText.bodySM(
+            AppText.bodySM(
               'Được khiếu nại: gói không đúng mô tả hoặc bản xem trước, không chạy được, thiếu file, file hỏng, chứa mã độc, sai giấy phép.',
               color: AppColors.textPrimary,
             ),
             const SizedBox(height: AppSpacing.xs),
-            const AppText.bodySM(
+            AppText.bodySM(
               'Không phải lý do khiếu nại: đổi ý, không hợp sở thích, đã dùng xong không cần nữa. Khiếu nại không có căn cứ có thể bị ghi lỗi.',
               color: AppColors.textPrimary,
             ),
             if (_isClaim) ...[
               const SizedBox(height: AppSpacing.xs),
-              const AppText.bodySM(
+              AppText.bodySM(
                 'Đơn đã hoàn tất nên tiền đã chuyển cho người bán. Prova chỉ hoàn được từ phần còn giữ lại của người bán; người bán cũng có thể đề nghị sửa lỗi.',
                 color: AppColors.textPrimary,
               ),
@@ -360,10 +360,7 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
         ),
       ),
       const SizedBox(height: AppSpacing.md),
-      const AppText.label(
-        'Vấn đề thuộc loại nào',
-        color: AppColors.textPrimary,
-      ),
+      AppText.label('Vấn đề thuộc loại nào', color: AppColors.textPrimary),
       RadioGroup<String>(
         groupValue: _category,
         onChanged: (value) => setState(() => _category = value),
@@ -387,7 +384,7 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AppText.label(
+        AppText.label(
           'Mô tả vấn đề với gói đã nhận',
           color: AppColors.textPrimary,
         ),
@@ -416,7 +413,7 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
           color: n > reasonMax ? AppColors.error : AppColors.textSecondary,
         ),
         const SizedBox(height: AppSpacing.lg),
-        const AppText.label(
+        AppText.label(
           'Bằng chứng (không bắt buộc)',
           color: AppColors.textPrimary,
         ),
@@ -432,7 +429,7 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(44, 44),
               foregroundColor: AppColors.textPrimary,
-              side: const BorderSide(color: AppColors.border),
+              side: BorderSide(color: AppColors.border),
               shape: RoundedRectangleBorder(borderRadius: AppRadius.button),
             ),
             icon: const Icon(Icons.attach_file_rounded, size: 18),
@@ -475,11 +472,11 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AppText.label('Loại vấn đề', color: AppColors.textSecondary),
+        AppText.label('Loại vấn đề', color: AppColors.textSecondary),
         const SizedBox(height: 2),
         AppText.body(label, color: AppColors.textPrimary),
         const SizedBox(height: AppSpacing.md),
-        const AppText.label('Mô tả', color: AppColors.textSecondary),
+        AppText.label('Mô tả', color: AppColors.textSecondary),
         const SizedBox(height: 2),
         AppText.body(_reason.text.trim(), color: AppColors.textPrimary),
         if (_files.isNotEmpty) ...[
@@ -493,10 +490,7 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
         ],
         if (claim != null) ...[
           const SizedBox(height: AppSpacing.md),
-          const AppText.label(
-            'Số tiền muốn được hoàn',
-            color: AppColors.textPrimary,
-          ),
+          AppText.label('Số tiền muốn được hoàn', color: AppColors.textPrimary),
           const SizedBox(height: AppSpacing.sm),
           TextField(
             key: const Key('problem-amount'),
@@ -524,7 +518,7 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
           onChanged: _sending || _sent
               ? null
               : (v) => setState(() => _understood = v ?? false),
-          title: const AppText.body(
+          title: AppText.body(
             'Tôi hiểu khiếu nại chỉ dành cho vấn đề với gói đã nhận.',
             color: AppColors.textPrimary,
           ),
@@ -621,7 +615,7 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
                     horizontal: AppSpacing.sm,
                   ),
                   foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.border),
+                  side: BorderSide(color: AppColors.border),
                   textStyle: AppTypography.labelLG,
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.button),
                 ),
@@ -683,7 +677,7 @@ class _EvidenceRow extends StatelessWidget {
                         errorBuilder: (_, __, ___) =>
                             const Icon(Icons.image_outlined, size: 18),
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.description_outlined,
                         size: 18,
                         color: AppColors.textSecondary,

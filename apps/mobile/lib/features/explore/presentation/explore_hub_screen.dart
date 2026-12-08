@@ -317,7 +317,7 @@ class _UtilityRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       border: Border(bottom: BorderSide(color: AppColors.exploreBorder)),
     ),
     child: ListTile(

@@ -347,7 +347,7 @@ class _PaymentPanel extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const AppText(
+                        AppText(
                           'Chuyển khoản VietQR',
                           style: AppTypography.labelLG,
                           color: RefTokens.ink,
@@ -518,15 +518,15 @@ class _Countdown extends StatelessWidget {
           spacing: 8,
           runSpacing: 4,
           children: [
-            const Row(
+            Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                const Icon(
                   Icons.schedule_outlined,
                   color: AppColors.primary,
                   size: 24,
                 ),
-                SizedBox(width: 8),
+                const SizedBox(width: 8),
                 Flexible(
                   child: AppText(
                     'Vui lòng thanh toán trong',

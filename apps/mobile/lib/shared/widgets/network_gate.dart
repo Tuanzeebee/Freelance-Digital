@@ -98,7 +98,7 @@ class _OfflineCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                const Text(
+                Text(
                   offlineMessage,
                   textAlign: TextAlign.center,
                   style: AppTypography.bodyLG,

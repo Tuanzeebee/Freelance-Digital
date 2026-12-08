@@ -84,7 +84,7 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
               ], me.id ?? ''),
             ),
           const SizedBox(height: 10),
-          const Text('Đánh giá trên hồ sơ', style: AppTypography.headingSM),
+          Text('Đánh giá trên hồ sơ', style: AppTypography.headingSM),
           if (me != null)
             AsyncView(
               value: ref.watch(profileReviewsProvider(me.username)),
@@ -103,7 +103,7 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
 
   Widget _waiting(List<ReviewEligibility> orders, String me) {
     if (orders.isEmpty) {
-      return const AccountPanel(
+      return AccountPanel(
         child: Text(
           'Chưa có đơn nào chờ đánh giá.',
           style: AppTypography.bodyMD,
@@ -116,7 +116,7 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Đơn chờ đánh giá', style: AppTypography.headingSM),
+        Text('Đơn chờ đánh giá', style: AppTypography.headingSM),
         const SizedBox(height: 6),
         for (final o in orders)
           Padding(
@@ -129,7 +129,7 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
             ),
           ),
         const SizedBox(height: 10),
-        const Text('Đánh giá tổng thể', style: AppTypography.headingSM),
+        Text('Đánh giá tổng thể', style: AppTypography.headingSM),
         LayoutBuilder(
           builder: (context, constraints) {
             final stars = Row(
@@ -170,7 +170,7 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
           },
         ),
         const SizedBox(height: 8),
-        const Text('Nhận xét của bạn', style: AppTypography.headingSM),
+        Text('Nhận xét của bạn', style: AppTypography.headingSM),
         const SizedBox(height: 6),
         TextField(
           key: const Key('account-review-comment'),

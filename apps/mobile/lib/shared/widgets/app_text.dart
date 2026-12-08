@@ -14,12 +14,13 @@ class AppText extends StatelessWidget {
   const AppText(
     this.data, {
     super.key,
-    this.style = AppTypography.bodyMD,
+    TextStyle? style,
     this.color,
     this.weight,
     this.align,
     this.maxLines,
-  });
+  }) : _style = style,
+       _role = _bodyMD;
 
   const AppText.display(
     this.data, {
@@ -28,7 +29,8 @@ class AppText extends StatelessWidget {
     this.weight,
     this.align,
     this.maxLines,
-  }) : style = AppTypography.displayLarge;
+  }) : _style = null,
+       _role = _displayLarge;
   const AppText.headingXL(
     this.data, {
     super.key,
@@ -36,7 +38,8 @@ class AppText extends StatelessWidget {
     this.weight,
     this.align,
     this.maxLines,
-  }) : style = AppTypography.headingXL;
+  }) : _style = null,
+       _role = _headingXL;
   const AppText.headingLG(
     this.data, {
     super.key,
@@ -44,7 +47,8 @@ class AppText extends StatelessWidget {
     this.weight,
     this.align,
     this.maxLines,
-  }) : style = AppTypography.headingLG;
+  }) : _style = null,
+       _role = _headingLG;
   const AppText.headingMD(
     this.data, {
     super.key,
@@ -52,7 +56,8 @@ class AppText extends StatelessWidget {
     this.weight,
     this.align,
     this.maxLines,
-  }) : style = AppTypography.headingMD;
+  }) : _style = null,
+       _role = _headingMD;
   const AppText.headingSM(
     this.data, {
     super.key,
@@ -60,7 +65,8 @@ class AppText extends StatelessWidget {
     this.weight,
     this.align,
     this.maxLines,
-  }) : style = AppTypography.headingSM;
+  }) : _style = null,
+       _role = _headingSM;
   const AppText.bodyLG(
     this.data, {
     super.key,
@@ -68,7 +74,8 @@ class AppText extends StatelessWidget {
     this.weight,
     this.align,
     this.maxLines,
-  }) : style = AppTypography.bodyLG;
+  }) : _style = null,
+       _role = _bodyLG;
   const AppText.body(
     this.data, {
     super.key,
@@ -76,7 +83,8 @@ class AppText extends StatelessWidget {
     this.weight,
     this.align,
     this.maxLines,
-  }) : style = AppTypography.bodyMD;
+  }) : _style = null,
+       _role = _bodyMD;
   const AppText.bodySM(
     this.data, {
     super.key,
@@ -84,7 +92,8 @@ class AppText extends StatelessWidget {
     this.weight,
     this.align,
     this.maxLines,
-  }) : style = AppTypography.bodySM;
+  }) : _style = null,
+       _role = _bodySM;
   const AppText.label(
     this.data, {
     super.key,
@@ -92,7 +101,8 @@ class AppText extends StatelessWidget {
     this.weight,
     this.align,
     this.maxLines,
-  }) : style = AppTypography.labelMD;
+  }) : _style = null,
+       _role = _labelMD;
   const AppText.labelSM(
     this.data, {
     super.key,
@@ -100,7 +110,8 @@ class AppText extends StatelessWidget {
     this.weight,
     this.align,
     this.maxLines,
-  }) : style = AppTypography.labelSM;
+  }) : _style = null,
+       _role = _labelSM;
   const AppText.price(
     this.data, {
     super.key,
@@ -108,7 +119,8 @@ class AppText extends StatelessWidget {
     this.weight,
     this.align,
     this.maxLines,
-  }) : style = AppTypography.price;
+  }) : _style = null,
+       _role = _price;
   const AppText.mono(
     this.data, {
     super.key,
@@ -116,10 +128,29 @@ class AppText extends StatelessWidget {
     this.weight,
     this.align,
     this.maxLines,
-  }) : style = AppTypography.mono;
+  }) : _style = null,
+       _role = _mono;
 
   final String data;
-  final TextStyle style;
+
+  // Ramp styles are getters (their colour follows the theme), so the const
+  // constructors keep a tear-off and read the style when building.
+  final TextStyle? _style;
+  final TextStyle Function() _role;
+  static TextStyle _bodyLG() => AppTypography.bodyLG;
+  static TextStyle _bodyMD() => AppTypography.bodyMD;
+  static TextStyle _bodySM() => AppTypography.bodySM;
+  static TextStyle _displayLarge() => AppTypography.displayLarge;
+  static TextStyle _headingLG() => AppTypography.headingLG;
+  static TextStyle _headingMD() => AppTypography.headingMD;
+  static TextStyle _headingSM() => AppTypography.headingSM;
+  static TextStyle _headingXL() => AppTypography.headingXL;
+  static TextStyle _labelMD() => AppTypography.labelMD;
+  static TextStyle _labelSM() => AppTypography.labelSM;
+  static TextStyle _mono() => AppTypography.mono;
+  static TextStyle _price() => AppTypography.price;
+
+  TextStyle get style => _style ?? _role();
   final Color? color;
   final FontWeight? weight;
   final TextAlign? align;

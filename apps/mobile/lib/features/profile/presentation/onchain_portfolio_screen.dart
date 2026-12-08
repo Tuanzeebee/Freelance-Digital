@@ -41,9 +41,9 @@ class _OnchainPortfolioScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Portfolio on-chain', style: AppTypography.headingLG),
+            Text('Portfolio on-chain', style: AppTypography.headingLG),
             const SizedBox(height: 3),
-            const Text(
+            Text(
               'Tài sản, NFT và hoạt động blockchain minh bạch',
               style: AppTypography.bodySM,
             ),
@@ -114,7 +114,7 @@ class _OnchainPortfolioScreenState
             const SizedBox(height: 12),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text('Tài sản đã bán', style: AppTypography.headingSM),
                 ),
                 TextButton(
@@ -189,9 +189,9 @@ class _NftStrip extends StatelessWidget {
                       fit: StackFit.expand,
                       children: [
                         nft.thumbnailUrl == null
-                            ? const ColoredBox(
+                            ? ColoredBox(
                                 color: AppColors.surfaceSecondary,
-                                child: Icon(
+                                child: const Icon(
                                   Icons.token_outlined,
                                   color: AppColors.primary,
                                 ),
@@ -238,7 +238,7 @@ class _NftStrip extends StatelessWidget {
                 ),
                 Text(portfolioCaption(nft), style: AppTypography.bodySM),
                 if (!storeBuildOf(context))
-                  const Text('Fuji · Demo', style: AppTypography.labelSM),
+                  Text('Fuji · Demo', style: AppTypography.labelSM),
               ],
             ),
           ),
@@ -267,7 +267,7 @@ class _SoldAsset extends StatelessWidget {
           child: ClipRRect(
             borderRadius: AppRadius.input,
             child: item.thumbnailUrl == null
-                ? const ColoredBox(color: AppColors.surfaceSecondary)
+                ? ColoredBox(color: AppColors.surfaceSecondary)
                 : ProfileImage(item.thumbnailUrl!),
           ),
         ),

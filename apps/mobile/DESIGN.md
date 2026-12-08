@@ -13,7 +13,7 @@ Brand chung với web: `DESIGN.md` ở gốc repo. Phân tích ảnh mẫu màn 
 | `app_spacing.dart` | `AppSpacing`: thang 4px, `screenH` 20, `cardPadding`, `sectionGap` 24, `itemGap` 12 |
 | `app_radius.dart` | `AppRadius`: 6 · 8 · 12 · 16 · 20 · 24 · pill; preset `cardMD`, `button`, `chip`, `input` (10) |
 | `app_shadows.dart` | `AppShadows`: `card`, `cardElevated`, `button`, `nftGlow` |
-| `app_theme.dart` | `AppTheme.light()`: Material 3, chỉ có light theme |
+| `app_theme.dart` | `AppTheme.light()` / `AppTheme.dark()`: Material 3, cùng cấu trúc, khác `brightness` |
 
 Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. Token mới thì thêm vào file token trước rồi mới dùng.
 
@@ -32,7 +32,26 @@ Widget mới lấy màu, chữ, khoảng cách, bo góc từ các class này. To
 - CTA của năm bước onboarding dùng `AppGradients.onboardingAction` (cobalt → tím).
 - Nền Xanh tối giản của Trang chủ dùng `AppGradients.homeBackgroundSimple`.
 - Đăng nhập nhanh dùng artwork `backgroundlogin.png`, `AppGradients.quickLoginBackground` từ navy xuống nền sáng và panel trắng. Tài khoản lấy từ metadata của lần xác thực thật; tên trong công cụ render là dữ liệu minh họa. Nút sinh trắc học luôn có nhãn; OTP là một input autofill/paste có sáu ô hiển thị.
-- Khám phá và hai nhóm Công việc/Tài sản số dùng `ExploreBackgroundTheme`: `canvas`, `top`, `bottom`, `ribbon`. Mặc định lấy các token `exploreCanvas` / `exploreAmbientTop` / `exploreAmbientBottom` / `exploreRibbon`; nền là gradient rất nhẹ với sóng vector alpha 0.20. Thay extension trong `ThemeData` để đổi theo theme sau này, không thay bitmap. Thẻ đọc lấy `colorScheme.surface`, viền `exploreBorder`, chữ phụ `exploreMuted`. Chưa có bộ chọn theme của người dùng.
+- Khám phá và hai nhóm Công việc/Tài sản số dùng `ExploreBackgroundTheme`: `canvas`, `top`, `bottom`, `ribbon`. Mặc định lấy các token `exploreCanvas` / `exploreAmbientTop` / `exploreAmbientBottom` / `exploreRibbon`; nền là gradient rất nhẹ với sóng vector alpha 0.20. Các token explore đổi theo chế độ tối (getter), không thay bitmap. Thẻ đọc lấy `colorScheme.surface`, viền `exploreBorder`, chữ phụ `exploreMuted`.
+
+## Chế độ tối (ADR-066)
+
+Người dùng chọn Sáng (mặc định) / Tối / Theo hệ thống trong Cài đặt; `AppPrefs` (`lib/core/config/app_prefs.dart`) giữ lựa chọn. Màu trung tính trong `AppColors` là getter có hai giá trị, tông "Navy Prova"; màu brand, semantic và chữ trên nền tối giữ `const`:
+
+| Token | Sáng | Tối |
+| --- | --- | --- |
+| `surfaceSecondary`, `backgroundLight` (nền trang) | `#F6F7FB` / `#FFFFFF` | `#020617` |
+| `surface` (thẻ, sheet, thanh điều hướng) | `#FFFFFF` | `#0F172A` |
+| `textPrimary` | `#101426` | `#F1F5F9` |
+| `textSecondary`, `exploreMuted` | `#6B7280` / `#5D687A` | `#94A3B8` |
+| `textHint` | `#B0B7C3` | `#64748B` |
+| `border`, `divider`, `exploreBorder` | `#E5E7EB` / `#F0F1F5` / `#E0E5ED` | `#1E293B` |
+| `borderSoft` | `#EEF2F7` | `#172033` |
+| `aiSurface` | `#F1EEFE` | `#1E1A3A` |
+| `verifiedBg` | `#ECFDF5` | `#0B2E22` |
+| `exploreCanvas` / `exploreSelected` | `#F5F8FD` / `#E9F0FF` | `#020617` / `#10204A` |
+
+Vì là getter nên các màu này và các kiểu chữ `AppTypography` mang màu trung tính không dùng được trong biểu thức `const`. Nền trang và thẻ lấy `AppColors.surface*`, không viết `Colors.white`; chữ lấy `textPrimary` / `textSecondary`. Màu nhạt riêng của từng màn (nền badge, chip) cần cặp tối thì để ở `AppColors`.
 
 ## Chữ
 

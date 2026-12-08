@@ -136,7 +136,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           fixedSize: const Size.square(44),
                           backgroundColor: AppColors.borderSoft,
                           foregroundColor: _ink,
-                          side: const BorderSide(color: AppColors.border),
+                          side: BorderSide(color: AppColors.border),
                           shape: RoundedRectangleBorder(
                             borderRadius: AppRadius.cardSM,
                           ),
@@ -194,7 +194,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                             decoration: TextDecoration.lineThrough,
                           ),
                         ),
-                        const _ProductPill(
+                        _ProductPill(
                           '−26%',
                           color: AppColors.verifiedBg,
                           ink: Colors.teal,
@@ -241,7 +241,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
           ),
         ),
         bottomNavigationBar: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.surface,
             border: Border(top: BorderSide(color: AppColors.borderSoft)),
           ),
@@ -394,22 +394,21 @@ class _ProductIconButton extends StatelessWidget {
 }
 
 class _ProductPill extends StatelessWidget {
-  const _ProductPill(
-    this.label, {
-    this.color = AppColors.borderSoft,
-    this.ink = AppColors.textSecondary,
-  });
+  const _ProductPill(this.label, {this.color, this.ink});
 
   final String label;
-  final Color color;
-  final Color ink;
+  final Color? color; // null: AppColors.borderSoft, follows light/dark
+  final Color? ink; // null: AppColors.textSecondary, follows light/dark
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(color: color, borderRadius: AppRadius.chip),
+    decoration: BoxDecoration(
+      color: (color ?? AppColors.borderSoft),
+      borderRadius: AppRadius.chip,
+    ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: AppText.labelSM(label, color: ink),
+      child: AppText.labelSM(label, color: (ink ?? AppColors.textSecondary)),
     ),
   );
 }
@@ -491,7 +490,7 @@ class _SellerCard extends StatelessWidget {
           seller,
           // The seller's rating (reviews are per user, not per asset).
           if (reference) ...[
-            const Divider(height: 12, color: AppColors.borderSoft),
+            Divider(height: 12, color: AppColors.borderSoft),
             const _SellerStat(
               icon: HomeIcons.star,
               iconColor: AppColors.warning,
@@ -505,21 +504,17 @@ class _SellerCard extends StatelessWidget {
 }
 
 class _SellerStat extends StatelessWidget {
-  const _SellerStat({
-    required this.icon,
-    required this.label,
-    this.iconColor = AppColors.textSecondary,
-  });
+  const _SellerStat({required this.icon, required this.label, this.iconColor});
 
   final IconData icon;
   final String label;
-  final Color iconColor;
+  final Color? iconColor; // null: AppColors.textSecondary, follows light/dark
 
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, size: 11, color: iconColor),
+      Icon(icon, size: 11, color: (iconColor ?? AppColors.textSecondary)),
       const SizedBox(width: 3),
       Flexible(child: AppText.bodySM(label, color: AppColors.textSecondary)),
     ],
@@ -557,7 +552,7 @@ class _TrustPanel extends StatelessWidget {
           children: [
             for (final (index, (icon, title, subtitle, info))
                 in rows.indexed) ...[
-              if (index != 0) const Divider(height: 1, color: AppColors.border),
+              if (index != 0) Divider(height: 1, color: AppColors.border),
               InkWell(
                 onTap: () => showDialog<void>(
                   context: context,
@@ -614,7 +609,7 @@ class _TrustPanel extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 5),
-                      const Icon(
+                      Icon(
                         HomeIcons.chevronRight,
                         color: AppColors.textSecondary,
                         size: 17,
@@ -753,7 +748,7 @@ class PackagePreview extends StatelessWidget {
               padding: const EdgeInsets.only(top: 2),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.insert_drive_file_outlined,
                     size: 14,
                     color: AppColors.textSecondary,

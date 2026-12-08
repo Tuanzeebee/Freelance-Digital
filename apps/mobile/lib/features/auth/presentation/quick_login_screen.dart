@@ -116,7 +116,7 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const DecoratedBox(
+          DecoratedBox(
             decoration: BoxDecoration(
               gradient: AppGradients.quickLoginBackground,
             ),
@@ -157,8 +157,8 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(8, 12, 8, 0),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -168,25 +168,25 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                                 proColor: AppColors.textOnDark,
                                 vaColor: AppColors.textOnDark,
                               ),
-                              Padding(
+                              const Padding(
                                 padding: EdgeInsets.only(left: 54, top: 8),
                                 child: AppText.body(
                                   'Freelance Digital Assets\non Blockchain',
                                   color: AppColors.textOnDarkSub,
                                 ),
                               ),
-                              SizedBox(height: 38),
-                              AppText.headingXL(
+                              const SizedBox(height: 38),
+                              const AppText.headingXL(
                                 'Đăng nhập nhanh',
                                 color: AppColors.textOnDark,
                                 weight: FontWeight.w700,
                               ),
-                              SizedBox(height: AppSpacing.sm),
-                              AppText.body(
+                              const SizedBox(height: AppSpacing.sm),
+                              const AppText.body(
                                 'Tiếp tục bằng tài khoản đã lưu',
                                 color: AppColors.textOnDarkSub,
                               ),
-                              SizedBox(height: AppSpacing.xl),
+                              const SizedBox(height: AppSpacing.xl),
                             ],
                           ),
                         ),
@@ -195,10 +195,10 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                           builder: (context, _) => _panel(),
                         ),
                         const SizedBox(height: AppSpacing.xl),
-                        const Row(
+                        Row(
                           children: [
                             Expanded(child: Divider(color: AppColors.border)),
-                            Padding(
+                            const Padding(
                               padding: EdgeInsets.symmetric(
                                 horizontal: AppSpacing.md,
                               ),
@@ -431,7 +431,7 @@ class _QuickLoginScreenState extends State<QuickLoginScreen> {
                 shape: RoundedRectangleBorder(borderRadius: AppRadius.cardMD),
               ),
               child: auth.busy
-                  ? const SizedBox.square(
+                  ? SizedBox.square(
                       dimension: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,

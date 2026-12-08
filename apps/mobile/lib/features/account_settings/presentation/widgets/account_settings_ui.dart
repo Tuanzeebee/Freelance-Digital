@@ -37,10 +37,7 @@ class AccountSettingsFrame extends StatelessWidget {
       ),
       centerTitle: false,
       titleSpacing: 0,
-      title: const ProvaWordmark(
-        markSize: 29,
-        textStyle: AppTypography.headingXL,
-      ),
+      title: ProvaWordmark(markSize: 29, textStyle: AppTypography.headingXL),
       actions: [
         ListenableBuilder(
           listenable: inbox,
@@ -150,20 +147,18 @@ class AccountAction extends StatelessWidget {
 }
 
 class AccountPanel extends StatelessWidget {
-  const AccountPanel({
-    super.key,
-    required this.child,
-    this.tint = AppColors.surface,
-  });
+  const AccountPanel({super.key, required this.child, this.tint});
 
   final Widget child;
-  final Color tint;
+
+  /// Null: AppColors.surface (follows light/dark mode).
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(11),
     decoration: BoxDecoration(
-      color: tint,
+      color: (tint ?? AppColors.surface),
       border: Border.all(color: AppColors.borderSoft),
       borderRadius: AppRadius.cardSM,
     ),
@@ -180,7 +175,7 @@ InputDecoration accountField({String? hint, Widget? prefixIcon}) =>
       border: OutlineInputBorder(borderRadius: AppRadius.cardSM),
       enabledBorder: OutlineInputBorder(
         borderRadius: AppRadius.cardSM,
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: BorderSide(color: AppColors.border),
       ),
     );
 

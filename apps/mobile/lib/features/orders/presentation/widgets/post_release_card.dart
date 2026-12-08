@@ -65,7 +65,7 @@ class PostReleaseCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const AppText.headingSM(
+            AppText.headingSM(
               'Quyền lợi sau mua',
               color: AppColors.textPrimary,
             ),
@@ -79,7 +79,7 @@ class PostReleaseCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(44, 44),
                   foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.border),
+                  side: BorderSide(color: AppColors.border),
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.button),
                 ),
                 child: Text(action),

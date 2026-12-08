@@ -284,9 +284,9 @@ class _OrderDetailView extends StatelessWidget {
         return null;
     }
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(top: BorderSide(color: RefTokens.cardBorder)),
+        border: const Border(top: BorderSide(color: RefTokens.cardBorder)),
       ),
       child: SafeArea(
         top: false,
@@ -828,7 +828,7 @@ class _DownloadButton extends ConsumerWidget {
     style: OutlinedButton.styleFrom(
       minimumSize: const Size.fromHeight(48),
       foregroundColor: AppColors.primary,
-      side: const BorderSide(color: AppColors.border),
+      side: BorderSide(color: AppColors.border),
       textStyle: AppTypography.labelLG,
       shape: const StadiumBorder(),
     ),

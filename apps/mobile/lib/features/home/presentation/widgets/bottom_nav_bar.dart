@@ -32,7 +32,7 @@ class HomeBottomNav extends StatelessWidget {
   }
 
   Widget _navigationBar(List<(IconData, String)> items) => DecoratedBox(
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       color: AppColors.surface,
       border: Border(top: BorderSide(color: AppColors.borderSoft)),
     ),

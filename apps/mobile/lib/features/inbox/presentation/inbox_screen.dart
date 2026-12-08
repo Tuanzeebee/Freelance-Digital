@@ -183,7 +183,7 @@ class _InboxHeader extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const ProvaWordmark(
+            ProvaWordmark(
               markSize: 44,
               textStyle: AppTypography.headingXL,
               vaColor: AppColors.textPrimary,
@@ -230,7 +230,7 @@ class _InboxHeader extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Hộp thư', style: AppTypography.displayLarge),
+                    Text('Hộp thư', style: AppTypography.displayLarge),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       'Trao đổi về sản phẩm và công việc',
@@ -406,7 +406,7 @@ class _PeopleSearchState extends State<_PeopleSearch> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Nhắn tin mới', style: AppTypography.headingLG),
+        Text('Nhắn tin mới', style: AppTypography.headingLG),
         const SizedBox(height: AppSpacing.md),
         TextField(
           key: const Key('people-search'),

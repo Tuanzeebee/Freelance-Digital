@@ -125,7 +125,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
       builder: (sheet) => SafeArea(
         child: Wrap(
           children: [
-            const ListTile(
+            ListTile(
               title: Text('Ảnh đại diện', style: AppTypography.headingMD),
             ),
             ListTile(
@@ -196,11 +196,11 @@ class _EditFormState extends ConsumerState<_EditForm> {
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     border: OutlineInputBorder(
       borderRadius: AppRadius.input,
-      borderSide: const BorderSide(color: AppColors.border),
+      borderSide: BorderSide(color: AppColors.border),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: AppRadius.input,
-      borderSide: const BorderSide(color: AppColors.border),
+      borderSide: BorderSide(color: AppColors.border),
     ),
   );
 
@@ -238,9 +238,9 @@ class _EditFormState extends ConsumerState<_EditForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Chỉnh sửa hồ sơ', style: AppTypography.headingLG),
+              Text('Chỉnh sửa hồ sơ', style: AppTypography.headingLG),
               const SizedBox(height: 12),
-              const Text('Ảnh đại diện', style: AppTypography.headingSM),
+              Text('Ảnh đại diện', style: AppTypography.headingSM),
               const SizedBox(height: 7),
               Row(
                 children: [
@@ -256,7 +256,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
                           _busy ? () {} : _chooseAvatar,
                           neutral: true,
                         ),
-                        const Text(
+                        Text(
                           'JPG hoặc PNG, tối đa 5 MB',
                           style: AppTypography.bodySM,
                         ),
@@ -268,7 +268,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
               const SizedBox(height: 14),
               for (final spec in _identity) _input(spec),
               const SizedBox(height: 4),
-              const Text('Giới thiệu bản thân', style: AppTypography.headingSM),
+              Text('Giới thiệu bản thân', style: AppTypography.headingSM),
               const SizedBox(height: 5),
               TextFormField(
                 key: const Key('profile-bio'),
@@ -282,7 +282,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
                 decoration: _field(),
               ),
               const SizedBox(height: 14),
-              const Text('Kỹ năng', style: AppTypography.headingSM),
+              Text('Kỹ năng', style: AppTypography.headingSM),
               const SizedBox(height: 5),
               // Chosen on the skill tag screen: catalog search and proposals.
               Wrap(
@@ -297,7 +297,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
                       labelPadding: const EdgeInsets.symmetric(horizontal: 2),
                       backgroundColor: AppColors.surfaceSecondary,
                       shape: const StadiumBorder(),
-                      side: const BorderSide(color: AppColors.borderSoft),
+                      side: BorderSide(color: AppColors.borderSoft),
                       visualDensity: VisualDensity.compact,
                     ),
                   if (p.skills.length > 7 && !_showAllSkills)
@@ -332,7 +332,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
                 ],
               ),
               const SizedBox(height: 14),
-              const Text('Liên hệ', style: AppTypography.headingSM),
+              Text('Liên hệ', style: AppTypography.headingSM),
               const SizedBox(height: 7),
               for (final spec in _contact) _input(spec),
             ],

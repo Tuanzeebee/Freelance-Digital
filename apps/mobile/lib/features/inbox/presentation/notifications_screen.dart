@@ -46,9 +46,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: DecoratedBox(
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: AppColors.surface,
-                      borderRadius: BorderRadius.vertical(
+                      borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(AppRadius.xxl),
                       ),
                     ),

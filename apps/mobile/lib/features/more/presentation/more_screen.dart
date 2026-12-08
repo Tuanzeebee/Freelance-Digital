@@ -259,8 +259,8 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                           if (query.isNotEmpty &&
                               quick.isEmpty &&
                               utilities.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.symmetric(
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
                                 vertical: AppSpacing.x3l,
                               ),
                               child: Column(
@@ -270,10 +270,12 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                                     color: AppColors.textSecondary,
                                     size: 32,
                                   ),
-                                  SizedBox(height: AppSpacing.md),
-                                  AppText.headingMD('Không tìm thấy chức năng'),
-                                  SizedBox(height: AppSpacing.sm),
-                                  AppText.body(
+                                  const SizedBox(height: AppSpacing.md),
+                                  const AppText.headingMD(
+                                    'Không tìm thấy chức năng',
+                                  ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  const AppText.body(
                                     'Thử tên chức năng hoặc từ khóa khác.',
                                     align: TextAlign.center,
                                   ),
@@ -359,7 +361,7 @@ class _MoreHeaderSearch extends StatelessWidget {
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: AppRadius.input,
-            borderSide: const BorderSide(color: AppColors.borderSoft),
+            borderSide: BorderSide(color: AppColors.borderSoft),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: AppRadius.input,

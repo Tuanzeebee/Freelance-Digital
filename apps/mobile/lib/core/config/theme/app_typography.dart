@@ -9,6 +9,9 @@ import 'app_colors.dart';
 /// follow the system text-size setting; never multiply them by screen width.
 /// Documented in `apps/mobile/DESIGN.md`. Use these styles (or `AppText`)
 /// from widgets — never hard-code a TextStyle.
+///
+/// Styles carrying a neutral colour are getters: the colour follows light or
+/// dark mode (ADR-066), so they are not `const`.
 class AppTypography {
   AppTypography._();
 
@@ -32,7 +35,8 @@ class AppTypography {
   /// image: they pass the size they measured and get a ramp size, family and
   /// spacing back. Colour, weight and height come from [base]. New widgets
   /// use the named styles below (or `AppText`) instead.
-  static TextStyle sized(double size, {TextStyle base = bodyMD}) {
+  static TextStyle sized(double size, {TextStyle? base}) {
+    base ??= bodyMD;
     var step = ramp.first;
     for (final s in ramp) {
       if ((s - size).abs() < (step - size).abs()) step = s;
@@ -48,7 +52,7 @@ class AppTypography {
   }
 
   // ── Display ─────────────────────────────────────────
-  static const TextStyle displayLarge = TextStyle(
+  static TextStyle get displayLarge => TextStyle(
     fontFamily: display,
     fontSize: 32,
     fontWeight: FontWeight.w800,
@@ -59,7 +63,7 @@ class AppTypography {
   );
 
   // ── Heading ─────────────────────────────────────────
-  static const TextStyle headingXL = TextStyle(
+  static TextStyle get headingXL => TextStyle(
     fontFamily: display,
     fontSize: 24,
     fontWeight: FontWeight.w700,
@@ -69,7 +73,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle headingLG = TextStyle(
+  static TextStyle get headingLG => TextStyle(
     fontFamily: display,
     fontSize: 20,
     fontWeight: FontWeight.w700,
@@ -79,7 +83,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle headingMD = TextStyle(
+  static TextStyle get headingMD => TextStyle(
     fontFamily: display,
     fontSize: 17,
     fontWeight: FontWeight.w700,
@@ -89,7 +93,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle headingSM = TextStyle(
+  static TextStyle get headingSM => TextStyle(
     fontFamily: display,
     fontSize: 15,
     fontWeight: FontWeight.w600,
@@ -100,7 +104,7 @@ class AppTypography {
   );
 
   // ── Body ────────────────────────────────────────────
-  static const TextStyle bodyLG = TextStyle(
+  static TextStyle get bodyLG => TextStyle(
     fontFamily: sans,
     fontSize: 16,
     fontWeight: FontWeight.w400,
@@ -109,7 +113,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle bodyMD = TextStyle(
+  static TextStyle get bodyMD => TextStyle(
     fontFamily: sans,
     fontSize: 14,
     fontWeight: FontWeight.w400,
@@ -118,7 +122,7 @@ class AppTypography {
     color: AppColors.textSecondary,
   );
 
-  static const TextStyle bodySM = TextStyle(
+  static TextStyle get bodySM => TextStyle(
     fontFamily: sans,
     fontSize: 12,
     fontWeight: FontWeight.w400,
@@ -129,7 +133,7 @@ class AppTypography {
   );
 
   // ── Label / metadata ────────────────────────────────
-  static const TextStyle labelLG = TextStyle(
+  static TextStyle get labelLG => TextStyle(
     fontFamily: sans,
     fontSize: 14,
     fontWeight: FontWeight.w600,
@@ -138,7 +142,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle labelMD = TextStyle(
+  static TextStyle get labelMD => TextStyle(
     fontFamily: sans,
     fontSize: 12,
     fontWeight: FontWeight.w600,
@@ -148,7 +152,7 @@ class AppTypography {
     color: AppColors.textSecondary,
   );
 
-  static const TextStyle labelSM = TextStyle(
+  static TextStyle get labelSM => TextStyle(
     fontFamily: sans,
     fontSize: 11,
     fontWeight: FontWeight.w600,
@@ -181,7 +185,7 @@ class AppTypography {
   );
 
   // ── Monospace (token id, wallet address, tx hash) ──
-  static const TextStyle mono = TextStyle(
+  static TextStyle get mono => TextStyle(
     fontFamily: monoFamily,
     fontSize: 13,
     fontWeight: FontWeight.w500,
@@ -190,7 +194,7 @@ class AppTypography {
     color: AppColors.textPrimary,
   );
 
-  static const TextStyle monoSM = TextStyle(
+  static TextStyle get monoSM => TextStyle(
     fontFamily: monoFamily,
     fontSize: 11,
     fontWeight: FontWeight.w500,

@@ -45,7 +45,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
+          Padding(
             padding: profileInset,
             child: Text('Hồ sơ người dùng', style: AppTypography.headingLG),
           ),

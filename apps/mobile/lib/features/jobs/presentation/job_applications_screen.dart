@@ -140,7 +140,7 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
                             ? context.pop()
                             : context.go(RouteNames.jobs),
                       ),
-                      const ProvaWordmark(
+                      ProvaWordmark(
                         markSize: 27,
                         textStyle: AppTypography.headingLG,
                         vaColor: AppColors.textPrimary,
@@ -380,7 +380,7 @@ class _Overview extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const AppText.label(
+                      AppText.label(
                         'Tổng quan ứng tuyển',
                         color: AppColors.textPrimary,
                       ),

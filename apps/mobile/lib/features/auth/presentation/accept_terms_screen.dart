@@ -109,10 +109,7 @@ class _AcceptTermsScreenState extends ConsumerState<AcceptTermsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Điều khoản dùng Prova',
-                style: AppTypography.headingXL,
-              ),
+              Text('Điều khoản dùng Prova', style: AppTypography.headingXL),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 'Hãy đọc những điểm chính trước khi tiếp tục.',

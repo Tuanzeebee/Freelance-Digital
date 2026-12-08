@@ -36,11 +36,14 @@ class _ConversationLoaderState extends State<ConversationLoader> {
         inbox: widget.inbox,
         conversation: data,
       ),
-      AsyncSnapshot(connectionState: ConnectionState.done) => const Scaffold(
+      AsyncSnapshot(connectionState: ConnectionState.done) => Scaffold(
         body: SafeArea(
           child: Column(
             children: [
-              Align(alignment: Alignment.centerLeft, child: InboxBackButton()),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: InboxBackButton(),
+              ),
               Expanded(
                 child: Center(
                   child: Text(
@@ -233,7 +236,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Chọn biểu cảm', style: AppTypography.headingLG),
+              Text('Chọn biểu cảm', style: AppTypography.headingLG),
               const SizedBox(height: AppSpacing.md),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -534,7 +537,7 @@ class _ConversationTopic extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Đang trao đổi về', style: AppTypography.labelLG),
+                Text('Đang trao đổi về', style: AppTypography.labelLG),
                 Text(
                   subject,
                   style: AppTypography.headingMD.copyWith(

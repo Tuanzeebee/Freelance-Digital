@@ -27,15 +27,28 @@ enum OrderStatus {
 }
 
 enum OrderTone {
-  progress(AppColors.primary, Color(0xFFEAF1FF)),
-  info(AppColors.sky, Color(0xFFE6F4FB)),
-  warn(Color(0xFF8A5300), Color(0xFFFFF4DC)),
-  success(Color(0xFF08734B), AppColors.verifiedBg),
-  neutral(AppColors.textSecondary, AppColors.surfaceSecondary);
+  progress,
+  info,
+  warn,
+  success,
+  neutral;
 
-  const OrderTone(this.foreground, this.background);
-  final Color foreground;
-  final Color background;
+  // Getters: the neutral tone follows light/dark mode.
+  Color get foreground => switch (this) {
+    progress => AppColors.primary,
+    info => AppColors.sky,
+    warn => const Color(0xFF8A5300),
+    success => const Color(0xFF08734B),
+    neutral => AppColors.textSecondary,
+  };
+
+  Color get background => switch (this) {
+    progress => const Color(0xFFEAF1FF),
+    info => const Color(0xFFE6F4FB),
+    warn => const Color(0xFFFFF4DC),
+    success => AppColors.verifiedBg,
+    neutral => AppColors.surfaceSecondary,
+  };
 }
 
 enum OrderRole { buyer, seller }

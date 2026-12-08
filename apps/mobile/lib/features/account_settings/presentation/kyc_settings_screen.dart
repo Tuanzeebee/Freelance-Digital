@@ -187,7 +187,7 @@ class _KycFormState extends ConsumerState<_KycForm> {
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 '• Cầm giấy tờ tùy thân thật của bạn, không dùng ảnh chụp hay màn hình.\n'
                 '• Cầm tờ giấy có viết mã cạnh khuôn mặt.\n'
                 '• Khuôn mặt, giấy tờ và mã đều phải rõ, không bị lóa hay che khuất.',
@@ -304,7 +304,7 @@ class _KycFormState extends ConsumerState<_KycForm> {
   }
 
   List<Widget> _formFields(String frontLabel) => [
-    const Text('Loại giấy tờ tùy thân', style: AppTypography.headingSM),
+    Text('Loại giấy tờ tùy thân', style: AppTypography.headingSM),
     Wrap(
       spacing: 12,
       children: [
@@ -345,7 +345,7 @@ class _KycFormState extends ConsumerState<_KycForm> {
       ],
     ),
     const SizedBox(height: 7),
-    const Text('Thông tin trên giấy tờ', style: AppTypography.headingSM),
+    Text('Thông tin trên giấy tờ', style: AppTypography.headingSM),
     const SizedBox(height: 8),
     TextFormField(
       key: const Key('kyc-name'),
@@ -395,9 +395,9 @@ class _KycFormState extends ConsumerState<_KycForm> {
       contentPadding: EdgeInsets.zero,
       dense: true,
       controlAffinity: ListTileControlAffinity.leading,
-      title: const Text('Không thời hạn', style: AppTypography.bodySM),
+      title: Text('Không thời hạn', style: AppTypography.bodySM),
     ),
-    const Text('Tải lên hình ảnh giấy tờ', style: AppTypography.headingSM),
+    Text('Tải lên hình ảnh giấy tờ', style: AppTypography.headingSM),
     const SizedBox(height: 8),
     Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -426,7 +426,7 @@ class _KycFormState extends ConsumerState<_KycForm> {
       ],
     ),
     const SizedBox(height: 14),
-    const AccountPanel(
+    AccountPanel(
       tint: AppColors.surfaceSecondary,
       child: Text(
         'Cách Prova xử lý giấy tờ của bạn:\n'
@@ -443,12 +443,12 @@ class _KycFormState extends ConsumerState<_KycForm> {
       onChanged: (v) => setState(() => _consent = v ?? false),
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
-      title: const Text(
+      title: Text(
         'Tôi đồng ý cho Prova xử lý giấy tờ và ảnh chân dung của tôi cho mục đích trên, và xác nhận đây là giấy tờ của chính tôi.',
         style: AppTypography.bodySM,
       ),
     ),
-    const Text('Ảnh chân dung xác thực', style: AppTypography.headingSM),
+    Text('Ảnh chân dung xác thực', style: AppTypography.headingSM),
     const SizedBox(height: 8),
     _UploadTile(
       art: 'selfie',
@@ -538,7 +538,7 @@ class _AfterApproval extends StatelessWidget {
                   color: AppColors.textPrimary,
                 ),
               ),
-              const Text(
+              Text(
                 'Hồ sơ sẽ hiển thị huy hiệu Verified.',
                 style: AppTypography.bodySM,
               ),

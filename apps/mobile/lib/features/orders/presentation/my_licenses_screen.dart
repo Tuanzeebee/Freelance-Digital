@@ -63,7 +63,7 @@ class MyLicensesScreen extends ConsumerWidget {
                         color: AppColors.surface,
                         shape: RoundedRectangleBorder(
                           borderRadius: AppRadius.cardMD,
-                          side: const BorderSide(color: AppColors.border),
+                          side: BorderSide(color: AppColors.border),
                         ),
                         child: ListTile(
                           shape: RoundedRectangleBorder(
@@ -142,10 +142,7 @@ class _Certificate extends StatelessWidget {
             shape: const Border(),
             collapsedShape: const Border(),
             expandedCrossAxisAlignment: CrossAxisAlignment.start,
-            title: const AppText.label(
-              'Điều khoản',
-              color: AppColors.textPrimary,
-            ),
+            title: AppText.label('Điều khoản', color: AppColors.textPrimary),
             children: [
               for (final term in licenseTerms(l.tier))
                 Padding(

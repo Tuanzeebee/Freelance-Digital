@@ -34,7 +34,7 @@ class AppTheme {
       brightness: brightness,
       fontFamily: AppTypography.sans,
       colorScheme: scheme,
-      extensions: const [ExploreBackgroundTheme.cobalt],
+      extensions: [ExploreBackgroundTheme.cobalt],
       scaffoldBackgroundColor: AppColors.backgroundLight,
       cardColor: AppColors.surface,
       dividerColor: AppColors.divider,
@@ -50,9 +50,9 @@ class AppTheme {
           statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
           statusBarBrightness: brightness,
         ),
-        iconTheme: const IconThemeData(color: AppColors.textPrimary, size: 22),
+        iconTheme: IconThemeData(color: AppColors.textPrimary, size: 22),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: AppColors.surface,
         selectedItemColor: AppColors.primary,
         unselectedItemColor: AppColors.textHint,
@@ -62,7 +62,7 @@ class AppTheme {
       ),
       // Every slot is filled so Material widgets (tabs, dialogs, chips,
       // inputs) never fall back to Material's own sizes.
-      textTheme: const TextTheme(
+      textTheme: TextTheme(
         displayLarge: AppTypography.displayLarge,
         displayMedium: AppTypography.headingXL,
         displaySmall: AppTypography.headingLG,

@@ -226,13 +226,13 @@ class ProvaWordmark extends StatelessWidget {
     super.key,
     this.markSize = 22,
     this.textStyle,
-    this.proColor = AppColors.textPrimary,
+    this.proColor,
     this.vaColor = AppColors.secondary,
   });
 
   final double markSize;
   final TextStyle? textStyle;
-  final Color proColor;
+  final Color? proColor; // null: AppColors.textPrimary, follows light/dark
   final Color vaColor;
 
   @override
@@ -252,7 +252,9 @@ class ProvaWordmark extends StatelessWidget {
             children: <TextSpan>[
               TextSpan(
                 text: 'Pro',
-                style: baseStyle.copyWith(color: proColor),
+                style: baseStyle.copyWith(
+                  color: (proColor ?? AppColors.textPrimary),
+                ),
               ),
               TextSpan(
                 text: 'va',
@@ -329,7 +331,7 @@ class NotificationBell extends StatelessWidget {
         isLabelVisible: hasUnread,
         smallSize: 8,
         backgroundColor: AppColors.error,
-        child: const Icon(
+        child: Icon(
           Icons.notifications_none_rounded,
           color: AppColors.textPrimary,
         ),

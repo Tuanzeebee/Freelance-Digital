@@ -320,7 +320,7 @@ class _AiSheet extends ConsumerWidget {
           AiStep.running => _running(context),
           AiStep.result => _result(context),
           AiStep.failed => [
-            const Text('Chưa có kết quả', style: AppTypography.headingLG),
+            Text('Chưa có kết quả', style: AppTypography.headingLG),
             const SizedBox(height: AppSpacing.sm),
             Text(_failure(run), style: AppTypography.bodyMD),
             const SizedBox(height: AppSpacing.lg),
@@ -358,7 +358,7 @@ class _AiSheet extends ConsumerWidget {
   List<Widget> _confirm(BuildContext context) {
     final balance = run.balance;
     return [
-      const Text('Tối ưu bằng AI?', style: AppTypography.headingLG),
+      Text('Tối ưu bằng AI?', style: AppTypography.headingLG),
       const SizedBox(height: AppSpacing.sm),
       if (run.costChanged)
         Padding(
@@ -376,7 +376,7 @@ class _AiSheet extends ConsumerWidget {
         balance == null ? '…' : '${balance - run.cost} Credit',
       ),
       const SizedBox(height: AppSpacing.sm),
-      const Text(
+      Text(
         'Chỉ trừ Credit khi AI trả kết quả. Nội dung được gửi tới OpenAI để '
         'viết lại, không kèm tên hay thông tin liên hệ của bạn.',
         style: AppTypography.bodySM,
@@ -405,7 +405,7 @@ class _AiSheet extends ConsumerWidget {
   List<Widget> _short(BuildContext context, WidgetRef ref) {
     final renews = ref.watch(billingMeProvider).value?.wallet.periodEnd;
     return [
-      const Text('Không đủ AI Credit', style: AppTypography.headingLG),
+      Text('Không đủ AI Credit', style: AppTypography.headingLG),
       const SizedBox(height: AppSpacing.sm),
       Text(
         'Lần này cần ${run.cost} Credit, bạn còn ${run.balance ?? 0}.'
@@ -418,11 +418,11 @@ class _AiSheet extends ConsumerWidget {
   }
 
   List<Widget> _running(BuildContext context) => [
-    const Text('AI đang viết lại', style: AppTypography.headingLG),
+    Text('AI đang viết lại', style: AppTypography.headingLG),
     const SizedBox(height: AppSpacing.md),
     const LinearProgressIndicator(),
     const SizedBox(height: AppSpacing.md),
-    const Text(
+    Text(
       'Bạn có thể đóng bảng này. Ô nội dung được khoá đến khi có kết quả.',
       style: AppTypography.bodyMD,
     ),
@@ -431,7 +431,7 @@ class _AiSheet extends ConsumerWidget {
   ];
 
   List<Widget> _result(BuildContext context) => [
-    const Text('Bản AI đề xuất', style: AppTypography.headingLG),
+    Text('Bản AI đề xuất', style: AppTypography.headingLG),
     const SizedBox(height: AppSpacing.sm),
     DecoratedBox(
       decoration: BoxDecoration(

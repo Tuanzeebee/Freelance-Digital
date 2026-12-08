@@ -183,7 +183,7 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('2FA đang bật', style: AppTypography.headingMD),
+            Text('2FA đang bật', style: AppTypography.headingMD),
             if (s.enabledAt != null)
               Text(
                 'Bật từ ${formatDate(s.enabledAt!.toLocal())}',
@@ -235,7 +235,7 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
           data: _secretPanel,
         ),
         const SizedBox(height: 12),
-        const Text('Nhập mã xác thực 6 số', style: AppTypography.headingSM),
+        Text('Nhập mã xác thực 6 số', style: AppTypography.headingSM),
         const SizedBox(height: 6),
         _CodeField(
           controller: _code,
@@ -261,12 +261,12 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Quét mã QR bằng Google Authenticator',
             style: AppTypography.headingSM,
           ),
           const SizedBox(height: 5),
-          const Text(
+          Text(
             'Ứng dụng xác thực ở máy khác thì quét mã QR; ngay trên điện thoại này thì sao chép khóa và dán vào ứng dụng.',
             style: AppTypography.bodySM,
           ),
@@ -285,7 +285,7 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
                       borderRadius: AppRadius.cardSM,
                     ),
                     child: setup.qrPngBase64.isEmpty
-                        ? const Icon(
+                        ? Icon(
                             Icons.qr_code_2_rounded,
                             size: 106,
                             color: AppColors.textPrimary,
@@ -299,7 +299,7 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text('Khóa bí mật', style: AppTypography.labelMD),
+                Text('Khóa bí mật', style: AppTypography.labelMD),
                 const SizedBox(height: 4),
                 DecoratedBox(
                   decoration: BoxDecoration(
@@ -352,9 +352,9 @@ class _RecoveryCodes extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Mã khôi phục', style: AppTypography.headingMD),
+            Text('Mã khôi phục', style: AppTypography.headingMD),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Lưu các mã này ở nơi an toàn. Mỗi mã dùng được một lần khi bạn mất ứng dụng xác thực. Prova sẽ không hiện lại.',
               style: AppTypography.bodySM,
             ),

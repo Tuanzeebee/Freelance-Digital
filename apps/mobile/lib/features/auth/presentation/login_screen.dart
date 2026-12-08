@@ -485,7 +485,7 @@ class LoginScreen extends StatelessWidget {
       ),
       backgroundColor: AppColors.surface,
       foregroundColor: AppColors.textPrimary,
-      side: const BorderSide(color: AppColors.border),
+      side: BorderSide(color: AppColors.border),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
       textStyle: AppTypography.labelLG,
     ),

@@ -75,7 +75,7 @@ class ExplorePage extends StatelessWidget {
                                   context.go(RouteNames.jobs);
                                 }
                               },
-                              icon: const Icon(
+                              icon: Icon(
                                 HomeIcons.arrowLeft,
                                 color: AppColors.textPrimary,
                               ),
@@ -188,7 +188,7 @@ class ExploreSurface extends StatelessWidget {
     color: Theme.of(context).colorScheme.surface,
     shape: RoundedRectangleBorder(
       borderRadius: AppRadius.cardMD,
-      side: const BorderSide(color: AppColors.exploreBorder),
+      side: BorderSide(color: AppColors.exploreBorder),
     ),
     clipBehavior: Clip.antiAlias,
     child: onTap == null ? child : InkWell(onTap: onTap, child: child),

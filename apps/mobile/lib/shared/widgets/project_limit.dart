@@ -80,7 +80,7 @@ bool showProjectLimitSheet(BuildContext context, Object error) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Đã đạt hạn mức', style: AppTypography.headingLG),
+            Text('Đã đạt hạn mức', style: AppTypography.headingLG),
             const SizedBox(height: AppSpacing.sm),
             Text(error.message, style: AppTypography.bodyMD),
             const SizedBox(height: AppSpacing.lg),
