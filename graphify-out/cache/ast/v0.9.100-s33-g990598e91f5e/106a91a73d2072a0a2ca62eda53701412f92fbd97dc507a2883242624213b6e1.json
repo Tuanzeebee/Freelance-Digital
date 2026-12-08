@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_services_billing_service_migrations_0010_asset_draft_fill_up_sql", "label": "0010_asset_draft_fill.up.sql", "file_type": "code", "source_file": "services/billing-service/migrations/0010_asset_draft_fill.up.sql", "source_location": null}], "edges": []}
