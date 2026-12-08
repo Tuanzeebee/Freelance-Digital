@@ -70,6 +70,10 @@ class AuthController extends ChangeNotifier implements SessionTokens {
   }
 
   bool quickLoginEnabled = false;
+
+  /// This phone has signed in before: `/onboarding` opens login instead of
+  /// the intro (the account's own onboarding is checked after sign-in).
+  bool introSeen = false;
   bool get needsMfa => _mfaToken != null;
 
   Future<void> initialize() => _initialization ??= _initialize();
@@ -89,6 +93,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
             await device.clear();
           }
         }
+        introSeen = await device.readIntroSeen();
         biometricAvailable = await device.canUseBiometrics();
       } on Object {
         // Missing, inaccessible or corrupt metadata never authenticates anyone.
@@ -179,6 +184,14 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     quickLoginEnabled = false;
     session = verified;
     _mfaToken = null;
+    if (!introSeen) {
+      introSeen = true;
+      try {
+        await device.markIntroSeen();
+      } on Object {
+        // Only the intro shows again next launch; the login stands.
+      }
+    }
     if (_viaPrivy && !storeBuild) await _linkEmbeddedWallet(verified);
     return true;
   }

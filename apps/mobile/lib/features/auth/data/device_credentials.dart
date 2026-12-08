@@ -11,6 +11,11 @@ abstract interface class DeviceCredentials {
   Future<String?> unlockRefreshToken();
   Future<void> saveRefreshToken(String value);
   Future<void> clear();
+
+  /// This phone has signed in once, so the onboarding intro is skipped.
+  /// [clear] keeps it: sign-out must not bring the intro back.
+  Future<bool> readIntroSeen();
+  Future<void> markIntroSeen();
 }
 
 /// The OS protects the token itself; a successful UI callback cannot unlock it.
@@ -98,4 +103,11 @@ class SecureDeviceCredentials implements DeviceCredentials {
     await _metadata.delete(key: 'account');
     await _protected.delete(key: 'refresh_token');
   }
+
+  @override
+  Future<bool> readIntroSeen() async =>
+      await _metadata.read(key: 'intro_seen') == '1';
+  @override
+  Future<void> markIntroSeen() =>
+      _metadata.write(key: 'intro_seen', value: '1');
 }

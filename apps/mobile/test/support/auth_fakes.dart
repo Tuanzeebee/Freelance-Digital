@@ -40,6 +40,12 @@ class MemoryCredentials implements DeviceCredentials {
     accountJson = null;
     refreshToken = null;
   }
+
+  bool introSeen = false;
+  @override
+  Future<bool> readIntroSeen() async => introSeen;
+  @override
+  Future<void> markIntroSeen() async => introSeen = true;
 }
 
 Map<String, dynamic> sessionPayload({

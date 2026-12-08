@@ -182,12 +182,10 @@ List<RouteBase> _routes(
     GoRoute(
       path: RouteNames.onboarding,
       redirect: (_, __) {
-        if (auth.ready) {
-          return auth.remembered != null ? RouteNames.login : null;
-        }
-        return auth.initialize().then(
-          (_) => auth.remembered != null ? RouteNames.login : null,
-        );
+        String? skipIntro() =>
+            auth.remembered != null || auth.introSeen ? RouteNames.login : null;
+        if (auth.ready) return skipIntro();
+        return auth.initialize().then((_) => skipIntro());
       },
       builder: (_, __) => const OnboardingScreen(),
     ),
