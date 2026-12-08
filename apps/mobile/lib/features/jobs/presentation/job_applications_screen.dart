@@ -16,6 +16,7 @@ import '../../home/presentation/widgets/home_icons.dart';
 import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
 import 'widgets/job_application_card.dart';
+import 'widgets/jobs_ui.dart';
 import 'widgets/reconfirm_sheet.dart';
 
 /// My proposals by state (X9) and the invitations I received (T5).
@@ -127,16 +128,24 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 5),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: ProvaWordmark(
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Quay lại',
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: JobsStyle.ink,
+                        ),
+                        onPressed: () => context.canPop()
+                            ? context.pop()
+                            : context.go(RouteNames.jobs),
+                      ),
+                      const ProvaWordmark(
                         markSize: 27,
                         textStyle: AppTypography.headingLG,
                         vaColor: AppColors.textPrimary,
                       ),
-                    ),
+                    ],
                   ),
                   const SizedBox(height: 7),
                   Padding(

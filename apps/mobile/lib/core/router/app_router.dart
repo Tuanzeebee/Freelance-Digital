@@ -331,7 +331,7 @@ List<RouteBase> _routes(
                 ),
                 GoRoute(
                   path: RouteNames.jobListSegment,
-                  builder: (_, __) => JobListScreen(inbox: inbox),
+                  builder: (_, __) => const JobListScreen(),
                 ),
                 GoRoute(
                   path: RouteNames.jobContractsSegment,

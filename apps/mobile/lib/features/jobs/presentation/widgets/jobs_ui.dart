@@ -68,6 +68,7 @@ class JobsPage extends StatelessWidget {
     this.headingArt,
     this.appBar,
     this.showBack = true,
+    this.backFallback = RouteNames.home,
     this.menu,
   });
   final String title;
@@ -79,6 +80,9 @@ class JobsPage extends StatelessWidget {
   final Widget? menu;
   final Widget? headingArt;
   final bool showBack;
+
+  /// Where Back goes when there is nothing to pop (opened by a link).
+  final String backFallback;
   final PreferredSizeWidget? appBar;
 
   @override
@@ -143,7 +147,7 @@ class JobsPage extends StatelessWidget {
                                   if (context.canPop()) {
                                     context.pop();
                                   } else {
-                                    context.go(RouteNames.home);
+                                    context.go(backFallback);
                                   }
                                 },
                               ),
