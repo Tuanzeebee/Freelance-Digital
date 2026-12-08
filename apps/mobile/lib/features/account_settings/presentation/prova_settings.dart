@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../shared/media/open_url.dart';
 import '../../../shared/widgets/store_purchase_notice.dart';
+import '../../../core/config/app_prefs.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_radius.dart';
 import '../../../core/config/theme/app_shadows.dart';
@@ -31,16 +32,6 @@ class _ProvaSettingsState extends State<ProvaSettings> {
     title: 'Thiết bị đăng nhập',
     content: (_) => const AppText.body(
       'Danh sách thiết bị sẽ xuất hiện khi Prova kết nối đăng nhập.',
-    ),
-  );
-
-  void _showDisplay() => showProvaSettingsSheet<void>(
-    context,
-    title: 'Chế độ hiển thị',
-    content: (_) => const ListTile(
-      title: AppText('Sáng'),
-      trailing: Icon(HomeIcons.circleCheck, color: AppColors.primary),
-      subtitle: AppText.bodySM('Giao diện hiện được hỗ trợ trên Prova.'),
     ),
   );
 
@@ -227,9 +218,9 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                             rows: [
                               ProvaSettingsRow(
                                 icon: HomeIcons.palette,
-                                title: 'Chế độ hiển thị',
-                                value: 'Sáng',
-                                onTap: _showDisplay,
+                                title: tr('Chế độ hiển thị', 'Display mode'),
+                                value: provaDisplayMode,
+                                onTap: () => showProvaDisplayMode(context),
                               ),
                               ProvaSettingsRow(
                                 icon: HomeIcons.image,
@@ -239,7 +230,7 @@ class _ProvaSettingsState extends State<ProvaSettings> {
                               ),
                               ProvaSettingsRow(
                                 icon: HomeIcons.globe,
-                                title: 'Ngôn ngữ',
+                                title: tr('Ngôn ngữ', 'Language'),
                                 value: provaLanguage,
                                 onTap: () => showProvaLanguage(context),
                               ),

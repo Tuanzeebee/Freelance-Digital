@@ -9,9 +9,16 @@ import 'explore_background_theme.dart';
 class AppTheme {
   AppTheme._();
 
-  static ThemeData light() {
-    const ColorScheme scheme = ColorScheme(
-      brightness: Brightness.light,
+  static ThemeData light() => _build(Brightness.light);
+
+  /// Navy Prova dark mode (ADR-066). The neutral `AppColors` already hold
+  /// their dark values whenever this theme is the active one.
+  static ThemeData dark() => _build(Brightness.dark);
+
+  static ThemeData _build(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final ColorScheme scheme = ColorScheme(
+      brightness: brightness,
       primary: AppColors.primary,
       onPrimary: AppColors.textOnDark,
       secondary: AppColors.secondary,
@@ -24,6 +31,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      brightness: brightness,
       fontFamily: AppTypography.sans,
       colorScheme: scheme,
       extensions: const [ExploreBackgroundTheme.cobalt],
@@ -31,7 +39,7 @@ class AppTheme {
       cardColor: AppColors.surface,
       dividerColor: AppColors.divider,
       splashFactory: InkRipple.splashFactory,
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
@@ -39,10 +47,10 @@ class AppTheme {
         titleTextStyle: AppTypography.headingLG,
         systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
+          statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: brightness,
         ),
-        iconTheme: IconThemeData(color: AppColors.textPrimary, size: 22),
+        iconTheme: const IconThemeData(color: AppColors.textPrimary, size: 22),
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.surface,

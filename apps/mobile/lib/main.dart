@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'app.dart';
 import 'core/config/app_config.dart';
+import 'core/config/app_prefs.dart';
 import 'core/network/network_status.dart';
 import 'features/auth/presentation/accept_terms_screen.dart';
 import 'core/push/phone_push.dart';
@@ -20,6 +21,7 @@ Future<void> main() async {
   // Before anything reads `mobileAuth`/`appRouter`: Privy only starts on
   // Android 9+ (AppConfig.privyConfigured).
   AppConfig.deviceSdk = await androidSdk();
+  await AppPrefs.load();
   // Show the bundled text and icon font licences on Flutter's licences page.
   LicenseRegistry.addLicense(() async* {
     for (final font in ['inter', 'plusjakartasans', 'jetbrainsmono']) {
