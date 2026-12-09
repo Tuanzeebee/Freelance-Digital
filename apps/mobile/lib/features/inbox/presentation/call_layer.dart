@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_typography.dart';
 import '../data/call_controller.dart';
+import '../../../core/config/app_prefs.dart';
 import '../data/inbox_preview.dart' show initialsOf;
 
 /// Puts the call screen over the whole app while a call rings, runs or has
@@ -42,7 +43,7 @@ class CallScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = calls;
     final video = c.media == CallMedia.video && c.link != null;
-    final name = c.peerName ?? 'Người dùng Prova';
+    final name = c.peerName ?? tr('Người dùng Prova', 'Prova user');
     return Material(
       color: AppColors.darkBgStart,
       child: Stack(
@@ -141,13 +142,13 @@ class _Controls extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           _RoundButton(
-            label: 'Từ chối',
+            label: tr('Từ chối', 'Decline'),
             icon: Icons.call_end_rounded,
             color: AppColors.error,
             onTap: c.hangUp,
           ),
           _RoundButton(
-            label: 'Trả lời',
+            label: tr('Trả lời', 'Answer'),
             icon: c.media == CallMedia.video
                 ? Icons.videocam_rounded
                 : Icons.call_rounded,
@@ -161,14 +162,16 @@ class _Controls extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         _RoundButton(
-          label: c.muted ? 'Bật micro' : 'Tắt micro',
+          label: c.muted ? tr('Bật micro', 'Unmute') : tr('Tắt micro', 'Mute'),
           icon: c.muted ? Icons.mic_off_rounded : Icons.mic_rounded,
           active: c.muted,
           onTap: c.toggleMute,
         ),
         if (c.media == CallMedia.video)
           _RoundButton(
-            label: c.cameraOff ? 'Bật camera' : 'Tắt camera',
+            label: c.cameraOff
+                ? tr('Bật camera', 'Turn camera on')
+                : tr('Tắt camera', 'Turn camera off'),
             icon: c.cameraOff
                 ? Icons.videocam_off_rounded
                 : Icons.videocam_rounded,
@@ -176,13 +179,13 @@ class _Controls extends StatelessWidget {
             onTap: c.toggleCamera,
           ),
         _RoundButton(
-          label: 'Loa ngoài',
+          label: tr('Loa ngoài', 'Speaker'),
           icon: Icons.volume_up_rounded,
           active: c.speaker,
           onTap: c.toggleSpeaker,
         ),
         _RoundButton(
-          label: 'Kết thúc',
+          label: tr('Kết thúc', 'End'),
           icon: Icons.call_end_rounded,
           color: AppColors.error,
           onTap: c.hangUp,

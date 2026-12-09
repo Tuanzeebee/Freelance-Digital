@@ -26,3 +26,10 @@
 - `test/dark_mode_screens_test.dart` walks the main routes in dark mode and fails on text below 3:1 contrast against its painted ground, or on a light page. It cannot read bitmaps, so image-backed headers are checked on renders (`tool/render_ux.dart`, `RENDER_DARK=1`, `RENDER_EN=1`).
 - Values sent to the API (onboarding `apiValue`, enum wire names) are never translated; only labels are.
 - Upgrade path: if the app needs a third language, move the `tr()` pairs to ARB files with `flutter gen-l10n`. That needs the owner to approve adding `intl` as a direct dependency.
+
+## Status note (09/12/2026): all screens done
+
+- Every screen group from L8 reads in English: jobs and contracts, marketplace/orders/cases/wallet/billing, inbox, notifications (push texts too, and the background push isolate loads the language), profile, account settings, explore, API error messages and the time words in `formatters.dart`.
+- Strings that stay Vietnamese on purpose carry a `// vi-only:` comment (or a `vi-only-begin`/`vi-only-end` block, or a `vi-only-file` header): preview demo data, the license clauses (a legal text under Vietnamese law), a language's own name "Tiếng Việt", the currency sign `đ`, and the letter tables used for search folding.
+- The Play build also lost three older on-chain/NFT wordings, in both languages: the asset page says "blockchain", and the profile and portfolio say "Chứng nhận sở hữu" / "Ownership proofs" with a "Chứng nhận" / "Proofs" tab.
+- Tests: `english_jobs_test.dart`, `english_market_test.dart` and `english_rest_test.dart` (Play-build wording in English and Vietnamese, notification texts, error and time words).

@@ -192,7 +192,9 @@ List<MoreMenuEntry> get utilityMenu => [
   MoreMenuEntry(
     'language',
     tr('Ngôn ngữ', 'Language'),
-    AppPrefs.english ? 'English' : 'Tiếng Việt',
+    AppPrefs.english
+        ? 'English'
+        : 'Tiếng Việt', // vi-only: a language's own name
     HomeIcons.globe,
     AppColors.primary,
   ),

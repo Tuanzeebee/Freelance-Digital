@@ -16,6 +16,7 @@ import '../data/profile_models.dart';
 import '../providers/profile_providers.dart';
 import 'widgets/profile_level_card.dart';
 import 'widgets/profile_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key, required this.inbox});
@@ -42,7 +43,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Hồ sơ cá nhân', style: AppTypography.headingLG),
+            Text(
+              tr('Hồ sơ cá nhân', 'Profile'),
+              style: AppTypography.headingLG,
+            ),
             const SizedBox(height: 12),
             AsyncView(
               value: profile,
@@ -50,14 +54,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               data: _body,
             ),
             const SizedBox(height: 20),
-            const AppText.headingSM('Hoạt động của tôi'),
+            AppText.headingSM(tr('Hoạt động của tôi', 'My activity')),
             const SizedBox(height: 8),
-            const _SettingsList(_SettingsList.activity),
+            _SettingsList(_SettingsList.activity),
             const SizedBox(height: 20),
-            const AppText.headingSM('Cài đặt tài khoản'),
+            AppText.headingSM(tr('Cài đặt tài khoản', 'Account settings')),
             const SizedBox(height: 8),
             _SettingsList([
-              ..._SettingsList.settings,
+              ..._SettingsList.settings(context),
               // Sample profile only in the demo (owner decision 13/11/2026).
               if (demo) _SettingsList.demoPublic,
             ]),
@@ -89,7 +93,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: ProfileAction(
-                        'Chỉnh sửa',
+                        tr('Chỉnh sửa', 'Edit'),
                         Icons.edit_outlined,
                         () => context.push(RouteNames.profileEdit),
                         neutral: true,
@@ -117,7 +121,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           extra: skills.length > 7
               ? ActionChip(
                   label: Text(
-                    _showAllSkills ? 'Thu gọn' : '+${skills.length - 7}',
+                    _showAllSkills
+                        ? tr('Thu gọn', 'Show less')
+                        : '+${skills.length - 7}',
                   ),
                   onPressed: () =>
                       setState(() => _showAllSkills = !_showAllSkills),
@@ -132,12 +138,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ProfileLevelCard(profile: p),
         const SizedBox(height: 16),
         ProfileTabs(
-          labels: const [
-            'Tổng quan',
-            'Tài sản',
-            'Đánh giá',
-            'On-chain',
-            'Hoạt động',
+          labels: [
+            tr('Tổng quan', 'Overview'),
+            tr('Tài sản', 'Assets'),
+            tr('Đánh giá', 'Reviews'),
+            chainTabLabel(context),
+            tr('Hoạt động', 'Activity'),
           ],
           selected: _tab,
           onSelected: (index) => setState(() => _tab = index),
@@ -167,22 +173,30 @@ class _Overview extends ConsumerWidget {
         stat(
           Icons.star_rounded,
           ratingText(o.ratingAverage, o.reviewCount),
-          'Đánh giá (${o.reviewCount})',
+          tr('Đánh giá (${o.reviewCount})', 'Reviews (${o.reviewCount})'),
           warm: true,
         ),
-        stat(Icons.task_alt_rounded, o.completedProjects, 'Dự án hoàn thành'),
-        stat(Icons.token_outlined, o.nftsOwned, 'NFT sở hữu'),
+        stat(
+          Icons.task_alt_rounded,
+          o.completedProjects,
+          tr('Dự án hoàn thành', 'Projects completed'),
+        ),
+        stat(Icons.token_outlined, o.nftsOwned, nftsOwnedLabel(context)),
         if (!storeBuildOf(context))
           stat(
             Icons.account_balance_wallet_outlined,
             o.linkedWallets,
-            'Ví đã liên kết',
+            tr('Ví đã liên kết', 'Linked wallets'),
           ),
         for (final m in o.earnings)
           if (!storeBuildOf(context) || m.currency != 'AVAX_WEI')
-            stat(Icons.storage_rounded, moneyText(m), 'Thu nhập'),
+            stat(Icons.storage_rounded, moneyText(m), tr('Thu nhập', 'Income')),
         if (o.reputationScore != null)
-          stat(Icons.shield_outlined, o.reputationScore!, 'Điểm uy tín'),
+          stat(
+            Icons.shield_outlined,
+            o.reputationScore!,
+            tr('Điểm uy tín', 'Reputation'),
+          ),
       ],
     ),
   );
@@ -236,8 +250,8 @@ class _OnChain extends ConsumerWidget {
         ProfileChainCard(
           facts: [
             if (!storeBuildOf(context))
-              ('${o.linkedWallets}', 'Ví đã liên kết'),
-            ('${o.nftsOwned}', 'NFT sở hữu'),
+              ('${o.linkedWallets}', tr('Ví đã liên kết', 'Linked wallets')),
+            ('${o.nftsOwned}', nftsOwnedLabel(context)),
           ],
           proofs: [
             for (final a in o.activities)
@@ -246,7 +260,7 @@ class _OnChain extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         ProfileAction(
-          'Xem portfolio đầy đủ',
+          tr('Xem portfolio đầy đủ', 'View full portfolio'),
           Icons.folder_open_outlined,
           () => context.push(RouteNames.portfolio),
         ),
@@ -265,7 +279,8 @@ class _Activity extends ConsumerWidget {
     data: (o) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (o.activities.isEmpty) const ProfileEmpty('Chưa có hoạt động nào.'),
+        if (o.activities.isEmpty)
+          ProfileEmpty(tr('Chưa có hoạt động nào.', 'No activity yet.')),
         for (final a in o.activities)
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -279,7 +294,7 @@ class _Activity extends ConsumerWidget {
         if (o.nextCursor != null)
           TextButton(
             onPressed: () => ref.read(myOverviewProvider.notifier).loadMore(),
-            child: const Text('Xem thêm'),
+            child: Text(tr('Xem thêm', 'See more')),
           ),
       ],
     ),
@@ -290,30 +305,42 @@ class _SettingsList extends StatelessWidget {
   const _SettingsList(this.items);
   final List<(IconData, String, String)> items;
 
-  static const activity = <(IconData, String, String)>[
-    (Icons.receipt_long_outlined, 'Đơn hàng', RouteNames.orders),
+  static List<(IconData, String, String)> get activity => [
+    (Icons.receipt_long_outlined, tr('Đơn hàng', 'Orders'), RouteNames.orders),
   ];
 
-  static const settings = <(IconData, String, String)>[
-    (Icons.folder_open_outlined, 'Portfolio on-chain', RouteNames.portfolio),
-    (Icons.shield_outlined, 'Xác thực 2 lớp', RouteNames.profileTotp),
-    (Icons.sell_outlined, 'Thiết lập skill tags', RouteNames.profileSkills),
-    (Icons.badge_outlined, 'Xác minh danh tính', RouteNames.profileKyc),
+  static List<(IconData, String, String)> settings(BuildContext context) => [
+    (Icons.folder_open_outlined, portfolioTitle(context), RouteNames.portfolio),
+    (
+      Icons.shield_outlined,
+      tr('Xác thực 2 lớp', 'Two-step verification'),
+      RouteNames.profileTotp,
+    ),
+    (
+      Icons.sell_outlined,
+      tr('Thiết lập skill tags', 'Set up skill tags'),
+      RouteNames.profileSkills,
+    ),
+    (
+      Icons.badge_outlined,
+      tr('Xác minh danh tính', 'Identity verification'),
+      RouteNames.profileKyc,
+    ),
     (
       Icons.account_balance_outlined,
-      'Tài khoản nhận tiền',
+      tr('Tài khoản nhận tiền', 'Payout account'),
       RouteNames.profilePayout,
     ),
     (
       Icons.star_outline_rounded,
-      'Đánh giá & nhận xét',
+      tr('Đánh giá & nhận xét', 'Ratings & reviews'),
       RouteNames.profileReviews,
     ),
   ];
 
-  static const demoPublic = (
+  static (IconData, String, String) get demoPublic => (
     Icons.person_search_outlined,
-    'Hồ sơ công khai mẫu (Linh Đào)',
+    tr('Hồ sơ công khai mẫu (Linh Đào)', 'Sample public profile (Linh Đào)'),
     RouteNames.demoPublicProfile,
   );
 

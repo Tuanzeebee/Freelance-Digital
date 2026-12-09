@@ -8,6 +8,7 @@ import '../../../../core/router/route_names.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../data/profile_level.dart';
 import '../../data/profile_models.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// Where the profile stands and what is still missing.
 class ProfileLevelCard extends StatelessWidget {
@@ -20,24 +21,45 @@ class ProfileLevelCard extends StatelessWidget {
     final lv = profileLevel(profile);
     final title = 'Level ${lv.level}: ${profileLevelNames[lv.level - 1]}';
     if (lv.l2Done && lv.kyc) {
-      return AppText.label('$title. Hồ sơ đã đầy đủ.');
+      return AppText.label(
+        tr('$title. Hồ sơ đã đầy đủ.', '$title. Your profile is complete.'),
+      );
     }
     final actions = <(String, String)>[
       for (final item in lv.l2Missing)
         switch (item) {
-          L2Item.headline => ('Thêm tiêu đề', RouteNames.profileEdit),
-          L2Item.bio => ('Thêm giới thiệu', RouteNames.profileEdit),
-          L2Item.skills => ('Thêm kỹ năng', RouteNames.profileSkills),
+          L2Item.headline => (
+            tr('Thêm tiêu đề', 'Add a title'),
+            RouteNames.profileEdit,
+          ),
+          L2Item.bio => (
+            tr('Thêm giới thiệu', 'Add an intro'),
+            RouteNames.profileEdit,
+          ),
+          L2Item.skills => (
+            tr('Thêm kỹ năng', 'Add skills'),
+            RouteNames.profileSkills,
+          ),
         },
-      if (!lv.kyc) ('Xác minh danh tính', RouteNames.profileKyc),
+      if (!lv.kyc)
+        (
+          tr('Xác minh danh tính', 'Identity verification'),
+          RouteNames.profileKyc,
+        ),
       for (final item in lv.suggestions)
         switch (item) {
-          ProfileSuggestion.avatar => ('Ảnh đại diện', RouteNames.profileEdit),
+          ProfileSuggestion.avatar => (
+            tr('Ảnh đại diện', 'Avatar'),
+            RouteNames.profileEdit,
+          ),
           ProfileSuggestion.portfolio => (
             'Link portfolio',
             RouteNames.profileEdit,
           ),
-          ProfileSuggestion.social => ('Mạng xã hội', RouteNames.profileEdit),
+          ProfileSuggestion.social => (
+            tr('Mạng xã hội', 'Social links'),
+            RouteNames.profileEdit,
+          ),
         },
     ];
     return DecoratedBox(
@@ -54,7 +76,7 @@ class ProfileLevelCard extends StatelessWidget {
             AppText.label(title),
             const SizedBox(height: AppSpacing.sm),
             Semantics(
-              label: 'Cấp ${lv.level} trên 3',
+              label: tr('Cấp ${lv.level} trên 3', 'Level ${lv.level} of 3'),
               child: Row(
                 children: [
                   for (var i = 1; i <= 3; i++) ...[

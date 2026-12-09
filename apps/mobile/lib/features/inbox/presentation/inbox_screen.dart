@@ -96,7 +96,7 @@ class _InboxScreenState extends State<InboxScreen> {
                         setState(() => _query = value.trim().toLowerCase()),
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      hintText: 'Tìm hội thoại',
+                      hintText: tr('Tìm hội thoại', 'Search conversations'),
                       prefixIcon: const Icon(Icons.search_rounded),
                       filled: true,
                       fillColor: InboxUi.tint(0.055),
@@ -134,7 +134,7 @@ class _InboxScreenState extends State<InboxScreen> {
                       ),
                       if (widget.inbox.remote)
                         IconButton.filledTonal(
-                          tooltip: 'Nhắn tin mới',
+                          tooltip: tr('Nhắn tin mới', 'New message'),
                           onPressed: _newChat,
                           icon: const Icon(Icons.edit_square),
                         ),
@@ -148,12 +148,21 @@ class _InboxScreenState extends State<InboxScreen> {
                     ),
                     child: Text(
                       _query.isNotEmpty
-                          ? 'Không tìm thấy hội thoại'
+                          ? tr(
+                              'Không tìm thấy hội thoại',
+                              'No conversation found',
+                            )
                           : _archived
-                          ? 'Không có hội thoại lưu trữ'
+                          ? tr(
+                              'Không có hội thoại lưu trữ',
+                              'No archived conversations',
+                            )
                           : _unreadOnly
-                          ? 'Không có hội thoại chưa đọc'
-                          : 'Chưa có hội thoại',
+                          ? tr(
+                              'Không có hội thoại chưa đọc',
+                              'No unread conversations',
+                            )
+                          : tr('Chưa có hội thoại', 'No conversations yet'),
                       textAlign: TextAlign.center,
                       style: AppTypography.bodyMD,
                     ),
@@ -243,10 +252,16 @@ class _InboxHeader extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Hộp thư', style: AppTypography.displayLarge),
+                    Text(
+                      tr('Hộp thư', 'Inbox'),
+                      style: AppTypography.displayLarge,
+                    ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      'Trao đổi về sản phẩm và công việc',
+                      tr(
+                        'Trao đổi về sản phẩm và công việc',
+                        'Talk about products and work',
+                      ),
                       style: AppTypography.bodyMD.copyWith(
                         color: AppColors.inkNavy,
                       ),
@@ -273,8 +288,9 @@ class _ConversationTile extends StatelessWidget {
     final latest = conversation.latest;
     return Semantics(
       value: [
-        if (conversation.isOnline) 'Đang hoạt động',
-        if (unread > 0) '$unread tin nhắn chưa đọc',
+        if (conversation.isOnline) tr('Đang hoạt động', 'Active now'),
+        if (unread > 0)
+          tr('$unread tin nhắn chưa đọc', '$unread unread messages'),
       ].join(', '),
       child: Material(
         color: InboxUi.tint(unread > 0 ? 0.075 : 0.015),
@@ -419,15 +435,15 @@ class _PeopleSearchState extends State<_PeopleSearch> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Nhắn tin mới', style: AppTypography.headingLG),
+        Text(tr('Nhắn tin mới', 'New message'), style: AppTypography.headingLG),
         const SizedBox(height: AppSpacing.md),
         TextField(
           key: const Key('people-search'),
           autofocus: true,
           onChanged: _search,
-          decoration: const InputDecoration(
-            hintText: 'Tên hoặc @username',
-            prefixIcon: Icon(Icons.search_rounded),
+          decoration: InputDecoration(
+            hintText: tr('Tên hoặc @username', 'Name or @username'),
+            prefixIcon: const Icon(Icons.search_rounded),
           ),
         ),
         if (_error case final e?)

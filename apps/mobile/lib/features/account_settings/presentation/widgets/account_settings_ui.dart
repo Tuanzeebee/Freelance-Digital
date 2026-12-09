@@ -7,6 +7,7 @@ import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../shared/widgets/prova_logo.dart';
 import '../../../inbox/data/inbox_preview.dart';
+import '../../../../core/config/app_prefs.dart';
 
 const accountMedia = 'assets/images/account/';
 
@@ -30,7 +31,7 @@ class AccountSettingsFrame extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       leading: IconButton(
-        tooltip: 'Quay lại',
+        tooltip: tr('Quay lại', 'Back'),
         onPressed: () =>
             context.canPop() ? context.pop() : context.go(RouteNames.profile),
         icon: const Icon(Icons.chevron_left_rounded),
@@ -47,7 +48,7 @@ class AccountSettingsFrame extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Hồ sơ cá nhân',
+          tooltip: tr('Hồ sơ cá nhân', 'Profile'),
           onPressed: () => context.go(RouteNames.profile),
           icon: AccountAvatar(avatar, size: 36),
         ),

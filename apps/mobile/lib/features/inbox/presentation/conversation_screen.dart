@@ -13,6 +13,7 @@ import '../data/inbox_preview.dart';
 import '../data/safety_repository.dart';
 import 'widgets/inbox_ui.dart';
 import 'widgets/safety_sheets.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Finds a server thread that is not in the loaded list yet.
 class ConversationLoader extends StatefulWidget {
@@ -47,7 +48,7 @@ class _ConversationLoaderState extends State<ConversationLoader> {
               Expanded(
                 child: Center(
                   child: Text(
-                    'Không tìm thấy hội thoại.',
+                    tr('Không tìm thấy hội thoại.', 'Conversation not found.'),
                     style: AppTypography.bodyMD,
                   ),
                 ),
@@ -136,7 +137,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final archived = !widget.conversation.archived;
     widget.inbox.setArchived(widget.conversation, archived);
     _showFeedback(
-      archived ? 'Đã lưu trữ hội thoại' : 'Đã đưa hội thoại về hộp thư',
+      archived
+          ? tr('Đã lưu trữ hội thoại', 'Conversation archived')
+          : tr(
+              'Đã đưa hội thoại về hộp thư',
+              'Conversation moved back to the inbox',
+            ),
     );
   }
 
@@ -168,7 +174,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       builder: (sheet) => SafeArea(
         child: ListTile(
           leading: const Icon(Icons.flag_outlined),
-          title: const Text('Báo cáo tin nhắn'),
+          title: Text(tr('Báo cáo tin nhắn', 'Report message')),
           onTap: () => Navigator.pop(sheet, true),
         ),
       ),
@@ -185,7 +191,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final calls = widget.inbox.calls;
     if (calls == null) {
       return _showFeedback(
-        'Gọi thoại và video có khi đăng nhập tài khoản Prova.',
+        tr(
+          'Gọi thoại và video có khi đăng nhập tài khoản Prova.',
+          'Voice and video calls work once you sign in to Prova.',
+        ),
       );
     }
     final media = await showModalBottomSheet<CallMedia>(
@@ -197,12 +206,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.call_outlined),
-              title: const Text('Gọi thoại'),
+              title: Text(tr('Gọi thoại', 'Voice call')),
               onTap: () => Navigator.pop(context, CallMedia.audio),
             ),
             ListTile(
               leading: const Icon(Icons.videocam_outlined),
-              title: const Text('Gọi video'),
+              title: Text(tr('Gọi video', 'Video call')),
               onTap: () => Navigator.pop(context, CallMedia.video),
             ),
           ],
@@ -221,7 +230,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   Future<void> _copySubject() async {
     await Clipboard.setData(ClipboardData(text: widget.conversation.subject));
-    if (mounted) _showFeedback('Đã sao chép chủ đề');
+    if (mounted) _showFeedback(tr('Đã sao chép chủ đề', 'Topic copied'));
   }
 
   Future<void> _pickEmoji() async {
@@ -236,7 +245,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Chọn biểu cảm', style: AppTypography.headingLG),
+              Text(
+                tr('Chọn biểu cảm', 'Pick an emoji'),
+                style: AppTypography.headingLG,
+              ),
               const SizedBox(height: AppSpacing.md),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -271,7 +283,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
   String _day(PreviewMessage message) =>
-      message.time == 'Hôm qua' ? 'Hôm qua' : 'Hôm nay';
+      message.time == tr('Hôm qua', 'Yesterday')
+      ? tr('Hôm qua', 'Yesterday')
+      : tr('Hôm nay', 'Today');
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -337,7 +351,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   ? _ConversationComposer(
                       controller: _composer,
                       onAttach: () => _showFeedback(
-                        'Gửi tệp trong chat chưa có trên ứng dụng. Hãy gửi từ web Prova.',
+                        tr(
+                          'Gửi tệp trong chat chưa có trên ứng dụng. Hãy gửi từ web Prova.',
+                          'Sending files in chat is not in the app yet. Send them from the Prova web.',
+                        ),
                       ),
                       onEmoji: _pickEmoji,
                       onSend: _send,
@@ -397,7 +414,7 @@ class _ConversationHeader extends StatelessWidget {
               ),
               if (conversation.isOnline)
                 Text(
-                  'Đang hoạt động',
+                  tr('Đang hoạt động', 'Active now'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.bodySM.copyWith(
@@ -412,7 +429,7 @@ class _ConversationHeader extends StatelessWidget {
           DecoratedBox(
             decoration: _actionSurface,
             child: IconButton(
-              tooltip: 'Gọi điện',
+              tooltip: tr('Gọi điện', 'Call'),
               onPressed: onCall,
               icon: const Icon(Icons.call_outlined),
             ),
@@ -422,7 +439,7 @@ class _ConversationHeader extends StatelessWidget {
         DecoratedBox(
           decoration: _actionSurface,
           child: PopupMenuButton<_ConversationAction>(
-            tooltip: 'Tùy chọn hội thoại',
+            tooltip: tr('Tùy chọn hội thoại', 'Conversation options'),
             icon: const Icon(Icons.more_horiz_rounded),
             onSelected: (action) => switch (action) {
               _ConversationAction.copySubject => onCopySubject(),
@@ -431,23 +448,29 @@ class _ConversationHeader extends StatelessWidget {
               _ConversationAction.block => onToggleBlock(),
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: _ConversationAction.copySubject,
-                child: Text('Sao chép chủ đề'),
+                child: Text(tr('Sao chép chủ đề', 'Copy topic')),
               ),
               PopupMenuItem(
                 value: _ConversationAction.archive,
                 child: Text(
-                  conversation.archived ? 'Bỏ lưu trữ' : 'Lưu trữ hội thoại',
+                  conversation.archived
+                      ? tr('Bỏ lưu trữ', 'Unarchive')
+                      : tr('Lưu trữ hội thoại', 'Archive conversation'),
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: _ConversationAction.report,
-                child: Text('Báo cáo'),
+                child: Text(tr('Báo cáo', 'Report')),
               ),
               PopupMenuItem(
                 value: _ConversationAction.block,
-                child: Text(conversation.blockedByMe ? 'Bỏ chặn' : 'Chặn'),
+                child: Text(
+                  conversation.blockedByMe
+                      ? tr('Bỏ chặn', 'Unblock')
+                      : tr('Chặn', 'Block'),
+                ),
               ),
             ],
           ),
@@ -493,13 +516,19 @@ class _ClosedComposer extends StatelessWidget {
             Expanded(
               child: Text(
                 onUnblock == null
-                    ? 'Không thể gửi tin nhắn trong cuộc trò chuyện này.'
-                    : 'Bạn đã chặn người này',
+                    ? tr(
+                        'Không thể gửi tin nhắn trong cuộc trò chuyện này.',
+                        'You cannot send messages in this conversation.',
+                      )
+                    : tr('Bạn đã chặn người này', 'You blocked this person'),
                 style: AppTypography.bodyMD,
               ),
             ),
             if (onUnblock != null)
-              TextButton(onPressed: onUnblock, child: const Text('Bỏ chặn')),
+              TextButton(
+                onPressed: onUnblock,
+                child: Text(tr('Bỏ chặn', 'Unblock')),
+              ),
           ],
         ),
       ),
@@ -537,7 +566,10 @@ class _ConversationTopic extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Đang trao đổi về', style: AppTypography.labelLG),
+                Text(
+                  tr('Đang trao đổi về', 'Talking about'),
+                  style: AppTypography.labelLG,
+                ),
                 Text(
                   subject,
                   style: AppTypography.headingMD.copyWith(
@@ -653,17 +685,17 @@ class _MessageBubble extends StatelessWidget {
                         if (isMine) ...[
                           const SizedBox(width: AppSpacing.xs),
                           conversation.seen(message)
-                              ? const Icon(
+                              ? Icon(
                                   Icons.done_all_rounded,
                                   size: 16,
                                   color: AppColors.primary,
-                                  semanticLabel: 'Đã xem',
+                                  semanticLabel: tr('Đã xem', 'Seen'),
                                 )
-                              : const Icon(
+                              : Icon(
                                   Icons.check_rounded,
                                   size: 16,
                                   color: AppColors.primary,
-                                  semanticLabel: 'Đã gửi',
+                                  semanticLabel: tr('Đã gửi', 'Sent'),
                                 ),
                         ],
                       ],
@@ -712,7 +744,7 @@ class _ConversationComposer extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           IconButton.filledTonal(
-            tooltip: 'Đính kèm',
+            tooltip: tr('Đính kèm', 'Attach'),
             style: IconButton.styleFrom(
               minimumSize: const Size(44, 44),
               backgroundColor: InboxUi.tint(0.045),
@@ -732,7 +764,7 @@ class _ConversationComposer extends StatelessWidget {
                 color: AppColors.textPrimary,
               ),
               decoration: InputDecoration(
-                hintText: 'Nhập tin nhắn…',
+                hintText: tr('Nhập tin nhắn…', 'Type a message…'),
                 filled: true,
                 fillColor: InboxUi.tint(0.037),
                 contentPadding: const EdgeInsetsDirectional.fromSTEB(
@@ -748,7 +780,7 @@ class _ConversationComposer extends StatelessWidget {
                   borderSide: const BorderSide(color: AppColors.primary),
                 ),
                 suffixIcon: IconButton(
-                  tooltip: 'Biểu cảm',
+                  tooltip: tr('Biểu cảm', 'Emoji'),
                   onPressed: onEmoji,
                   icon: const Icon(Icons.sentiment_satisfied_alt_rounded),
                 ),
@@ -759,7 +791,7 @@ class _ConversationComposer extends StatelessWidget {
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,
             builder: (context, value, _) => IconButton.filled(
-              tooltip: 'Gửi tin nhắn',
+              tooltip: tr('Gửi tin nhắn', 'Send message'),
               onPressed: value.text.trim().isEmpty ? null : onSend,
               style: IconButton.styleFrom(
                 minimumSize: const Size(44, 44),
@@ -781,6 +813,8 @@ class _ConversationComposer extends StatelessWidget {
 String _bubbleText(PreviewMessage message) {
   final file = message.attachment;
   if (file == null || file.isEmpty) return message.text;
-  final caption = message.text == 'Đã gửi một tệp' ? '' : message.text;
+  final caption = message.text == tr('Đã gửi một tệp', 'Sent a file')
+      ? ''
+      : message.text;
   return caption.isEmpty ? '📎 $file' : '📎 $file\n$caption';
 }

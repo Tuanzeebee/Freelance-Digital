@@ -9,7 +9,9 @@ import '../../../../shared/widgets/app_text.dart';
 import '../../../home/presentation/widgets/home_icons.dart';
 
 /// Current language, written in that language.
-String get provaLanguage => AppPrefs.english ? 'English' : 'Tiếng Việt';
+String get provaLanguage => AppPrefs.english
+    ? 'English'
+    : 'Tiếng Việt'; // vi-only: a language's own name
 
 /// Current display mode label.
 String get provaDisplayMode => switch (AppPrefs.theme) {
@@ -186,7 +188,7 @@ Future<void> showProvaLanguage(BuildContext context) => _pickSetting(
   title: tr('Ngôn ngữ', 'Language'),
   current: AppPrefs.lang,
   options: const [
-    (AppLangChoice.vi, 'Tiếng Việt'),
+    (AppLangChoice.vi, 'Tiếng Việt'), // vi-only: a language's own name
     (AppLangChoice.en, 'English'),
   ],
   onPick: AppPrefs.setLang,

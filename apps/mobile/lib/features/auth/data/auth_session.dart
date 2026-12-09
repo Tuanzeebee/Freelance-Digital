@@ -1,3 +1,5 @@
+import '../../../core/config/app_prefs.dart';
+
 class AuthFailure implements Exception {
   const AuthFailure(this.message, {this.code = '', this.status});
   final String message, code;
@@ -61,7 +63,9 @@ class SavedAccount {
 
   String get maskedEmail {
     final parts = email.split('@');
-    if (parts.length != 2 || parts.first.isEmpty) return 'Email đã lưu';
+    if (parts.length != 2 || parts.first.isEmpty) {
+      return tr('Email đã lưu', 'Saved email');
+    }
     return '${parts.first.substring(0, 1)}•••@${parts.last}';
   }
 }

@@ -10,6 +10,7 @@ import '../../account_settings/presentation/widgets/prova_settings_widgets.dart'
 import '../../home/presentation/widgets/home_icons.dart';
 import '../../inbox/data/inbox_preview.dart';
 import 'widgets/explore_page.dart';
+import '../../../core/config/app_prefs.dart';
 
 class ExploreHubScreen extends StatelessWidget {
   const ExploreHubScreen.work({super.key, required this.inbox}) : work = true;
@@ -21,13 +22,22 @@ class ExploreHubScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExplorePage(
     inbox: inbox,
-    title: work ? 'Công việc' : 'Tài sản số',
+    title: work ? tr('Công việc', 'Work') : tr('Tài sản số', 'Digital assets'),
     showBack: true,
     subtitle: work
-        ? 'Tìm dự án phù hợp, theo dõi công việc.'
+        ? tr(
+            'Tìm dự án phù hợp, theo dõi công việc.',
+            'Find the right projects, follow your work.',
+          )
         : storeBuildOf(context)
-        ? 'Khám phá và quản lý tài sản số.'
-        : 'Khám phá, mua và quản lý tài sản số.',
+        ? tr(
+            'Khám phá và quản lý tài sản số.',
+            'Explore and manage digital assets.',
+          )
+        : tr(
+            'Khám phá, mua và quản lý tài sản số.',
+            'Explore, buy and manage digital assets.',
+          ),
     children: [
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -42,7 +52,9 @@ class ExploreHubScreen extends StatelessWidget {
                   child: Semantics(
                     header: true,
                     child: AppText.headingMD(
-                      work ? 'Chức năng công việc' : 'Chức năng tài sản',
+                      work
+                          ? tr('Chức năng công việc', 'Work tools')
+                          : tr('Chức năng tài sản', 'Asset tools'),
                     ),
                   ),
                 ),
@@ -87,28 +99,34 @@ class ExploreHubScreen extends StatelessWidget {
           children: work
               ? [
                   _UtilityRow(
-                    title: 'Tất cả công việc',
-                    subtitle: 'Duyệt danh sách dự án',
+                    title: tr('Tất cả công việc', 'All jobs'),
+                    subtitle: tr('Duyệt danh sách dự án', 'Browse projects'),
                     icon: HomeIcons.search,
                     onTap: () => context.push(RouteNames.jobList),
                   ),
                   _UtilityRow(
-                    title: 'Quản lý job đã đăng',
-                    subtitle: 'Đề xuất & tiến độ tuyển dụng',
+                    title: tr('Quản lý job đã đăng', 'Manage posted jobs'),
+                    subtitle: tr(
+                      'Đề xuất & tiến độ tuyển dụng',
+                      'Proposals & hiring progress',
+                    ),
                     icon: HomeIcons.calendar,
                     onTap: () => context.push(RouteNames.jobManage),
                   ),
                 ]
               : [
                   _UtilityRow(
-                    title: 'Giấy phép sử dụng',
-                    subtitle: 'Cá nhân, thương mại, mở rộng',
+                    title: tr('Giấy phép sử dụng', 'Usage licenses'),
+                    subtitle: tr(
+                      'Cá nhân, thương mại, mở rộng',
+                      'Personal, commercial, extended',
+                    ),
                     icon: HomeIcons.filePenLine,
                     onTap: () => _showLicenses(context),
                   ),
                   _UtilityRow(
-                    title: 'Hỗ trợ giao dịch',
-                    subtitle: 'Đơn hàng & tranh chấp',
+                    title: tr('Hỗ trợ giao dịch', 'Order help'),
+                    subtitle: tr('Đơn hàng & tranh chấp', 'Orders & disputes'),
                     icon: HomeIcons.shieldCheck,
                     onTap: () => _showSupport(context),
                   ),
@@ -120,25 +138,43 @@ class ExploreHubScreen extends StatelessWidget {
 
   void _showLicenses(BuildContext context) => showProvaSettingsSheet<void>(
     context,
-    title: 'Giấy phép sử dụng',
-    content: (_) => const Column(
+    title: tr('Giấy phép sử dụng', 'Usage licenses'),
+    content: (_) => Column(
       children: [
         ListTile(
-          title: AppText.body('Cá nhân', weight: FontWeight.w600),
+          title: AppText.body(
+            tr('Cá nhân', 'Personal'),
+            weight: FontWeight.w600,
+          ),
           subtitle: AppText.bodySM(
-            'Xem phạm vi dùng cho dự án cá nhân trong từng tài sản.',
+            tr(
+              'Xem phạm vi dùng cho dự án cá nhân trong từng tài sản.',
+              'See the personal-use scope of each asset.',
+            ),
           ),
         ),
         ListTile(
-          title: AppText.body('Thương mại', weight: FontWeight.w600),
+          title: AppText.body(
+            tr('Thương mại', 'Commercial'),
+            weight: FontWeight.w600,
+          ),
           subtitle: AppText.bodySM(
-            'Đọc điều kiện sử dụng thương mại trước khi mua.',
+            tr(
+              'Đọc điều kiện sử dụng thương mại trước khi mua.',
+              'Read the commercial-use terms before buying.',
+            ),
           ),
         ),
         ListTile(
-          title: AppText.body('Mở rộng', weight: FontWeight.w600),
+          title: AppText.body(
+            tr('Mở rộng', 'Extended'),
+            weight: FontWeight.w600,
+          ),
           subtitle: AppText.bodySM(
-            'Quyền sử dụng mở rộng theo giấy phép người bán cung cấp.',
+            tr(
+              'Quyền sử dụng mở rộng theo giấy phép người bán cung cấp.',
+              'Extended usage rights under the seller’s license.',
+            ),
           ),
         ),
       ],
@@ -147,14 +183,17 @@ class ExploreHubScreen extends StatelessWidget {
 
   void _showSupport(BuildContext context) => showProvaSettingsSheet<void>(
     context,
-    title: 'Hỗ trợ giao dịch',
+    title: tr('Hỗ trợ giao dịch', 'Order help'),
     content: (sheet) => Column(
       children: [
         ListTile(
           leading: const Icon(HomeIcons.receipt),
-          title: const AppText.body('Xem đơn hàng'),
-          subtitle: const AppText.bodySM(
-            'Kiểm tra trạng thái và chi tiết giao dịch.',
+          title: AppText.body(tr('Xem đơn hàng', 'View orders')),
+          subtitle: AppText.bodySM(
+            tr(
+              'Kiểm tra trạng thái và chi tiết giao dịch.',
+              'Check order status and details.',
+            ),
           ),
           onTap: () {
             Navigator.pop(sheet);
@@ -163,9 +202,12 @@ class ExploreHubScreen extends StatelessWidget {
         ),
         ListTile(
           leading: const Icon(HomeIcons.messageCircle),
-          title: const AppText.body('Mở tin nhắn'),
-          subtitle: const AppText.bodySM(
-            'Trao đổi trong cuộc trò chuyện của giao dịch.',
+          title: AppText.body(tr('Mở tin nhắn', 'Open messages')),
+          subtitle: AppText.bodySM(
+            tr(
+              'Trao đổi trong cuộc trò chuyện của giao dịch.',
+              'Talk in the order’s conversation.',
+            ),
           ),
           onTap: () {
             Navigator.pop(sheet);
@@ -185,63 +227,63 @@ typedef _HubEntry = ({
   String route,
 });
 
-const _workEntries = <_HubEntry>[
+List<_HubEntry> get _workEntries => [
   (
     key: 'post-job',
-    title: 'Đăng công việc',
-    subtitle: 'Tuyển freelancer',
+    title: tr('Đăng công việc', 'Post a job'),
+    subtitle: tr('Tuyển freelancer', 'Hire freelancers'),
     icon: HomeIcons.plus,
     route: RouteNames.jobCreate,
   ),
   (
     key: 'recommendations',
-    title: 'Công việc gợi ý',
-    subtitle: 'Theo kỹ năng của bạn',
+    title: tr('Công việc gợi ý', 'Recommended jobs'),
+    subtitle: tr('Theo kỹ năng của bạn', 'Based on your skills'),
     icon: HomeIcons.sparkles,
     route: RouteNames.jobRecommendations,
   ),
   (
     key: 'contracts',
-    title: 'Xem hợp đồng',
-    subtitle: 'Dự án & thỏa thuận',
+    title: tr('Xem hợp đồng', 'View contracts'),
+    subtitle: tr('Dự án & thỏa thuận', 'Projects & agreements'),
     icon: HomeIcons.filePenLine,
     route: RouteNames.jobContracts,
   ),
   (
     key: 'applications',
-    title: 'Job đã ứng tuyển',
-    subtitle: 'Theo dõi trạng thái',
+    title: tr('Job đã ứng tuyển', 'Jobs I applied to'),
+    subtitle: tr('Theo dõi trạng thái', 'Follow status'),
     icon: HomeIcons.briefcase,
     route: RouteNames.jobApplications,
   ),
 ];
 
-const _assetEntries = <_HubEntry>[
+List<_HubEntry> get _assetEntries => [
   (
     key: 'marketplace',
     title: 'Marketplace',
-    subtitle: 'Mã nguồn & template',
+    subtitle: tr('Mã nguồn & template', 'Source code & templates'),
     icon: HomeIcons.shoppingBag,
     route: RouteNames.marketplace,
   ),
   (
     key: 'orders',
-    title: 'Đơn hàng của tôi',
-    subtitle: 'Theo dõi giao dịch',
+    title: tr('Đơn hàng của tôi', 'My orders'),
+    subtitle: tr('Theo dõi giao dịch', 'Follow your orders'),
     icon: HomeIcons.receipt,
     route: RouteNames.orders,
   ),
   (
     key: 'nft',
     title: 'NFT Ownership',
-    subtitle: 'Quyền sở hữu tài sản',
+    subtitle: tr('Quyền sở hữu tài sản', 'Asset ownership'),
     icon: HomeIcons.layers,
     route: RouteNames.nftOwnership,
   ),
   (
     key: 'portfolio',
     title: 'Portfolio',
-    subtitle: 'Dự án & sản phẩm',
+    subtitle: tr('Dự án & sản phẩm', 'Projects & products'),
     icon: HomeIcons.folderOpen,
     route: RouteNames.portfolio,
   ),
@@ -285,7 +327,7 @@ class _HubTile extends StatelessWidget {
             const SizedBox(height: 10),
             AppText.body(
               storeBuildOf(context) && entry.key == 'nft'
-                  ? 'Chứng nhận sở hữu'
+                  ? tr('Chứng nhận sở hữu', 'Ownership proof')
                   : entry.title,
               color: AppColors.textPrimary,
               weight: FontWeight.w600,

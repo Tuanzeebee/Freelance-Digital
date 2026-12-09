@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/data/auth_controller.dart';
 import '../../features/inbox/data/notification_text.dart';
 import '../network/api_client.dart';
+import '../config/app_prefs.dart';
 
 /// Notifications in the Android tray (ADR-046). The server sends data-only
 /// FCM messages `{id, kind, data}`; the phone words them with the same
@@ -58,10 +59,10 @@ PushView? pushView(Map<String, Object?> message) {
   );
 }
 
-const _channels = {
-  'messages': 'Tin nhắn',
-  'work': 'Công việc & đơn hàng',
-  'calls': 'Cuộc gọi',
+Map<String, String> get _channels => {
+  'messages': tr('Tin nhắn', 'Messages'),
+  'work': tr('Công việc & đơn hàng', 'Work & orders'),
+  'calls': tr('Cuộc gọi', 'Calls'),
 };
 
 final _tray = FlutterLocalNotificationsPlugin();
@@ -101,6 +102,12 @@ Future<void> onBackgroundPush(RemoteMessage message) async {
   final options = firebaseOptions();
   if (options == null) return;
   await Firebase.initializeApp(options: options);
+  // A fresh isolate: read the chosen language before wording the push.
+  try {
+    await AppPrefs.load();
+  } on Object {
+    // unreadable storage keeps Vietnamese
+  }
   await _initTray();
   await _show(message);
 }

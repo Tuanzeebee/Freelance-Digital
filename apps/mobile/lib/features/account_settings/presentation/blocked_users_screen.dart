@@ -11,6 +11,7 @@ import '../../inbox/data/safety_repository.dart';
 import '../../inbox/presentation/widgets/safety_sheets.dart';
 import '../../jobs/presentation/widgets/job_workspace_ui.dart';
 import '../../jobs/presentation/widgets/jobs_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// People the signed-in user has blocked.
 class BlockedUsersScreen extends ConsumerWidget {
@@ -20,15 +21,22 @@ class BlockedUsersScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => JobWorkspaceFrame(
-    title: 'Người đã chặn',
-    subtitle: 'Hai bên không thể nhắn tin hoặc gọi cho nhau',
+    title: tr('Người đã chặn', 'Blocked people'),
+    subtitle: tr(
+      'Hai bên không thể nhắn tin hoặc gọi cho nhau',
+      'Neither side can message or call the other',
+    ),
     backFallback: RouteNames.settings,
     children: [
       AsyncView(
         value: ref.watch(blockedUsersProvider),
         onRetry: () => ref.invalidate(blockedUsersProvider),
         data: (people) => people.isEmpty
-            ? const JobPanel(child: AppText.body('Bạn chưa chặn ai.'))
+            ? JobPanel(
+                child: AppText.body(
+                  tr('Bạn chưa chặn ai.', 'You have not blocked anyone.'),
+                ),
+              )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -63,7 +71,7 @@ class BlockedUsersScreen extends ConsumerWidget {
                                 accountId: person.id,
                                 name: person.name,
                               ),
-                              child: const Text('Bỏ chặn'),
+                              child: Text(tr('Bỏ chặn', 'Unblock')),
                             ),
                           ],
                         ),

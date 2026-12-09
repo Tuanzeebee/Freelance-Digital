@@ -1,3 +1,4 @@
+// vi-only-file: preview-mode demo data stands in for user content.
 const profileMedia = 'assets/images/profiles/';
 
 class ProfileDetails {

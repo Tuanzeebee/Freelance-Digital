@@ -15,6 +15,7 @@ import '../../inbox/data/inbox_preview.dart';
 import '../data/totp_repository.dart';
 import '../providers/totp_providers.dart';
 import 'widgets/account_settings_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// T13: set up, confirm, keep recovery codes, regenerate them, turn off.
 class TotpSettingsScreen extends ConsumerStatefulWidget {
@@ -62,7 +63,7 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
   Future<void> _confirm() async {
     FocusScope.of(context).unfocus();
     if (_code.text.length != 6) {
-      setState(() => _error = 'Nhập đủ 6 chữ số.');
+      setState(() => _error = tr('Nhập đủ 6 chữ số.', 'Enter all 6 digits.'));
       return;
     }
     await _run(() async {
@@ -96,18 +97,21 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(6),
           ],
-          decoration: const InputDecoration(
-            labelText: 'Mã 6 số từ ứng dụng xác thực',
+          decoration: InputDecoration(
+            labelText: tr(
+              'Mã 6 số từ ứng dụng xác thực',
+              '6-digit code from your authenticator app',
+            ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog),
-            child: const Text('Huỷ'),
+            child: Text(tr('Huỷ', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, input.text),
-            child: const Text('Xác nhận'),
+            child: Text(tr('Xác nhận', 'Confirm')),
           ),
         ],
       );
@@ -115,7 +119,9 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
   );
 
   Future<void> _regenerate() async {
-    final code = await _askCode('Tạo lại mã khôi phục');
+    final code = await _askCode(
+      tr('Tạo lại mã khôi phục', 'Regenerate recovery codes'),
+    );
     if (code == null || !mounted) return;
     await _run(() async {
       final codes = await ref
@@ -127,13 +133,17 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
   }
 
   Future<void> _disable() async {
-    final code = await _askCode('Tắt xác thực hai bước');
+    final code = await _askCode(
+      tr('Tắt xác thực hai bước', 'Turn off two-step verification'),
+    );
     if (code == null || !mounted) return;
     await _run(() async {
       await ref.read(totpRepositoryProvider).disable(code);
       ref.invalidate(totpSetupProvider);
       _refreshAll();
-      _say('Đã tắt xác thực hai bước.');
+      _say(
+        tr('Đã tắt xác thực hai bước.', 'Two-step verification turned off.'),
+      );
     });
     if (mounted && _error != null) _say(_error!);
   }
@@ -149,22 +159,32 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
     final enabled = status.value?.enabled;
     return AccountSettingsFrame(
       inbox: widget.inbox,
-      title: 'Xác thực 2 lớp (2FA / TOTP)',
-      description:
-          'Tăng cường bảo mật tài khoản cho tất cả vai trò trên Prova.',
+      title: tr(
+        'Xác thực 2 lớp (2FA / TOTP)',
+        'Two-step verification (2FA / TOTP)',
+      ),
+      description: tr(
+        'Tăng cường bảo mật tài khoản cho tất cả vai trò trên Prova.',
+        'Stronger account security for every role on Prova.',
+      ),
       footer: _recovery != null
-          ? AccountAction('Tôi đã lưu mã', onPressed: _done)
+          ? AccountAction(
+              tr('Tôi đã lưu mã', 'I saved the codes'),
+              onPressed: _done,
+            )
           : enabled == false
           ? AccountAction(
-              'Xác nhận và kích hoạt',
+              tr('Xác nhận và kích hoạt', 'Confirm and turn on'),
               onPressed: _busy ? null : _confirm,
             )
           : null,
       child: _recovery != null
           ? _RecoveryCodes(
               codes: _recovery!,
-              onCopy: () =>
-                  _copy(_recovery!.join('\n'), 'Đã sao chép mã khôi phục.'),
+              onCopy: () => _copy(
+                _recovery!.join('\n'),
+                tr('Đã sao chép mã khôi phục.', 'Recovery codes copied.'),
+              ),
             )
           : AsyncView(
               value: status,
@@ -183,15 +203,24 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('2FA đang bật', style: AppTypography.headingMD),
+            Text(
+              tr('2FA đang bật', '2FA is on'),
+              style: AppTypography.headingMD,
+            ),
             if (s.enabledAt != null)
               Text(
-                'Bật từ ${formatDate(s.enabledAt!.toLocal())}',
+                tr(
+                  'Bật từ ${formatDate(s.enabledAt!.toLocal())}',
+                  'On since ${formatDate(s.enabledAt!.toLocal())}',
+                ),
                 style: AppTypography.bodySM,
               ),
             const SizedBox(height: 4),
             Text(
-              'Còn ${s.recoveryCodesRemaining} mã khôi phục',
+              tr(
+                'Còn ${s.recoveryCodesRemaining} mã khôi phục',
+                '${s.recoveryCodesRemaining} recovery codes left',
+              ),
               style: AppTypography.labelLG,
             ),
           ],
@@ -201,14 +230,14 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
       OutlinedButton.icon(
         onPressed: _busy ? null : _regenerate,
         icon: const Icon(Icons.refresh_rounded),
-        label: const Text('Tạo lại mã khôi phục'),
+        label: Text(tr('Tạo lại mã khôi phục', 'Regenerate recovery codes')),
       ),
       const SizedBox(height: 8),
       TextButton.icon(
         onPressed: _busy ? null : _disable,
         style: TextButton.styleFrom(foregroundColor: AppColors.error),
         icon: const Icon(Icons.lock_open_rounded),
-        label: const Text('Tắt 2FA'),
+        label: Text(tr('Tắt 2FA', 'Turn off 2FA')),
       ),
     ],
   );
@@ -221,11 +250,14 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
         const SizedBox(height: 23),
         AccountSteps(
           active: _code.text.length == 6 ? 2 : 1,
-          steps: const [
-            ('Bật 2FA', Icons.verified_user_outlined),
-            ('Quét mã QR\nAuthenticator', Icons.qr_code_scanner_rounded),
-            ('Xác nhận code', Icons.dialpad_rounded),
-            ('Hoàn tất', Icons.check_circle_outline_rounded),
+          steps: [
+            (tr('Bật 2FA', 'Turn on 2FA'), Icons.verified_user_outlined),
+            (
+              tr('Quét mã QR\nAuthenticator', 'Scan QR\nAuthenticator'),
+              Icons.qr_code_scanner_rounded,
+            ),
+            (tr('Xác nhận code', 'Confirm code'), Icons.dialpad_rounded),
+            (tr('Hoàn tất', 'Done'), Icons.check_circle_outline_rounded),
           ],
         ),
         const SizedBox(height: 16),
@@ -235,7 +267,10 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
           data: _secretPanel,
         ),
         const SizedBox(height: 12),
-        Text('Nhập mã xác thực 6 số', style: AppTypography.headingSM),
+        Text(
+          tr('Nhập mã xác thực 6 số', 'Enter the 6-digit code'),
+          style: AppTypography.headingSM,
+        ),
         const SizedBox(height: 6),
         _CodeField(
           controller: _code,
@@ -245,8 +280,14 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
         Text(
           _error ??
               (demo
-                  ? 'Mã dùng thử ${PreviewTotpRepository.demoCode}'
-                  : 'Mã gồm 6 số trong ứng dụng xác thực.'),
+                  ? tr(
+                      'Mã dùng thử ${PreviewTotpRepository.demoCode}',
+                      'Demo code ${PreviewTotpRepository.demoCode}',
+                    )
+                  : tr(
+                      'Mã gồm 6 số trong ứng dụng xác thực.',
+                      'The 6-digit code in your authenticator app.',
+                    )),
           style: AppTypography.bodySM.copyWith(
             color: _error == null ? null : AppColors.error,
           ),
@@ -262,12 +303,18 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Quét mã QR bằng Google Authenticator',
+            tr(
+              'Quét mã QR bằng Google Authenticator',
+              'Scan the QR code with Google Authenticator',
+            ),
             style: AppTypography.headingSM,
           ),
           const SizedBox(height: 5),
           Text(
-            'Ứng dụng xác thực ở máy khác thì quét mã QR; ngay trên điện thoại này thì sao chép khóa và dán vào ứng dụng.',
+            tr(
+              'Ứng dụng xác thực ở máy khác thì quét mã QR; ngay trên điện thoại này thì sao chép khóa và dán vào ứng dụng.',
+              'If the authenticator is on another device, scan the QR code; on this phone, copy the key and paste it into the app.',
+            ),
             style: AppTypography.bodySM,
           ),
           const SizedBox(height: 8),
@@ -294,12 +341,18 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
                             base64Decode(setup.qrPngBase64),
                             width: 140,
                             height: 140,
-                            semanticLabel: 'Mã QR xác thực hai bước',
+                            semanticLabel: tr(
+                              'Mã QR xác thực hai bước',
+                              'Two-step verification QR code',
+                            ),
                           ),
                   ),
                 ),
                 const SizedBox(height: 10),
-                Text('Khóa bí mật', style: AppTypography.labelMD),
+                Text(
+                  tr('Khóa bí mật', 'Secret key'),
+                  style: AppTypography.labelMD,
+                ),
                 const SizedBox(height: 4),
                 DecoratedBox(
                   decoration: BoxDecoration(
@@ -313,9 +366,11 @@ class _TotpSettingsScreenState extends ConsumerState<TotpSettingsScreen> {
                         child: Text(secret, style: AppTypography.monoSM),
                       ),
                       IconButton(
-                        tooltip: 'Sao chép khóa',
-                        onPressed: () =>
-                            _copy(secret, 'Đã sao chép khóa bí mật.'),
+                        tooltip: tr('Sao chép khóa', 'Copy key'),
+                        onPressed: () => _copy(
+                          secret,
+                          tr('Đã sao chép khóa bí mật.', 'Secret key copied.'),
+                        ),
                         icon: const Icon(
                           Icons.copy_rounded,
                           color: AppColors.primary,
@@ -352,10 +407,16 @@ class _RecoveryCodes extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Mã khôi phục', style: AppTypography.headingMD),
+            Text(
+              tr('Mã khôi phục', 'Recovery codes'),
+              style: AppTypography.headingMD,
+            ),
             const SizedBox(height: 4),
             Text(
-              'Lưu các mã này ở nơi an toàn. Mỗi mã dùng được một lần khi bạn mất ứng dụng xác thực. Prova sẽ không hiện lại.',
+              tr(
+                'Lưu các mã này ở nơi an toàn. Mỗi mã dùng được một lần khi bạn mất ứng dụng xác thực. Prova sẽ không hiện lại.',
+                'Keep these codes somewhere safe. Each works once if you lose your authenticator app. Prova will not show them again.',
+              ),
               style: AppTypography.bodySM,
             ),
             const SizedBox(height: 10),
@@ -370,7 +431,7 @@ class _RecoveryCodes extends StatelessWidget {
             TextButton.icon(
               onPressed: onCopy,
               icon: const Icon(Icons.copy_rounded, size: 17),
-              label: const Text('Sao chép mã khôi phục'),
+              label: Text(tr('Sao chép mã khôi phục', 'Copy recovery codes')),
             ),
           ],
         ),
@@ -422,7 +483,7 @@ class _CodeField extends StatelessWidget {
           ),
         ),
         Semantics(
-          label: 'Nhập mã xác thực 6 số',
+          label: tr('Nhập mã xác thực 6 số', 'Enter the 6-digit code'),
           child: TextField(
             key: const Key('account-totp-code'),
             controller: controller,

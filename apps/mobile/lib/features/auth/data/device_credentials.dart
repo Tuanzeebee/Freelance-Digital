@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
 import 'auth_session.dart';
+import '../../../core/config/app_prefs.dart';
 
 abstract interface class DeviceCredentials {
   Future<bool> canUseBiometrics();
@@ -34,7 +35,10 @@ class SecureDeviceCredentials implements DeviceCredentials {
   Future<bool> _askFingerprint() =>
       _confirm?.call() ??
       _auth.authenticate(
-        localizedReason: 'Xác thực để đăng nhập nhanh Prova',
+        localizedReason: tr(
+          'Xác thực để đăng nhập nhanh Prova',
+          'Verify to sign in to Prova quickly',
+        ),
         biometricOnly: true,
       );
   static const _metadata = FlutterSecureStorage(
@@ -44,19 +48,21 @@ class SecureDeviceCredentials implements DeviceCredentials {
       accessibility: KeychainAccessibility.unlocked_this_device,
     ),
   );
-  static const _protected = FlutterSecureStorage(
+  static FlutterSecureStorage get _protected => FlutterSecureStorage(
     aOptions: AndroidOptions.biometric(
       storageNamespace: 'prova_login_biometric',
       enforceBiometrics: true,
       requireBiometricsPerOperation: false,
       biometricType: AndroidBiometricType.strongBiometricOnly,
       resetOnError: false,
-      biometricPromptTitle: 'Đăng nhập nhanh Prova',
-      biometricPromptSubtitle:
-          'Xác thực để mở hoặc lưu phiên đăng nhập của bạn',
-      biometricPromptNegativeButton: 'Dùng OTP',
+      biometricPromptTitle: tr('Đăng nhập nhanh Prova', 'Prova quick sign-in'),
+      biometricPromptSubtitle: tr(
+        'Xác thực để mở hoặc lưu phiên đăng nhập của bạn',
+        'Verify to open or save your sign-in session',
+      ),
+      biometricPromptNegativeButton: tr('Dùng OTP', 'Use a code'),
     ),
-    iOptions: IOSOptions(
+    iOptions: const IOSOptions(
       accountName: 'prova_login_biometric',
       accessibility: KeychainAccessibility.passcode,
       accessControlFlags: [AccessControlFlag.biometryCurrentSet],

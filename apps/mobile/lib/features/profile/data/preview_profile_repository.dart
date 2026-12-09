@@ -1,3 +1,4 @@
+// vi-only-file: preview-mode demo data stands in for user content.
 import 'profile_models.dart';
 import 'profile_preview.dart';
 import 'profile_repository.dart';

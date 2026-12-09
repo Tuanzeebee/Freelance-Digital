@@ -2,6 +2,7 @@ import 'package:privy_flutter/privy_flutter.dart';
 
 import '../../../core/config/app_config.dart';
 import 'auth_session.dart';
+import '../../../core/config/app_prefs.dart';
 
 typedef PrivyTokens = ({String accessToken, String identityToken});
 
@@ -23,7 +24,12 @@ abstract interface class PrivyGateway {
 class UnconfiguredPrivy implements PrivyGateway {
   const UnconfiguredPrivy();
 
-  static const _off = AuthFailure('Đăng nhập Privy chưa được cấu hình.');
+  static AuthFailure get _off => AuthFailure(
+    tr(
+      'Đăng nhập Privy chưa được cấu hình.',
+      'Privy sign-in is not configured.',
+    ),
+  );
 
   @override
   bool get configured => false;
@@ -67,13 +73,19 @@ class PrivySdkGateway implements PrivyGateway {
   @override
   Future<void> sendEmailCode(String email) async {
     await _signOutStale();
-    _unwrap(await _privy.email.sendCode(email.trim()), 'Chưa gửi được mã.');
+    _unwrap(
+      await _privy.email.sendCode(email.trim()),
+      tr('Chưa gửi được mã.', 'Could not send the code.'),
+    );
   }
 
   @override
   Future<void> loginWithEmailCode(String email, String code) async => _unwrap(
     await _privy.email.loginWithCode(code: code, email: email.trim()),
-    'Mã xác thực không đúng hoặc đã hết hạn.',
+    tr(
+      'Mã xác thực không đúng hoặc đã hết hạn.',
+      'The code is wrong or has expired.',
+    ),
   );
 
   @override
@@ -84,7 +96,7 @@ class PrivySdkGateway implements PrivyGateway {
         provider: OAuthProvider.google,
         appUrlScheme: AppConfig.oauthScheme,
       ),
-      'Chưa đăng nhập được bằng Google.',
+      tr('Chưa đăng nhập được bằng Google.', 'Could not sign in with Google.'),
     );
   }
 
@@ -92,14 +104,22 @@ class PrivySdkGateway implements PrivyGateway {
   Future<PrivyTokens> tokens() async {
     final user = await _user();
     // refresh() also renews the identity token (linked wallets included).
-    _unwrap(await user.refresh(), 'Phiên Privy đã hết hạn.');
+    _unwrap(
+      await user.refresh(),
+      tr('Phiên Privy đã hết hạn.', 'The Privy session expired.'),
+    );
     final access = _unwrap(
       await user.getAccessToken(),
-      'Phiên Privy đã hết hạn.',
+      tr('Phiên Privy đã hết hạn.', 'The Privy session expired.'),
     );
     final identity = user.identityToken;
     if (identity == null || identity.isEmpty) {
-      throw const AuthFailure('Privy chưa bật identity token.');
+      throw AuthFailure(
+        tr(
+          'Privy chưa bật identity token.',
+          'Privy identity tokens are not turned on.',
+        ),
+      );
     }
     return (accessToken: access, identityToken: identity);
   }
@@ -115,7 +135,7 @@ class PrivySdkGateway implements PrivyGateway {
     }
     final wallet = _unwrap(
       await user.createEthereumWallet(),
-      'Chưa tạo được ví nhúng.',
+      tr('Chưa tạo được ví nhúng.', 'Could not create the embedded wallet.'),
     );
     return (address: wallet.address, created: true);
   }
@@ -125,7 +145,11 @@ class PrivySdkGateway implements PrivyGateway {
 
   Future<PrivyUser> _user() async {
     final user = await _privy.getUser();
-    if (user == null) throw const AuthFailure('Phiên Privy đã hết hạn.');
+    if (user == null) {
+      throw AuthFailure(
+        tr('Phiên Privy đã hết hạn.', 'The Privy session expired.'),
+      );
+    }
     return user;
   }
 

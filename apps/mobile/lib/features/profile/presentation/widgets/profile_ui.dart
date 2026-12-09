@@ -13,6 +13,7 @@ import '../../../inbox/data/inbox_preview.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../data/profile_models.dart';
 import '../../../../shared/widgets/store_purchase_notice.dart';
+import '../../../../core/config/app_prefs.dart';
 import '../../data/profile_preview.dart' show profileMedia;
 
 const profileInset = EdgeInsets.symmetric(horizontal: 16);
@@ -44,7 +45,7 @@ class ProfileFrame extends StatelessWidget {
             ),
             leading: editing || context.canPop()
                 ? IconButton(
-                    tooltip: 'Quay lại',
+                    tooltip: tr('Quay lại', 'Back'),
                     onPressed: () => context.canPop()
                         ? context.pop()
                         : context.go(RouteNames.profile),
@@ -194,11 +195,11 @@ class ProfileIdentity extends StatelessWidget {
             ),
             if (profile.kycVerified) ...[
               const SizedBox(width: 5),
-              const Icon(
+              Icon(
                 Icons.verified_rounded,
                 color: AppColors.primary,
                 size: 18,
-                semanticLabel: 'Đã xác minh',
+                semanticLabel: tr('Đã xác minh', 'Verified'),
               ),
             ],
           ],
@@ -524,13 +525,27 @@ class ProfileStats extends StatelessWidget {
   );
 }
 
+/// Play build wording (ADR-055): no NFT or on-chain on profile screens.
+String nftsOwnedLabel(BuildContext context) => storeBuildOf(context)
+    ? tr('Chứng nhận sở hữu', 'Ownership proofs')
+    : tr('NFT sở hữu', 'NFTs owned');
+String chainTabLabel(BuildContext context) =>
+    storeBuildOf(context) ? tr('Chứng nhận', 'Proofs') : 'On-chain';
+String portfolioTitle(BuildContext context) =>
+    storeBuildOf(context) ? 'Portfolio' : 'Portfolio on-chain';
+
 /// `Đang bán` / `Đã bán` / `NFT #7` under a portfolio item.
-String portfolioCaption(PortfolioItem item) => switch (item.kind) {
-  PortfolioKind.assetListed => 'Đang bán',
-  PortfolioKind.assetSold => 'Đã bán',
-  PortfolioKind.nftOwned =>
-    item.tokenId == null ? 'NFT' : 'NFT #${item.tokenId}',
-};
+String portfolioCaption(PortfolioItem item, {bool store = false}) =>
+    switch (item.kind) {
+      PortfolioKind.assetListed => tr('Đang bán', 'On sale'),
+      PortfolioKind.assetSold => tr('Đã bán', 'Sold'),
+      PortfolioKind.nftOwned =>
+        store
+            ? tr('Chứng nhận', 'Proof')
+            : item.tokenId == null
+            ? 'NFT'
+            : 'NFT #${item.tokenId}',
+    };
 
 class ProfileAssetStrip extends StatelessWidget {
   const ProfileAssetStrip({super.key, required this.items});
@@ -539,7 +554,7 @@ class ProfileAssetStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => items.isEmpty
-      ? const ProfileEmpty('Chưa có tài sản nào.')
+      ? ProfileEmpty(tr('Chưa có tài sản nào.', 'No assets yet.'))
       : LayoutBuilder(
           builder: (context, constraints) {
             final width = ((constraints.maxWidth - 20) / 3).clamp(104.0, 145.0);
@@ -588,7 +603,10 @@ class ProfileAssetStrip extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    portfolioCaption(item),
+                                    portfolioCaption(
+                                      item,
+                                      store: storeBuildOf(context),
+                                    ),
                                     style: AppTypography.labelSM,
                                   ),
                                 ],
@@ -641,9 +659,10 @@ class ProfileReviews extends StatelessWidget {
           '${ratingText(ratingAvg, ratingCount)} / 5',
           style: AppTypography.headingMD,
         ),
-        subtitle: Text('$ratingCount đánh giá'),
+        subtitle: Text(tr('$ratingCount đánh giá', '$ratingCount reviews')),
       ),
-      if (reviews.isEmpty) const ProfileEmpty('Chưa có đánh giá nào.'),
+      if (reviews.isEmpty)
+        ProfileEmpty(tr('Chưa có đánh giá nào.', 'No reviews yet.')),
       for (final r in reviews)
         Container(
           margin: const EdgeInsets.only(bottom: 8),
@@ -719,7 +738,9 @@ class ProfileChainCard extends StatelessWidget {
             Expanded(
               flex: 3,
               child: Text(
-                'Bằng chứng on-chain',
+                storeBuildOf(context)
+                    ? tr('Bằng chứng ghi nhận', 'Recorded proof')
+                    : tr('Bằng chứng on-chain', 'On-chain proof'),
                 style: AppTypography.headingSM,
               ),
             ),
@@ -735,10 +756,22 @@ class ProfileChainCard extends StatelessWidget {
                   onPressed: () => showDialog<void>(
                     context: context,
                     builder: (context) => AlertDialog(
-                      title: const Text('Bằng chứng on-chain'),
+                      title: Text(
+                        storeBuildOf(context)
+                            ? tr('Bằng chứng ghi nhận', 'Recorded proof')
+                            : tr('Bằng chứng on-chain', 'On-chain proof'),
+                      ),
                       content: Text(
                         proofs.isEmpty
-                            ? 'Chưa có giao dịch on-chain nào.'
+                            ? storeBuildOf(context)
+                                  ? tr(
+                                      'Chưa có bản ghi nào.',
+                                      'No records yet.',
+                                    )
+                                  : tr(
+                                      'Chưa có giao dịch on-chain nào.',
+                                      'No on-chain transactions yet.',
+                                    )
                             : [
                                 for (final p in proofs)
                                   '${p.title}\n${shortHash(p.txHash!)}',
@@ -747,13 +780,13 @@ class ProfileChainCard extends StatelessWidget {
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(context),
-                          child: const Text('Đóng'),
+                          child: Text(tr('Đóng', 'Close')),
                         ),
                       ],
                     ),
                   ),
-                  child: const Text(
-                    'Xem bằng chứng',
+                  child: Text(
+                    tr('Xem bằng chứng', 'View proof'),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -767,7 +800,8 @@ class ProfileChainCard extends StatelessWidget {
           children: [
             for (final (value, label) in [
               ...facts,
-              if (!storeBuildOf(context)) ('Avalanche Fuji', 'Mạng demo'),
+              if (!storeBuildOf(context))
+                ('Avalanche Fuji', tr('Mạng demo', 'Demo network')),
             ])
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -7,6 +7,7 @@ import 'onboarding_icon_tile.dart';
 import '../../../../core/config/app_prefs.dart';
 
 enum OnboardingRole {
+  // vi-only-begin: labels are translated by the label getters below.
   freelancer(
     'freelancer',
     'Freelancer & Chuyên gia',
@@ -42,6 +43,7 @@ enum OnboardingRole {
     'Work as a team, take projects and sell digital products.',
   );
 
+  // vi-only-end
   const OnboardingRole(
     this.apiValue,
     this._title,

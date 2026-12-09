@@ -9,6 +9,7 @@ import '../../../core/config/app_prefs.dart';
 
 /// Same four goals as the web and `entity.OnboardingGoals` in user-service.
 enum OnboardingGoal {
+  // vi-only-begin: labels are translated by the label getters below.
   smartEscrow(
     'smart_escrow',
     'Ký quỹ\nSmart Escrow',
@@ -34,6 +35,7 @@ enum OnboardingGoal {
     'Instant\npayments',
   );
 
+  // vi-only-end
   const OnboardingGoal(this.apiValue, this._label, this.icon, [this._labelEn]);
 
   /// Play build wording (ADR-055): no escrow, on-chain or payout claims.

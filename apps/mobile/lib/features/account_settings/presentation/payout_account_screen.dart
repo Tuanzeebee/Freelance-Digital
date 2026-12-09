@@ -10,6 +10,7 @@ import '../../orders/data/orders_store.dart';
 import '../data/payout_repository.dart';
 import '../providers/payout_providers.dart';
 import 'widgets/account_settings_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// T10: the bank account sales are paid into (one per seller).
 class PayoutAccountScreen extends ConsumerStatefulWidget {
@@ -56,7 +57,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
         _number.clear();
         _name.clear();
       });
-      _say('Đã lưu tài khoản nhận tiền.');
+      _say(tr('Đã lưu tài khoản nhận tiền.', 'Payout account saved.'));
     } on Object catch (e) {
       if (mounted) setState(() => _error = errorText(e));
     } finally {
@@ -68,18 +69,23 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Gỡ tài khoản nhận tiền?'),
-        content: const Text(
-          'Tiền bán hàng sẽ chờ đến khi bạn thêm tài khoản mới.',
+        title: Text(
+          tr('Gỡ tài khoản nhận tiền?', 'Remove the payout account?'),
+        ),
+        content: Text(
+          tr(
+            'Tiền bán hàng sẽ chờ đến khi bạn thêm tài khoản mới.',
+            'Sales money waits until you add a new account.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(d, false),
-            child: const Text('Huỷ'),
+            child: Text(tr('Huỷ', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(d, true),
-            child: const Text('Gỡ'),
+            child: Text(tr('Gỡ', 'Remove')),
           ),
         ],
       ),
@@ -88,7 +94,9 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     try {
       await ref.read(payoutRepositoryProvider).delete(a.id);
       ref.invalidate(payoutBankProvider);
-      if (mounted) _say('Đã gỡ tài khoản nhận tiền.');
+      if (mounted) {
+        _say(tr('Đã gỡ tài khoản nhận tiền.', 'Payout account removed.'));
+      }
     } on Object catch (e) {
       if (mounted) _say(errorText(e));
     }
@@ -101,11 +109,16 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     final form = _editing || (value.hasValue && current == null);
     return AccountSettingsFrame(
       inbox: widget.inbox,
-      title: 'Tài khoản nhận tiền',
-      description:
-          'Tiền bán hàng (VND) được chuyển vào tài khoản ngân hàng này sau khi đơn hoàn tất.',
+      title: tr('Tài khoản nhận tiền', 'Payout account'),
+      description: tr(
+        'Tiền bán hàng (VND) được chuyển vào tài khoản ngân hàng này sau khi đơn hoàn tất.',
+        'Sales money (VND) goes to this bank account after the order completes.',
+      ),
       footer: form
-          ? AccountAction('Lưu tài khoản', onPressed: _busy ? null : _save)
+          ? AccountAction(
+              tr('Lưu tài khoản', 'Save account'),
+              onPressed: _busy ? null : _save,
+            )
           : null,
       child: AsyncView(
         value: value,
@@ -122,7 +135,8 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            vietQrBanks[a.bankBin] ?? 'Ngân hàng ${a.bankBin}',
+            vietQrBanks[a.bankBin] ??
+                tr('Ngân hàng ${a.bankBin}', 'Bank ${a.bankBin}'),
             style: AppTypography.headingMD,
           ),
           Text('•••• ${a.last4}', style: AppTypography.labelLG),
@@ -132,9 +146,12 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
             children: [
               TextButton(
                 onPressed: () => setState(() => _editing = true),
-                child: const Text('Đổi tài khoản'),
+                child: Text(tr('Đổi tài khoản', 'Change account')),
               ),
-              TextButton(onPressed: () => _delete(a), child: const Text('Gỡ')),
+              TextButton(
+                onPressed: () => _delete(a),
+                child: Text(tr('Gỡ', 'Remove')),
+              ),
             ],
           ),
         ],
@@ -150,7 +167,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
         key: const Key('payout-bank'),
         initialValue: _bin.isEmpty ? null : _bin,
         isExpanded: true,
-        decoration: accountField(hint: 'Ngân hàng'),
+        decoration: accountField(hint: tr('Ngân hàng', 'Bank')),
         items: [
           for (final b in vietQrBanks.entries)
             DropdownMenuItem(value: b.key, child: Text(b.value)),
@@ -166,18 +183,26 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
           FilteringTextInputFormatter.digitsOnly,
           LengthLimitingTextInputFormatter(19),
         ],
-        decoration: accountField(hint: 'Số tài khoản'),
+        decoration: accountField(hint: tr('Số tài khoản', 'Account number')),
       ),
       const SizedBox(height: 10),
       TextField(
         key: const Key('payout-name'),
         controller: _name,
         textCapitalization: TextCapitalization.characters,
-        decoration: accountField(hint: 'Tên chủ tài khoản (như trên thẻ)'),
+        decoration: accountField(
+          hint: tr(
+            'Tên chủ tài khoản (như trên thẻ)',
+            'Account holder (as on the card)',
+          ),
+        ),
       ),
       const SizedBox(height: 8),
       Text(
-        'Để an toàn, đổi tài khoản cần phiên vừa đăng nhập bằng mã email hoặc mã 2FA (trong 15 phút).',
+        tr(
+          'Để an toàn, đổi tài khoản cần phiên vừa đăng nhập bằng mã email hoặc mã 2FA (trong 15 phút).',
+          'For safety, changing the account needs a sign-in with an email or 2FA code in the last 15 minutes.',
+        ),
         style: AppTypography.bodySM,
       ),
       if (_error case final e?) ...[
@@ -190,7 +215,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
             _editing = false;
             _error = null;
           }),
-          child: const Text('Giữ tài khoản cũ'),
+          child: Text(tr('Giữ tài khoản cũ', 'Keep current account')),
         ),
     ],
   );

@@ -8,6 +8,7 @@ import 'widgets/onboarding_scaffold.dart';
 import '../../../core/config/app_prefs.dart';
 
 enum OnboardingInterest {
+  // vi-only-begin: labels are translated by the label getters below.
   sourceCode('fullstack_dev', 'Source code\nFullstack', OnboardingGlyph.code),
   music('audio_music', 'Âm nhạc', OnboardingGlyph.music, 'Music'),
   gameAssets('audio_3d', 'Assets game', OnboardingGlyph.game),
@@ -36,6 +37,7 @@ enum OnboardingInterest {
   ),
   other('other', 'Khác', OnboardingGlyph.more, 'Other');
 
+  // vi-only-end
   const OnboardingInterest(
     this.apiValue,
     this._label,

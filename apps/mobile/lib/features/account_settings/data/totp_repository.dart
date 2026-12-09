@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/config/app_prefs.dart';
 
 typedef TotpStatus = ({
   bool enabled,
@@ -83,10 +84,10 @@ class PreviewTotpRepository implements TotpRepository {
 
   void _check(String code) {
     if (code != demoCode) {
-      throw const ApiException(
+      throw ApiException(
         status: 400,
         code: 'MFA_INVALID_CODE',
-        message: 'Mã dùng thử không đúng.',
+        message: tr('Mã dùng thử không đúng.', 'The demo code is wrong.'),
       );
     }
   }
