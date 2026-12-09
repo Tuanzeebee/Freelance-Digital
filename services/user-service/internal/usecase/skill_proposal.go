@@ -17,6 +17,8 @@ import (
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
 
+	profanity "github.com/Tuanzeebee/Freelance-Digital/packages/go-profanity"
+
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/repository"
 )
@@ -83,6 +85,8 @@ func (u *ProfileUsecase) ProposeSkill(ctx context.Context, accountID uuid.UUID, 
 	if err != nil {
 		return entity.Skill{}, false, err
 	}
+	// ADR-067: a name that is only an offensive word folds to an empty slug and is refused below.
+	clean = profanity.Mask(clean)
 	slug := SkillSlug(clean)
 	if utf8.RuneCountInString(slug) < minSkillName {
 		return entity.Skill{}, false, fmt.Errorf("%w: skill name too short once folded", ErrValidation)

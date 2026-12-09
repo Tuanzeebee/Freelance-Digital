@@ -6,6 +6,7 @@ FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
 ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY packages/go-auth/ packages/go-auth/
+COPY packages/go-profanity/ packages/go-profanity/
 # go.mod/go.sum first so a code-only change reuses the module download layer.
 COPY services/user-service/go.mod services/user-service/go.sum services/user-service/
 WORKDIR /src/services/user-service

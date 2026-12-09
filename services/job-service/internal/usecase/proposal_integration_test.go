@@ -73,6 +73,17 @@ func TestProposal_Submit_PaddedCoverLetter_StoredTrimmed(t *testing.T) {
 	}
 }
 
+func TestProposal_Submit_OffensiveCoverLetter_StoredMasked(t *testing.T) {
+	e, p := newProposalEnv(t)
+	job := e.open(clientViewer(), validInput(tagOf()))
+	in := goodProposal()
+	in.CoverLetter = "Brief này đéo rõ ràng nhưng tôi vẫn làm được, " + in.CoverLetter
+	got, err := p.Submit(context.Background(), freelancerViewer(), job, in)
+	if err != nil || got.CoverLetter != "Brief này *** rõ ràng nhưng tôi vẫn làm được, "+goodProposal().CoverLetter {
+		t.Fatalf("got %+v, %v, want the masked letter (ADR-067)", got, err)
+	}
+}
+
 func TestProposal_Submit_Invalid_ValidationError(t *testing.T) {
 	e, p := newProposalEnv(t)
 	ctx, c, f := context.Background(), clientViewer(), freelancerViewer()

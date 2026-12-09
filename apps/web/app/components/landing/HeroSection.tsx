@@ -25,8 +25,6 @@ export default function HeroSection({ lang, onAction }: LandingActionsProps) {
             <a id="btn-main-primary" className={styles.primary} href={landingActionHref('marketplace')} onClick={(e) => action(e, 'marketplace')}>{vn ? 'Khám phá Marketplace' : 'Explore Marketplace'}</a>
             <a id="btn-main-secondary" className={styles.secondary} href={landingActionHref('matching')} onClick={(e) => action(e, 'matching')}>{vn ? 'Tìm freelancer' : 'Find freelancers'}</a>
           </div>
-          <p className={styles.projectLink}>{vn ? 'Có dự án cần thực hiện? ' : 'Have a project in mind? '}<a href={landingActionHref('post-project')} onClick={(e) => action(e, 'post-project')}>{vn ? 'Đăng dự án' : 'Post a project'}</a></p>
-          <div className={styles.audiences}><span>Freelancer</span><span>{vn ? 'Khách hàng' : 'Clients'}</span><span>{vn ? 'Doanh nghiệp & studio' : 'Businesses & studios'}</span></div>
         </div>
         <div className={styles.facts}>
           <span><QrCode />VietQR · VND</span><span><ShieldCheck />{vn ? 'Ký quỹ đến khi nghiệm thu' : 'Escrow until acceptance'}</span><span><Network />Avalanche Fuji (testnet)</span><span><Fingerprint />{vn ? 'Mã băm SHA-256 trên chuỗi' : 'SHA-256 hash on-chain'}</span>

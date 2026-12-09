@@ -14,6 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
+	profanity "github.com/Tuanzeebee/Freelance-Digital/packages/go-profanity"
+
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/imaging"
 	"github.com/Tuanzeebee/Freelance-Digital/services/user-service/internal/repository"
@@ -289,6 +291,12 @@ func validateProfileInput(in *UpdateProfileInput, roles []string) error {
 	}
 	if in.Headline != nil && len([]rune(*in.Headline)) > maxHeadline {
 		return fmt.Errorf("%w: headline over %d chars", ErrValidation, maxHeadline)
+	}
+	// Shown text is stored with offensive words masked (ADR-067).
+	for _, s := range []*string{in.DisplayName, in.Bio, in.Headline} {
+		if s != nil {
+			*s = profanity.Mask(*s)
+		}
 	}
 	if in.Country != nil && *in.Country != "" {
 		cc := strings.ToUpper(strings.TrimSpace(*in.Country))

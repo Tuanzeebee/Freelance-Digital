@@ -16,6 +16,7 @@ require (
 )
 
 require (
+	github.com/Tuanzeebee/Freelance-Digital/packages/go-profanity v0.0.0-00010101000000-000000000000
 	github.com/andybalholm/brotli v1.2.7 // indirect
 	github.com/cespare/xxhash/v2 v2.2.0 // indirect
 	github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f // indirect
@@ -49,3 +50,5 @@ replace github.com/Tuanzeebee/Freelance-Digital/packages/go-auth => ../../packag
 replace github.com/Tuanzeebee/Freelance-Digital/packages/go-filescan => ../../packages/go-filescan
 
 replace github.com/Tuanzeebee/Freelance-Digital/packages/go-imaging => ../../packages/go-imaging
+
+replace github.com/Tuanzeebee/Freelance-Digital/packages/go-profanity => ../../packages/go-profanity

@@ -1,0 +1,152 @@
+# Vietnamese offensive words (ADR-067). One entry per line, lowercase; words of a phrase separated by
+# one space. Whole words only. Derived from blue-eyes-vn/vietnamese-offensive-words (MIT, see NOTICE),
+# keeping only entries that never read as an ordinary word. Removed on purpose, because ordinary text
+# uses them: unaccented forms that are also normal words without tone marks (buoi, cac, deo, dit, lon,
+# bo me, cao lon, tuoi lon...), abbreviations with other meanings (dm = direct message, dml = SQL,
+# ml, cl, vl, del, biz, sml, tml, dcm), "dell ..." (the brand), and mild or ambiguous words
+# (ngu, dái, cu, hãm, vãi, sảng, chích, xoạc, điếm, kệ mẹ, chết mẹ, tổ sư).
+# Before adding a word, add a sentence that must stay unmasked to the test.
+
+buồi
+đầu buồi
+đầu bòi
+daubuoi
+caidaubuoi
+nhucaidaubuoi
+
+cặc
+cặk
+concak
+concac
+caiconcac
+caiconcak
+nungcak
+bucak
+
+cứt
+cuccut
+
+đéo
+đếch
+đếk
+đel
+đệt
+deohieukieugi
+dellhieukieugi
+dellnoinhieu
+
+địt
+đjt
+djt
+đm
+đmm
+đcm
+đcmm
+ditme
+ditmemay
+ditmemayconcho
+ditmethangoccho
+ditmeconcho
+ditmecondi
+ditmecondicho
+dmconcho
+dmcs
+disme
+dismje
+dismia
+đis mịa
+đis mịe
+đụ
+đù má
+đù mẹ
+đù cha
+đù mịe
+đù mịa
+á đù
+đờ mờ
+duoma
+
+đĩ
+cđĩ
+đuỹ
+đilol
+điloz
+đilon
+diloz
+dilol
+condime
+condimay
+condimemay
+dimemay
+condicho
+
+lồn
+loz
+matlon
+matlol
+matloz
+cailon
+thangmatlon
+thangml
+thml
+diml
+vailon
+vailol
+vlon
+vloz
+vlol
+nuglol
+nuglon
+sapmatlol
+sapmatlon
+sapmatloz
+xàm lol
+xạo lol
+cái lol
+ăn lol
+củ lol
+ngu lol
+mõm lol
+mồm lol
+như lol
+nứng lol
+rảnh lol
+đách lol
+tét lol
+vạch lol
+mặt lol
+lòi lol
+cờ lờ gờ tờ
+nốn lừng
+clgt
+vcl
+vkl
+vleu
+
+chịch
+nứng
+đút đít
+banh háng
+buscu
+
+óc chó
+occho
+láo chó
+chó má
+cờ hó
+thằng chó
+đồ chó
+đồ ngu
+thằng ngu
+
+mẹ cha mày
+mẹ cha nhà mày
+mả cha mày
+mả cha nhà mày
+mả mẹ mày
+bà cha mày
+tổ cha mày
+tiên sư nhà mày
+tiên sư bố
+cmn
+cmnl
