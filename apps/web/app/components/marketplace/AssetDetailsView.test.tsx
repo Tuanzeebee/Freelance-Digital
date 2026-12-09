@@ -196,7 +196,7 @@ describe('AssetDetailsView', () => {
   });
 
   it('opens a chat with the seller about this asset on the messages tab', async () => {
-    fixture.openConversationAbout.mockResolvedValueOnce({ id: 'conv-1', context: null });
+    fixture.openConversationAbout.mockResolvedValueOnce({ id: 'conv-1', context: { kind: 'asset', id: 'asset-ui' } });
     render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Message seller' }));
     await waitFor(() => expect(fixture.requestOpen).toHaveBeenCalledWith({ tab: 'messages', conversationId: 'conv-1', chatContext: 'asset:asset-ui' }));

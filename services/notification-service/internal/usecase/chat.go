@@ -29,6 +29,7 @@ type ChatStore interface {
 	ChatContexts(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, *entity.ChatContextRef) ([]entity.ChatContext, error)
 	ArchiveChat(context.Context, uuid.UUID, uuid.UUID, bool) error
 	ChatCounterpart(context.Context, uuid.UUID, entity.ChatContextRef) (uuid.UUID, error)
+	ChatJobOpenToAsk(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (bool, error)
 	ChatBlocked(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	ChatAccountExists(context.Context, uuid.UUID) (bool, error)
 	BlockChatUser(context.Context, uuid.UUID, uuid.UUID) error
@@ -123,7 +124,20 @@ func (u *ChatUsecase) OpenAbout(ctx context.Context, self, peer uuid.UUID, ref e
 		return uuid.Nil, nil, chatError("OpenAbout", err)
 	}
 	if len(shared) == 0 {
-		return uuid.Nil, nil, fmt.Errorf("usecase.ChatOpenAbout: context not shared: %w", ErrNotFound)
+		// A freelancer may ask the client of a public, open job before applying. The job is not a
+		// shared context yet (no proposal or invitation), so the chat opens without one.
+		if ref.Kind != entity.ChatContextJob {
+			return uuid.Nil, nil, fmt.Errorf("usecase.ChatOpenAbout: context not shared: %w", ErrNotFound)
+		}
+		ok, err := u.store.ChatJobOpenToAsk(ctx, self, peer, ref.ID)
+		if err != nil {
+			return uuid.Nil, nil, chatError("OpenAbout", err)
+		}
+		if !ok {
+			return uuid.Nil, nil, fmt.Errorf("usecase.ChatOpenAbout: context not shared: %w", ErrNotFound)
+		}
+		id, err := u.store.OpenChat(ctx, self, peer)
+		return id, nil, chatError("OpenAbout", err)
 	}
 	id, err := u.store.OpenChat(ctx, self, peer)
 	if err != nil {

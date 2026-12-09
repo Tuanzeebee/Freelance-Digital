@@ -120,12 +120,9 @@ import {
   ShoppingBag, 
   Settings, 
   Gem,
-  TrendingUp, 
-  Eye, 
+  TrendingUp,
   ShieldCheck,
-  PlusCircle,
   List,
-  FileCheck,
   Star,
   ShieldAlert,
   Gavel,
@@ -346,7 +343,6 @@ export default function DashboardView({
     { id: 'messages', label: lang === 'VN' ? "Tin nhắn" : "Messages", icon: MessageSquare, badge: chatUnread ? String(chatUnread) : undefined },
     { id: 'wallet', label: lang === 'VN' ? "Thu nhập & Ví" : "Earnings & Wallet", icon: Wallet },
     { id: 'financial-report', label: lang === 'VN' ? "Export Báo cáo tài chính" : "Financial Report", icon: FileSpreadsheet },
-    { id: 'escrow', label: lang === 'VN' ? "Giao dịch bảo chứng" : "Escrow Security", icon: ShieldCheck },
     { id: 'disputes', label: lang === 'VN' ? "Tranh chấp & Bản quyền" : "Disputes & Copyright", icon: ShieldAlert },
     ...kycReviewItem,
     { id: 'billing', label: lang === 'VN' ? "Gói & AI Credit" : "Plan & AI Credits", icon: Gem },
@@ -357,16 +353,13 @@ export default function DashboardView({
     { id: 'asset-orders', label: lang === 'VN' ? "Đơn hàng của tôi" : "My orders", icon: FileText },
     ...(seller ? [
     { id: 'asset-unlist', label: lang === 'VN' ? "Tài sản của tôi" : "My assets", icon: FolderGit },
-    { id: 'asset-update', label: lang === 'VN' ? "Sửa thông tin & giá" : "Edit details & price", icon: FileCheck },
-    { id: 'asset-preview-watermark', label: lang === 'VN' ? "Xem trước như người mua" : "Buyer preview", icon: Eye },
     { id: 'asset-analytics', label: lang === 'VN' ? "Thống kê tài sản" : "Asset analytics", icon: TrendingUp },
-    { id: 'asset-duplicate-fork', label: lang === 'VN' ? "Phiên bản mới" : "New version", icon: PlusCircle },
     ] : []),
     { id: 'asset-verify-ownership', label: lang === 'VN' ? "Xác minh sở hữu" : "Verify ownership", icon: ShieldCheck }
   ];
   const mobileTabs = (userRole === 'client'
     ? [['manage-jobs', 'Manage Jobs'], ['contracts', 'Contracts'], ['wallet', 'Wallet'], ['escrow', 'Orders']]
-    : [['job-list', 'Job Board'], ['contracts', 'Contracts'], ['wallet', 'Earnings'], ['escrow', 'Orders']]
+    : [['job-list', 'Job Board'], ['contracts', 'Contracts'], ['wallet', 'Earnings']]
   ).filter(([id]) => id !== 'wallet' || sandbox).map(([id, label]) => ({ id, label, icon: List }));
   // A sub-page keeps its menu entry lit: applicants / edit / post / close under Manage Jobs, apply under the Job Board.
   const isActive = (id: string) => activeSidebar === id

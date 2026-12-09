@@ -54,6 +54,10 @@
 .figma span { flex: 1; }
 .client { display: flex; align-items: center; gap: .7rem; font-size: .75rem; }
 .clientAvatar { width: 2rem; aspect-ratio: 1; background: var(--apply-soft); border-radius: 50%; }
+.clientMessage { margin-left: auto; display: inline-flex; align-items: center; gap: .4rem; border: 1px solid var(--apply-line); border-radius: .55rem; padding: .45rem .75rem; color: var(--apply-blue); font-size: .68rem; font-weight: 650; cursor: pointer; }
+.clientMessage:hover { background: var(--apply-soft); }
+.clientMessage:disabled { opacity: .6; cursor: wait; }
+.clientMessage svg { width: .95rem; height: .95rem; }
 .proposal { padding: 1rem 1.7rem; }
 .proposal h2 { font-size: 1.15rem; font-weight: 800; margin-bottom: .15rem; }
 .formIntro { color: var(--apply-muted); font-size: .75rem; line-height: 1.65; margin-bottom: 1rem; }
