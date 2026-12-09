@@ -1,3 +1,4 @@
+// vi-only-file: preview-mode demo data stands in for user content.
 import '../../../shared/widgets/project_limit.dart';
 import 'dart:typed_data';
 

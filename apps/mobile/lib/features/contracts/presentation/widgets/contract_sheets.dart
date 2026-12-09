@@ -11,12 +11,16 @@ import '../../data/contract_models.dart';
 import '../../data/contract_rules.dart';
 import '../../providers/contracts_providers.dart';
 import '../../../../core/config/theme/app_colors.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// Errors of the contract screens: the shared copy, except where the code
 /// means something else here.
 String contractErrorText(Object e) =>
     e is ApiException && e.code == 'REVIEW_WINDOW_CLOSED'
-    ? 'Đã hết thời hạn nghiệm thu milestone này.'
+    ? tr(
+        'Đã hết thời hạn nghiệm thu milestone này.',
+        'The review period for this milestone is over.',
+      )
     : errorText(e);
 
 DateTime _local(String ymdDay) {
@@ -181,8 +185,8 @@ class _PartySheetState extends State<_PartySheet> {
 
   @override
   Widget build(BuildContext context) => _Sheet(
-    title: 'Thông tin pháp lý',
-    action: 'Lưu thông tin',
+    title: tr('Thông tin pháp lý', 'Legal details'),
+    action: tr('Lưu thông tin', 'Save details'),
     onAction: () {
       final e = validateParty(_name.text, _address.text);
       if (e.isNotEmpty) return setState(() => _errors = e);
@@ -190,19 +194,24 @@ class _PartySheetState extends State<_PartySheet> {
     },
     children: [
       Text(
-        'Họ tên (hoặc tên công ty) và địa chỉ được ghi vào văn bản hợp đồng. '
-        'Lưu thay đổi tạo phiên bản mới, hai bên ký lại.',
+        tr(
+          'Họ tên (hoặc tên công ty) và địa chỉ được ghi vào văn bản hợp đồng. Lưu thay đổi tạo phiên bản mới, hai bên ký lại.',
+          'Your full name (or company name) and address go into the contract text. Saving changes creates a new version that both parties sign again.',
+        ),
         style: workspaceText(11.5),
       ),
       const SizedBox(height: 10),
-      const JobFieldLabel('Họ tên / tên công ty', required: true),
+      JobFieldLabel(
+        tr('Họ tên / tên công ty', 'Full name / company name'),
+        required: true,
+      ),
       TextField(
         key: const Key('party-name'),
         controller: _name,
         maxLength: 200,
         decoration: _input(context, null, _errors['legal_name']),
       ),
-      const JobFieldLabel('Địa chỉ', required: true),
+      JobFieldLabel(tr('Địa chỉ', 'Address'), required: true),
       TextField(
         key: const Key('party-address'),
         controller: _address,
@@ -241,8 +250,8 @@ class _TerminateSheetState extends State<_TerminateSheet> {
 
   @override
   Widget build(BuildContext context) => _Sheet(
-    title: 'Chấm dứt hợp đồng',
-    action: 'Chấm dứt hợp đồng',
+    title: tr('Chấm dứt hợp đồng', 'End contract'),
+    action: tr('Chấm dứt hợp đồng', 'End contract'),
     onAction: () {
       final e = validateTermination(widget.role, _code, _text.text);
       if (e.isNotEmpty) return setState(() => _errors = e);
@@ -250,8 +259,10 @@ class _TerminateSheetState extends State<_TerminateSheet> {
     },
     children: [
       Text(
-        'Chấm dứt là bước cuối, không hoàn tác được. Bên kia được báo và có '
-        'thể gửi giải trình một lần.',
+        tr(
+          'Chấm dứt là bước cuối, không hoàn tác được. Bên kia được báo và có thể gửi giải trình một lần.',
+          'Ending is final and cannot be undone. The other party is notified and can send one response.',
+        ),
         style: workspaceText(11.5),
       ),
       const SizedBox(height: 8),
@@ -285,7 +296,11 @@ class _TerminateSheetState extends State<_TerminateSheet> {
         controller: _text,
         maxLines: 4,
         maxLength: maxTerminationText,
-        decoration: _input(context, 'Giải thích', _errors['explanation']),
+        decoration: _input(
+          context,
+          tr('Giải thích', 'Explanation'),
+          _errors['explanation'],
+        ),
       ),
     ],
   );
@@ -316,8 +331,8 @@ class _StartPlanSheetState extends State<_StartPlanSheet> {
 
   @override
   Widget build(BuildContext context) => _Sheet(
-    title: 'Xác nhận ngày bắt đầu',
-    action: 'Xác nhận',
+    title: tr('Xác nhận ngày bắt đầu', 'Confirm start date'),
+    action: tr('Xác nhận', 'Confirm'),
     onAction: () {
       final e = validateStartPlan(
         _day,
@@ -329,7 +344,7 @@ class _StartPlanSheetState extends State<_StartPlanSheet> {
       Navigator.pop(context, (_day, _note.text.trim()));
     },
     children: [
-      const JobFieldLabel('Ngày bắt đầu', required: true),
+      JobFieldLabel(tr('Ngày bắt đầu', 'Start date'), required: true),
       OutlinedButton.icon(
         key: const Key('start-day'),
         icon: const Icon(Icons.calendar_month_outlined, size: 18),
@@ -353,7 +368,7 @@ class _StartPlanSheetState extends State<_StartPlanSheet> {
         maxLength: maxProgressNote,
         decoration: _input(
           context,
-          'Ghi chú (không bắt buộc)',
+          tr('Ghi chú (không bắt buộc)', 'Note (optional)'),
           _errors['note'],
         ),
       ),
@@ -395,8 +410,8 @@ class _ProgressSheetState extends State<_ProgressSheet> {
   Widget build(BuildContext context) {
     final today = vnTodayYmd(DateTime.now());
     return _Sheet(
-      title: 'Cập nhật tiến độ',
-      action: 'Gửi cập nhật',
+      title: tr('Cập nhật tiến độ', 'Progress update'),
+      action: tr('Gửi cập nhật', 'Send update'),
       onAction: () {
         final e = validateProgress(
           _note.text,
@@ -433,7 +448,7 @@ class _ProgressSheetState extends State<_ProgressSheet> {
           maxLength: maxProgressNote,
           decoration: _input(
             context,
-            'Công việc đang thế nào?',
+            tr('Công việc đang thế nào?', 'How is the work going?'),
             _errors['note'],
           ),
         ),
@@ -442,8 +457,14 @@ class _ProgressSheetState extends State<_ProgressSheet> {
             Expanded(
               child: Text(
                 _expected == null
-                    ? 'Ngày dự kiến xong (không bắt buộc)'
-                    : 'Dự kiến xong: ${dmy(_expected!)}',
+                    ? tr(
+                        'Ngày dự kiến xong (không bắt buộc)',
+                        'Expected finish date (optional)',
+                      )
+                    : tr(
+                        'Dự kiến xong: ${dmy(_expected!)}',
+                        'Expected done: ${dmy(_expected!)}',
+                      ),
                 style: workspaceText(12),
               ),
             ),
@@ -457,7 +478,7 @@ class _ProgressSheetState extends State<_ProgressSheet> {
                 );
                 if (d != null) setState(() => _expected = d);
               },
-              child: const Text('Chọn ngày'),
+              child: Text(tr('Chọn ngày', 'Pick a date')),
             ),
           ],
         ),
@@ -469,7 +490,10 @@ class _ProgressSheetState extends State<_ProgressSheet> {
           maxLines: 3,
           decoration: _input(
             context,
-            'Link https (mỗi dòng một link, tối đa 3)',
+            tr(
+              'Link https (mỗi dòng một link, tối đa 3)',
+              'https links (one per line, up to 3)',
+            ),
             _errors['links'],
           ),
         ),
@@ -561,8 +585,11 @@ class _DeliverySheetState extends ConsumerState<_DeliverySheet> {
         if (f.ready) f.file.id,
     ];
     return _Sheet(
-      title: 'Nộp bàn giao: ${widget.milestone.title}',
-      action: 'Nộp bàn giao',
+      title: tr(
+        'Nộp bàn giao: ${widget.milestone.title}',
+        'Submit delivery: ${widget.milestone.title}',
+      ),
+      action: tr('Nộp bàn giao', 'Submit delivery'),
       onAction: _busy
           ? null
           : () {
@@ -589,7 +616,7 @@ class _DeliverySheetState extends ConsumerState<_DeliverySheet> {
           maxLength: maxDeliveryNote,
           decoration: _input(
             context,
-            'Bạn bàn giao những gì?',
+            tr('Bạn bàn giao những gì?', 'What are you delivering?'),
             _errors['note'],
           ),
         ),
@@ -599,7 +626,10 @@ class _DeliverySheetState extends ConsumerState<_DeliverySheet> {
           maxLines: 3,
           decoration: _input(
             context,
-            'Link https (mỗi dòng một link, tối đa 5)',
+            tr(
+              'Link https (mỗi dòng một link, tối đa 5)',
+              'https links (one per line, up to 5)',
+            ),
             _errors['links'],
           ),
         ),
@@ -612,14 +642,20 @@ class _DeliverySheetState extends ConsumerState<_DeliverySheet> {
             title: Text(f.file.filename, style: workspaceText(12)),
             subtitle: Text(
               f.rejected
-                  ? 'Bị từ chối'
+                  ? tr('Bị từ chối', 'Rejected')
                   : f.ready
-                  ? 'Sẵn sàng · ${fileSize(f.file.sizeBytes)}'
-                  : 'Đang quét',
+                  ? tr(
+                      'Sẵn sàng · ${fileSize(f.file.sizeBytes)}',
+                      'Ready · ${fileSize(f.file.sizeBytes)}',
+                    )
+                  : tr('Đang quét', 'Scanning'),
               style: workspaceText(10.5),
             ),
             trailing: IconButton(
-              tooltip: 'Bỏ tệp ${f.file.filename}',
+              tooltip: tr(
+                'Bỏ tệp ${f.file.filename}',
+                'Remove file ${f.file.filename}',
+              ),
               icon: const Icon(Icons.close_rounded, size: 18),
               onPressed: _busy
                   ? null
@@ -640,7 +676,12 @@ class _DeliverySheetState extends ConsumerState<_DeliverySheet> {
         OutlinedButton.icon(
           key: const Key('delivery-add-files'),
           icon: const Icon(Icons.upload_file_rounded, size: 18),
-          label: const Text('Thêm tệp (PDF, PNG, JPG, WebP, DOCX)'),
+          label: Text(
+            tr(
+              'Thêm tệp (PDF, PNG, JPG, WebP, DOCX)',
+              'Add file (PDF, PNG, JPG, WebP, DOCX)',
+            ),
+          ),
           onPressed: _busy || pending.length >= maxDeliveryFiles
               ? null
               : _addFiles,

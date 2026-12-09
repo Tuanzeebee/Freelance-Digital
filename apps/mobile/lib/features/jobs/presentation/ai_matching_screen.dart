@@ -12,6 +12,7 @@ import '../providers/jobs_providers.dart';
 import 'manage_jobs_screen.dart' show cardName;
 import 'widgets/jobs_ui.dart';
 import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// AI matching for one of my jobs and invitations to apply (T6). Without a
 /// job it uses my first open job, with a picker to switch.
@@ -42,8 +43,10 @@ class _AiMatchingScreenState extends ConsumerState<AiMatchingScreen> {
     final jobId = widget.jobId ?? _picked ?? openJobs.firstOrNull?.job.id;
     return JobsPage(
       title: 'AI Matching Engine',
-      subtitle:
-          'Sử dụng AI để tìm kiếm freelancer phù hợp nhất với yêu cầu dự án của bạn',
+      subtitle: tr(
+        'Sử dụng AI để tìm kiếm freelancer phù hợp nhất với yêu cầu dự án của bạn',
+        'Use AI to find the freelancers who best fit your project',
+      ),
       headingArt: ReferenceArtwork(
         region: const Rect.fromLTWH(729, 70, 99, 156),
         width: 99 * s,
@@ -62,12 +65,15 @@ class _AiMatchingScreenState extends ConsumerState<AiMatchingScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Đăng job để AI gợi ý freelancer phù hợp.',
+                      tr(
+                        'Đăng job để AI gợi ý freelancer phù hợp.',
+                        'Post a job so AI can suggest matching freelancers.',
+                      ),
                       style: JobsStyle.text(13),
                     ),
                     SizedBox(height: 10 * s),
                     JobAction(
-                      label: 'Đăng job mới',
+                      label: tr('Đăng job mới', 'Post a new job'),
                       icon: Icons.add_rounded,
                       onPressed: () => context.push(RouteNames.jobCreate),
                     ),
@@ -82,7 +88,7 @@ class _AiMatchingScreenState extends ConsumerState<AiMatchingScreen> {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 18 * s),
           child: JobAction(
-            label: 'Khám phá danh sách Job',
+            label: tr('Khám phá danh sách Job', 'Browse jobs'),
             outlined: true,
             onPressed: () => context.go(RouteNames.jobs),
           ),
@@ -165,7 +171,7 @@ class _AiMatchingScreenState extends ConsumerState<AiMatchingScreen> {
           child: TextButton.icon(
             onPressed: () => context.push(RouteNames.jobManage),
             icon: const Icon(Icons.assignment_outlined, size: 17),
-            label: const Text('Quản lý Job đã đăng'),
+            label: Text(tr('Quản lý Job đã đăng', 'Manage posted jobs')),
           ),
         ),
       ),
@@ -173,8 +179,14 @@ class _AiMatchingScreenState extends ConsumerState<AiMatchingScreen> {
       Row(
         children: [
           for (final (index, label) in [
-            (0, 'Đề xuất (${found.length})'),
-            (1, 'Đã mời (${invitations.length})'),
+            (0, tr('Đề xuất (${found.length})', 'Suggested (${found.length})')),
+            (
+              1,
+              tr(
+                'Đã mời (${invitations.length})',
+                'Invited (${invitations.length})',
+              ),
+            ),
           ])
             Expanded(
               child: DecoratedBox(
@@ -210,7 +222,10 @@ class _AiMatchingScreenState extends ConsumerState<AiMatchingScreen> {
             children: [
               if (list.isEmpty)
                 _empty(
-                  'Chưa tìm thấy freelancer phù hợp. Thử thêm kỹ năng hoặc mô tả rõ hơn.',
+                  tr(
+                    'Chưa tìm thấy freelancer phù hợp. Thử thêm kỹ năng hoặc mô tả rõ hơn.',
+                    'No matching freelancers yet. Try adding skills or a clearer description.',
+                  ),
                 ),
               for (final (rank, m) in list.indexed)
                 Padding(
@@ -229,7 +244,13 @@ class _AiMatchingScreenState extends ConsumerState<AiMatchingScreen> {
           ),
         )
       else ...[
-        if (invitations.isEmpty) _empty('Bạn chưa mời freelancer nào.'),
+        if (invitations.isEmpty)
+          _empty(
+            tr(
+              'Bạn chưa mời freelancer nào.',
+              'You have not invited any freelancers yet.',
+            ),
+          ),
         for (final i in invitations)
           Padding(
             padding: EdgeInsets.fromLTRB(10 * s, 0, 10 * s, 9 * s),
@@ -291,10 +312,17 @@ class _AiMatchingScreenState extends ConsumerState<AiMatchingScreen> {
       ref.invalidate(jobInvitationsProvider(jobId));
       if (!mounted) return;
       if (r.skipped.isNotEmpty) {
-        final reason = skipReasons[r.skipped.first.reason] ?? 'đã được mời';
-        _say('Không mời được $name: $reason.');
+        final reason =
+            skipReasons[r.skipped.first.reason] ??
+            tr('đã được mời', 'already invited');
+        _say(
+          tr(
+            'Không mời được $name: $reason.',
+            'Could not invite $name: $reason.',
+          ),
+        );
       } else {
-        _say('Đã mời $name.');
+        _say(tr('Đã mời $name.', 'Invited $name.'));
       }
     } catch (e) {
       if (mounted) _say(errorText(e));
@@ -336,7 +364,10 @@ class _InviteSheetState extends State<_InviteSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Mời ${widget.name} ứng tuyển',
+            tr(
+              'Mời ${widget.name} ứng tuyển',
+              'Invite ${widget.name} to apply',
+            ),
             style: JobsStyle.text(16, weight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
@@ -347,14 +378,17 @@ class _InviteSheetState extends State<_InviteSheet> {
             maxLength: JobLimits.maxInviteMessage,
             decoration: JobsStyle.input(
               context,
-              hint: 'Lời nhắn (tùy chọn, không kèm số điện thoại, email, link)',
+              hint: tr(
+                'Lời nhắn (tùy chọn, không kèm số điện thoại, email, link)',
+                'Message (optional, no phone numbers, emails or links)',
+              ),
             ),
           ),
           const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: () => Navigator.pop(context, _message.text.trim()),
             icon: const Icon(Icons.send_outlined, size: 18),
-            label: const Text('Gửi lời mời'),
+            label: Text(tr('Gửi lời mời', 'Send invite')),
           ),
         ],
       ),
@@ -525,7 +559,7 @@ class _MatchCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'Phù hợp',
+                          tr('Phù hợp', 'Match'),
                           style: JobsStyle.text(8.5, color: JobsStyle.muted),
                         ),
                       ],
@@ -547,7 +581,10 @@ class _MatchCard extends StatelessWidget {
                 SizedBox(width: 4 * s),
                 Flexible(
                   child: Text(
-                    '${card!.ratingAvg.toStringAsFixed(1)} ($ratingCount đánh giá)',
+                    tr(
+                      '${card!.ratingAvg.toStringAsFixed(1)} ($ratingCount đánh giá)',
+                      '${card!.ratingAvg.toStringAsFixed(1)} ($ratingCount reviews)',
+                    ),
                     style: JobsStyle.text(12, color: JobsStyle.muted),
                   ),
                 ),
@@ -574,7 +611,9 @@ class _MatchCard extends StatelessWidget {
               Expanded(
                 flex: 6,
                 child: JobAction(
-                  label: invited ? 'Đã mời' : 'Mời ứng tuyển',
+                  label: invited
+                      ? tr('Đã mời', 'Invited')
+                      : tr('Mời ứng tuyển', 'Invite to apply'),
                   icon: Icons.send_outlined,
                   onPressed: invited ? null : onInvite,
                 ),

@@ -8,6 +8,7 @@ import '../../../../shared/widgets/prova_logo.dart';
 import '../../../inbox/data/inbox_preview.dart';
 import '../../data/job_models.dart';
 import 'jobs_ui.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class JobWorkspaceFrame extends StatelessWidget {
   const JobWorkspaceFrame({
@@ -39,7 +40,7 @@ class JobWorkspaceFrame extends StatelessWidget {
       scrolledUnderElevation: 0,
       toolbarHeight: 54,
       leading: IconButton(
-        tooltip: 'Quay lại',
+        tooltip: tr('Quay lại', 'Back'),
         icon: Icon(Icons.arrow_back_rounded, color: JobsStyle.ink),
         onPressed: () =>
             context.canPop() ? context.pop() : context.go(backFallback),
@@ -59,7 +60,7 @@ class JobWorkspaceFrame extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Hồ sơ cá nhân',
+            tooltip: tr('Hồ sơ cá nhân', 'Profile'),
             onPressed: () => context.go(RouteNames.profile),
             icon: const CircleAvatar(
               radius: 15,
@@ -318,19 +319,25 @@ class ManagedJobSummary extends StatelessWidget {
               if (posted != null)
                 WorkspaceMeta(
                   Icons.event_outlined,
-                  '${job.publishedAt == null ? 'Tạo' : 'Đăng'} ${workspaceDate(posted)}',
+                  '${job.publishedAt == null ? tr('Tạo', 'Created') : tr('Đăng', 'Posted')} ${workspaceDate(posted)}',
                   size: 10,
                 ),
               if (closedAt != null)
                 WorkspaceMeta(
                   Icons.event_available_outlined,
-                  'Đóng ${workspaceDate(closedAt)}',
+                  tr(
+                    'Đóng ${workspaceDate(closedAt)}',
+                    'Closed ${workspaceDate(closedAt)}',
+                  ),
                   size: 10,
                 )
               else if (job.deadline.isNotEmpty)
                 WorkspaceMeta(
                   Icons.event_busy_outlined,
-                  'Hạn ${formatDeadline(job.deadline)}',
+                  tr(
+                    'Hạn ${formatDeadline(job.deadline)}',
+                    'Due ${formatDeadline(job.deadline)}',
+                  ),
                   size: 10,
                 ),
             ],

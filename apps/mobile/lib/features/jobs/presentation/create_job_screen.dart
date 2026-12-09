@@ -17,6 +17,7 @@ import 'job_pricing_screen.dart';
 import 'widgets/job_attachments.dart';
 import 'widgets/job_tag_picker.dart';
 import 'widgets/jobs_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Brief files job-service accepts (web `ATTACH_ACCEPT`).
 const attachExtensions = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'docx', 'zip'];
@@ -52,10 +53,10 @@ class CreateJobScreen extends ConsumerWidget {
     final view = ref.watch(jobViewProvider(id));
     return view.when(
       data: (v) => _JobForm(view: v),
-      loading: () => const JobsPage(
-        title: 'Sửa job',
+      loading: () => JobsPage(
+        title: tr('Sửa job', 'Edit job'),
         subtitle: '',
-        children: [
+        children: const [
           Padding(
             padding: EdgeInsets.all(32),
             child: Center(child: CircularProgressIndicator()),
@@ -63,7 +64,7 @@ class CreateJobScreen extends ConsumerWidget {
         ],
       ),
       error: (_, _) => JobsPage(
-        title: 'Sửa job',
+        title: tr('Sửa job', 'Edit job'),
         subtitle: '',
         children: [
           AsyncView(
@@ -238,7 +239,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
     setState(() => _busy = true);
     final id = await _save();
     if (mounted) setState(() => _busy = false);
-    if (id != null && mounted) _say('Đã lưu nháp.');
+    if (id != null && mounted) _say(tr('Đã lưu nháp.', 'Draft saved.'));
   }
 
   Future<void> _submit() async {
@@ -246,7 +247,12 @@ class _JobFormState extends ConsumerState<_JobForm> {
     final errors = _draft.validate(DateTime.now());
     setState(() => _errors = errors);
     if (errors.isNotEmpty) {
-      _say('Kiểm tra lại các mục được đánh dấu.');
+      _say(
+        tr(
+          'Kiểm tra lại các mục được đánh dấu.',
+          'Check the highlighted fields.',
+        ),
+      );
       return;
     }
     setState(() => _busy = true);
@@ -254,7 +260,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
       final id = await _save();
       if (id == null || !mounted) return;
       if (_open) {
-        _say('Đã lưu thay đổi.');
+        _say(tr('Đã lưu thay đổi.', 'Changes saved.'));
         return;
       }
       String? hash;
@@ -267,7 +273,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
         ..invalidate(myJobsProvider)
         ..invalidate(jobStatsProvider);
       if (!mounted) return;
-      _say('Đã đăng job.');
+      _say(tr('Đã đăng job.', 'Job posted.'));
       context.pushReplacement(RouteNames.jobMatchingFor(id));
     } catch (e) {
       if (mounted) _say(errorText(e));
@@ -284,16 +290,16 @@ class _JobFormState extends ConsumerState<_JobForm> {
       context: context,
       builder: (dialog) => AlertDialog(
         scrollable: true,
-        title: const Text('Xác nhận NDA'),
+        title: Text(tr('Xác nhận NDA', 'Confirm NDA')),
         content: Text(terms.text),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Hủy'),
+            child: Text(tr('Hủy', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Xác nhận và đăng'),
+            child: Text(tr('Xác nhận và đăng', 'Confirm and post')),
           ),
         ],
       ),
@@ -303,12 +309,22 @@ class _JobFormState extends ConsumerState<_JobForm> {
 
   Future<void> _attach() async {
     if (_files.length >= JobLimits.maxAttachments) {
-      _say('Mỗi job tối đa ${JobLimits.maxAttachments} tệp đính kèm.');
+      _say(
+        tr(
+          'Mỗi job tối đa ${JobLimits.maxAttachments} tệp đính kèm.',
+          'Each job can have up to ${JobLimits.maxAttachments} attachments.',
+        ),
+      );
       return;
     }
     if (_jobId == null) {
       if (_draft.validateDraft().isNotEmpty) {
-        _say('Nhập tiêu đề (tối thiểu 10 ký tự) trước khi đính kèm.');
+        _say(
+          tr(
+            'Nhập tiêu đề (tối thiểu 10 ký tự) trước khi đính kèm.',
+            'Enter a title (at least 10 characters) before attaching files.',
+          ),
+        );
         return;
       }
       if (await _save() == null) return;
@@ -322,7 +338,9 @@ class _JobFormState extends ConsumerState<_JobForm> {
     try {
       for (final f in picked.take(JobLimits.maxAttachments - _files.length)) {
         if (f.bytes.length > JobLimits.maxAttachmentBytes) {
-          _say('${f.name} lớn hơn 50 MB.');
+          _say(
+            tr('${f.name} lớn hơn 50 MB.', '${f.name} is larger than 50 MB.'),
+          );
           continue;
         }
         final a = await ref
@@ -398,13 +416,20 @@ class _JobFormState extends ConsumerState<_JobForm> {
     final gap = SizedBox(height: 12 * s);
     final editing = widget.view != null;
     return JobsPage(
-      title: editing ? 'Sửa job' : 'Đăng job mới',
+      title: editing
+          ? tr('Sửa job', 'Edit job')
+          : tr('Đăng job mới', 'Post a new job'),
       subtitle: editing
           ? widget.view!.job.title
-          : 'Tìm kiếm freelancer phù hợp cho dự án của bạn',
+          : tr(
+              'Tìm kiếm freelancer phù hợp cho dự án của bạn',
+              'Find the right freelancer for your project',
+            ),
       action: JobAction(
         key: const Key('job-primary-action'),
-        label: _open ? 'Lưu thay đổi' : 'Đăng job',
+        label: _open
+            ? tr('Lưu thay đổi', 'Save changes')
+            : tr('Đăng job', 'Post job'),
         icon: _open ? Icons.save_outlined : Icons.send_outlined,
         onPressed: _busy ? null : _submit,
       ),
@@ -417,13 +442,13 @@ class _JobFormState extends ConsumerState<_JobForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 JobFieldLabel(
-                  'Tiêu đề job',
+                  tr('Tiêu đề job', 'Job title'),
                   required: true,
                   counter: '${_title.text.runes.length}/120',
                 ),
                 _input(_title, 'title', key: const Key('job-title'), max: 120),
                 gap,
-                const JobFieldLabel('Danh mục', required: true),
+                JobFieldLabel(tr('Danh mục', 'Category'), required: true),
                 _select<JobCategory>(
                   const Key('job-category'),
                   'category',
@@ -440,7 +465,10 @@ class _JobFormState extends ConsumerState<_JobForm> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const JobFieldLabel('Loại dự án', required: true),
+                          JobFieldLabel(
+                            tr('Loại dự án', 'Project type'),
+                            required: true,
+                          ),
                           _select<ProjectType>(
                             const Key('job-project-type'),
                             'projectType',
@@ -456,7 +484,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const JobFieldLabel('Cấp độ', required: true),
+                          JobFieldLabel(tr('Cấp độ', 'Level'), required: true),
                           _select<JobLevel>(
                             const Key('job-level'),
                             'level',
@@ -471,7 +499,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
                 ),
                 gap,
                 JobFieldLabel(
-                  'Kỹ năng yêu cầu',
+                  tr('Kỹ năng yêu cầu', 'Required skills'),
                   required: true,
                   counter: '${_skills.length}/15',
                 ),
@@ -480,15 +508,18 @@ class _JobFormState extends ConsumerState<_JobForm> {
                   values: _skills,
                   catalog: jobSkillCatalog,
                   onChanged: (v) => setState(() => _skills = v),
-                  hint: 'Nhập kỹ năng hoặc bấm + để chọn',
-                  pickTooltip: 'Chọn kỹ năng',
+                  hint: tr(
+                    'Nhập kỹ năng hoặc bấm + để chọn',
+                    'Type a skill or tap + to pick',
+                  ),
+                  pickTooltip: tr('Chọn kỹ năng', 'Pick skills'),
                   max: 15,
                   maxLength: 50,
                   errorText: _errors['skills'],
                 ),
                 gap,
                 JobFieldLabel(
-                  'Mô tả dự án',
+                  tr('Mô tả dự án', 'Project description'),
                   required: true,
                   counter: '${_description.text.runes.length}/5000',
                 ),
@@ -511,7 +542,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
                 ),
                 gap,
                 JobFieldLabel(
-                  'Sản phẩm bàn giao',
+                  tr('Sản phẩm bàn giao', 'Deliverables'),
                   required: true,
                   counter: '${_deliverables.length}/10',
                 ),
@@ -520,14 +551,20 @@ class _JobFormState extends ConsumerState<_JobForm> {
                   values: _deliverables,
                   catalog: jobDeliverableCatalog,
                   onChanged: (v) => setState(() => _deliverables = v),
-                  hint: 'Nhập sản phẩm hoặc bấm + để chọn',
-                  pickTooltip: 'Chọn sản phẩm bàn giao',
+                  hint: tr(
+                    'Nhập sản phẩm hoặc bấm + để chọn',
+                    'Type a deliverable or tap + to pick',
+                  ),
+                  pickTooltip: tr(
+                    'Chọn sản phẩm bàn giao',
+                    'Pick deliverables',
+                  ),
                   max: 10,
                   maxLength: 200,
                   errorText: _errors['deliverables'],
                 ),
                 gap,
-                const JobFieldLabel('Đối tượng người dùng'),
+                JobFieldLabel(tr('Đối tượng người dùng', 'Target users')),
                 _input(
                   _audience,
                   'audience',
@@ -543,14 +580,17 @@ class _JobFormState extends ConsumerState<_JobForm> {
                   hint: 'https://www.figma.com/design/…',
                 ),
                 gap,
-                const JobFieldLabel('Ngân sách dự kiến (VND)', required: true),
+                JobFieldLabel(
+                  tr('Ngân sách dự kiến (VND)', 'Expected budget (VND)'),
+                  required: true,
+                ),
                 Wrap(
                   spacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    for (final (fixed, label) in const [
-                      (false, 'Khoảng'),
-                      (true, 'Cố định'),
+                    for (final (fixed, label) in [
+                      (false, tr('Khoảng', 'Range')),
+                      (true, tr('Cố định', 'Fixed')),
                     ])
                       ChoiceChip(
                         label: Text(label),
@@ -560,7 +600,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
                     TextButton.icon(
                       onPressed: _suggestBudget,
                       icon: const Icon(Icons.auto_awesome_rounded, size: 16),
-                      label: const Text('AI gợi ý giá'),
+                      label: Text(tr('AI gợi ý giá', 'AI price suggestion')),
                     ),
                   ],
                 ),
@@ -573,7 +613,9 @@ class _JobFormState extends ConsumerState<_JobForm> {
                         'budgetMin',
                         key: const Key('budget-min'),
                         money: true,
-                        hint: _fixed ? 'Ngân sách' : 'Tối thiểu',
+                        hint: _fixed
+                            ? tr('Ngân sách', 'Budget')
+                            : tr('Tối thiểu', 'Minimum'),
                       ),
                     ),
                     if (!_fixed) ...[
@@ -590,7 +632,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
                           'budgetMax',
                           key: const Key('budget-max'),
                           money: true,
-                          hint: 'Tối đa',
+                          hint: tr('Tối đa', 'Maximum'),
                         ),
                       ),
                     ],
@@ -604,8 +646,8 @@ class _JobFormState extends ConsumerState<_JobForm> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const JobFieldLabel(
-                            'Số ngày thực hiện',
+                          JobFieldLabel(
+                            tr('Số ngày thực hiện', 'Days to complete'),
                             required: true,
                           ),
                           _input(
@@ -623,7 +665,10 @@ class _JobFormState extends ConsumerState<_JobForm> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const JobFieldLabel('Hạn chót', required: true),
+                          JobFieldLabel(
+                            tr('Hạn chót', 'Deadline'),
+                            required: true,
+                          ),
                           TextField(
                             key: const Key('job-deadline'),
                             controller: _deadline,
@@ -633,7 +678,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
                             decoration:
                                 JobsStyle.input(
                                   context,
-                                  hint: 'Chọn ngày',
+                                  hint: tr('Chọn ngày', 'Pick a date'),
                                   suffix: Icon(
                                     Icons.calendar_month_outlined,
                                     size: 18,
@@ -650,7 +695,10 @@ class _JobFormState extends ConsumerState<_JobForm> {
                   ],
                 ),
                 gap,
-                const JobFieldLabel('Chế độ hiển thị', required: true),
+                JobFieldLabel(
+                  tr('Chế độ hiển thị', 'Visibility'),
+                  required: true,
+                ),
                 _select<JobVisibility>(
                   const Key('job-visibility'),
                   'visibility',
@@ -664,13 +712,18 @@ class _JobFormState extends ConsumerState<_JobForm> {
                   Padding(
                     padding: const EdgeInsets.only(top: 5),
                     child: Text(
-                      'Freelancer không thấy tên bạn cho tới khi có hợp đồng.',
+                      tr(
+                        'Freelancer không thấy tên bạn cho tới khi có hợp đồng.',
+                        'Freelancers do not see your name until there is a contract.',
+                      ),
                       style: JobsStyle.text(11, color: JobsStyle.muted),
                     ),
                   ),
                 if (_visibility == JobVisibility.nda) ..._ndaFields(gap),
                 gap,
-                const JobFieldLabel('Tài liệu đính kèm (tùy chọn)'),
+                JobFieldLabel(
+                  tr('Tài liệu đính kèm (tùy chọn)', 'Attachments (optional)'),
+                ),
                 InkWell(
                   key: const Key('job-attach'),
                   onTap: _busy ? null : _attach,
@@ -696,7 +749,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Chọn file',
+                                  tr('Chọn file', 'Choose file'),
                                   style: JobsStyle.text(
                                     11.5,
                                     color: JobsStyle.blue,
@@ -704,7 +757,10 @@ class _JobFormState extends ConsumerState<_JobForm> {
                                 ),
                                 SizedBox(height: 3 * s),
                                 Text(
-                                  'PDF, DOCX, PNG, JPG, WEBP, ZIP · tối đa 50 MB, 10 tệp',
+                                  tr(
+                                    'PDF, DOCX, PNG, JPG, WEBP, ZIP · tối đa 50 MB, 10 tệp',
+                                    'PDF, DOCX, PNG, JPG, WEBP, ZIP · up to 50 MB, 10 files',
+                                  ),
                                   style: JobsStyle.text(
                                     10,
                                     color: JobsStyle.muted,
@@ -728,7 +784,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
                   gap,
                   JobAction(
                     key: const Key('job-save-draft'),
-                    label: 'Lưu nháp',
+                    label: tr('Lưu nháp', 'Save draft'),
                     outlined: true,
                     icon: Icons.save_outlined,
                     onPressed: _busy ? null : _saveDraft,
@@ -747,7 +803,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
     final summary = [
       gap,
       JobFieldLabel(
-        'Tóm tắt công khai',
+        tr('Tóm tắt công khai', 'Public summary'),
         required: true,
         counter: '${_summary.text.runes.length}/${JobLimits.maxSummary}',
       ),
@@ -757,7 +813,10 @@ class _JobFormState extends ConsumerState<_JobForm> {
         key: const Key('job-summary'),
         lines: 2,
         max: JobLimits.maxSummary,
-        hint: 'Người chưa ký NDA chỉ thấy phần này',
+        hint: tr(
+          'Người chưa ký NDA chỉ thấy phần này',
+          'People who have not signed the NDA only see this part',
+        ),
       ),
     ];
     if (_start.ndaFile) {
@@ -765,7 +824,10 @@ class _JobFormState extends ConsumerState<_JobForm> {
         ...summary,
         gap,
         Text(
-          'NDA của job là file PDF tải lên trên web. Sửa NDA trên web.',
+          tr(
+            'NDA của job là file PDF tải lên trên web. Sửa NDA trên web.',
+            'The job\'s NDA is a PDF uploaded on the web. Edit the NDA on the web.',
+          ),
           style: JobsStyle.text(11.5, color: JobsStyle.muted),
         ),
       ];
@@ -773,7 +835,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
     return [
       ...summary,
       gap,
-      const JobFieldLabel('Mẫu NDA', required: true),
+      JobFieldLabel(tr('Mẫu NDA', 'NDA template'), required: true),
       AsyncView(
         value: templates,
         onRetry: () => ref.invalidate(ndaTemplatesProvider),
@@ -786,7 +848,10 @@ class _JobFormState extends ConsumerState<_JobForm> {
         ),
       ),
       gap,
-      const JobFieldLabel('Phí phạt khi vi phạm (VND)', required: true),
+      JobFieldLabel(
+        tr('Phí phạt khi vi phạm (VND)', 'Breach penalty (VND)'),
+        required: true,
+      ),
       _input(
         _penalty,
         'ndaPenalty',
@@ -841,7 +906,10 @@ class _JobFormState extends ConsumerState<_JobForm> {
     key: key,
     initialValue: value,
     isExpanded: true,
-    hint: Text('Chọn', style: JobsStyle.text(12, color: JobsStyle.muted)),
+    hint: Text(
+      tr('Chọn', 'Select'),
+      style: JobsStyle.text(12, color: JobsStyle.muted),
+    ),
     style: JobsStyle.text(12, color: JobsStyle.muted),
     decoration:
         JobsStyle.input(

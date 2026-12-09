@@ -10,6 +10,7 @@ import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
 import 'widgets/jobs_ui.dart';
 import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/app_prefs.dart';
 
 class JobListScreen extends ConsumerStatefulWidget {
   const JobListScreen({super.key});
@@ -43,8 +44,11 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
     final query = (category: _category, q: _query, skills: '');
     final page = ref.watch(openJobsProvider(query));
     return JobsPage(
-      title: 'Danh sách Job',
-      subtitle: 'Khám phá các cơ hội freelance phù hợp với kỹ năng của bạn',
+      title: tr('Danh sách Job', 'Job list'),
+      subtitle: tr(
+        'Khám phá các cơ hội freelance phù hợp với kỹ năng của bạn',
+        'Discover freelance work that fits your skills',
+      ),
       backFallback: RouteNames.jobs,
       children: [
         Padding(
@@ -55,12 +59,12 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
               TextButton.icon(
                 onPressed: () => _showPostingSheet(context),
                 icon: const Icon(Icons.add_box_outlined, size: 18),
-                label: const Text('Đăng và quản lý job'),
+                label: Text(tr('Đăng và quản lý job', 'Post and manage jobs')),
               ),
               TextButton.icon(
                 onPressed: () => context.push(RouteNames.jobApplications),
                 icon: const Icon(HomeIcons.briefcase, size: 17),
-                label: const Text('Job đang ứng tuyển'),
+                label: Text(tr('Job đang ứng tuyển', 'Jobs I applied to')),
               ),
             ],
           ),
@@ -71,7 +75,7 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
             children: [
               Expanded(
                 child: JobAction(
-                  label: 'Job gợi ý',
+                  label: tr('Job gợi ý', 'Recommended jobs'),
                   icon: Icons.stars_outlined,
                   outlined: true,
                   compact: true,
@@ -99,7 +103,10 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
             style: JobsStyle.text(12.5),
             decoration: JobsStyle.input(
               context,
-              hint: 'Tìm kiếm job (ví dụ: React, Web3, UI/UX...)',
+              hint: tr(
+                'Tìm kiếm job (ví dụ: React, Web3, UI/UX...)',
+                'Search jobs (e.g. React, Web3, UI/UX...)',
+              ),
               prefix: Icon(
                 Icons.search_rounded,
                 size: 20,
@@ -141,7 +148,7 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                     ),
-                    child: Text(category?.label ?? 'Tất cả'),
+                    child: Text(category?.label ?? tr('Tất cả', 'All')),
                   ),
                 ),
             ],
@@ -157,7 +164,10 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
                 Padding(
                   padding: const EdgeInsets.all(28),
                   child: Text(
-                    'Không tìm thấy job phù hợp.',
+                    tr(
+                      'Không tìm thấy job phù hợp.',
+                      'No matching jobs found.',
+                    ),
                     textAlign: TextAlign.center,
                     style: JobsStyle.text(14, color: JobsStyle.muted),
                   ),
@@ -168,7 +178,7 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
                   key: const Key('job-list-more'),
                   onPressed: () =>
                       ref.read(openJobsProvider(query).notifier).loadMore(),
-                  child: const Text('Xem thêm'),
+                  child: Text(tr('Xem thêm', 'See more')),
                 ),
             ],
           ),
@@ -176,7 +186,7 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 18 * s),
           child: JobAction(
-            label: 'Đăng job mới',
+            label: tr('Đăng job mới', 'Post a new job'),
             outlined: true,
             icon: Icons.add_rounded,
             onPressed: () => context.push(RouteNames.jobCreate),
@@ -198,23 +208,32 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final (icon, title, detail, route) in const [
+                for (final (icon, title, detail, route) in [
                   (
                     Icons.add_box_outlined,
-                    'Đăng job mới',
-                    'Tuyển freelancer cho dự án của bạn',
+                    tr('Đăng job mới', 'Post a new job'),
+                    tr(
+                      'Tuyển freelancer cho dự án của bạn',
+                      'Hire a freelancer for your project',
+                    ),
                     RouteNames.jobCreate,
                   ),
                   (
                     Icons.auto_awesome_rounded,
-                    'AI gợi ý giá',
-                    'Ước tính ngân sách trước khi đăng',
+                    tr('AI gợi ý giá', 'AI price suggestion'),
+                    tr(
+                      'Ước tính ngân sách trước khi đăng',
+                      'Estimate a budget before posting',
+                    ),
                     RouteNames.jobPricing,
                   ),
                   (
                     Icons.assignment_outlined,
-                    'Job đã đăng',
-                    'Xem đề xuất và trạng thái job',
+                    tr('Job đã đăng', 'Posted jobs'),
+                    tr(
+                      'Xem đề xuất và trạng thái job',
+                      'See proposals and job status',
+                    ),
                     RouteNames.jobManage,
                   ),
                 ])
@@ -269,7 +288,7 @@ class JobCard extends StatelessWidget {
                       (job.isNda
                           ? const JobBadge('NDA')
                           : fresh
-                          ? const JobBadge('Mới', positive: true)
+                          ? JobBadge(tr('Mới', 'New'), positive: true)
                           : null),
                 ),
                 SizedBox(height: 7 * s),
@@ -284,7 +303,10 @@ class JobCard extends StatelessWidget {
                 if (view.applicantsCount > 0) ...[
                   SizedBox(height: 6 * s),
                   Text(
-                    '${view.applicantsCount} người đã ứng tuyển',
+                    tr(
+                      '${view.applicantsCount} người đã ứng tuyển',
+                      '${view.applicantsCount} applicants',
+                    ),
                     style: JobsStyle.text(10.5, color: JobsStyle.muted),
                   ),
                 ],

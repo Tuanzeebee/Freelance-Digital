@@ -13,6 +13,7 @@ import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
 import 'widgets/job_workspace_ui.dart';
 import 'widgets/jobs_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// What the post form already knows when it asks for a budget.
 typedef JobPricingSeed = ({
@@ -29,11 +30,11 @@ String millions(int vnd) {
   final text = m == m.roundToDouble()
       ? m.toStringAsFixed(0)
       : m.toStringAsFixed(1).replaceAll('.', ',');
-  return '$text triệu ₫';
+  return tr('$text triệu ₫', '$text million ₫');
 }
 
 String _millionsRange(int lo, int hi) =>
-    '${millions(lo).replaceAll(' triệu ₫', '')}–${millions(hi)}';
+    '${millions(lo).replaceAll(tr(' triệu ₫', ' million ₫'), '')}–${millions(hi)}';
 
 /// AI budget (ADR-013): VN day rate × work days from `/pricing/job-budget`.
 /// Only public fields go out: category, level, title, skills, work days.
@@ -142,11 +143,13 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
         );
     return JobWorkspaceFrame(
       inbox: widget.inbox,
-      title: 'AI Suggest giá cho Job',
-      subtitle:
-          'Nhập thông tin job để xem khoảng ngân sách phù hợp với phạm vi công việc',
+      title: tr('AI Suggest giá cho Job', 'AI job price suggestion'),
+      subtitle: tr(
+        'Nhập thông tin job để xem khoảng ngân sách phù hợp với phạm vi công việc',
+        'Enter the job details to see a budget range that fits the scope',
+      ),
       footer: JobAction(
-        label: 'Áp dụng ngân sách',
+        label: tr('Áp dụng ngân sách', 'Use this budget'),
         icon: Icons.arrow_forward_rounded,
         onPressed: r == null || _loading
             ? null
@@ -167,7 +170,10 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Thông tin job', style: workspaceText(15, strong: true)),
+              Text(
+                tr('Thông tin job', 'Job details'),
+                style: workspaceText(15, strong: true),
+              ),
               const SizedBox(height: 9),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,7 +181,7 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
                   Expanded(
                     child: _choice<JobCategory>(
                       const Key('pricing-category'),
-                      'Danh mục',
+                      tr('Danh mục', 'Category'),
                       _category,
                       {for (final c in JobCategory.values) c: c.label},
                       (v) => _changed(() => _category = v),
@@ -185,7 +191,7 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
                   Expanded(
                     child: _choice<JobLevel>(
                       const Key('pricing-level'),
-                      'Cấp độ',
+                      tr('Cấp độ', 'Level'),
                       _level,
                       {for (final l in JobLevel.values) l: l.label},
                       (v) => _changed(() => _level = v),
@@ -195,7 +201,12 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              const JobFieldLabel('Số ngày công (để trống: AI ước tính)'),
+              JobFieldLabel(
+                tr(
+                  'Số ngày công (để trống: AI ước tính)',
+                  'Work days (leave empty for an AI estimate)',
+                ),
+              ),
               TextField(
                 key: const Key('pricing-days'),
                 controller: _days,
@@ -204,7 +215,7 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
                 style: workspaceText(12, strong: true),
                 decoration: JobsStyle.input(
                   context,
-                  hint: 'Ví dụ: 10',
+                  hint: tr('Ví dụ: 10', 'E.g. 10'),
                   prefix: const Icon(
                     Icons.schedule,
                     size: 18,
@@ -217,7 +228,9 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
                 },
               ),
               const SizedBox(height: 8),
-              const JobFieldLabel('Kỹ năng yêu cầu (tối đa 5)'),
+              JobFieldLabel(
+                tr('Kỹ năng yêu cầu (tối đa 5)', 'Required skills (up to 5)'),
+              ),
               Material(
                 color: AppColors.surfaceSecondary,
                 shape: RoundedRectangleBorder(
@@ -237,7 +250,10 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
                       children: [
                         Expanded(
                           child: _skills.isEmpty
-                              ? Text('Chọn kỹ năng', style: workspaceText(12))
+                              ? Text(
+                                  tr('Chọn kỹ năng', 'Pick skills'),
+                                  style: workspaceText(12),
+                                )
                               : JobTags(labels: _skills.toList(), dense: true),
                         ),
                         Icon(
@@ -277,7 +293,7 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
                         const SizedBox(width: 7),
                         Expanded(
                           child: Text(
-                            'Gợi ý từ AI',
+                            tr('Gợi ý từ AI', 'AI suggestion'),
                             style: JobsStyle.text(
                               16,
                               color: JobsStyle.blue,
@@ -289,7 +305,10 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Đơn giá ngày (lương TopCV 2025–2026) nhân số ngày công',
+                      tr(
+                        'Đơn giá ngày (lương TopCV 2025–2026) nhân số ngày công',
+                        'Day rate (TopCV salaries 2025–2026) times work days',
+                      ),
                       style: workspaceText(11),
                     ),
                   ],
@@ -298,12 +317,18 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
               JobPanel(
                 child: _category == null
                     ? Text(
-                        'Chọn danh mục để xem gợi ý.',
+                        tr(
+                          'Chọn danh mục để xem gợi ý.',
+                          'Pick a category to see a suggestion.',
+                        ),
                         style: workspaceText(12),
                       )
                     : _failed
                     ? Text(
-                        'AI gợi ý giá đang không khả dụng. Bạn vẫn có thể tự nhập ngân sách.',
+                        tr(
+                          'AI gợi ý giá đang không khả dụng. Bạn vẫn có thể tự nhập ngân sách.',
+                          'AI price suggestion is unavailable. You can still enter a budget yourself.',
+                        ),
                         style: workspaceText(12),
                       )
                     : r == null
@@ -335,7 +360,10 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Khoảng ngân sách đề xuất', style: workspaceText(12)),
+                  Text(
+                    tr('Khoảng ngân sách đề xuất', 'Suggested budget range'),
+                    style: workspaceText(12),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     _millionsRange(start, end),
@@ -348,8 +376,8 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
             Flexible(
               child: WorkspaceBadge(
                 r.confidence == 'medium'
-                    ? 'Độ tin cậy: trung bình'
-                    : 'Độ tin cậy: thấp',
+                    ? tr('Độ tin cậy: trung bình', 'Confidence: medium')
+                    : tr('Độ tin cậy: thấp', 'Confidence: low'),
               ),
             ),
           ],
@@ -380,15 +408,15 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
             Expanded(
               child: _PricingMetric(
                 Icons.schedule,
-                'Ngày công ước tính',
-                '${r.effortDays} ngày',
+                tr('Ngày công ước tính', 'Estimated work days'),
+                tr('${r.effortDays} ngày', '${r.effortDays} days'),
               ),
             ),
             const SizedBox(width: 6),
             Expanded(
               child: _PricingMetric(
                 Icons.bar_chart_rounded,
-                'Mức giá tham chiếu',
+                tr('Mức giá tham chiếu', 'Reference price'),
                 millions(r.p50),
               ),
             ),
@@ -405,21 +433,33 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Cách tính', style: workspaceText(12, strong: true)),
+                Text(
+                  tr('Cách tính', 'How it is calculated'),
+                  style: workspaceText(12, strong: true),
+                ),
                 const SizedBox(height: 5),
                 WorkspaceMeta(
                   Icons.check_rounded,
-                  'Đơn giá ngày ${formatVnd(r.dayRateLo)} – ${formatVnd(r.dayRateHi)}',
+                  tr(
+                    'Đơn giá ngày ${formatVnd(r.dayRateLo)} – ${formatVnd(r.dayRateHi)}',
+                    'Day rate ${formatVnd(r.dayRateLo)} – ${formatVnd(r.dayRateHi)}',
+                  ),
                 ),
                 const SizedBox(height: 3),
                 WorkspaceMeta(
                   Icons.check_rounded,
-                  'Nhân với ${r.effortDays} ngày công',
+                  tr(
+                    'Nhân với ${r.effortDays} ngày công',
+                    'Times ${r.effortDays} work days',
+                  ),
                 ),
                 const SizedBox(height: 3),
                 WorkspaceMeta(
                   Icons.check_rounded,
-                  '${_skills.length} kỹ năng trong phạm vi công việc',
+                  tr(
+                    '${_skills.length} kỹ năng trong phạm vi công việc',
+                    '${_skills.length} skills in scope',
+                  ),
                 ),
               ],
             ),
@@ -444,7 +484,7 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
         key: key,
         initialValue: value,
         isExpanded: true,
-        hint: Text('Chọn', style: workspaceText(12)),
+        hint: Text(tr('Chọn', 'Select'), style: workspaceText(12)),
         style: workspaceText(12, strong: true),
         decoration: JobsStyle.input(
           context,
@@ -483,7 +523,10 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Kỹ năng yêu cầu (${draft.length}/5)',
+                  tr(
+                    'Kỹ năng yêu cầu (${draft.length}/5)',
+                    'Required skills (${draft.length}/5)',
+                  ),
                   style: workspaceText(16, strong: true),
                 ),
                 const SizedBox(height: 6),
@@ -508,7 +551,7 @@ class _JobPricingScreenState extends ConsumerState<JobPricingScreen> {
                 ),
                 const SizedBox(height: 8),
                 JobAction(
-                  label: 'Lưu kỹ năng',
+                  label: tr('Lưu kỹ năng', 'Save skills'),
                   onPressed: () => Navigator.pop(sheetContext, draft),
                 ),
               ],

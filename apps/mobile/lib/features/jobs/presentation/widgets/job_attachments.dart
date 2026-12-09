@@ -6,15 +6,16 @@ import '../../../../shared/widgets/async_view.dart';
 import '../../data/job_models.dart';
 import '../../providers/jobs_providers.dart';
 import 'jobs_ui.dart';
+import '../../../../core/config/app_prefs.dart';
 
 String fileSize(int bytes) => bytes >= 1 << 20
     ? '${(bytes / (1 << 20)).toStringAsFixed(1)} MB'
     : '${(bytes / 1024).ceil()} KB';
 
-const _scanLabels = {
-  'pending': 'Đang quét',
-  'clean': 'Đã quét',
-  'rejected': 'Bị từ chối',
+Map<String, String> get _scanLabels => {
+  'pending': tr('Đang quét', 'Scanning'),
+  'clean': tr('Đã quét', 'Scanned'),
+  'rejected': tr('Bị từ chối', 'Rejected'),
 };
 
 /// A job's brief files. A clean one downloads (logged for NDA jobs) and
@@ -49,7 +50,14 @@ class _JobAttachmentsState extends ConsumerState<JobAttachments> {
       final opened = await ref.read(openBytesProvider)(a.filename, bytes);
       if (!opened) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('Không có ứng dụng mở được tệp này.')),
+          SnackBar(
+            content: Text(
+              tr(
+                'Không có ứng dụng mở được tệp này.',
+                'No app can open this file.',
+              ),
+            ),
+          ),
         );
       }
     } catch (e) {
@@ -88,7 +96,7 @@ class _JobAttachmentsState extends ConsumerState<JobAttachments> {
           ),
           trailing: widget.onDelete != null
               ? IconButton(
-                  tooltip: 'Xóa tệp',
+                  tooltip: tr('Xóa tệp', 'Remove file'),
                   icon: const Icon(Icons.delete_outline_rounded),
                   onPressed: () => widget.onDelete!(a),
                 )

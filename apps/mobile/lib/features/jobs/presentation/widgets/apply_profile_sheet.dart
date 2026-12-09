@@ -8,6 +8,7 @@ import '../../../../shared/widgets/async_view.dart';
 import '../../../profile/data/profile_level.dart';
 import '../../../profile/data/profile_models.dart';
 import '../../../profile/providers/profile_providers.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// Collects only what applying still needs; the application form stays as it
 /// was underneath.
@@ -89,10 +90,16 @@ class _ApplyProfileSheetState extends ConsumerState<_ApplyProfileSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Bổ sung hồ sơ', style: AppTypography.headingLG),
+        Text(
+          tr('Bổ sung hồ sơ', 'Complete profile'),
+          style: AppTypography.headingLG,
+        ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Khách hàng đọc phần này đầu tiên khi xem ứng tuyển.',
+          tr(
+            'Khách hàng đọc phần này đầu tiên khi xem ứng tuyển.',
+            'Clients read this first when they look at your application.',
+          ),
           style: AppTypography.bodySM,
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -102,12 +109,14 @@ class _ApplyProfileSheetState extends ConsumerState<_ApplyProfileSheet> {
             controller: _headline,
             maxLength: 160,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: 'Tiêu đề hồ sơ'),
+            decoration: InputDecoration(
+              labelText: tr('Tiêu đề hồ sơ', 'Profile title'),
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
         ],
         if (_needsSkill) ...[
-          Text('Kỹ năng', style: AppTypography.headingSM),
+          Text(tr('Kỹ năng', 'Skills'), style: AppTypography.headingSM),
           const SizedBox(height: AppSpacing.xs),
           AsyncView(
             value: ref.watch(skillCatalogProvider),
@@ -137,7 +146,7 @@ class _ApplyProfileSheetState extends ConsumerState<_ApplyProfileSheet> {
         ],
         FilledButton(
           onPressed: _ready && !_busy ? _save : null,
-          child: const Text('Lưu hồ sơ'),
+          child: Text(tr('Lưu hồ sơ', 'Save profile')),
         ),
       ],
     ),

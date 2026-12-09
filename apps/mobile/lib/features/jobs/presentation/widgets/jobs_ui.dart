@@ -150,7 +150,7 @@ class JobsPage extends StatelessWidget {
                             Positioned(
                               left: 10 * s,
                               child: IconButton(
-                                tooltip: 'Quay lại',
+                                tooltip: tr('Quay lại', 'Back'),
                                 icon: Icon(
                                   Icons.arrow_back_rounded,
                                   size: 20 * s,
@@ -421,7 +421,7 @@ class JobTags extends StatelessWidget {
                       onTap: () => onRemove!(label),
                       borderRadius: BorderRadius.circular(20),
                       child: Tooltip(
-                        message: 'Xóa $label',
+                        message: tr('Xóa $label', 'Remove $label'),
                         child: Icon(
                           Icons.close_rounded,
                           color: JobsStyle.blue,
@@ -569,7 +569,7 @@ class JobFieldLabel extends StatelessWidget {
 /// Category and visibility in place of a client name (job-service has no
 /// client projection for readers).
 String jobKind(Job job) => [
-  job.category?.label ?? 'Chưa chọn danh mục',
+  job.category?.label ?? tr('Chưa chọn danh mục', 'No category'),
   if (job.visibility != JobVisibility.public) job.visibility.label,
 ].join(' · ');
 
@@ -578,19 +578,23 @@ String _millions(int vnd) => '${vnd ~/ 1000000}';
 /// `50–120 triệu ₫` when whole millions, otherwise exact VND.
 String jobBudget(Job job) {
   final lo = job.budgetMinVnd, hi = job.budgetMaxVnd;
-  if (lo == 0 && hi == 0) return 'Chưa có ngân sách';
+  if (lo == 0 && hi == 0) return tr('Chưa có ngân sách', 'No budget');
   final fixed = job.budgetType == 'fixed' || lo == hi;
   final whole = lo % 1000000 == 0 && hi % 1000000 == 0;
   if (whole) {
     return fixed
-        ? '${_millions(lo)} triệu ₫'
-        : '${_millions(lo)}–${_millions(hi)} triệu ₫';
+        ? tr('${_millions(lo)} triệu ₫', '${_millions(lo)} million ₫')
+        : tr(
+            '${_millions(lo)}–${_millions(hi)} triệu ₫',
+            '${_millions(lo)}–${_millions(hi)} million ₫',
+          );
   }
   return fixed ? formatVnd(lo) : '${formatVnd(lo)} – ${formatVnd(hi)}';
 }
 
-String jobDuration(Job job) =>
-    job.durationDays > 0 ? '${job.durationDays} ngày' : 'Chưa có thời gian';
+String jobDuration(Job job) => job.durationDays > 0
+    ? tr('${job.durationDays} ngày', '${job.durationDays} days')
+    : tr('Chưa có thời gian', 'No duration');
 
 /// What a reader may see: the public summary of an unsigned NDA job.
 String jobBlurb(JobView view) =>
