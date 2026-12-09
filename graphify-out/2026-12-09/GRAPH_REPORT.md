@@ -1,7 +1,7 @@
 # Graph Report - fd-mobile-ux  (2026-12-09)
 
 ## Corpus Check
-- 3398 files · ~4,183,385 words
+- 3398 files · ~4,183,576 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 292 file(s) not represented in the graph (top: .css 107, .csv 77, (none) 31)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5f0229a0`
+- Built from commit: `d2c72dab`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
