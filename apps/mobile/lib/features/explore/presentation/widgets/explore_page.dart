@@ -12,6 +12,7 @@ import '../../../../shared/widgets/app_text.dart';
 import '../../../home/presentation/widgets/home_icons.dart';
 import '../../../home/presentation/widgets/home_navigation_header.dart';
 import '../../../inbox/data/inbox_preview.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class ExplorePage extends StatelessWidget {
   const ExplorePage({
@@ -21,18 +22,19 @@ class ExplorePage extends StatelessWidget {
     required this.children,
     this.subtitle,
     this.showBack = false,
-    this.backTooltip = 'Về Khám phá',
+    this.backTooltip,
   });
 
   final InboxPreview inbox;
-  final String title, backTooltip;
+  final String title;
+  final String? backTooltip;
   final String? subtitle;
   final bool showBack;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.dark.copyWith(
+    value: AppColors.statusBarStyle.copyWith(
       statusBarColor: Colors.transparent,
       systemNavigationBarColor: AppColors.surface,
       systemNavigationBarIconBrightness: Brightness.dark,
@@ -67,7 +69,9 @@ class ExplorePage extends StatelessWidget {
                         children: [
                           if (showBack) ...[
                             IconButton(
-                              tooltip: backTooltip,
+                              tooltip:
+                                  backTooltip ??
+                                  tr('Về Khám phá', 'Back to Explore'),
                               onPressed: () {
                                 if (context.canPop()) {
                                   context.pop();
@@ -75,7 +79,7 @@ class ExplorePage extends StatelessWidget {
                                   context.go(RouteNames.jobs);
                                 }
                               },
-                              icon: const Icon(
+                              icon: Icon(
                                 HomeIcons.arrowLeft,
                                 color: AppColors.textPrimary,
                               ),
@@ -188,7 +192,7 @@ class ExploreSurface extends StatelessWidget {
     color: Theme.of(context).colorScheme.surface,
     shape: RoundedRectangleBorder(
       borderRadius: AppRadius.cardMD,
-      side: const BorderSide(color: AppColors.exploreBorder),
+      side: BorderSide(color: AppColors.exploreBorder),
     ),
     clipBehavior: Clip.antiAlias,
     child: onTap == null ? child : InkWell(onTap: onTap, child: child),
@@ -219,8 +223,8 @@ class ExploreSectionHeading extends StatelessWidget {
           key: actionKey,
           onPressed: onOpen,
           style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-          child: const AppText.label(
-            'Xem tất cả',
+          child: AppText.label(
+            tr('Xem tất cả', 'See all'),
             color: AppColors.primary,
             weight: FontWeight.w600,
           ),

@@ -15,10 +15,11 @@ import '../../jobs/presentation/widgets/jobs_ui.dart';
 import '../data/license_rules.dart';
 import '../data/seller_repository.dart';
 import '../providers/seller_providers.dart';
+import '../../../core/config/app_prefs.dart';
 
 const _maxPriceVnd = 1000000000000;
-const _title = 'Sửa giá theo gói';
-const _webOnly = 'Quản lý trên web';
+String get _title => tr('Sửa giá theo gói', 'Edit prices by tier');
+String get _webOnly => tr('Quản lý trên web', 'Manage on the web');
 
 /// Prices and availability of an asset's license tiers (ADR-050). Slots and
 /// the exclusive license stay on the web.
@@ -43,7 +44,10 @@ class EditLicensesScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(myAssetsProvider),
           data: (_) => JobPanel(
             child: Text(
-              'Không tìm thấy tài sản này trong danh sách của bạn.',
+              tr(
+                'Không tìm thấy tài sản này trong danh sách của bạn.',
+                'This asset is not in your list.',
+              ),
               style: workspaceText(12),
             ),
           ),
@@ -166,11 +170,17 @@ class _LicensesFormState extends ConsumerState<_LicensesForm> {
     final index = int.tryParse(row?.group(1) ?? '');
     if (index != null && index < sent.length) {
       _rowErrors[sent[index].tier] = row!.group(2) == 'price_vnd'
-          ? 'Giá này chưa hợp lệ.'
-          : 'Gói này cần được sửa trên web.';
+          ? tr('Giá này chưa hợp lệ.', 'This price is not valid.')
+          : tr(
+              'Gói này cần được sửa trên web.',
+              'This tier has to be edited on the web.',
+            );
     } else if (field == 'rights_warranty') {
       _warranty = false;
-      _error = 'Hãy xác nhận cam kết quyền bán.';
+      _error = tr(
+        'Hãy xác nhận cam kết quyền bán.',
+        'Please confirm you have the right to sell.',
+      );
     } else {
       _error = errorText(e);
     }
@@ -189,12 +199,15 @@ class _LicensesFormState extends ConsumerState<_LicensesForm> {
         children: [
           if (_stale) ...[
             Text(
-              'Tài sản vừa thay đổi. Tải lại để xem bản mới nhất.',
+              tr(
+                'Tài sản vừa thay đổi. Tải lại để xem bản mới nhất.',
+                'The asset just changed. Reload to see the latest version.',
+              ),
               style: AppTypography.bodySM.copyWith(color: AppColors.error),
             ),
             TextButton(
               onPressed: () => ref.invalidate(myAssetsProvider),
-              child: const Text('Tải lại'),
+              child: Text(tr('Tải lại', 'Reload')),
             ),
           ],
           if (_error case final error?)
@@ -207,7 +220,7 @@ class _LicensesFormState extends ConsumerState<_LicensesForm> {
             ),
           FilledButton(
             onPressed: canSave ? _save : null,
-            child: const Text('Lưu thay đổi'),
+            child: Text(tr('Lưu thay đổi', 'Save changes')),
           ),
         ],
       ),
@@ -221,7 +234,10 @@ class _LicensesFormState extends ConsumerState<_LicensesForm> {
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: Text(
-              'Cần giữ ít nhất một gói đang bật.',
+              tr(
+                'Cần giữ ít nhất một gói đang bật.',
+                'Keep at least one tier turned on.',
+              ),
               style: workspaceText(12),
             ),
           ),
@@ -234,8 +250,10 @@ class _LicensesFormState extends ConsumerState<_LicensesForm> {
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: EdgeInsets.zero,
           title: Text(
-            'Tôi cam kết là tác giả, chủ sở hữu hoặc được phép cấp phép '
-            'tài sản này, và các giấy phép trên là đúng.',
+            tr(
+              'Tôi cam kết là tác giả, chủ sở hữu hoặc được phép cấp phép tài sản này, và các giấy phép trên là đúng.',
+              'I confirm I am the author or owner of this asset, or am allowed to license it, and the licenses above are correct.',
+            ),
             style: workspaceText(12),
           ),
         ),
@@ -249,11 +267,14 @@ class _LicensesFormState extends ConsumerState<_LicensesForm> {
     final managed = _webManaged(tier);
     final price = draft.price;
     final detail = [
-      if (draft.on && price != null) formatVnd(price) else 'Đang tắt',
+      if (draft.on && price != null)
+        formatVnd(price)
+      else
+        tr('Đang tắt', 'Off'),
       if (_exclusive(tier))
-        'Độc quyền'
+        tr('Độc quyền', 'Exclusive')
       else if (draft.on && saved?.slots != null)
-        '${saved!.slots} suất',
+        tr('${saved!.slots} suất', '${saved.slots} slots'),
     ].join(', ');
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,7 +284,10 @@ class _LicensesFormState extends ConsumerState<_LicensesForm> {
         if (managed) Text(_webOnly, style: workspaceText(11)),
         if (!draft.on && tier == 'extended' && saved != null)
           Text(
-            'Sau khi lưu, gói này chỉ bật lại được trên web.',
+            tr(
+              'Sau khi lưu, gói này chỉ bật lại được trên web.',
+              'After saving, this tier can only be turned back on on the web.',
+            ),
             style: workspaceText(11),
           ),
         if (_rowErrors[tier] case final error?)
@@ -283,7 +307,10 @@ class _LicensesFormState extends ConsumerState<_LicensesForm> {
             )
           else
             Semantics(
-              label: 'Bật gói ${tierName(tier)}',
+              label: tr(
+                'Bật gói ${tierName(tier)}',
+                'Turn on the ${tierName(tier)} tier',
+              ),
               child: Switch(
                 key: Key('license-switch-$tier'),
                 value: draft.on,
@@ -340,7 +367,12 @@ class _PriceSheetState extends State<_PriceSheet> {
   void _apply() {
     final price = int.tryParse(_input.text);
     if (price == null || price < 1 || price > _maxPriceVnd) {
-      setState(() => _error = 'Nhập giá từ 1đ đến 1.000 tỷ đồng.');
+      setState(
+        () => _error = tr(
+          'Nhập giá từ 1đ đến 1.000 tỷ đồng.',
+          'Enter a price from 1 VND to 1,000 billion VND.',
+        ),
+      );
       return;
     }
     Navigator.pop(context, price);
@@ -383,15 +415,18 @@ class _PriceSheetState extends State<_PriceSheet> {
               LengthLimitingTextInputFormatter(13),
             ],
             decoration: InputDecoration(
-              labelText: 'Giá bán (VND)',
+              labelText: tr('Giá bán (VND)', 'Price (VND)'),
               errorText: _error,
               errorMaxLines: 2,
             ),
           ),
-          _rights('Người mua được', rights.can),
-          _rights('Người mua không được', rights.cannot),
+          _rights(tr('Người mua được', 'Buyers can'), rights.can),
+          _rights(tr('Người mua không được', 'Buyers cannot'), rights.cannot),
           const SizedBox(height: AppSpacing.lg),
-          FilledButton(onPressed: _apply, child: const Text('Áp dụng giá')),
+          FilledButton(
+            onPressed: _apply,
+            child: Text(tr('Áp dụng giá', 'Apply price')),
+          ),
         ],
       ),
     );

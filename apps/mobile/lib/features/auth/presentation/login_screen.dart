@@ -14,6 +14,7 @@ import '../data/auth_controller.dart';
 import 'widgets/auth_option_scaffold.dart' show authUnavailable;
 import 'widgets/complete_sign_in.dart';
 import 'widgets/login_reference_icon.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Native login selector measured inside the phone frame at 384 × 784.
 class LoginScreen extends StatelessWidget {
@@ -24,12 +25,16 @@ class LoginScreen extends StatelessWidget {
 
   TextStyle _text(
     double size, {
-    Color color = const Color(0xFF07172F),
+    Color? color,
     FontWeight weight = FontWeight.w400,
     double height = 1.3,
-  }) => AppTypography.sized(
-    size,
-  ).copyWith(color: color, fontWeight: weight, height: height);
+  }) => AppTypography.sized(size).copyWith(
+    color:
+        color ??
+        AppColors.tone(const Color(0xFF07172F), const Color(0xFFF1F5F9)),
+    fontWeight: weight,
+    height: height,
+  );
 
   void _openWallet(BuildContext context, [String? provider]) {
     context.push(
@@ -44,7 +49,10 @@ class LoginScreen extends StatelessWidget {
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: SystemUiOverlayStyle.light.copyWith(
       statusBarColor: Colors.transparent,
-      systemNavigationBarColor: const Color(0xFFFAFCFF),
+      systemNavigationBarColor: AppColors.tone(
+        const Color(0xFFFAFCFF),
+        const Color(0xFF020617),
+      ),
       systemNavigationBarIconBrightness: Brightness.dark,
     ),
     child: Scaffold(
@@ -150,7 +158,10 @@ class LoginScreen extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Chọn cách đăng nhập',
+                                      tr(
+                                        'Chọn cách đăng nhập',
+                                        'Choose how to sign in',
+                                      ),
                                       style: _text(
                                         23,
                                         color: Colors.white,
@@ -160,7 +171,10 @@ class LoginScreen extends StatelessWidget {
                                     ),
                                     SizedBox(height: 5 * scale),
                                     Text(
-                                      'Tiếp tục với phương thức phù hợp cho bạn',
+                                      tr(
+                                        'Tiếp tục với phương thức phù hợp cho bạn',
+                                        'Continue with the method that suits you',
+                                      ),
                                       style: _text(
                                         13.5,
                                         color: const Color(0xFFC4CEE0),
@@ -177,7 +191,10 @@ class LoginScreen extends StatelessWidget {
                           key: const Key('login-methods-panel'),
                           constraints: BoxConstraints(minHeight: panelHeight),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFAFCFF),
+                            color: AppColors.tone(
+                              const Color(0xFFFAFCFF),
+                              const Color(0xFF020617),
+                            ),
                             borderRadius: BorderRadius.vertical(
                               top: Radius.circular(28 * scale),
                             ),
@@ -194,8 +211,14 @@ class LoginScreen extends StatelessWidget {
                                 context,
                                 scale,
                                 key: const Key('login-email-card'),
-                                title: 'Đăng nhập bằng Email',
-                                subtitle: 'Nhận mã OTP qua email',
+                                title: tr(
+                                  'Đăng nhập bằng Email',
+                                  'Sign in with email',
+                                ),
+                                subtitle: tr(
+                                  'Nhận mã OTP qua email',
+                                  'Get a code by email',
+                                ),
                                 leading: LoginReferenceIcon(
                                   region: const Rect.fromLTWH(
                                     151,
@@ -214,7 +237,10 @@ class LoginScreen extends StatelessWidget {
                                 _card(
                                   context,
                                   scale,
-                                  title: 'Đăng nhập bằng Ví',
+                                  title: tr(
+                                    'Đăng nhập bằng Ví',
+                                    'Sign in with a wallet',
+                                  ),
                                   subtitle: 'Core.app, MetaMask, OKX Wallet',
                                   leading: LoginReferenceIcon(
                                     region: const Rect.fromLTWH(
@@ -253,21 +279,26 @@ class LoginScreen extends StatelessWidget {
                                 ),
                                 SizedBox(height: 14 * scale),
                               ],
-                              // Privy Flutter has no GitHub OAuth (ADR-045).
-                              SizedBox(
-                                width: double.infinity,
-                                child: _socialButton(
-                                  context,
-                                  scale,
-                                  'Google',
-                                  const Rect.fromLTWH(180, 1320, 49, 47),
+                              // Privy Flutter has no GitHub OAuth (ADR-045);
+                              // phones below Android 9 cannot run Privy.
+                              if (auth?.api.configured != true ||
+                                  auth!.privy.configured)
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: _socialButton(
+                                    context,
+                                    scale,
+                                    'Google',
+                                    const Rect.fromLTWH(180, 1320, 49, 47),
+                                  ),
                                 ),
-                              ),
                               if (auth?.api.configured != true) ...[
                                 SizedBox(height: 8 * scale),
                                 TextButton(
                                   onPressed: () => context.go(RouteNames.home),
-                                  child: const Text('Xem trước Prova'),
+                                  child: Text(
+                                    tr('Xem trước Prova', 'Preview Prova'),
+                                  ),
                                 ),
                               ],
                               SizedBox(height: 8 * scale),
@@ -277,8 +308,13 @@ class LoginScreen extends StatelessWidget {
                                 ),
                                 child: Row(
                                   children: [
-                                    const Expanded(
-                                      child: Divider(color: Color(0xFFDDE6F4)),
+                                    Expanded(
+                                      child: Divider(
+                                        color: AppColors.tone(
+                                          const Color(0xFFDDE6F4),
+                                          const Color(0xFF1E293B),
+                                        ),
+                                      ),
                                     ),
                                     Container(
                                       margin: EdgeInsets.symmetric(
@@ -286,8 +322,11 @@ class LoginScreen extends StatelessWidget {
                                       ),
                                       width: 30 * scale,
                                       height: 30 * scale,
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFEDF4FF),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.tone(
+                                          const Color(0xFFEDF4FF),
+                                          const Color(0xFF10204A),
+                                        ),
                                         shape: BoxShape.circle,
                                       ),
                                       child: Icon(
@@ -296,8 +335,13 @@ class LoginScreen extends StatelessWidget {
                                         size: 18 * scale,
                                       ),
                                     ),
-                                    const Expanded(
-                                      child: Divider(color: Color(0xFFDDE6F4)),
+                                    Expanded(
+                                      child: Divider(
+                                        color: AppColors.tone(
+                                          const Color(0xFFDDE6F4),
+                                          const Color(0xFF1E293B),
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -307,13 +351,15 @@ class LoginScreen extends StatelessWidget {
                                 key: const Key('login-legal'),
                                 TextSpan(
                                   children: [
-                                    const TextSpan(
-                                      text:
-                                          'Bằng việc tiếp tục, bạn đồng ý với\n',
+                                    TextSpan(
+                                      text: tr(
+                                        'Bằng việc tiếp tục, bạn đồng ý với\n',
+                                        'By continuing, you agree to Prova’s\n',
+                                      ),
                                     ),
                                     legalLinkSpan(
                                       context,
-                                      'Điều khoản',
+                                      tr('Điều khoản', 'Terms'),
                                       LegalPage.terms,
                                       _text(
                                         11,
@@ -321,10 +367,13 @@ class LoginScreen extends StatelessWidget {
                                         weight: FontWeight.w600,
                                       ),
                                     ),
-                                    const TextSpan(text: ' và '),
+                                    TextSpan(text: tr(' và ', ' and ')),
                                     legalLinkSpan(
                                       context,
-                                      'Chính sách bảo mật',
+                                      tr(
+                                        'Chính sách bảo mật',
+                                        'Privacy Policy',
+                                      ),
                                       LegalPage.privacy,
                                       _text(
                                         11,
@@ -332,13 +381,16 @@ class LoginScreen extends StatelessWidget {
                                         weight: FontWeight.w600,
                                       ),
                                     ),
-                                    const TextSpan(text: ' của Prova.'),
+                                    TextSpan(text: tr(' của Prova.', '.')),
                                   ],
                                 ),
                                 textAlign: TextAlign.center,
                                 style: _text(
                                   11,
-                                  color: const Color(0xFF7889A9),
+                                  color: AppColors.tone(
+                                    const Color(0xFF7889A9),
+                                    const Color(0xFF94A3B8),
+                                  ),
                                   height: 1.35,
                                 ),
                               ),
@@ -368,10 +420,12 @@ class LoginScreen extends StatelessWidget {
     List<Widget> providers = const [],
   }) => Material(
     key: key,
-    color: Colors.white,
+    color: AppColors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14 * scale),
-      side: const BorderSide(color: Color(0xFFE1E8F4)),
+      side: BorderSide(
+        color: AppColors.tone(const Color(0xFFE1E8F4), const Color(0xFF1E293B)),
+      ),
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -402,7 +456,10 @@ class LoginScreen extends StatelessWidget {
                         subtitle,
                         style: _text(
                           13,
-                          color: const Color(0xFF7B8AA8),
+                          color: AppColors.tone(
+                            const Color(0xFF7B8AA8),
+                            const Color(0xFF94A3B8),
+                          ),
                           height: 1.3,
                         ),
                       ),
@@ -412,7 +469,10 @@ class LoginScreen extends StatelessWidget {
                 SizedBox(width: 7 * scale),
                 Icon(
                   Icons.chevron_right_rounded,
-                  color: const Color(0xFF6B7C9B),
+                  color: AppColors.tone(
+                    const Color(0xFF6B7C9B),
+                    const Color(0xFF94A3B8),
+                  ),
                   size: 22 * scale,
                 ),
               ],
@@ -446,8 +506,13 @@ class LoginScreen extends StatelessWidget {
       minimumSize: Size(0, 35 * scale),
       padding: EdgeInsets.symmetric(horizontal: 9 * scale, vertical: 5 * scale),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      backgroundColor: const Color(0xFFF9FBFF),
-      side: const BorderSide(color: Color(0xFFE1E8F4)),
+      backgroundColor: AppColors.tone(
+        const Color(0xFFF9FBFF),
+        const Color(0xFF1E293B),
+      ),
+      side: BorderSide(
+        color: AppColors.tone(const Color(0xFFE1E8F4), const Color(0xFF1E293B)),
+      ),
       shape: const StadiumBorder(),
     ),
     child: Row(
@@ -455,7 +520,16 @@ class LoginScreen extends StatelessWidget {
       children: [
         LoginReferenceIcon(region: icon, width: 24 * scale, height: 24 * scale),
         SizedBox(width: 8 * scale),
-        Text(label, style: _text(11.5, color: const Color(0xFF1B365F))),
+        Text(
+          label,
+          style: _text(
+            11.5,
+            color: AppColors.tone(
+              const Color(0xFF1B365F),
+              const Color(0xFFCBD5E1),
+            ),
+          ),
+        ),
       ],
     ),
   );
@@ -471,7 +545,13 @@ class LoginScreen extends StatelessWidget {
       if (auth != null && auth.privy.configured) {
         runSignIn(context, auth, auth.signInWithGoogle);
       } else {
-        authUnavailable(context, 'Đăng nhập với $label sẽ sớm khả dụng.');
+        authUnavailable(
+          context,
+          tr(
+            'Đăng nhập với $label sẽ sớm khả dụng.',
+            'Sign-in with $label is coming soon.',
+          ),
+        );
       }
     },
     style: OutlinedButton.styleFrom(
@@ -482,7 +562,7 @@ class LoginScreen extends StatelessWidget {
       ),
       backgroundColor: AppColors.surface,
       foregroundColor: AppColors.textPrimary,
-      side: const BorderSide(color: AppColors.border),
+      side: BorderSide(color: AppColors.border),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.cardSM),
       textStyle: AppTypography.labelLG,
     ),

@@ -14,15 +14,20 @@ import '../../../account_settings/presentation/widgets/prova_settings_widgets.da
 import '../../../auth/data/auth_controller.dart';
 import 'home_icons.dart';
 import 'home_tour.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class ProvaSideRightMenu extends StatelessWidget {
   const ProvaSideRightMenu({super.key, this.auth});
   final AuthController? auth;
 
-  static const _workspace = [
+  static List<(IconData, String, String)> get _workspace => [
     (HomeIcons.store, 'Marketplace', RouteNames.marketplace),
-    (HomeIcons.briefcase, 'Đăng job mới', RouteNames.jobCreate),
-    (HomeIcons.receipt, 'Đơn hàng của tôi', RouteNames.orders),
+    (
+      HomeIcons.briefcase,
+      tr('Đăng job mới', 'Post a new job'),
+      RouteNames.jobCreate,
+    ),
+    (HomeIcons.receipt, tr('Đơn hàng của tôi', 'My orders'), RouteNames.orders),
     (HomeIcons.chart, 'Portfolio on-chain', RouteNames.portfolio),
   ];
   static const _inset = AppSpacing.sectionGap;
@@ -31,16 +36,21 @@ class ProvaSideRightMenu extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Đăng xuất khỏi Prova?'),
-        content: const Text('Bạn sẽ trở về màn hình đăng nhập.'),
+        title: Text(tr('Đăng xuất khỏi Prova?', 'Sign out of Prova?')),
+        content: Text(
+          tr(
+            'Bạn sẽ trở về màn hình đăng nhập.',
+            'You will go back to the sign-in screen.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Huỷ'),
+            child: Text(tr('Huỷ', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Đăng xuất'),
+            child: Text(tr('Đăng xuất', 'Sign out')),
           ),
         ],
       ),
@@ -54,7 +64,11 @@ class ProvaSideRightMenu extends StatelessWidget {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  auth!.error ?? 'Không thể đăng xuất. Vui lòng thử lại.',
+                  auth!.error ??
+                      tr(
+                        'Không thể đăng xuất. Vui lòng thử lại.',
+                        'Could not sign out. Please try again.',
+                      ),
                 ),
               ),
             );
@@ -91,7 +105,7 @@ class ProvaSideRightMenu extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _SectionLabel('Không gian làm việc'),
+              _SectionLabel(tr('Không gian làm việc', 'Workspace')),
               const SizedBox(height: 6),
               for (final (icon, title, route) in _workspace)
                 ProvaSettingsRow(
@@ -101,22 +115,22 @@ class ProvaSideRightMenu extends StatelessWidget {
                   chevronColor: AppColors.textSecondary,
                   onTap: () => open(route),
                 ),
-              const Padding(
-                padding: EdgeInsets.only(top: 14, bottom: 12),
+              Padding(
+                padding: const EdgeInsets.only(top: 14, bottom: 12),
                 child: Divider(height: 1, color: AppColors.borderSoft),
               ),
-              const _SectionLabel('Tài khoản'),
+              _SectionLabel(tr('Tài khoản', 'Account')),
               const SizedBox(height: 6),
               ProvaSettingsRow(
                 icon: HomeIcons.settings,
-                title: 'Cài đặt',
+                title: tr('Cài đặt', 'Settings'),
                 minHeight: 56,
                 chevronColor: AppColors.textSecondary,
                 onTap: () => open(RouteNames.settings),
               ),
               ProvaSettingsRow(
                 icon: HomeIcons.globe,
-                title: 'Ngôn ngữ',
+                title: tr('Ngôn ngữ', 'Language'),
                 value: provaLanguage,
                 minHeight: 56,
                 chevronColor: AppColors.textSecondary,
@@ -148,23 +162,23 @@ class ProvaSideRightMenu extends StatelessWidget {
                 minimumSize: const Size(44, 44),
                 padding: EdgeInsets.zero,
               ),
-              child: const AppText.bodySM(
-                'Hướng dẫn sử dụng',
+              child: AppText.bodySM(
+                tr('Hướng dẫn sử dụng', 'User guide'),
                 color: AppColors.textSecondary,
               ),
             ),
           ),
-          const Divider(height: 10, color: AppColors.borderSoft),
+          Divider(height: 10, color: AppColors.borderSoft),
           ProvaSettingsRow(
             icon: HomeIcons.logOut,
-            title: 'Đăng xuất',
+            title: tr('Đăng xuất', 'Sign out'),
             minHeight: 56,
             muted: true,
             showChevron: false,
             onTap: () => _confirmLogout(context),
           ),
           const SizedBox(height: 12),
-          const AppText(
+          AppText(
             'PROVA  ·  DIGITAL ASSETS MARKETPLACE',
             style: AppTypography.labelSM,
             color: AppColors.textSecondary,
@@ -175,7 +189,7 @@ class ProvaSideRightMenu extends StatelessWidget {
     );
 
     return Drawer(
-      semanticLabel: 'Menu Trang chủ',
+      semanticLabel: tr('Menu Trang chủ', 'Home menu'),
       width: math.min(360, MediaQuery.sizeOf(context).width * 0.85),
       backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
@@ -233,43 +247,39 @@ class _AccountHeader extends StatelessWidget {
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: IconButton(
-                tooltip: 'Đóng menu',
+                tooltip: tr('Đóng menu', 'Close menu'),
                 onPressed: onClose,
-                icon: const Icon(
-                  HomeIcons.x,
-                  color: provaSettingsInk,
-                  size: 25,
-                ),
+                icon: Icon(HomeIcons.x, color: provaSettingsInk, size: 25),
               ),
             ),
             const SizedBox(height: 6),
             InkWell(
               onTap: onProfile,
               borderRadius: AppRadius.cardMD,
-              child: const Row(
+              child: Row(
                 children: [
-                  _ProvaAvatar(),
-                  SizedBox(width: 11),
+                  const _ProvaAvatar(),
+                  const SizedBox(width: 11),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AppText.headingMD(
-                          'Tài khoản Prova',
+                          tr('Tài khoản Prova', 'Prova account'),
                           color: provaSettingsInk,
                           weight: FontWeight.w800,
                         ),
-                        SizedBox(height: 3),
+                        const SizedBox(height: 3),
                         Row(
                           children: [
                             Flexible(
                               child: AppText.label(
-                                'Xem hồ sơ của tôi',
+                                tr('Xem hồ sơ của tôi', 'View my profile'),
                                 color: AppColors.primary,
                               ),
                             ),
-                            SizedBox(width: 4),
-                            Icon(
+                            const SizedBox(width: 4),
+                            const Icon(
                               HomeIcons.chevronRight,
                               color: AppColors.primary,
                               size: 16,

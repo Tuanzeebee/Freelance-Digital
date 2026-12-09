@@ -1,5 +1,6 @@
 import '../../../core/utils/formatters.dart';
 import 'job_models.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// The post/edit form as typed, checked like web `validateStep` (which
 /// mirrors job-service `ValidatePublish`). Money is typed with dots.
@@ -148,65 +149,121 @@ class JobDraft {
     final e = <String, String>{};
     void fail(String k, String m) => e[k] ??= m;
     _text(e, 'title', title, 10, 120);
-    if (category == null) fail('category', 'Chọn danh mục');
-    if (skills.isEmpty) fail('skills', 'Cần ít nhất 1 mục');
-    if (skills.length > 15) fail('skills', 'Tối đa 15 mục');
+    if (category == null) {
+      fail('category', tr('Chọn danh mục', 'Pick a category'));
+    }
+    if (skills.isEmpty) {
+      fail('skills', tr('Cần ít nhất 1 mục', 'Add at least 1 item'));
+    }
+    if (skills.length > 15) {
+      fail('skills', tr('Tối đa 15 mục', 'At most 15 items'));
+    }
     for (final s in skills) {
-      if (s.runes.length > 50) fail('skills', 'Mỗi mục tối đa 50 ký tự');
+      if (s.runes.length > 50) {
+        fail(
+          'skills',
+          tr('Mỗi mục tối đa 50 ký tự', 'Each item at most 50 characters'),
+        );
+      }
     }
     _text(e, 'description', description, 50, 5000);
     final items = deliverableList;
-    if (items.isEmpty) fail('deliverables', 'Cần ít nhất 1 mục');
-    if (items.length > 10) fail('deliverables', 'Tối đa 10 mục');
+    if (items.isEmpty) {
+      fail('deliverables', tr('Cần ít nhất 1 mục', 'Add at least 1 item'));
+    }
+    if (items.length > 10) {
+      fail('deliverables', tr('Tối đa 10 mục', 'At most 10 items'));
+    }
     for (final d in items) {
       if (d.runes.length > 200) {
-        fail('deliverables', 'Mỗi mục tối đa 200 ký tự');
+        fail(
+          'deliverables',
+          tr('Mỗi mục tối đa 200 ký tự', 'Each item at most 200 characters'),
+        );
       }
     }
     _text(e, 'audience', audience, 0, 300);
     if (figma.trim().isNotEmpty && !validFigma(figma)) {
-      fail('figma', 'Link Figma không hợp lệ (cần https://figma.com/design/…)');
+      fail(
+        'figma',
+        tr(
+          'Link Figma không hợp lệ (cần https://figma.com/design/…)',
+          'Invalid Figma link (needs https://figma.com/design/…)',
+        ),
+      );
     }
     final lo = _money(e, 'budgetMin', budgetMin);
     if (!fixed) {
       final hi = _money(e, 'budgetMax', budgetMax);
       if (lo != null && hi != null && lo > hi) {
-        fail('budgetMax', 'Phải lớn hơn hoặc bằng ngân sách tối thiểu');
+        fail(
+          'budgetMax',
+          tr(
+            'Phải lớn hơn hoặc bằng ngân sách tối thiểu',
+            'Must be at least the minimum budget',
+          ),
+        );
       }
     }
     final d = int.tryParse(days.trim());
     if (d == null || d < 1 || d > JobLimits.maxDays) {
-      fail('days', 'Thời gian từ 1 đến ${JobLimits.maxDays} ngày');
+      fail(
+        'days',
+        tr(
+          'Thời gian từ 1 đến ${JobLimits.maxDays} ngày',
+          'Duration from 1 to ${JobLimits.maxDays} days',
+        ),
+      );
     }
     final due = parseDay(deadline);
     if (deadline.trim().isEmpty) {
-      fail('deadline', 'Chọn hạn chót');
+      fail('deadline', tr('Chọn hạn chót', 'Pick a deadline'));
     } else if (due == null) {
-      fail('deadline', 'Nhập ngày dạng dd/mm/yyyy');
+      fail(
+        'deadline',
+        tr('Nhập ngày dạng dd/mm/yyyy', 'Enter the date as dd/mm/yyyy'),
+      );
     } else {
       final today = vnToday(now);
       if (!due.isAfter(today) ||
           due.isAfter(today.add(const Duration(days: JobLimits.maxDays)))) {
         fail(
           'deadline',
-          'Hạn chót phải sau hôm nay và trong vòng ${JobLimits.maxDays} ngày (giờ Việt Nam)',
+          tr(
+            'Hạn chót phải sau hôm nay và trong vòng ${JobLimits.maxDays} ngày (giờ Việt Nam)',
+            'The deadline must be after today and within ${JobLimits.maxDays} days (Vietnam time)',
+          ),
         );
       }
     }
     if (isNda) {
       if (summary.trim().isEmpty) {
-        fail('summary', 'Nhập tóm tắt công khai');
+        fail('summary', tr('Nhập tóm tắt công khai', 'Enter a public summary'));
       } else if (hasHiddenChars(summary)) {
-        fail('summary', 'Chứa ký tự điều khiển hoặc ký tự định dạng ẩn');
+        fail(
+          'summary',
+          tr(
+            'Chứa ký tự điều khiển hoặc ký tự định dạng ẩn',
+            'Contains control or hidden formatting characters',
+          ),
+        );
       } else {
         _text(e, 'summary', summary, 0, JobLimits.maxSummary);
       }
       if (ndaFile) {
         if (ndaFileId == null) {
-          fail('ndaTemplate', 'Tải file NDA (PDF) trên web');
+          fail(
+            'ndaTemplate',
+            tr(
+              'Tải file NDA (PDF) trên web',
+              'Upload the NDA file (PDF) on the web',
+            ),
+          );
         }
       } else {
-        if (ndaTemplate.isEmpty) fail('ndaTemplate', 'Chọn mẫu NDA');
+        if (ndaTemplate.isEmpty) {
+          fail('ndaTemplate', tr('Chọn mẫu NDA', 'Pick an NDA template'));
+        }
         _money(e, 'ndaPenalty', ndaPenalty);
       }
     }
@@ -263,19 +320,24 @@ class JobDraft {
   static void _text(Map<String, String> e, String k, String v, int lo, int hi) {
     final n = v.trim().runes.length;
     if (v.runes.any(_isControl)) {
-      e[k] ??= 'Chứa ký tự điều khiển không hợp lệ';
+      e[k] ??= tr(
+        'Chứa ký tự điều khiển không hợp lệ',
+        'Contains invalid control characters',
+      );
     } else if (n > hi) {
-      e[k] ??= 'Tối đa $hi ký tự';
+      e[k] ??= tr('Tối đa $hi ký tự', 'At most $hi characters');
     } else if (n < lo) {
-      e[k] ??= 'Tối thiểu $lo ký tự';
+      e[k] ??= tr('Tối thiểu $lo ký tự', 'At least $lo characters');
     }
   }
 
   static int? _money(Map<String, String> e, String k, String raw) {
     final v = parseMoney(raw);
     if (v == null || v < JobLimits.minVnd || v > JobLimits.maxVnd) {
-      e[k] ??=
-          'Nhập số tiền từ ${formatVnd(JobLimits.minVnd)} đến ${formatVnd(JobLimits.maxVnd)}';
+      e[k] ??= tr(
+        'Nhập số tiền từ ${formatVnd(JobLimits.minVnd)} đến ${formatVnd(JobLimits.maxVnd)}',
+        'Enter an amount from ${formatVnd(JobLimits.minVnd)} to ${formatVnd(JobLimits.maxVnd)}',
+      );
       return null;
     }
     return v;

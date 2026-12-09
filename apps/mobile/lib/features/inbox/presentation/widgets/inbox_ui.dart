@@ -7,6 +7,7 @@ import '../../../../core/config/theme/app_spacing.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/router/route_names.dart';
 import '../../data/inbox_preview.dart';
+import '../../../../core/config/app_prefs.dart';
 
 abstract final class InboxUi {
   static Color tint(double opacity) => Color.alphaBlend(
@@ -54,9 +55,9 @@ class InboxFilters extends StatelessWidget {
     runSpacing: AppSpacing.xs,
     children: [
       for (final (label, value, selected) in [
-        ('Tất cả', false, !archived && !unreadOnly),
-        ('Chưa đọc', true, !archived && unreadOnly),
-        if (onArchived != null) ('Lưu trữ', null, archived),
+        (tr('Tất cả', 'All'), false, !archived && !unreadOnly),
+        (tr('Chưa đọc', 'Unread'), true, !archived && unreadOnly),
+        if (onArchived != null) (tr('Lưu trữ', 'Archived'), null, archived),
       ])
         Semantics(
           selected: selected,
@@ -89,7 +90,7 @@ class InboxBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: 'Quay lại',
+    tooltip: tr('Quay lại', 'Back'),
     onPressed: () =>
         context.canPop() ? context.pop() : context.go(RouteNames.home),
     icon: const Icon(Icons.arrow_back_rounded),

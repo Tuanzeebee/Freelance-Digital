@@ -8,6 +8,7 @@ import '../../providers/jobs_providers.dart';
 import '../job_application_screen.dart'
     show daysError, groupVnd, parseVnd, priceError;
 import 'jobs_ui.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// The fields the client changed after [since], oldest edit first, by label
 /// (budget fields share one).
@@ -89,7 +90,7 @@ class _ReconfirmSheetState extends ConsumerState<ReconfirmSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Xác nhận lại đề xuất',
+                tr('Xác nhận lại đề xuất', 'Reconfirm proposal'),
                 style: JobsStyle.text(16, weight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
@@ -105,14 +106,20 @@ class _ReconfirmSheetState extends ConsumerState<ReconfirmSheet> {
                   final fields = changedSince(r, since);
                   return Text(
                     fields.isEmpty
-                        ? 'Client đã sửa job sau khi bạn gửi đề xuất.'
-                        : 'Client đã sửa: ${fields.join(', ')}.',
+                        ? tr(
+                            'Client đã sửa job sau khi bạn gửi đề xuất.',
+                            'The client edited the job after you sent your proposal.',
+                          )
+                        : '${tr('Client đã sửa', 'The client changed')}: ${fields.join(', ')}.',
                     style: JobsStyle.text(12.5),
                   );
                 },
               ),
               const SizedBox(height: 12),
-              const JobFieldLabel('Mức phí đề xuất (VND)', required: true),
+              JobFieldLabel(
+                tr('Mức phí đề xuất (VND)', 'Proposed fee (VND)'),
+                required: true,
+              ),
               TextFormField(
                 key: const Key('reconfirm-price'),
                 controller: _price,
@@ -124,7 +131,10 @@ class _ReconfirmSheetState extends ConsumerState<ReconfirmSheet> {
                 validator: (v) => priceError(v ?? ''),
               ),
               const SizedBox(height: 10),
-              const JobFieldLabel('Số ngày hoàn thành', required: true),
+              JobFieldLabel(
+                tr('Số ngày hoàn thành', 'Days to finish'),
+                required: true,
+              ),
               TextFormField(
                 key: const Key('reconfirm-days'),
                 controller: _days,
@@ -143,7 +153,7 @@ class _ReconfirmSheetState extends ConsumerState<ReconfirmSheet> {
               const SizedBox(height: 14),
               FilledButton(
                 onPressed: _busy ? null : _send,
-                child: const Text('Gửi xác nhận'),
+                child: Text(tr('Gửi xác nhận', 'Send confirmation')),
               ),
             ],
           ),

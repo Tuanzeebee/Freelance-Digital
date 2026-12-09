@@ -8,6 +8,7 @@ import '../../../core/config/theme/app_typography.dart';
 import '../../../core/router/route_names.dart';
 import '../data/inbox_preview.dart';
 import 'widgets/inbox_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key, required this.inbox});
@@ -46,9 +47,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: DecoratedBox(
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: AppColors.surface,
-                      borderRadius: BorderRadius.vertical(
+                      borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(AppRadius.xxl),
                       ),
                     ),
@@ -73,8 +74,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
-                                        const TextSpan(
-                                          text: ' thông báo chưa đọc',
+                                        TextSpan(
+                                          text: tr(
+                                            ' thông báo chưa đọc',
+                                            ' unread notifications',
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -94,7 +98,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     ),
                                     textStyle: AppTypography.labelLG,
                                   ),
-                                  child: const Text('Đọc tất cả'),
+                                  child: Text(
+                                    tr('Đọc tất cả', 'Mark all read'),
+                                  ),
                                 ),
                               ],
                             ),
@@ -119,8 +125,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               ),
                               child: Text(
                                 _unreadOnly
-                                    ? 'Bạn đã đọc tất cả thông báo.'
-                                    : 'Chưa có thông báo.',
+                                    ? tr(
+                                        'Bạn đã đọc tất cả thông báo.',
+                                        'You have read all notifications.',
+                                      )
+                                    : tr(
+                                        'Chưa có thông báo.',
+                                        'No notifications yet.',
+                                      ),
                                 style: AppTypography.bodyMD,
                                 textAlign: TextAlign.center,
                               ),
@@ -191,7 +203,7 @@ class _NotificationsHeader extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Flexible(
               child: Text(
-                'Thông báo',
+                tr('Thông báo', 'Notifications'),
                 style: AppTypography.headingXL.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -219,7 +231,7 @@ class _NotificationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isMessage = item.conversationId != null;
     return Semantics(
-      value: isRead ? 'Đã đọc' : 'Chưa đọc',
+      value: isRead ? tr('Đã đọc', 'Read') : tr('Chưa đọc', 'Unread'),
       child: Material(
         color: InboxUi.tint(isRead ? 0.015 : 0.075),
         borderRadius: AppRadius.cardLG,
@@ -260,7 +272,7 @@ class _NotificationTile extends StatelessWidget {
                           item.detail,
                           style: AppTypography.sized(
                             13,
-                          ).copyWith(color: AppColors.darkBgMid),
+                          ).copyWith(color: AppColors.inkNavy),
                         ),
                       ],
                       const SizedBox(height: AppSpacing.xs),

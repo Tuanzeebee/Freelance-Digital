@@ -1,4 +1,5 @@
 import 'auth_session.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Avalanche Fuji: the only chain wallet sign-in supports (ADR-011, demo).
 const fujiChainId = 43113;
@@ -35,7 +36,9 @@ abstract interface class WalletConnector {
 class UnconfiguredWallets implements WalletConnector {
   const UnconfiguredWallets();
 
-  static const _soon = AuthFailure('Đăng nhập bằng ví sẽ sớm khả dụng.');
+  static AuthFailure get _soon => AuthFailure(
+    tr('Đăng nhập bằng ví sẽ sớm khả dụng.', 'Wallet sign-in is coming soon.'),
+  );
 
   @override
   bool get configured => false;

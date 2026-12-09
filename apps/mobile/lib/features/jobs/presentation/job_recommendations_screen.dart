@@ -11,6 +11,7 @@ import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
 import 'widgets/job_workspace_ui.dart';
 import 'widgets/jobs_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Open jobs that share a skill with my profile (as web
 /// `FreelancerRecommendations`), ranked by how many skills match.
@@ -35,8 +36,11 @@ class _JobRecommendationsScreenState
   Widget build(BuildContext context) {
     final profile = ref.watch(myProfileProvider);
     return JobWorkspaceFrame(
-      title: 'Job gợi ý dành cho bạn',
-      subtitle: 'Job đang mở có kỹ năng trùng với hồ sơ của bạn',
+      title: tr('Job gợi ý dành cho bạn', 'Jobs recommended for you'),
+      subtitle: tr(
+        'Job đang mở có kỹ năng trùng với hồ sơ của bạn',
+        'Open jobs whose skills match your profile',
+      ),
       children: [
         AsyncView(
           value: profile,
@@ -52,12 +56,15 @@ class _JobRecommendationsScreenState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Thêm kỹ năng vào hồ sơ để nhận gợi ý job phù hợp.',
+          tr(
+            'Thêm kỹ năng vào hồ sơ để nhận gợi ý job phù hợp.',
+            'Add skills to your profile to get matching job suggestions.',
+          ),
           style: workspaceText(13),
         ),
         const SizedBox(height: 10),
         JobAction(
-          label: 'Thiết lập kỹ năng',
+          label: tr('Thiết lập kỹ năng', 'Set up skills'),
           compact: true,
           onPressed: () => context.push(RouteNames.profileSkills),
         ),
@@ -93,7 +100,10 @@ class _JobRecommendationsScreenState
               Padding(
                 padding: const EdgeInsets.all(20),
                 child: Text(
-                  'Chưa có job đang mở khớp kỹ năng của bạn.',
+                  tr(
+                    'Chưa có job đang mở khớp kỹ năng của bạn.',
+                    'No open jobs match your skills yet.',
+                  ),
                   textAlign: TextAlign.center,
                   style: workspaceText(13),
                 ),
@@ -110,7 +120,7 @@ class _JobRecommendationsScreenState
               TextButton(
                 onPressed: () =>
                     ref.read(openJobsProvider(query).notifier).loadMore(),
-                child: const Text('Xem thêm'),
+                child: Text(tr('Xem thêm', 'See more')),
               ),
           ],
         );
@@ -142,14 +152,14 @@ class _JobRecommendationsScreenState
       child: Row(
         children: [
           chip(
-            'Phù hợp nhất',
+            tr('Phù hợp nhất', 'Best match'),
             !_newest && _category == null,
             () => setState(() {
               _newest = false;
               _category = null;
             }),
           ),
-          chip('Mới', _newest, () => setState(() => _newest = true)),
+          chip(tr('Mới', 'New'), _newest, () => setState(() => _newest = true)),
           for (final c in JobCategory.values)
             chip(
               c.label,
@@ -245,11 +255,21 @@ class _RecommendationCard extends StatelessWidget {
                   children: [
                     if (days != null)
                       Text(
-                        days == 0 ? 'Đăng hôm nay' : 'Đăng $days ngày trước',
+                        days == 0
+                            ? tr('Đăng hôm nay', 'Posted today')
+                            : tr(
+                                'Đăng $days ngày trước',
+                                days == 1
+                                    ? 'Posted 1 day ago'
+                                    : 'Posted $days days ago',
+                              ),
                         style: workspaceText(10),
                       ),
                     Text(
-                      '${view.applicantsCount} người đã ứng tuyển',
+                      tr(
+                        '${view.applicantsCount} người đã ứng tuyển',
+                        '${view.applicantsCount} applicants',
+                      ),
                       style: workspaceText(10),
                     ),
                   ],
@@ -289,7 +309,10 @@ class _Score extends StatelessWidget {
           children: [
             CircularProgressIndicator(
               value: total == 0 ? 0 : matched / total,
-              semanticsLabel: '$matched trên $total kỹ năng khớp',
+              semanticsLabel: tr(
+                '$matched trên $total kỹ năng khớp',
+                '$matched of $total skills match',
+              ),
               strokeWidth: 4,
               color: const Color(0xFF00965C),
               backgroundColor: AppColors.border,
@@ -312,7 +335,7 @@ class _Score extends StatelessWidget {
       SizedBox(
         width: 56,
         child: Text(
-          'kỹ năng khớp',
+          tr('kỹ năng khớp', 'skills match'),
           textAlign: TextAlign.center,
           style: workspaceText(9.5, strong: true),
         ),

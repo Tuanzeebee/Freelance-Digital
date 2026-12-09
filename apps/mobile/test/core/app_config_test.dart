@@ -115,15 +115,31 @@ void main() {
     expect(config('', 'client').privyConfigured, isFalse);
   });
 
-  test('store_build_never_uses_privy', () {
-    const config = AppConfig(
-      apiOrigin: 'https://x.app',
-      privyAppId: 'app',
-      privyClientId: 'client',
-      reownProjectId: '',
-      storeBuild: true,
-    );
-    expect(config.privyConfigured, isFalse);
+  AppConfig onAndroid(int? sdk, {bool store = true}) => AppConfig(
+    apiOrigin: 'https://x.app',
+    privyAppId: 'app',
+    privyClientId: 'client',
+    reownProjectId: '',
+    storeBuild: store,
+    androidSdk: sdk,
+  );
+
+  test('Play build uses Privy on Android 9+', () {
+    expect(onAndroid(28).privyConfigured, isTrue);
+    expect(onAndroid(36).privyConfigured, isTrue);
+  });
+
+  test('Android 8 signs in with email OTP only', () {
+    expect(onAndroid(27).privyConfigured, isFalse);
+    expect(onAndroid(24, store: false).privyConfigured, isFalse);
+  });
+
+  test('an unknown Android version (0) never starts Privy', () {
+    expect(onAndroid(0).privyConfigured, isFalse);
+  });
+
+  test('off Android (tests, desktop) Privy follows the ids', () {
+    expect(onAndroid(null).privyConfigured, isTrue);
   });
 
   test('wallets_configured_needs_reown_id', () {

@@ -7,6 +7,7 @@ import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../data/marketplace_preview.dart';
 import '../providers/market_providers.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Reads one listing for a route (product page, checkout); loading and
 /// errors get a plain page with Back.
@@ -24,7 +25,7 @@ class AssetLoader extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: AppColors.surfaceSecondary,
         leading: IconButton(
-          tooltip: 'Quay lại',
+          tooltip: tr('Quay lại', 'Back'),
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => context.canPop()
               ? context.pop()

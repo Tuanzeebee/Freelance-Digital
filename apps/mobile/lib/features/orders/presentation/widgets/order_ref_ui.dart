@@ -8,6 +8,8 @@ import '../../../../core/config/theme/ref_tokens.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../../../shared/widgets/prova_logo.dart';
 import '../../data/orders_preview.dart';
+import '../../../../core/config/theme/app_colors.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// White card with the template card border holding label/value rows.
 class RefInfoCard extends StatelessWidget {
@@ -18,7 +20,7 @@ class RefInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: AppColors.surface,
       border: Border.all(color: RefTokens.cardBorder),
       borderRadius: BorderRadius.circular(11 * scale),
     ),
@@ -26,11 +28,7 @@ class RefInfoCard extends StatelessWidget {
       children: [
         for (final (i, row) in rows.indexed) ...[
           if (i > 0)
-            const Divider(
-              height: 1,
-              thickness: 1,
-              color: RefTokens.statDivider,
-            ),
+            Divider(height: 1, thickness: 1, color: RefTokens.statDivider),
           row,
         ],
       ],
@@ -116,7 +114,7 @@ class OrderCopyButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final field = label.toLowerCase();
     return IconButton(
-      tooltip: 'Sao chép $field',
+      tooltip: tr('Sao chép $field', 'Copy $field'),
       icon: Icon(Icons.content_copy_rounded, size: iconSize),
       style: IconButton.styleFrom(
         minimumSize: const Size.square(44),
@@ -129,7 +127,9 @@ class OrderCopyButton extends StatelessWidget {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('Đã sao chép $field')));
+          ..showSnackBar(
+            SnackBar(content: Text(tr('Đã sao chép $field', 'Copied $field'))),
+          );
       },
     );
   }
@@ -194,7 +194,7 @@ class OrderPageHeader extends StatelessWidget {
       Row(
         children: [
           IconButton(
-            tooltip: 'Quay lại',
+            tooltip: tr('Quay lại', 'Back'),
             onPressed: () =>
                 context.canPop() ? context.pop() : context.go(fallback),
             style: IconButton.styleFrom(

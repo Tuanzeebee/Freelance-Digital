@@ -12,6 +12,7 @@ import '../data/contract_models.dart';
 import '../data/contract_rules.dart';
 import '../providers/contracts_providers.dart';
 import 'widgets/contract_sheets.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// The client's terms editor: rights, territory, portfolio and 1–5
 /// milestones, checked like web `validateContract`. Saving a sent contract
@@ -24,7 +25,7 @@ class ContractTermsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final value = ref.watch(contractDetailProvider(contractId));
     return JobWorkspaceFrame(
-      title: 'Sửa điều khoản',
+      title: tr('Sửa điều khoản', 'Edit terms'),
       backFallback: RouteNames.contractPath(contractId),
       children: [
         AsyncView(
@@ -125,9 +126,9 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
           .read(contractDetailProvider(c.id).notifier)
           .run((r) => r.update(c.id, _input));
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Đã lưu điều khoản.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Đã lưu điều khoản.', 'Terms saved.'))),
+      );
       context.canPop()
           ? context.pop()
           : context.go(RouteNames.contractPath(c.id));
@@ -178,7 +179,10 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Text(
-              'Hợp đồng đã gửi: lưu thay đổi đưa hợp đồng về nháp, hai bên ký lại phiên bản mới.',
+              tr(
+                'Hợp đồng đã gửi: lưu thay đổi đưa hợp đồng về nháp, hai bên ký lại phiên bản mới.',
+                'The contract was sent: saving changes returns it to draft and both parties sign the new version again.',
+              ),
               style: workspaceText(11.5),
             ),
           ),
@@ -186,7 +190,10 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const JobFieldLabel('Quyền đối với sản phẩm', required: true),
+              JobFieldLabel(
+                tr('Quyền đối với sản phẩm', 'Rights to the work'),
+                required: true,
+              ),
               _dropdown(
                 const Key('terms-rights'),
                 _rights,
@@ -195,7 +202,10 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
               ),
               if (_rights != 'assignment') ...[
                 gap,
-                const JobFieldLabel('Thời hạn license (tháng)', required: true),
+                JobFieldLabel(
+                  tr('Thời hạn license (tháng)', 'License term (months)'),
+                  required: true,
+                ),
                 TextField(
                   key: const Key('terms-months'),
                   controller: _months,
@@ -205,15 +215,18 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
                 ),
               ],
               gap,
-              const JobFieldLabel('Lãnh thổ', required: true),
+              JobFieldLabel(tr('Lãnh thổ', 'Territory'), required: true),
               TextField(
                 key: const Key('terms-territory'),
                 controller: _territory,
                 maxLength: 100,
-                decoration: _deco('territory', hint: 'Việt Nam, Toàn cầu…'),
+                decoration: _deco(
+                  'territory',
+                  hint: tr('Việt Nam, Toàn cầu…', 'Vietnam, Worldwide…'),
+                ),
               ),
               gap,
-              const JobFieldLabel('Lĩnh vực'),
+              JobFieldLabel(tr('Lĩnh vực', 'Field of use')),
               TextField(
                 controller: _field,
                 maxLength: 200,
@@ -229,7 +242,10 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
               ),
               if (_portfolio == 'after_days') ...[
                 gap,
-                const JobFieldLabel('Sau bao nhiêu ngày', required: true),
+                JobFieldLabel(
+                  tr('Sau bao nhiêu ngày', 'After how many days'),
+                  required: true,
+                ),
                 TextField(
                   controller: _portfolioDays,
                   keyboardType: TextInputType.number,
@@ -256,14 +272,17 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
                     ),
                     if (_milestones.length > 1)
                       IconButton(
-                        tooltip: 'Xoá milestone ${i + 1}',
+                        tooltip: tr(
+                          'Xoá milestone ${i + 1}',
+                          'Remove milestone ${i + 1}',
+                        ),
                         icon: const Icon(Icons.delete_outline_rounded),
                         onPressed: () =>
                             setState(() => _milestones.removeAt(i).dispose()),
                       ),
                   ],
                 ),
-                const JobFieldLabel('Tên', required: true),
+                JobFieldLabel(tr('Tên', 'Name'), required: true),
                 TextField(
                   key: Key('milestone-$i-title'),
                   controller: m.title,
@@ -271,7 +290,10 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
                   decoration: _deco('milestones.$i.title'),
                 ),
                 gap,
-                const JobFieldLabel('Số tiền (VND)', required: true),
+                JobFieldLabel(
+                  tr('Số tiền (VND)', 'Amount (VND)'),
+                  required: true,
+                ),
                 TextField(
                   key: Key('milestone-$i-amount'),
                   controller: m.amount,
@@ -281,15 +303,17 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
                   ],
                   decoration: _deco(
                     'milestones.$i.amount_vnd',
-                    hint: 'Từ 100.000',
+                    hint: tr('Từ 100.000', 'From 100,000'),
                   ),
                 ),
                 gap,
-                const JobFieldLabel('Hạn', required: true),
+                JobFieldLabel(tr('Hạn', 'Due'), required: true),
                 OutlinedButton.icon(
                   key: Key('milestone-$i-due'),
                   icon: const Icon(Icons.calendar_month_outlined, size: 18),
-                  label: Text(m.due.isEmpty ? 'Chọn ngày' : dmy(m.due)),
+                  label: Text(
+                    m.due.isEmpty ? tr('Chọn ngày', 'Pick a date') : dmy(m.due),
+                  ),
                   onPressed: () async {
                     final d = await pickDay(
                       context,
@@ -309,11 +333,14 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const JobFieldLabel('Ngày nghiệm thu'),
+                          JobFieldLabel(tr('Ngày nghiệm thu', 'Review days')),
                           _dropdown(
                             Key('milestone-$i-review'),
                             m.reviewDays.clamp(3, 14),
-                            {for (var d = 3; d <= 14; d++) d: '$d ngày'},
+                            {
+                              for (var d = 3; d <= 14; d++)
+                                d: tr('$d ngày', '$d days'),
+                            },
                             (v) => m.reviewDays = v,
                           ),
                         ],
@@ -324,11 +351,14 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const JobFieldLabel('Số lần sửa'),
+                          JobFieldLabel(tr('Số lần sửa', 'Revisions')),
                           _dropdown(
                             Key('milestone-$i-revisions'),
                             m.maxRevisions.clamp(0, 3),
-                            {for (var n = 0; n <= 3; n++) n: '$n lần'},
+                            {
+                              for (var n = 0; n <= 3; n++)
+                                n: tr('$n lần', '$n times'),
+                            },
                             (v) => m.maxRevisions = v,
                           ),
                         ],
@@ -345,7 +375,7 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
           Text(e, style: workspaceText(11).copyWith(color: Colors.red)),
         if (_milestones.length < 5)
           JobAction(
-            label: 'Thêm milestone',
+            label: tr('Thêm milestone', 'Add milestone'),
             outlined: true,
             icon: Icons.add_rounded,
             onPressed: () => setState(
@@ -363,7 +393,7 @@ class _TermsFormState extends ConsumerState<_TermsForm> {
         gap,
         JobAction(
           key: const Key('terms-save'),
-          label: 'Lưu điều khoản',
+          label: tr('Lưu điều khoản', 'Save terms'),
           onPressed: _busy ? null : _save,
         ),
       ],

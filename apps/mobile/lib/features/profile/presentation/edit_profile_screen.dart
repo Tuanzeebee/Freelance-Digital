@@ -13,6 +13,7 @@ import '../../inbox/data/inbox_preview.dart';
 import '../data/profile_models.dart';
 import '../providers/profile_providers.dart';
 import 'widgets/profile_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// One editable text field: API key, label, max length, validator.
 typedef _Spec = (
@@ -25,28 +26,46 @@ typedef _Spec = (
 String? _email(String v) =>
     v.isEmpty || RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)
     ? null
-    : 'Email chưa hợp lệ.';
+    : tr('Email chưa hợp lệ.', 'The email is not valid.');
 
 String? _country(String v) => v.isEmpty || RegExp(r'^[A-Za-z]{2}$').hasMatch(v)
     ? null
-    : 'Mã quốc gia gồm 2 chữ cái, ví dụ VN.';
+    : tr(
+        'Mã quốc gia gồm 2 chữ cái, ví dụ VN.',
+        'A country code has 2 letters, e.g. VN.',
+      );
 
 String? _link(String v) => v.isEmpty || v.startsWith('https://')
     ? null
-    : 'Link cần bắt đầu bằng https://';
+    : tr('Link cần bắt đầu bằng https://', 'Links must start with https://');
 
 /// T15: every profile field the backend accepts; no hourly rate (owner
 /// decision 13/11/2026) and no AI assist (X19).
-const _identity = <_Spec>[
-  ('display_name', 'Tên hiển thị', 100, null),
-  ('headline', 'Tiêu đề', 160, null),
-  ('username', 'Username (đổi được một lần)', 30, null),
+List<_Spec> get _identity => [
+  ('display_name', tr('Tên hiển thị', 'Display name'), 100, null),
+  ('headline', tr('Tiêu đề', 'Title'), 160, null),
+  (
+    'username',
+    tr('Username (đổi được một lần)', 'Username (can change once)'),
+    30,
+    null,
+  ),
 ];
-const _contact = <_Spec>[
-  ('country', 'Quốc gia (mã 2 chữ, ví dụ VN)', 2, _country),
-  ('location', 'Vị trí', 100, null),
-  ('timezone', 'Múi giờ (ví dụ Asia/Ho_Chi_Minh)', 64, null),
-  ('contact_email', 'Email liên hệ', 254, _email),
+List<_Spec> get _contact => [
+  (
+    'country',
+    tr('Quốc gia (mã 2 chữ, ví dụ VN)', 'Country (2-letter code, e.g. VN)'),
+    2,
+    _country,
+  ),
+  ('location', tr('Vị trí', 'Location'), 100, null),
+  (
+    'timezone',
+    tr('Múi giờ (ví dụ Asia/Ho_Chi_Minh)', 'Time zone (e.g. Asia/Ho_Chi_Minh)'),
+    64,
+    null,
+  ),
+  ('contact_email', tr('Email liên hệ', 'Contact email'), 254, _email),
   ('github', 'GitHub', 100, null),
   ('twitter', 'Twitter', 100, null),
   ('telegram', 'Telegram', 100, null),
@@ -125,17 +144,20 @@ class _EditFormState extends ConsumerState<_EditForm> {
       builder: (sheet) => SafeArea(
         child: Wrap(
           children: [
-            const ListTile(
-              title: Text('Ảnh đại diện', style: AppTypography.headingMD),
+            ListTile(
+              title: Text(
+                tr('Ảnh đại diện', 'Avatar'),
+                style: AppTypography.headingMD,
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Chọn từ thư viện'),
+              title: Text(tr('Chọn từ thư viện', 'Choose from library')),
               onTap: () => Navigator.pop(sheet, ImageSource.gallery),
             ),
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Chụp ảnh'),
+              title: Text(tr('Chụp ảnh', 'Take photo')),
               onTap: () => Navigator.pop(sheet, ImageSource.camera),
             ),
           ],
@@ -150,7 +172,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
           .read(profileRepositoryProvider)
           .uploadAvatar(picked.bytes, picked.name);
       await ref.read(myProfileProvider.notifier).reload();
-      _say('Đã cập nhật ảnh đại diện.');
+      _say(tr('Đã cập nhật ảnh đại diện.', 'Avatar updated.'));
     });
   }
 
@@ -185,7 +207,9 @@ class _EditFormState extends ConsumerState<_EditForm> {
       }
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Đã lưu hồ sơ.')));
+        ..showSnackBar(
+          SnackBar(content: Text(tr('Đã lưu hồ sơ.', 'Profile saved.'))),
+        );
     });
   }
 
@@ -196,11 +220,11 @@ class _EditFormState extends ConsumerState<_EditForm> {
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     border: OutlineInputBorder(
       borderRadius: AppRadius.input,
-      borderSide: const BorderSide(color: AppColors.border),
+      borderSide: BorderSide(color: AppColors.border),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: AppRadius.input,
-      borderSide: const BorderSide(color: AppColors.border),
+      borderSide: BorderSide(color: AppColors.border),
     ),
   );
 
@@ -226,7 +250,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
       inbox: widget.inbox,
       editing: true,
       footer: ProfileAction(
-        'Lưu cập nhật',
+        tr('Lưu cập nhật', 'Save changes'),
         Icons.save_outlined,
         _save,
         primary: true,
@@ -238,9 +262,15 @@ class _EditFormState extends ConsumerState<_EditForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Chỉnh sửa hồ sơ', style: AppTypography.headingLG),
+              Text(
+                tr('Chỉnh sửa hồ sơ', 'Edit profile'),
+                style: AppTypography.headingLG,
+              ),
               const SizedBox(height: 12),
-              const Text('Ảnh đại diện', style: AppTypography.headingSM),
+              Text(
+                tr('Ảnh đại diện', 'Avatar'),
+                style: AppTypography.headingSM,
+              ),
               const SizedBox(height: 7),
               Row(
                 children: [
@@ -251,13 +281,16 @@ class _EditFormState extends ConsumerState<_EditForm> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         ProfileAction(
-                          'Thay đổi ảnh',
+                          tr('Thay đổi ảnh', 'Change photo'),
                           Icons.photo_camera_outlined,
                           _busy ? () {} : _chooseAvatar,
                           neutral: true,
                         ),
-                        const Text(
-                          'JPG hoặc PNG, tối đa 5 MB',
+                        Text(
+                          tr(
+                            'JPG hoặc PNG, tối đa 5 MB',
+                            'JPG or PNG, up to 5 MB',
+                          ),
                           style: AppTypography.bodySM,
                         ),
                       ],
@@ -268,7 +301,10 @@ class _EditFormState extends ConsumerState<_EditForm> {
               const SizedBox(height: 14),
               for (final spec in _identity) _input(spec),
               const SizedBox(height: 4),
-              const Text('Giới thiệu bản thân', style: AppTypography.headingSM),
+              Text(
+                tr('Giới thiệu bản thân', 'About you'),
+                style: AppTypography.headingSM,
+              ),
               const SizedBox(height: 5),
               TextFormField(
                 key: const Key('profile-bio'),
@@ -282,7 +318,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
                 decoration: _field(),
               ),
               const SizedBox(height: 14),
-              const Text('Kỹ năng', style: AppTypography.headingSM),
+              Text(tr('Kỹ năng', 'Skills'), style: AppTypography.headingSM),
               const SizedBox(height: 5),
               // Chosen on the skill tag screen: catalog search and proposals.
               Wrap(
@@ -297,7 +333,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
                       labelPadding: const EdgeInsets.symmetric(horizontal: 2),
                       backgroundColor: AppColors.surfaceSecondary,
                       shape: const StadiumBorder(),
-                      side: const BorderSide(color: AppColors.borderSoft),
+                      side: BorderSide(color: AppColors.borderSoft),
                       visualDensity: VisualDensity.compact,
                     ),
                   if (p.skills.length > 7 && !_showAllSkills)
@@ -316,7 +352,9 @@ class _EditFormState extends ConsumerState<_EditForm> {
                       color: AppColors.primary,
                     ),
                     label: Text(
-                      p.skills.isEmpty ? 'Thêm kỹ năng' : 'Thêm / sửa kỹ năng',
+                      p.skills.isEmpty
+                          ? tr('Thêm kỹ năng', 'Add skills')
+                          : tr('Thêm / sửa kỹ năng', 'Add / edit skills'),
                     ),
                     labelStyle: AppTypography.labelSM.copyWith(
                       color: AppColors.primary,
@@ -332,7 +370,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
                 ],
               ),
               const SizedBox(height: 14),
-              const Text('Liên hệ', style: AppTypography.headingSM),
+              Text(tr('Liên hệ', 'Contact'), style: AppTypography.headingSM),
               const SizedBox(height: 7),
               for (final spec in _contact) _input(spec),
             ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/config/theme/ref_tokens.dart';
 import '../../../../shared/widgets/prova_logo.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// Stand-in for the VietQR image (`QRPayment.qr_url`) until checkout calls
 /// escrow-service. It is a decorative pattern seeded by the order code, not a
@@ -14,7 +15,10 @@ class SampleQr extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     image: true,
-    label: 'Mã QR mẫu cho đơn $seed, không quét được',
+    label: tr(
+      'Mã QR mẫu cho đơn $seed, không quét được',
+      'Sample QR for order $seed, not scannable',
+    ),
     child: Container(
       width: 220 * scale,
       height: 220 * scale,

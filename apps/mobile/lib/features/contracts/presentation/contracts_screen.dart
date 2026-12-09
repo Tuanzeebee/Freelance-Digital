@@ -8,6 +8,7 @@ import '../../jobs/presentation/widgets/job_workspace_ui.dart';
 import '../../jobs/presentation/widgets/jobs_ui.dart';
 import '../data/contract_models.dart';
 import '../providers/contracts_providers.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// My contracts as client or freelancer (T7). A freelancer never sees a
 /// client's draft.
@@ -25,11 +26,17 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
   Widget build(BuildContext context) {
     final items = ref.watch(myContractsProvider(_role));
     return JobWorkspaceFrame(
-      title: 'Hợp đồng',
-      subtitle: 'Hợp đồng của các job bạn thuê hoặc nhận làm',
+      title: tr('Hợp đồng', 'Contracts'),
+      subtitle: tr(
+        'Hợp đồng của các job bạn thuê hoặc nhận làm',
+        'Contracts for jobs you hire for or work on',
+      ),
       children: [
         WorkspaceTabs(
-          labels: const ['Tôi là client', 'Tôi là freelancer'],
+          labels: [
+            tr('Tôi là client', 'I am the client'),
+            tr('Tôi là freelancer', 'I am the freelancer'),
+          ],
           selected: _role.index,
           onSelected: (i) => setState(() => _role = PartyRole.values[i]),
         ),
@@ -41,8 +48,14 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
               ? JobPanel(
                   child: Text(
                     _role == PartyRole.client
-                        ? 'Chưa có hợp đồng. Tạo hợp đồng từ proposal ở mục Quản lý job.'
-                        : 'Chưa có hợp đồng nào gửi cho bạn.',
+                        ? tr(
+                            'Chưa có hợp đồng. Tạo hợp đồng từ proposal ở mục Quản lý job.',
+                            'No contracts yet. Create one from a proposal in Manage jobs.',
+                          )
+                        : tr(
+                            'Chưa có hợp đồng nào gửi cho bạn.',
+                            'No contracts have been sent to you yet.',
+                          ),
                     style: workspaceText(12),
                   ),
                 )
@@ -88,7 +101,9 @@ class ContractCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      item.jobTitle.isEmpty ? 'Hợp đồng' : item.jobTitle,
+                      item.jobTitle.isEmpty
+                          ? tr('Hợp đồng', 'Contracts')
+                          : item.jobTitle,
                       style: workspaceText(13, strong: true),
                     ),
                   ),
@@ -103,12 +118,15 @@ class ContractCard extends StatelessWidget {
                 children: [
                   WorkspaceMeta(
                     Icons.history_rounded,
-                    'Phiên bản ${c.version}',
+                    tr('Phiên bản ${c.version}', 'Version ${c.version}'),
                   ),
                   if (item.boardPercent case final p?)
-                    WorkspaceMeta(Icons.view_kanban_outlined, 'Bảng task $p%'),
+                    WorkspaceMeta(
+                      Icons.view_kanban_outlined,
+                      tr('Bảng task $p%', 'Task board $p%'),
+                    ),
                   if (item.progressLevel >= 2)
-                    const WorkspaceBadge('Quá hạn', neutral: true),
+                    WorkspaceBadge(tr('Quá hạn', 'Overdue'), neutral: true),
                 ],
               ),
             ],

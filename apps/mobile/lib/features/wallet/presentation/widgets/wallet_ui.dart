@@ -7,6 +7,8 @@ import '../../../../core/router/route_names.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../../home/presentation/widgets/home_navigation_header.dart';
 import '../../../inbox/data/inbox_preview.dart';
+import '../../../../core/config/theme/app_colors.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class WalletFrame extends StatelessWidget {
   const WalletFrame({
@@ -48,7 +50,7 @@ class WalletFrame extends StatelessWidget {
                     children: [
                       if (showBack)
                         IconButton(
-                          tooltip: 'Quay lại ví',
+                          tooltip: tr('Quay lại ví', 'Back to wallet'),
                           icon: const Icon(Icons.arrow_back_rounded, size: 20),
                           onPressed: () => context.canPop()
                               ? context.pop()
@@ -96,10 +98,10 @@ class WalletPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.white,
+    color: AppColors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: AppRadius.cardMD,
-      side: const BorderSide(color: RefTokens.cardBorder),
+      side: BorderSide(color: RefTokens.cardBorder),
     ),
     clipBehavior: Clip.antiAlias,
     child: Padding(padding: padding, child: child),

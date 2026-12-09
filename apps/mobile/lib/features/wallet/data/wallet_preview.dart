@@ -1,5 +1,6 @@
 import '../../orders/data/orders_preview.dart';
 import '../../orders/data/orders_store.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Wallet figures (P7, X15/X16): there is no custodial balance. Money is VND
 /// in escrow (`/me/escrow-summary`) and the charts come from my orders; the
@@ -7,19 +8,21 @@ import '../../orders/data/orders_store.dart';
 
 /// History filter: money in (sales) or out (purchases).
 enum WalletFlow {
-  income('Thu nhập'),
-  spending('Chi tiêu');
+  income('Thu nhập', 'Income'),
+  spending('Chi tiêu', 'Spending');
 
-  const WalletFlow(this.label);
-  final String label;
+  const WalletFlow(this._vi, this._en);
+  final String _vi, _en;
+  String get label => tr(_vi, _en);
 }
 
 /// Contract work is not paid through Prova, so only digital products count.
 enum FinanceCategory {
-  asset('Mua sản phẩm số', 'Template, source code, ứng dụng');
+  asset;
 
-  const FinanceCategory(this.label, this.description);
-  final String label, description;
+  String get label => tr('Mua sản phẩm số', 'Digital product purchases');
+  String get description =>
+      tr('Template, source code, ứng dụng', 'Templates, source code, apps');
 }
 
 class FinanceEntry {

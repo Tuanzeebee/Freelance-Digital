@@ -19,11 +19,11 @@ String _clock(String iso) {
       : formatDate(t);
 }
 
-const _contextLabels = {
-  'order': 'Trao đổi về đơn hàng',
-  'job': 'Trao đổi về job',
-  'contract': 'Trao đổi về hợp đồng',
-  'asset': 'Trao đổi về tài sản',
+Map<String, String> get _contextLabels => {
+  'order': tr('Trao đổi về đơn hàng', 'About an order'),
+  'job': tr('Trao đổi về job', 'About a job'),
+  'contract': tr('Trao đổi về hợp đồng', 'About a contract'),
+  'asset': tr('Trao đổi về tài sản', 'About an asset'),
 };
 
 String _uuid() {
@@ -32,8 +32,7 @@ String _uuid() {
   b[6] = (b[6] & 0x0f) | 0x40;
   b[8] = (b[8] & 0x3f) | 0x80;
   final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
-  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
-      '${h.substring(16, 20)}-${h.substring(20)}';
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
 }
 
 typedef Dial = Future<WebSocket> Function(String url, List<String> protocols);
@@ -171,11 +170,11 @@ class ApiInbox extends InboxPreview {
         conversation(id) ??
         PreviewConversation(
           id: id,
-          name: name.isEmpty ? 'Người dùng Prova' : name,
+          name: name.isEmpty ? tr('Người dùng Prova', 'Prova user') : name,
           initials: name.isEmpty ? 'P' : initialsOf(name),
           subject:
               _contextLabels[_str(_m(j['last_context'])['kind'])] ??
-              'Tin nhắn trực tiếp',
+              tr('Tin nhắn trực tiếp', 'Direct message'),
           isOnline: peer['online'] == true,
           peerId: _str(peer['id']),
           messages: const [],
@@ -192,7 +191,7 @@ class ApiInbox extends InboxPreview {
         ..add(
           PreviewMessage(
             _str(j['last_message']).isEmpty
-                ? 'Chưa có tin nhắn'
+                ? tr('Chưa có tin nhắn', 'No messages yet')
                 : _str(j['last_message']),
             _clock(_str(j['updated_at'])),
           ),
@@ -328,9 +327,9 @@ class ApiInbox extends InboxPreview {
         for (final r in rows)
           PreviewMessage(
             r['call'] != null
-                ? 'Cuộc gọi'
+                ? tr('Cuộc gọi', 'Calls')
                 : _str(r['body']).isEmpty && r['attachment'] != null
-                ? 'Đã gửi một tệp'
+                ? tr('Đã gửi một tệp', 'Sent a file')
                 : _str(r['body']),
             _clock(_str(r['created_at'])),
             id: _str(r['id']),
@@ -408,7 +407,7 @@ class ApiInbox extends InboxPreview {
   @override
   Future<void> send(PreviewConversation conversation, String text) async {
     final c = conversation;
-    final draft = PreviewMessage(text, 'Đang gửi', isMine: true);
+    final draft = PreviewMessage(text, tr('Đang gửi', 'Sending'), isMine: true);
     c._messages.add(draft);
     _changed();
     try {

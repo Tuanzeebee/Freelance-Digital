@@ -10,6 +10,7 @@ import '../data/profile_models.dart';
 import '../providers/profile_providers.dart';
 import 'widgets/profile_ui.dart';
 import '../../../shared/widgets/store_purchase_notice.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// NFTs, sold assets and reviews of [username]; null is the signed-in user.
 class OnchainPortfolioScreen extends ConsumerStatefulWidget {
@@ -41,10 +42,18 @@ class _OnchainPortfolioScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Portfolio on-chain', style: AppTypography.headingLG),
+            Text(portfolioTitle(context), style: AppTypography.headingLG),
             const SizedBox(height: 3),
-            const Text(
-              'Tài sản, NFT và hoạt động blockchain minh bạch',
+            Text(
+              storeBuildOf(context)
+                  ? tr(
+                      'Tài sản, chứng nhận và hoạt động minh bạch',
+                      'Assets, proofs and open activity',
+                    )
+                  : tr(
+                      'Tài sản, NFT và hoạt động blockchain minh bạch',
+                      'Assets, NFTs and open blockchain activity',
+                    ),
               style: AppTypography.bodySM,
             ),
             const SizedBox(height: 12),
@@ -75,33 +84,33 @@ class _OnchainPortfolioScreenState
               stat(
                 Icons.token_outlined,
                 page.counts[PortfolioKind.nftOwned] ?? nfts.length,
-                'NFT sở hữu',
+                nftsOwnedLabel(context),
               ),
               stat(
                 Icons.view_in_ar_outlined,
                 page.counts[PortfolioKind.assetSold] ?? sold.length,
-                'Tài sản đã bán',
+                tr('Tài sản đã bán', 'Assets sold'),
               ),
               stat(
                 Icons.star_rounded,
                 ratingText(p.ratingAvg, p.ratingCount),
-                'Đánh giá (${p.ratingCount})',
+                tr('Đánh giá (${p.ratingCount})', 'Reviews (${p.ratingCount})'),
                 warm: true,
               ),
               stat(
                 Icons.storefront_outlined,
                 page.counts[PortfolioKind.assetListed] ?? 0,
-                'Đang bán',
+                tr('Đang bán', 'On sale'),
               ),
             ],
           ),
           const SizedBox(height: 6),
           ProfileTabs(
-            labels: const [
-              'NFT sở hữu',
-              'Tài sản đã bán',
-              'Đánh giá',
-              'On-chain',
+            labels: [
+              nftsOwnedLabel(context),
+              tr('Tài sản đã bán', 'Assets sold'),
+              tr('Đánh giá', 'Reviews'),
+              chainTabLabel(context),
             ],
             selected: _tab,
             onSelected: _select,
@@ -109,24 +118,31 @@ class _OnchainPortfolioScreenState
           const SizedBox(height: 14),
           if (_tab == 0) ...[
             nfts.isEmpty
-                ? const ProfileEmpty('Chưa có NFT nào.')
+                ? ProfileEmpty(
+                    storeBuildOf(context)
+                        ? tr('Chưa có chứng nhận nào.', 'No proofs yet.')
+                        : tr('Chưa có NFT nào.', 'No NFTs yet.'),
+                  )
                 : _NftStrip(nfts: nfts),
             const SizedBox(height: 12),
             Row(
               children: [
-                const Expanded(
-                  child: Text('Tài sản đã bán', style: AppTypography.headingSM),
+                Expanded(
+                  child: Text(
+                    tr('Tài sản đã bán', 'Assets sold'),
+                    style: AppTypography.headingSM,
+                  ),
                 ),
                 TextButton(
                   onPressed: () => _select(1),
-                  child: const Text('Xem tất cả'),
+                  child: Text(tr('Xem tất cả', 'See all')),
                 ),
               ],
             ),
           ],
           if (_tab <= 1) ...[
             if (sold.isEmpty && _tab == 1)
-              const ProfileEmpty('Chưa bán tài sản nào.'),
+              ProfileEmpty(tr('Chưa bán tài sản nào.', 'No assets sold yet.')),
             for (final item in _tab == 0 ? sold.take(3) : sold)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -144,7 +160,7 @@ class _OnchainPortfolioScreenState
             ),
           if (_tab == 0 || _tab == 3)
             ProfileChainCard(
-              facts: [('${nfts.length}', 'NFT sở hữu')],
+              facts: [('${nfts.length}', nftsOwnedLabel(context))],
               proofs: [
                 for (final i in page.items)
                   if (i.txHash != null)
@@ -189,9 +205,9 @@ class _NftStrip extends StatelessWidget {
                       fit: StackFit.expand,
                       children: [
                         nft.thumbnailUrl == null
-                            ? const ColoredBox(
+                            ? ColoredBox(
                                 color: AppColors.surfaceSecondary,
-                                child: Icon(
+                                child: const Icon(
                                   Icons.token_outlined,
                                   color: AppColors.primary,
                                 ),
@@ -214,7 +230,9 @@ class _NftStrip extends StatelessWidget {
                                   vertical: 3,
                                 ),
                                 child: Text(
-                                  'Đã mint',
+                                  storeBuildOf(context)
+                                      ? tr('Đã ghi nhận', 'Recorded')
+                                      : tr('Đã mint', 'Minted'),
                                   style: AppTypography.labelSM.copyWith(
                                     color: AppColors.textOnDark,
                                   ),
@@ -236,9 +254,12 @@ class _NftStrip extends StatelessWidget {
                     color: AppColors.textPrimary,
                   ),
                 ),
-                Text(portfolioCaption(nft), style: AppTypography.bodySM),
+                Text(
+                  portfolioCaption(nft, store: storeBuildOf(context)),
+                  style: AppTypography.bodySM,
+                ),
                 if (!storeBuildOf(context))
-                  const Text('Fuji · Demo', style: AppTypography.labelSM),
+                  Text('Fuji · Demo', style: AppTypography.labelSM),
               ],
             ),
           ),
@@ -267,7 +288,7 @@ class _SoldAsset extends StatelessWidget {
           child: ClipRRect(
             borderRadius: AppRadius.input,
             child: item.thumbnailUrl == null
-                ? const ColoredBox(color: AppColors.surfaceSecondary)
+                ? ColoredBox(color: AppColors.surfaceSecondary)
                 : ProfileImage(item.thumbnailUrl!),
           ),
         ),
@@ -277,7 +298,10 @@ class _SoldAsset extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(item.title, style: AppTypography.headingSM),
-              Text(portfolioCaption(item), style: AppTypography.bodySM),
+              Text(
+                portfolioCaption(item, store: storeBuildOf(context)),
+                style: AppTypography.bodySM,
+              ),
             ],
           ),
         ),

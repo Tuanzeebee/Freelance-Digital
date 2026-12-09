@@ -11,6 +11,7 @@ import '../../../../core/config/theme/app_typography.dart';
 import '../../../../shared/widgets/primary_button.dart';
 import '../../../../shared/widgets/prova_logo.dart';
 import 'onboarding_progress.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// Shared onboarding chrome with scrollable content and a fixed bottom CTA.
 class OnboardingScaffold extends StatelessWidget {
@@ -20,7 +21,7 @@ class OnboardingScaffold extends StatelessWidget {
     required this.title,
     required this.description,
     required this.content,
-    this.buttonLabel = 'Tiếp tục',
+    this.buttonLabel,
     this.illustration,
     this.footer,
     required this.onContinue,
@@ -29,7 +30,7 @@ class OnboardingScaffold extends StatelessWidget {
   final int step;
   final String title;
   final String description;
-  final String buttonLabel;
+  final String? buttonLabel; // null: Tiếp tục / Continue
   final Widget? illustration;
   final Widget Function(BuildContext, double)? footer;
   final Widget Function(BuildContext context, double scale) content;
@@ -37,7 +38,7 @@ class OnboardingScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.dark.copyWith(
+    value: AppColors.statusBarStyle.copyWith(
       statusBarColor: Colors.transparent,
       systemNavigationBarColor: AppColors.surface,
       systemNavigationBarIconBrightness: Brightness.dark,
@@ -175,7 +176,9 @@ class OnboardingScaffold extends StatelessWidget {
                                       opacity: onContinue == null ? 0.45 : 1,
                                       child: PrimaryButton(
                                         key: const Key('onboarding-continue'),
-                                        label: buttonLabel,
+                                        label:
+                                            buttonLabel ??
+                                            tr('Tiếp tục', 'Continue'),
                                         height: math.max(
                                           48,
                                           48 * scale * textScale,
@@ -214,7 +217,7 @@ class _BrandLabel extends StatelessWidget {
     children: [
       Text('Prova', style: AppTypography.displayLarge.copyWith(height: 1)),
       const SizedBox(height: 3),
-      const Text(
+      Text(
         'Decentralized Digital Assets Marketplace',
         style: AppTypography.bodySM,
       ),

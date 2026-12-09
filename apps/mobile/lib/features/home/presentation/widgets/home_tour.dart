@@ -6,6 +6,7 @@ import '../../../../core/providers/core_providers.dart';
 import '../../../../shared/widgets/store_purchase_notice.dart';
 import '../../../auth/providers/me_provider.dart';
 import '../../../../shared/widgets/guided_tour.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// Saved in `accounts.tours_seen`, next to the web tours (ADR-052).
 const mobileHomeTour = 'mobile-home';
@@ -34,77 +35,110 @@ abstract final class HomeTour {
   static List<TourStep> stepsFor({required bool storeBuild}) => [
     TourStep(
       target: search,
-      title: 'Tìm kiếm',
-      body: 'Tìm mã nguồn, template, ứng dụng theo từ khóa hoặc loại.',
+      title: tr('Tìm kiếm', 'Search'),
+      body: tr(
+        'Tìm mã nguồn, template, ứng dụng theo từ khóa hoặc loại.',
+        'Search source code, templates and apps by keyword or type.',
+      ),
     ),
     TourStep(
       target: orders,
-      title: 'Đơn hàng của tôi',
+      title: tr('Đơn hàng của tôi', 'My orders'),
       body: storeBuild
-          ? 'Theo dõi đơn hàng và trạng thái của đơn.'
-          : 'Theo dõi đơn đã mua và trạng thái thanh toán.',
+          ? tr(
+              'Theo dõi đơn hàng và trạng thái của đơn.',
+              'Track your orders and their status.',
+            )
+          : tr(
+              'Theo dõi đơn đã mua và trạng thái thanh toán.',
+              'Track what you bought and its payment status.',
+            ),
     ),
     TourStep(
       target: bell,
-      title: 'Thông báo',
-      body: 'Chấm đỏ nghĩa là bạn có thông báo chưa đọc.',
+      title: tr('Thông báo', 'Notifications'),
+      body: tr(
+        'Chấm đỏ nghĩa là bạn có thông báo chưa đọc.',
+        'A red dot means you have unread notifications.',
+      ),
     ),
     TourStep(
       target: menu,
       title: 'Menu',
-      body:
-          'Không gian làm việc (Marketplace, đăng job, đơn hàng, '
-          'Portfolio), Cài đặt, Ngôn ngữ, Đăng xuất '
-          'và xem lại hướng dẫn này.',
+      body: tr(
+        'Không gian làm việc (Marketplace, đăng job, đơn hàng, Portfolio), Cài đặt, Ngôn ngữ, Đăng xuất và xem lại hướng dẫn này.',
+        'Workspace (Marketplace, post a job, orders, portfolio), Settings, Language, Sign out, and this guide again.',
+      ),
     ),
     TourStep(
       target: hero,
-      title: 'Khám phá nhanh',
+      title: tr('Khám phá nhanh', 'Quick start'),
       body: storeBuild
-          ? 'Vuốt qua các thẻ để vào Marketplace, AI Matching, '
-                'đơn hàng và Portfolio.'
-          : 'Vuốt qua các thẻ để vào Marketplace, AI Matching, '
-                'đơn hàng và Portfolio on-chain.',
+          ? tr(
+              'Vuốt qua các thẻ để vào Marketplace, AI Matching, đơn hàng và Portfolio.',
+              'Swipe through the cards to open the Marketplace, AI Matching, orders and your portfolio.',
+            )
+          : tr(
+              'Vuốt qua các thẻ để vào Marketplace, AI Matching, đơn hàng và Portfolio on-chain.',
+              'Swipe through the cards to open the Marketplace, AI Matching, orders and your on-chain portfolio.',
+            ),
     ),
     TourStep(
       target: hire,
-      title: 'Thuê Freelancer',
-      body:
-          'Đăng dự án kèm ngân sách, nhận đề xuất từ freelancer '
-          'và chọn người phù hợp nhất.',
+      title: tr('Thuê Freelancer', 'Hire a freelancer'),
+      body: tr(
+        'Đăng dự án kèm ngân sách, nhận đề xuất từ freelancer và chọn người phù hợp nhất.',
+        'Post a project with a budget, get proposals from freelancers and pick the best fit.',
+      ),
     ),
     TourStep(
       target: buy,
-      title: storeBuild ? 'Xem tài sản số' : 'Mua tài sản số',
+      title: storeBuild
+          ? tr('Xem tài sản số', 'Browse digital assets')
+          : tr('Mua tài sản số', 'Buy digital assets'),
       body: storeBuild
-          ? 'Xem source code, template, plugin có sẵn '
-                'và nhắn tin với người bán.'
-          : 'Mua source code, template, plugin có sẵn; '
-                'tiền được giữ ký quỹ đến khi bạn nhận hàng.',
+          ? tr(
+              'Xem source code, template, plugin có sẵn và nhắn tin với người bán.',
+              'Browse ready-made source code, templates and plugins, and message the seller.',
+            )
+          : tr(
+              'Mua source code, template, plugin có sẵn; tiền được giữ ký quỹ đến khi bạn nhận hàng.',
+              'Buy ready-made source code, templates and plugins; your money is held until you receive them.',
+            ),
     ),
     TourStep(
       target: shortcuts,
-      title: 'Tính năng chính',
+      title: tr('Tính năng chính', 'Key features'),
       body: storeBuild
-          ? 'AI Matching ghép bạn với freelancer phù hợp, '
-                'Dispute Resolution xử lý tranh chấp.'
-          : 'AI Matching ghép bạn với freelancer phù hợp, Smart Contract '
-                'giữ tiền ký quỹ, NFT chứng nhận quyền sở hữu, '
-                'Dispute Resolution xử lý tranh chấp.',
+          ? tr(
+              'AI Matching ghép bạn với freelancer phù hợp, Dispute Resolution xử lý tranh chấp.',
+              'AI Matching pairs you with the right freelancer; Dispute Resolution handles disagreements.',
+            )
+          : tr(
+              'AI Matching ghép bạn với freelancer phù hợp, Smart Contract giữ tiền ký quỹ, NFT chứng nhận quyền sở hữu, Dispute Resolution xử lý tranh chấp.',
+              'AI Matching pairs you with the right freelancer, a Smart Contract holds the payment, an NFT proves ownership, and Dispute Resolution handles disagreements.',
+            ),
     ),
     TourStep(
       target: featured,
-      title: 'Tài sản số nổi bật',
-      body: 'Nhấn vào tài sản để xem chi tiết, "Xem tất cả" để mở Marketplace.',
+      title: tr('Tài sản số nổi bật', 'Featured digital assets'),
+      body: tr(
+        'Nhấn vào tài sản để xem chi tiết, "Xem tất cả" để mở Marketplace.',
+        'Tap an asset for details, or "See all" to open the Marketplace.',
+      ),
     ),
     TourStep(
       target: nav,
-      title: 'Thanh điều hướng',
+      title: tr('Thanh điều hướng', 'Navigation bar'),
       body: storeBuild
-          ? 'Chuyển giữa Trang chủ, Khám phá, Tin nhắn, Tài khoản và Thêm. '
-                'Mở Thêm để truy cập các tiện ích.'
-          : 'Chuyển giữa Trang chủ, Khám phá, Tin nhắn, Tài khoản và Thêm. '
-                'Mở Thêm để truy cập Ví và các tiện ích.',
+          ? tr(
+              'Chuyển giữa Trang chủ, Khám phá, Tin nhắn, Tài khoản và Thêm. Mở Thêm để truy cập các tiện ích.',
+              'Switch between Home, Explore, Messages, Account and More. Open More for the tools.',
+            )
+          : tr(
+              'Chuyển giữa Trang chủ, Khám phá, Tin nhắn, Tài khoản và Thêm. Mở Thêm để truy cập Ví và các tiện ích.',
+              'Switch between Home, Explore, Messages, Account and More. Open More for your wallet and tools.',
+            ),
     ),
   ];
 

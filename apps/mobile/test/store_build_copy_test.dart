@@ -6,6 +6,7 @@ import 'package:freelance_digital_mobile/core/config/theme/app_theme.dart';
 import 'package:freelance_digital_mobile/core/providers/core_providers.dart';
 import 'package:freelance_digital_mobile/core/router/app_router.dart';
 import 'package:freelance_digital_mobile/core/router/route_names.dart';
+import 'package:freelance_digital_mobile/features/home/presentation/widgets/home_artwork.dart';
 
 const _storeConfig = AppConfig(
   apiOrigin: '',
@@ -33,9 +34,7 @@ Future<void> _pump(WidgetTester tester, String location, bool store) async {
   addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        if (store) appConfigProvider.overrideWithValue(_storeConfig),
-      ],
+      overrides: [if (store) appConfigProvider.overrideWithValue(_storeConfig)],
       child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
     ),
   );
@@ -62,4 +61,15 @@ void main() {
     await _pump(tester, RouteNames.home, false);
     expect(find.textContaining('Smart Escrow'), findsWidgets);
   });
+
+  // The trust artwork has no NFT badge, so the Play build shows it too.
+  for (final store in [true, false]) {
+    testWidgets('home_hero_shows_artwork_store_$store', (tester) async {
+      await _pump(tester, RouteNames.home, store);
+      expect(
+        find.byWidgetPredicate((w) => w is HomeArtwork && w.file == 'hero'),
+        findsOneWidget,
+      );
+    });
+  }
 }

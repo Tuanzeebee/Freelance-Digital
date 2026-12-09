@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
 import 'auth_session.dart';
+import '../../../core/config/app_prefs.dart';
 
 abstract interface class DeviceCredentials {
   Future<bool> canUseBiometrics();
@@ -11,6 +12,11 @@ abstract interface class DeviceCredentials {
   Future<String?> unlockRefreshToken();
   Future<void> saveRefreshToken(String value);
   Future<void> clear();
+
+  /// This phone has signed in once, so the onboarding intro is skipped.
+  /// [clear] keeps it: sign-out must not bring the intro back.
+  Future<bool> readIntroSeen();
+  Future<void> markIntroSeen();
 }
 
 /// The OS protects the token itself; a successful UI callback cannot unlock it.
@@ -29,7 +35,10 @@ class SecureDeviceCredentials implements DeviceCredentials {
   Future<bool> _askFingerprint() =>
       _confirm?.call() ??
       _auth.authenticate(
-        localizedReason: 'Xác thực để đăng nhập nhanh Prova',
+        localizedReason: tr(
+          'Xác thực để đăng nhập nhanh Prova',
+          'Verify to sign in to Prova quickly',
+        ),
         biometricOnly: true,
       );
   static const _metadata = FlutterSecureStorage(
@@ -39,19 +48,21 @@ class SecureDeviceCredentials implements DeviceCredentials {
       accessibility: KeychainAccessibility.unlocked_this_device,
     ),
   );
-  static const _protected = FlutterSecureStorage(
+  static FlutterSecureStorage get _protected => FlutterSecureStorage(
     aOptions: AndroidOptions.biometric(
       storageNamespace: 'prova_login_biometric',
       enforceBiometrics: true,
       requireBiometricsPerOperation: false,
       biometricType: AndroidBiometricType.strongBiometricOnly,
       resetOnError: false,
-      biometricPromptTitle: 'Đăng nhập nhanh Prova',
-      biometricPromptSubtitle:
-          'Xác thực để mở hoặc lưu phiên đăng nhập của bạn',
-      biometricPromptNegativeButton: 'Dùng OTP',
+      biometricPromptTitle: tr('Đăng nhập nhanh Prova', 'Prova quick sign-in'),
+      biometricPromptSubtitle: tr(
+        'Xác thực để mở hoặc lưu phiên đăng nhập của bạn',
+        'Verify to open or save your sign-in session',
+      ),
+      biometricPromptNegativeButton: tr('Dùng OTP', 'Use a code'),
     ),
-    iOptions: IOSOptions(
+    iOptions: const IOSOptions(
       accountName: 'prova_login_biometric',
       accessibility: KeychainAccessibility.passcode,
       accessControlFlags: [AccessControlFlag.biometryCurrentSet],
@@ -98,4 +109,11 @@ class SecureDeviceCredentials implements DeviceCredentials {
     await _metadata.delete(key: 'account');
     await _protected.delete(key: 'refresh_token');
   }
+
+  @override
+  Future<bool> readIntroSeen() async =>
+      await _metadata.read(key: 'intro_seen') == '1';
+  @override
+  Future<void> markIntroSeen() =>
+      _metadata.write(key: 'intro_seen', value: '1');
 }

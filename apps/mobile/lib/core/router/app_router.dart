@@ -182,12 +182,10 @@ List<RouteBase> _routes(
     GoRoute(
       path: RouteNames.onboarding,
       redirect: (_, __) {
-        if (auth.ready) {
-          return auth.remembered != null ? RouteNames.login : null;
-        }
-        return auth.initialize().then(
-          (_) => auth.remembered != null ? RouteNames.login : null,
-        );
+        String? skipIntro() =>
+            auth.remembered != null || auth.introSeen ? RouteNames.login : null;
+        if (auth.ready) return skipIntro();
+        return auth.initialize().then((_) => skipIntro());
       },
       builder: (_, __) => const OnboardingScreen(),
     ),
@@ -333,7 +331,7 @@ List<RouteBase> _routes(
                 ),
                 GoRoute(
                   path: RouteNames.jobListSegment,
-                  builder: (_, __) => JobListScreen(inbox: inbox),
+                  builder: (_, __) => const JobListScreen(),
                 ),
                 GoRoute(
                   path: RouteNames.jobContractsSegment,
@@ -531,6 +529,9 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.loginSocial,
+      redirect: (_, __) => auth.api.configured && !auth.privy.configured
+          ? RouteNames.loginMethods
+          : null,
       builder: (_, state) => SocialLoginScreen(
         initialProvider: state.uri.queryParameters['provider'],
         auth: auth,

@@ -15,6 +15,8 @@ import '../providers/jobs_providers.dart';
 import 'widgets/apply_profile_sheet.dart';
 import 'widgets/job_attachments.dart';
 import 'widgets/jobs_ui.dart';
+import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// A job's detail and the proposal form (T4: an NDA job shows only its
 /// summary until the reader signs).
@@ -27,10 +29,10 @@ class JobApplicationScreen extends ConsumerWidget {
     final view = ref.watch(jobViewProvider(jobId));
     return view.when(
       data: (v) => _ApplyForm(key: ValueKey(v.access), view: v),
-      loading: () => const JobsPage(
+      loading: () => JobsPage(
         subtitle: '',
-        title: 'Ứng tuyển',
-        children: [
+        title: tr('Ứng tuyển', 'Apply'),
+        children: const [
           Padding(
             padding: EdgeInsets.all(32),
             child: Center(child: CircularProgressIndicator()),
@@ -39,7 +41,7 @@ class JobApplicationScreen extends ConsumerWidget {
       ),
       error: (e, _) => JobsPage(
         subtitle: '',
-        title: 'Ứng tuyển',
+        title: tr('Ứng tuyển', 'Apply'),
         children: [
           AsyncView(
             value: view,
@@ -79,14 +81,20 @@ String groupVnd(int value) => value.toString().replaceAllMapped(
 String? priceError(String text) {
   final v = parseVnd(text);
   return v == null || v < JobLimits.minVnd || v > JobLimits.maxVnd
-      ? 'Giá đề xuất từ ${formatVnd(JobLimits.minVnd)} đến ${formatVnd(JobLimits.maxVnd)}.'
+      ? tr(
+          'Giá đề xuất từ ${formatVnd(JobLimits.minVnd)} đến ${formatVnd(JobLimits.maxVnd)}.',
+          'Proposed price from ${formatVnd(JobLimits.minVnd)} to ${formatVnd(JobLimits.maxVnd)}.',
+        )
       : null;
 }
 
 String? daysError(String text) {
   final v = int.tryParse(text.trim());
   return v == null || v < 1 || v > JobLimits.maxDays
-      ? 'Từ 1 đến ${JobLimits.maxDays} ngày.'
+      ? tr(
+          'Từ 1 đến ${JobLimits.maxDays} ngày.',
+          '1 to ${JobLimits.maxDays} days.',
+        )
       : null;
 }
 
@@ -141,13 +149,21 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
                 targetId: job.id,
               ),
             ),
-      title: 'Ứng tuyển',
+      title: tr('Ứng tuyển', 'Apply'),
       subtitle: locked
-          ? 'Job bảo mật: ký NDA để xem chi tiết và ứng tuyển'
-          : 'Gửi đề xuất của bạn cho dự án này',
+          ? tr(
+              'Job bảo mật: ký NDA để xem chi tiết và ứng tuyển',
+              'Confidential job: sign the NDA to see details and apply',
+            )
+          : tr(
+              'Gửi đề xuất của bạn cho dự án này',
+              'Send your proposal for this project',
+            ),
       action: JobAction(
         key: const Key('job-primary-action'),
-        label: locked ? 'Đọc và ký NDA' : 'Gửi ứng tuyển',
+        label: locked
+            ? tr('Đọc và ký NDA', 'Read and sign the NDA')
+            : tr('Gửi ứng tuyển', 'Send application'),
         icon: locked ? Icons.lock_open_rounded : Icons.send_outlined,
         onPressed: _busy || job.status != JobStatus.open || missing.isNotEmpty
             ? null
@@ -165,7 +181,10 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Hãy thêm tiêu đề và kỹ năng vào hồ sơ trước khi gửi.',
+                      tr(
+                        'Hãy thêm tiêu đề và kỹ năng vào hồ sơ trước khi gửi.',
+                        'Add a title and skills to your profile before sending.',
+                      ),
                       style: JobsStyle.text(12.5),
                     ),
                   ),
@@ -173,7 +192,7 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
                   TextButton(
                     onPressed: () =>
                         showApplyProfileSheet(context, me!, missing),
-                    child: const Text('Bổ sung hồ sơ'),
+                    child: Text(tr('Bổ sung hồ sơ', 'Complete profile')),
                   ),
                 ],
               ),
@@ -192,7 +211,7 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
                     width: 83 * s,
                     child: JobAction(
                       compact: true,
-                      label: 'Xem chi tiết',
+                      label: tr('Xem chi tiết', 'View details'),
                       outlined: true,
                       onPressed: _details,
                     ),
@@ -203,7 +222,10 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
                 if (job.status != JobStatus.open) ...[
                   SizedBox(height: 8 * s),
                   Text(
-                    'Job đã đóng, không nhận ứng tuyển mới.',
+                    tr(
+                      'Job đã đóng, không nhận ứng tuyển mới.',
+                      'This job is closed and takes no new applications.',
+                    ),
                     style: JobsStyle.text(11.5, color: JobsStyle.muted),
                   ),
                 ],
@@ -226,7 +248,7 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   JobFieldLabel(
-                    'Thư giới thiệu',
+                    tr('Thư giới thiệu', 'Cover letter'),
                     required: true,
                     counter:
                         '${_intro.text.trim().runes.length}/${JobLimits.maxLetter}',
@@ -240,14 +262,19 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
                     style: JobsStyle.text(12.5, color: JobsStyle.muted),
                     decoration: JobsStyle.input(
                       context,
-                      hint:
-                          'Giới thiệu kinh nghiệm và cách bạn sẽ làm dự án này. Có thể dán link portfolio.',
+                      hint: tr(
+                        'Giới thiệu kinh nghiệm và cách bạn sẽ làm dự án này. Có thể dán link portfolio.',
+                        'Describe your experience and how you would do this project. You can paste a portfolio link.',
+                      ),
                     ).copyWith(counterText: ''),
                     onChanged: (_) => setState(() {}),
                     validator: (value) {
                       final n = (value ?? '').trim().runes.length;
                       return n < JobLimits.minLetter
-                          ? 'Thư giới thiệu tối thiểu ${JobLimits.minLetter} ký tự.'
+                          ? tr(
+                              'Thư giới thiệu tối thiểu ${JobLimits.minLetter} ký tự.',
+                              'The cover letter needs at least ${JobLimits.minLetter} characters.',
+                            )
                           : null;
                     },
                   ),
@@ -260,8 +287,8 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const JobFieldLabel(
-                              'Mức phí đề xuất (VND)',
+                            JobFieldLabel(
+                              tr('Mức phí đề xuất (VND)', 'Proposed fee (VND)'),
                               required: true,
                             ),
                             TextFormField(
@@ -289,8 +316,8 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const JobFieldLabel(
-                              'Số ngày hoàn thành',
+                            JobFieldLabel(
+                              tr('Số ngày hoàn thành', 'Days to finish'),
                               required: true,
                             ),
                             TextFormField(
@@ -306,7 +333,7 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
                               ),
                               decoration: JobsStyle.input(
                                 context,
-                                prefix: const Icon(
+                                prefix: Icon(
                                   Icons.calendar_month_outlined,
                                   size: 17,
                                   color: JobsStyle.muted,
@@ -353,14 +380,14 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
         ..invalidate(myProposalsProvider)
         ..invalidate(jobViewProvider(job.id));
       if (!mounted) return;
-      _say('Đã gửi ứng tuyển.');
+      _say(tr('Đã gửi ứng tuyển.', 'Application sent.'));
       context.pushReplacement(RouteNames.jobApplications);
     } catch (e) {
       if (mounted) {
         _say(
           errorText(e),
           action: SnackBarAction(
-            label: 'Xem danh sách',
+            label: tr('Xem danh sách', 'View list'),
             onPressed: () => context.push(RouteNames.jobApplications),
           ),
         );
@@ -379,7 +406,12 @@ class _ApplyFormState extends ConsumerState<_ApplyForm> {
       builder: (_) => NdaSheet(jobId: job.id),
     );
     if (signed == true && mounted) {
-      _say('Đã ký NDA. Bạn có thể xem chi tiết và ứng tuyển.');
+      _say(
+        tr(
+          'Đã ký NDA. Bạn có thể xem chi tiết và ứng tuyển.',
+          'NDA signed. You can now see the details and apply.',
+        ),
+      );
       ref.invalidate(jobViewProvider(job.id));
     }
   }
@@ -409,7 +441,7 @@ class _NdaNotice extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Job bảo mật (NDA)',
+                tr('Job bảo mật (NDA)', 'Confidential job (NDA)'),
                 style: JobsStyle.text(13.5, weight: FontWeight.w700),
               ),
             ),
@@ -421,13 +453,19 @@ class _NdaNotice extends StatelessWidget {
         if (job.ndaPenaltyVnd > 0) ...[
           const SizedBox(height: 8),
           Text(
-            'Phí phạt khi vi phạm: ${formatVnd(job.ndaPenaltyVnd)}',
+            tr(
+              'Phí phạt khi vi phạm: ${formatVnd(job.ndaPenaltyVnd)}',
+              'Breach penalty: ${formatVnd(job.ndaPenaltyVnd)}',
+            ),
             style: JobsStyle.text(12, color: JobsStyle.muted),
           ),
         ],
         const SizedBox(height: 8),
         Text(
-          'Ký NDA để xem mô tả, file đính kèm và gửi ứng tuyển.',
+          tr(
+            'Ký NDA để xem mô tả, file đính kèm và gửi ứng tuyển.',
+            'Sign the NDA to see the description and attachments and to apply.',
+          ),
           style: JobsStyle.text(12, color: JobsStyle.muted),
         ),
       ],
@@ -444,7 +482,7 @@ class _VerifiedBox extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(9 * s),
       decoration: BoxDecoration(
-        color: const Color(0xFFEDFCF5),
+        color: AppColors.tone(const Color(0xFFEDFCF5), const Color(0xFF0B2E22)),
         border: Border.all(color: const Color(0xFFC4EEDD)),
         borderRadius: BorderRadius.circular(11),
       ),
@@ -461,7 +499,10 @@ class _VerifiedBox extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Hồ sơ của bạn đã được xác minh',
+                  tr(
+                    'Hồ sơ của bạn đã được xác minh',
+                    'Your profile is verified',
+                  ),
                   style: JobsStyle.text(
                     10.5,
                     color: const Color(0xFF067641),
@@ -470,7 +511,10 @@ class _VerifiedBox extends StatelessWidget {
                 ),
                 SizedBox(height: 2 * s),
                 Text(
-                  'Tăng độ tin cậy và cơ hội được chọn',
+                  tr(
+                    'Tăng độ tin cậy và cơ hội được chọn',
+                    'More trust and a better chance of being picked',
+                  ),
                   style: JobsStyle.text(9, color: JobsStyle.muted),
                 ),
               ],
@@ -516,32 +560,46 @@ class JobDetailsSheet extends StatelessWidget {
               children: [
                 if (job.level != null)
                   Text(
-                    'Cấp độ: ${job.level!.label}',
+                    tr(
+                      'Cấp độ: ${job.level!.label}',
+                      'Level: ${job.level!.label}',
+                    ),
                     style: JobsStyle.text(12, color: JobsStyle.muted),
                   ),
                 if (job.projectType != null)
                   Text(
-                    'Loại dự án: ${job.projectType!.label}',
+                    tr(
+                      'Loại dự án: ${job.projectType!.label}',
+                      'Project type: ${job.projectType!.label}',
+                    ),
                     style: JobsStyle.text(12, color: JobsStyle.muted),
                   ),
                 if (job.deadline.isNotEmpty)
                   Text(
-                    'Hạn chót: ${formatDeadline(job.deadline)}',
+                    tr(
+                      'Hạn chót: ${formatDeadline(job.deadline)}',
+                      'Deadline: ${formatDeadline(job.deadline)}',
+                    ),
                     style: JobsStyle.text(12, color: JobsStyle.muted),
                   ),
                 Text(
-                  '${view.applicantsCount} người đã ứng tuyển',
+                  tr(
+                    '${view.applicantsCount} người đã ứng tuyển',
+                    '${view.applicantsCount} applicants',
+                  ),
                   style: JobsStyle.text(12, color: JobsStyle.muted),
                 ),
               ],
             ),
             section(
-              view.summaryOnly ? 'Tóm tắt' : 'Mô tả',
+              view.summaryOnly
+                  ? tr('Tóm tắt', 'Summary')
+                  : tr('Mô tả', 'Description'),
               Text(jobBlurb(view), style: JobsStyle.text(13.5)),
             ),
             if (job.deliverables.isNotEmpty)
               section(
-                'Sản phẩm bàn giao',
+                tr('Sản phẩm bàn giao', 'Deliverables'),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -552,7 +610,7 @@ class JobDetailsSheet extends StatelessWidget {
               ),
             if (job.targetAudience.isNotEmpty)
               section(
-                'Đối tượng người dùng',
+                tr('Đối tượng người dùng', 'Target users'),
                 Text(job.targetAudience, style: JobsStyle.text(13)),
               ),
             if (job.figmaUrl.isNotEmpty)
@@ -562,10 +620,10 @@ class JobDetailsSheet extends StatelessWidget {
               ),
             if (view.attachments.isNotEmpty)
               section(
-                'Tài liệu của client',
+                tr('Tài liệu của client', 'Client documents'),
                 JobAttachments(jobId: job.id, attachments: view.attachments),
               ),
-            section('Kỹ năng', JobTags(labels: job.skills)),
+            section(tr('Kỹ năng', 'Skills'), JobTags(labels: job.skills)),
           ],
         ),
       ),
@@ -601,7 +659,10 @@ class _NdaSheetState extends ConsumerState<NdaSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Thỏa thuận bảo mật (NDA)',
+                tr(
+                  'Thỏa thuận bảo mật (NDA)',
+                  'Non-disclosure agreement (NDA)',
+                ),
                 style: JobsStyle.text(16, weight: FontWeight.w700),
               ),
               const SizedBox(height: 10),
@@ -613,7 +674,10 @@ class _NdaSheetState extends ConsumerState<NdaSheet> {
               if (t.penaltyVnd > 0) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Phí phạt khi vi phạm: ${formatVnd(t.penaltyVnd)}',
+                  tr(
+                    'Phí phạt khi vi phạm: ${formatVnd(t.penaltyVnd)}',
+                    'Breach penalty: ${formatVnd(t.penaltyVnd)}',
+                  ),
                   style: JobsStyle.text(12, weight: FontWeight.w600),
                 ),
               ],
@@ -624,7 +688,10 @@ class _NdaSheetState extends ConsumerState<NdaSheet> {
                 controlAffinity: ListTileControlAffinity.leading,
                 onChanged: (v) => setState(() => _agreed = v ?? false),
                 title: Text(
-                  'Tôi đã đọc và đồng ý với thỏa thuận này.',
+                  tr(
+                    'Tôi đã đọc và đồng ý với thỏa thuận này.',
+                    'I have read and agree to this agreement.',
+                  ),
                   style: JobsStyle.text(12.5),
                 ),
               ),
@@ -639,7 +706,7 @@ class _NdaSheetState extends ConsumerState<NdaSheet> {
               FilledButton(
                 key: const Key('nda-sign'),
                 onPressed: !_agreed || _busy ? null : () => _sign(t.ndaHash),
-                child: const Text('Ký NDA'),
+                child: Text(tr('Ký NDA', 'Sign NDA')),
               ),
             ],
           ),

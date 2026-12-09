@@ -2,6 +2,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../shared/widgets/project_limit.dart';
 import 'market_repository.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// One license tier of an asset (ADR-050). Every field the server sent is
 /// kept so a later PATCH cannot drop what this app does not show.
@@ -97,14 +98,18 @@ class SellerAsset {
   String get etag => '"${updatedAt.microsecondsSinceEpoch}"';
 
   String get statusLabel => switch (status) {
-    'REGISTERED' => listed ? 'Đang bán' : 'Tạm ngừng bán',
-    'DRAFT' || 'PENDING' => 'Đang tải lên',
-    'DETECTING' => 'Đang đối chiếu mã nguồn',
-    'PASSED' || 'REGISTERING' => 'Chờ đăng ký on-chain',
-    'HOLD' => 'Chờ duyệt',
-    'REJECTED' => 'Bị từ chối',
-    'FAILED' || 'UPLOAD_FAILED' => 'Lỗi xử lý',
-    'ABANDONED' => 'Đã huỷ',
+    'REGISTERED' =>
+      listed ? tr('Đang bán', 'On sale') : tr('Tạm ngừng bán', 'Paused'),
+    'DRAFT' || 'PENDING' => tr('Đang tải lên', 'Uploading'),
+    'DETECTING' => tr('Đang đối chiếu mã nguồn', 'Checking the source code'),
+    'PASSED' || 'REGISTERING' => tr(
+      'Chờ đăng ký trên blockchain',
+      'Waiting for blockchain registration',
+    ),
+    'HOLD' => tr('Chờ duyệt', 'Awaiting approval'),
+    'REJECTED' => tr('Bị từ chối', 'Rejected'),
+    'FAILED' || 'UPLOAD_FAILED' => tr('Lỗi xử lý', 'Processing error'),
+    'ABANDONED' => tr('Đã huỷ', 'Cancelled'),
     _ => status,
   };
 }
@@ -254,7 +259,7 @@ class PreviewSellerRepository implements SellerRepository {
       ),
       SellerAsset(
         id: 'a2',
-        title: 'Bộ icon Fintech',
+        title: 'Bộ icon Fintech', // vi-only: preview demo data
         status: 'DETECTING',
         saleStatus: 'DRAFT',
         updatedAt: DateTime(2026, 11, 10),

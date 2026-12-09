@@ -10,6 +10,7 @@ import '../data/contract_rules.dart';
 import '../data/contracts_repository.dart';
 import '../providers/contracts_providers.dart';
 import 'widgets/contract_sheets.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// The task board of a signed contract (ADR-018), column by column for a
 /// phone: the freelancer creates it from a template, adds cards, moves them
@@ -50,9 +51,12 @@ class _ContractBoardScreenState extends ConsumerState<ContractBoardScreen> {
   Future<void> _addCard(BoardColumn column) async {
     final title = await askReason(
       context,
-      title: 'Thêm thẻ vào "${column.name}"',
-      hint: 'Tên công việc',
-      action: 'Thêm thẻ',
+      title: tr(
+        'Thêm thẻ vào "${column.name}"',
+        'Add a card to "${column.name}"',
+      ),
+      hint: tr('Tên công việc', 'Task name'),
+      action: tr('Thêm thẻ', 'Add card'),
       max: 120,
     );
     if (title == null) return;
@@ -63,7 +67,7 @@ class _ContractBoardScreenState extends ConsumerState<ContractBoardScreen> {
   Widget build(BuildContext context) {
     final value = ref.watch(contractBoardProvider(_id));
     return JobWorkspaceFrame(
-      title: 'Bảng task',
+      title: tr('Bảng task', 'Task board'),
       backFallback: RouteNames.contractPath(_id),
       children: [
         AsyncView(
@@ -79,7 +83,10 @@ class _ContractBoardScreenState extends ConsumerState<ContractBoardScreen> {
     if (!b.writer) {
       return JobPanel(
         child: Text(
-          'Freelancer chưa tạo bảng task cho hợp đồng này.',
+          tr(
+            'Freelancer chưa tạo bảng task cho hợp đồng này.',
+            'The freelancer has not created a task board for this contract yet.',
+          ),
           style: workspaceText(12),
         ),
       );
@@ -89,10 +96,16 @@ class _ContractBoardScreenState extends ConsumerState<ContractBoardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Tạo bảng task', style: workspaceText(13, strong: true)),
+          Text(
+            tr('Tạo bảng task', 'Create task board'),
+            style: workspaceText(13, strong: true),
+          ),
           const SizedBox(height: 4),
           Text(
-            'Chọn mẫu cột phù hợp với công việc. Client xem được tiến độ trên bảng.',
+            tr(
+              'Chọn mẫu cột phù hợp với công việc. Client xem được tiến độ trên bảng.',
+              'Pick a column template that fits the work. The client can follow progress on the board.',
+            ),
             style: workspaceText(11.5),
           ),
           RadioGroup<String>(
@@ -111,7 +124,7 @@ class _ContractBoardScreenState extends ConsumerState<ContractBoardScreen> {
             ),
           ),
           JobAction(
-            label: 'Tạo bảng',
+            label: tr('Tạo bảng', 'Create board'),
             onPressed: _busy || b.locked
                 ? null
                 : () => _write((r) => r.createBoard(_id, template)),
@@ -132,12 +145,18 @@ class _ContractBoardScreenState extends ConsumerState<ContractBoardScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    'Hoàn thành ${b.percent}%',
+                    tr('Hoàn thành ${b.percent}%', '${b.percent}% done'),
                     style: workspaceText(13, strong: true),
                   ),
                 ),
                 if (b.overdue > 0)
-                  WorkspaceBadge('${b.overdue} thẻ quá hạn', neutral: true),
+                  WorkspaceBadge(
+                    tr(
+                      '${b.overdue} thẻ quá hạn',
+                      '${b.overdue} overdue cards',
+                    ),
+                    neutral: true,
+                  ),
               ],
             ),
             const SizedBox(height: 6),
@@ -145,12 +164,21 @@ class _ContractBoardScreenState extends ConsumerState<ContractBoardScreen> {
             if (b.locked) ...[
               const SizedBox(height: 6),
               Text(
-                'Hợp đồng đã kết thúc: bảng chỉ còn để xem.',
+                tr(
+                  'Hợp đồng đã kết thúc: bảng chỉ còn để xem.',
+                  'The contract has ended: the board is read-only.',
+                ),
                 style: workspaceText(11.5),
               ),
             ] else if (!b.writer) ...[
               const SizedBox(height: 6),
-              Text('Chỉ freelancer cập nhật bảng.', style: workspaceText(11.5)),
+              Text(
+                tr(
+                  'Chỉ freelancer cập nhật bảng.',
+                  'Only the freelancer updates the board.',
+                ),
+                style: workspaceText(11.5),
+              ),
             ],
           ],
         ),
@@ -171,14 +199,20 @@ class _ContractBoardScreenState extends ConsumerState<ContractBoardScreen> {
                   ),
                   if (b.canWrite)
                     IconButton(
-                      tooltip: 'Thêm thẻ vào ${column.name}',
+                      tooltip: tr(
+                        'Thêm thẻ vào ${column.name}',
+                        'Add a card to ${column.name}',
+                      ),
                       icon: const Icon(Icons.add_rounded, size: 20),
                       onPressed: _busy ? null : () => _addCard(column),
                     ),
                 ],
               ),
               if (column.cards.isEmpty)
-                Text('Chưa có thẻ.', style: workspaceText(11)),
+                Text(
+                  tr('Chưa có thẻ.', 'No cards yet.'),
+                  style: workspaceText(11),
+                ),
               for (final card in column.cards)
                 ListTile(
                   dense: true,
@@ -186,7 +220,8 @@ class _ContractBoardScreenState extends ConsumerState<ContractBoardScreen> {
                   title: Text(card.title, style: workspaceText(12)),
                   subtitle: Text(
                     [
-                      if (card.dueDate case final d?) 'Hạn ${dmy(d)}',
+                      if (card.dueDate case final d?)
+                        tr('Hạn ${dmy(d)}', 'Due ${dmy(d)}'),
                       if (card.checklistTotal > 0)
                         'Checklist ${card.checklistDone}/${card.checklistTotal}',
                     ].join(' · '),
@@ -195,7 +230,10 @@ class _ContractBoardScreenState extends ConsumerState<ContractBoardScreen> {
                   trailing: !b.canWrite
                       ? null
                       : PopupMenuButton<String>(
-                          tooltip: 'Thao tác với ${card.title}',
+                          tooltip: tr(
+                            'Thao tác với ${card.title}',
+                            'Actions for ${card.title}',
+                          ),
                           enabled: !_busy,
                           onSelected: (target) => target == 'archive'
                               ? _write((r) => r.archiveCard(_id, card.id))
@@ -205,11 +243,16 @@ class _ContractBoardScreenState extends ConsumerState<ContractBoardScreen> {
                               if (c.id != column.id)
                                 PopupMenuItem(
                                   value: c.id,
-                                  child: Text('Chuyển sang ${c.name}'),
+                                  child: Text(
+                                    tr(
+                                      'Chuyển sang ${c.name}',
+                                      'Move to ${c.name}',
+                                    ),
+                                  ),
                                 ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'archive',
-                              child: Text('Lưu trữ thẻ'),
+                              child: Text(tr('Lưu trữ thẻ', 'Archive card')),
                             ),
                           ],
                         ),

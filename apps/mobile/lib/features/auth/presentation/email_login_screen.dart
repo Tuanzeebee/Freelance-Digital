@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import '../data/auth_controller.dart';
 import 'widgets/auth_option_scaffold.dart';
 import 'widgets/complete_sign_in.dart';
+import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/app_prefs.dart';
 
 class EmailLoginScreen extends StatefulWidget {
   const EmailLoginScreen({super.key, this.auth, this.mfaOnly = false});
@@ -62,13 +64,26 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
         authUnavailable(
           context,
           sent
-              ? 'Đã gửi mã xác thực đến email của bạn.'
-              : auth.error ?? 'Chưa gửi được mã xác thực.',
+              ? tr(
+                  'Đã gửi mã xác thực đến email của bạn.',
+                  'A verification code was sent to your email.',
+                )
+              : auth.error ??
+                    tr(
+                      'Chưa gửi được mã xác thực.',
+                      'Could not send the verification code.',
+                    ),
         );
       }
       return;
     }
-    authUnavailable(context, 'Gửi mã OTP qua email sẽ sớm khả dụng.');
+    authUnavailable(
+      context,
+      tr(
+        'Gửi mã OTP qua email sẽ sớm khả dụng.',
+        'Email codes are coming soon.',
+      ),
+    );
   }
 
   Future<void> _confirm() async {
@@ -77,7 +92,12 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
       return;
     }
     if (!RegExp(r'^\d{6}$').hasMatch(_digits.map((c) => c.text).join())) {
-      setState(() => _otpError = 'Vui lòng nhập đủ 6 số OTP.');
+      setState(
+        () => _otpError = tr(
+          'Vui lòng nhập đủ 6 số OTP.',
+          'Please enter all 6 digits.',
+        ),
+      );
       return;
     }
     setState(() => _otpError = null);
@@ -97,14 +117,20 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
           digit.clear();
         }
         setState(
-          () => _otpError = 'Nhập mã 6 số từ ứng dụng xác thực của bạn.',
+          () => _otpError = tr(
+            'Nhập mã 6 số từ ứng dụng xác thực của bạn.',
+            'Enter the 6-digit code from your authenticator app.',
+          ),
         );
       } else {
         setState(() => _otpError = auth.error);
       }
       return;
     }
-    authUnavailable(context, 'Xác thực OTP sẽ sớm khả dụng.');
+    authUnavailable(
+      context,
+      tr('Xác thực OTP sẽ sớm khả dụng.', 'Code verification is coming soon.'),
+    );
   }
 
   void _changeDigit(int index, String value) {
@@ -145,17 +171,26 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Đăng nhập bằng Email',
+                    tr('Đăng nhập bằng Email', 'Sign in with email'),
                     style: authText(24, weight: FontWeight.w700, height: 1.2),
                   ),
                   SizedBox(height: 8 * scale),
                   Text(
-                    'Nhập email để nhận mã xác thực',
-                    style: authText(14, color: const Color(0xFF7B8AA8)),
+                    tr(
+                      'Nhập email để nhận mã xác thực',
+                      'Enter your email to get a verification code',
+                    ),
+                    style: authText(
+                      14,
+                      color: AppColors.tone(
+                        const Color(0xFF7B8AA8),
+                        const Color(0xFF94A3B8),
+                      ),
+                    ),
                   ),
                   SizedBox(height: 24 * scale),
                   Text(
-                    'Email của bạn',
+                    tr('Email của bạn', 'Your email'),
                     style: authText(14, weight: FontWeight.w500),
                   ),
                   SizedBox(height: 7 * scale),
@@ -173,15 +208,21 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                           r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
                         ).hasMatch((value ?? '').trim())
                         ? null
-                        : 'Vui lòng nhập email hợp lệ.',
+                        : tr(
+                            'Vui lòng nhập email hợp lệ.',
+                            'Please enter a valid email.',
+                          ),
                     decoration: InputDecoration(
                       hintStyle: authText(15),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: AppColors.surface,
                       prefixIcon: Icon(
                         Icons.mail_outline_rounded,
                         size: 21 * scale,
-                        color: const Color(0xFF536987),
+                        color: AppColors.tone(
+                          const Color(0xFF536987),
+                          const Color(0xFFCBD5E1),
+                        ),
                       ),
                       contentPadding: EdgeInsets.symmetric(
                         horizontal: 14 * scale,
@@ -189,7 +230,12 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(11 * scale),
-                        borderSide: const BorderSide(color: Color(0xFFDAE3F1)),
+                        borderSide: BorderSide(
+                          color: AppColors.tone(
+                            const Color(0xFFDAE3F1),
+                            const Color(0xFF1E293B),
+                          ),
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(11 * scale),
@@ -202,7 +248,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                     ),
                   ),
                   SizedBox(height: 19 * scale),
-                  authAction(scale, 'Gửi mã OTP', _send),
+                  authAction(scale, tr('Gửi mã OTP', 'Send code'), _send),
                 ],
               ),
             ),
@@ -219,9 +265,14 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                   16 * scale,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(21 * scale),
-                  border: Border.all(color: const Color(0xFFEBF0F7)),
+                  border: Border.all(
+                    color: AppColors.tone(
+                      const Color(0xFFEBF0F7),
+                      const Color(0xFF1E293B),
+                    ),
+                  ),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x080C2850),
@@ -235,16 +286,28 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                   children: [
                     Text(
                       widget.auth?.needsMfa == true
-                          ? 'Xác thực hai bước'
-                          : 'Nhập mã OTP',
+                          ? tr('Xác thực hai bước', 'Two-step verification')
+                          : tr('Nhập mã OTP', 'Enter the code'),
                       style: authText(21, weight: FontWeight.w700, height: 1.2),
                     ),
                     SizedBox(height: 7 * scale),
                     Text(
                       widget.auth?.needsMfa == true
-                          ? 'Nhập mã 6 số từ ứng dụng xác thực của bạn'
-                          : 'Nhập mã 6 số từ email của bạn',
-                      style: authText(13, color: const Color(0xFF7B8AA8)),
+                          ? tr(
+                              'Nhập mã 6 số từ ứng dụng xác thực của bạn',
+                              'Enter the 6-digit code from your authenticator app',
+                            )
+                          : tr(
+                              'Nhập mã 6 số từ email của bạn',
+                              'Enter the 6-digit code from your email',
+                            ),
+                      style: authText(
+                        13,
+                        color: AppColors.tone(
+                          const Color(0xFF7B8AA8),
+                          const Color(0xFF94A3B8),
+                        ),
+                      ),
                     ),
                     SizedBox(height: 24 * scale),
                     Row(
@@ -279,7 +342,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                                   hintStyle: authText(18),
                                   contentPadding: EdgeInsets.zero,
                                   filled: true,
-                                  fillColor: Colors.white,
+                                  fillColor: AppColors.surface,
                                   enabledBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(
                                       12 * scale,
@@ -287,7 +350,10 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                                     borderSide: BorderSide(
                                       color: i == 0
                                           ? const Color(0xFF005BFF)
-                                          : const Color(0xFFDEE5F1),
+                                          : AppColors.tone(
+                                              const Color(0xFFDEE5F1),
+                                              const Color(0xFF1E293B),
+                                            ),
                                     ),
                                   ),
                                   focusedBorder: OutlineInputBorder(
@@ -322,10 +388,13 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                           alignment: WrapAlignment.center,
                           children: [
                             Text(
-                              'Không nhận được mã?',
+                              tr('Không nhận được mã?', 'Didn’t get a code?'),
                               style: authText(
                                 12,
-                                color: const Color(0xFF7B8AA8),
+                                color: AppColors.tone(
+                                  const Color(0xFF7B8AA8),
+                                  const Color(0xFF94A3B8),
+                                ),
                               ),
                             ),
                             TextButton(
@@ -339,7 +408,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
                               child: Text(
-                                'Gửi lại mã',
+                                tr('Gửi lại mã', 'Resend code'),
                                 style: authText(
                                   12,
                                   color: const Color(0xFF005BFF),
@@ -352,7 +421,7 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                       ),
                     ],
                     SizedBox(height: 8 * scale),
-                    authAction(scale, 'Xác nhận', _confirm),
+                    authAction(scale, tr('Xác nhận', 'Confirm'), _confirm),
                   ],
                 ),
               ),
@@ -364,13 +433,19 @@ class _EmailLoginScreenState extends State<EmailLoginScreen> {
                   child: Container(
                     width: 28 * scale,
                     height: 28 * scale,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFFAFCFF),
+                    decoration: BoxDecoration(
+                      color: AppColors.tone(
+                        const Color(0xFFFAFCFF),
+                        const Color(0xFF020617),
+                      ),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.arrow_downward_rounded,
-                      color: const Color(0xFFBFCCE1),
+                      color: AppColors.tone(
+                        const Color(0xFFBFCCE1),
+                        const Color(0xFF334155),
+                      ),
                       size: 19 * scale,
                     ),
                   ),

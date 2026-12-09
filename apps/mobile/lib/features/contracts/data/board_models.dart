@@ -1,3 +1,4 @@
+import '../../../core/config/app_prefs.dart';
 // The task board of a signed contract (job-service ADR-018, web
 // `lib/boards.ts`): only the freelancer writes; the client reads.
 
@@ -9,10 +10,10 @@ List<Map<String, Object?>> _list(Object? v) => [
 String _s(Object? v) => v is String ? v : '';
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
-const boardTemplates = {
-  'code': 'Lập trình',
-  'uiux': 'Thiết kế UI/UX',
-  'assets': 'Tài sản số',
+Map<String, String> get boardTemplates => {
+  'code': tr('Lập trình', 'Programming'),
+  'uiux': tr('Thiết kế UI/UX', 'UI/UX design'),
+  'assets': tr('Tài sản số', 'Digital assets'),
 };
 
 class BoardCard {

@@ -17,6 +17,7 @@ import '../../inbox/data/inbox_preview.dart';
 import '../../marketplace/data/marketplace_preview.dart';
 import '../../marketplace/presentation/widgets/asset_thumb.dart';
 import 'widgets/product_media.dart';
+import '../../../core/config/app_prefs.dart';
 
 const _ink = AppColors.gradientDarkStart;
 
@@ -80,9 +81,11 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   Future<void> _share() async {
     await Clipboard.setData(ClipboardData(text: _asset.title));
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Đã sao chép tên sản phẩm.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr('Đã sao chép tên sản phẩm.', 'Product name copied.')),
+      ),
+    );
   }
 
   @override
@@ -91,14 +94,14 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     final reference = _isReference;
     final store = storeBuildOf(context);
     final title = reference
-        ? 'Bộ mã nguồn website bán hàng\nhiện đại (Laravel + Vue.js)'
+        ? 'Bộ mã nguồn website bán hàng\nhiện đại (Laravel + Vue.js)' // vi-only: preview demo data
         : asset.title;
     final pageColor = Color.alphaBlend(
       AppColors.borderSoft.withValues(alpha: .35),
       AppColors.surface,
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(
+      value: AppColors.statusBarStyle.copyWith(
         statusBarColor: Colors.transparent,
         systemNavigationBarColor: AppColors.surface,
         systemNavigationBarIconBrightness: Brightness.dark,
@@ -117,7 +120,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     children: [
                       _ProductIconButton(
                         icon: HomeIcons.arrowLeft,
-                        label: 'Quay lại',
+                        label: tr('Quay lại', 'Back'),
                         onPressed: () => context.canPop()
                             ? context.pop()
                             : context.go(RouteNames.home),
@@ -125,18 +128,18 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                       const Spacer(),
                       _ProductIconButton(
                         icon: HomeIcons.share,
-                        label: 'Chia sẻ',
+                        label: tr('Chia sẻ', 'Share'),
                         onPressed: _share,
                       ),
                       const SizedBox(width: 6),
                       PopupMenuButton<void>(
-                        tooltip: 'Tuỳ chọn khác',
+                        tooltip: tr('Tuỳ chọn khác', 'More options'),
                         icon: const Icon(Icons.more_horiz_rounded, size: 21),
                         style: IconButton.styleFrom(
                           fixedSize: const Size.square(44),
                           backgroundColor: AppColors.borderSoft,
                           foregroundColor: _ink,
-                          side: const BorderSide(color: AppColors.border),
+                          side: BorderSide(color: AppColors.border),
                           shape: RoundedRectangleBorder(
                             borderRadius: AppRadius.cardSM,
                           ),
@@ -146,7 +149,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                             onTap: () => context.push(
                               RouteNames.reportAssetPath(asset.id),
                             ),
-                            child: const Text('Báo cáo vi phạm'),
+                            child: Text(
+                              tr('Báo cáo vi phạm', 'Report a violation'),
+                            ),
                           ),
                         ],
                       ),
@@ -194,7 +199,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                             decoration: TextDecoration.lineThrough,
                           ),
                         ),
-                        const _ProductPill(
+                        _ProductPill(
                           '−26%',
                           color: AppColors.verifiedBg,
                           ink: Colors.teal,
@@ -241,7 +246,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
           ),
         ),
         bottomNavigationBar: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.surface,
             border: Border(top: BorderSide(color: AppColors.borderSoft)),
           ),
@@ -262,7 +267,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         children: [
                           _ProductIconButton(
                             icon: HomeIcons.messageCircle,
-                            label: 'Nhắn tin',
+                            label: tr('Nhắn tin', 'Message'),
                             action: true,
                             onPressed: reference || widget.inbox != null
                                 ? _openChat
@@ -324,7 +329,10 @@ class _StoreProductBar extends StatelessWidget {
         child: FilledButton.icon(
           onPressed: onChat,
           icon: const Icon(HomeIcons.messageCircle, size: 18),
-          label: const Text('Nhắn người bán', textAlign: TextAlign.center),
+          label: Text(
+            tr('Nhắn người bán', 'Message seller'),
+            textAlign: TextAlign.center,
+          ),
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: AppColors.textOnDark,
@@ -394,22 +402,21 @@ class _ProductIconButton extends StatelessWidget {
 }
 
 class _ProductPill extends StatelessWidget {
-  const _ProductPill(
-    this.label, {
-    this.color = AppColors.borderSoft,
-    this.ink = AppColors.textSecondary,
-  });
+  const _ProductPill(this.label, {this.color, this.ink});
 
   final String label;
-  final Color color;
-  final Color ink;
+  final Color? color; // null: AppColors.borderSoft, follows light/dark
+  final Color? ink; // null: AppColors.textSecondary, follows light/dark
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(color: color, borderRadius: AppRadius.chip),
+    decoration: BoxDecoration(
+      color: (color ?? AppColors.borderSoft),
+      borderRadius: AppRadius.chip,
+    ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: AppText.labelSM(label, color: ink),
+      child: AppText.labelSM(label, color: (ink ?? AppColors.textSecondary)),
     ),
   );
 }
@@ -469,7 +476,7 @@ class _SellerCard extends StatelessWidget {
                 ],
               ),
               AppText.bodySM(
-                reference ? 'Freelancer' : 'Người bán',
+                reference ? 'Freelancer' : tr('Người bán', 'Seller'),
                 color: AppColors.textSecondary,
               ),
             ],
@@ -491,11 +498,11 @@ class _SellerCard extends StatelessWidget {
           seller,
           // The seller's rating (reviews are per user, not per asset).
           if (reference) ...[
-            const Divider(height: 12, color: AppColors.borderSoft),
-            const _SellerStat(
+            Divider(height: 12, color: AppColors.borderSoft),
+            _SellerStat(
               icon: HomeIcons.star,
               iconColor: AppColors.warning,
-              label: '4.8 (124 đánh giá)',
+              label: tr('4.8 (124 đánh giá)', '4.8 (124 reviews)'),
             ),
           ],
         ],
@@ -505,21 +512,17 @@ class _SellerCard extends StatelessWidget {
 }
 
 class _SellerStat extends StatelessWidget {
-  const _SellerStat({
-    required this.icon,
-    required this.label,
-    this.iconColor = AppColors.textSecondary,
-  });
+  const _SellerStat({required this.icon, required this.label, this.iconColor});
 
   final IconData icon;
   final String label;
-  final Color iconColor;
+  final Color? iconColor; // null: AppColors.textSecondary, follows light/dark
 
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, size: 11, color: iconColor),
+      Icon(icon, size: 11, color: (iconColor ?? AppColors.textSecondary)),
       const SizedBox(width: 3),
       Flexible(child: AppText.bodySM(label, color: AppColors.textSecondary)),
     ],
@@ -531,14 +534,18 @@ class _TrustPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const rows = [
+    final rows = [
       (
         HomeIcons.shieldCheck,
-        'Đã đăng ký trên blockchain',
-        'Có bản ghi on-chain (testnet).',
-        'Tài sản này có bản ghi đăng ký on-chain trên mạng thử. Bản ghi '
-            'không chứng minh ai là tác giả, nội dung có nguyên bản hay mã có '
-            'vô hại không. Báo cáo kiểm tra từng mục nằm ở trang web Prova.',
+        tr('Đã đăng ký trên blockchain', 'Registered on blockchain'),
+        tr(
+          'Có bản ghi trên blockchain (testnet).',
+          'Has a blockchain record (testnet).',
+        ),
+        tr(
+          'Tài sản này có bản ghi đăng ký trên blockchain mạng thử. Bản ghi không chứng minh ai là tác giả, nội dung có nguyên bản hay mã có vô hại không. Báo cáo kiểm tra từng mục nằm ở trang web Prova.',
+          'This asset has a registration record on a test blockchain network. The record does not prove who the author is, whether the content is original or whether the code is safe. The item-by-item check report is on the Prova web.',
+        ),
       ),
     ];
     return Material(
@@ -557,7 +564,7 @@ class _TrustPanel extends StatelessWidget {
           children: [
             for (final (index, (icon, title, subtitle, info))
                 in rows.indexed) ...[
-              if (index != 0) const Divider(height: 1, color: AppColors.border),
+              if (index != 0) Divider(height: 1, color: AppColors.border),
               InkWell(
                 onTap: () => showDialog<void>(
                   context: context,
@@ -567,7 +574,7 @@ class _TrustPanel extends StatelessWidget {
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Đóng'),
+                        child: Text(tr('Đóng', 'Close')),
                       ),
                     ],
                   ),
@@ -614,7 +621,7 @@ class _TrustPanel extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 5),
-                      const Icon(
+                      Icon(
                         HomeIcons.chevronRight,
                         color: AppColors.textSecondary,
                         size: 17,
@@ -652,7 +659,9 @@ class _ProductDescription extends StatelessWidget {
           children: [
             Expanded(
               child: AppText.label(
-                description == null ? 'Thông tin sản phẩm' : 'Mô tả sản phẩm',
+                description == null
+                    ? tr('Thông tin sản phẩm', 'Product details')
+                    : tr('Mô tả sản phẩm', 'Product description'),
                 color: _ink,
                 weight: FontWeight.w800,
               ),
@@ -669,7 +678,9 @@ class _ProductDescription extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     AppText.labelSM(
-                      expanded ? 'Thu gọn' : 'Xem thêm',
+                      expanded
+                          ? tr('Thu gọn', 'Show less')
+                          : tr('Xem thêm', 'Show more'),
                       color: AppColors.primary,
                     ),
                     if (!expanded) ...[
@@ -689,9 +700,19 @@ class _ProductDescription extends StatelessWidget {
           ),
         if (expanded || description == null) ...[
           const SizedBox(height: 7),
-          AppText.bodySM('Loại tài sản · ${asset.kind.label}'),
+          AppText.bodySM(
+            tr(
+              'Loại tài sản · ${asset.kind.label}',
+              'Asset type · ${asset.kind.label}',
+            ),
+          ),
           const SizedBox(height: 3),
-          AppText.bodySM('Giấy phép · ${asset.license.label}'),
+          AppText.bodySM(
+            tr(
+              'Giấy phép · ${asset.license.label}',
+              'License · ${asset.license.label}',
+            ),
+          ),
         ],
       ],
     );
@@ -719,17 +740,18 @@ class PackagePreview extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AppText.label(
-          'Xem trước gói',
+        AppText.label(
+          tr('Xem trước gói', 'Package preview'),
           color: _ink,
           weight: FontWeight.w800,
         ),
         const SizedBox(height: 4),
         AppText.bodySM(
           [
-            if (asset.fileCount > 0) '${asset.fileCount} tệp',
+            if (asset.fileCount > 0)
+              tr('${asset.fileCount} tệp', '${asset.fileCount} files'),
             if (asset.sizeBytes > 0) _size(asset.sizeBytes),
-            'phiên bản ${asset.version}',
+            tr('phiên bản ${asset.version}', 'version ${asset.version}'),
           ].join(' · '),
         ),
         if (languages.isNotEmpty && total > 0) ...[
@@ -753,7 +775,7 @@ class PackagePreview extends StatelessWidget {
               padding: const EdgeInsets.only(top: 2),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.insert_drive_file_outlined,
                     size: 14,
                     color: AppColors.textSecondary,
@@ -764,7 +786,12 @@ class PackagePreview extends StatelessWidget {
               ),
             ),
           if (asset.files.length > _shownFiles)
-            AppText.bodySM('và ${asset.files.length - _shownFiles} tệp khác'),
+            AppText.bodySM(
+              tr(
+                'và ${asset.files.length - _shownFiles} tệp khác',
+                'and ${asset.files.length - _shownFiles} more files',
+              ),
+            ),
         ],
         if (readme != null) ...[
           const SizedBox(height: 8),

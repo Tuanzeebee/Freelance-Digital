@@ -17,6 +17,7 @@ import '../data/orders_preview.dart';
 import '../data/orders_store.dart';
 import '../providers/orders_providers.dart';
 import 'widgets/order_ref_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Purchases and sales with their current escrow state.
 class MyOrdersScreen extends ConsumerStatefulWidget {
@@ -63,7 +64,7 @@ class _MyOrdersScreenState extends ConsumerState<MyOrdersScreen> {
                   padding: EdgeInsets.fromLTRB(18 * s, 2 * s, 18 * s, 16 * s),
                   children: [
                     OrderPageHeader(
-                      title: 'Đơn hàng của tôi',
+                      title: tr('Đơn hàng của tôi', 'My orders'),
                       scale: s,
                       fallback: RouteNames.profile,
                     ),
@@ -73,9 +74,19 @@ class _MyOrdersScreenState extends ConsumerState<MyOrdersScreen> {
                       alignment: Alignment.centerLeft,
                       child: Row(
                         children: [
-                          Expanded(child: _roleTab(OrderRole.buyer, 'Đã mua')),
+                          Expanded(
+                            child: _roleTab(
+                              OrderRole.buyer,
+                              tr('Đã mua', 'Bought'),
+                            ),
+                          ),
                           SizedBox(width: 6 * s),
-                          Expanded(child: _roleTab(OrderRole.seller, 'Đã bán')),
+                          Expanded(
+                            child: _roleTab(
+                              OrderRole.seller,
+                              tr('Đã bán', 'Sold'),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -96,7 +107,7 @@ class _MyOrdersScreenState extends ConsumerState<MyOrdersScreen> {
                               AppText.body(errorText(error)),
                               TextButton(
                                 onPressed: _load,
-                                child: const Text('Thử lại'),
+                                child: Text(tr('Thử lại', 'Try again')),
                               ),
                             ],
                           ),
@@ -154,20 +165,22 @@ class _EscrowNotice extends StatelessWidget {
       color: RefTokens.panelBg,
       borderRadius: AppRadius.cardMD,
     ),
-    child: const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       child: Row(
         children: [
-          Icon(
+          const Icon(
             Icons.verified_user_outlined,
             size: 28,
             color: AppColors.primary,
           ),
-          SizedBox(width: 12),
+          const SizedBox(width: 12),
           Expanded(
             child: AppText.body(
-              'Tiền được giữ trung gian đến khi người mua xác nhận hoặc '
-              'hết hạn khiếu nại.',
+              tr(
+                'Tiền được giữ trung gian đến khi người mua xác nhận hoặc hết hạn khiếu nại.',
+                'The money is held until the buyer confirms or the claim period ends.',
+              ),
               color: RefTokens.ink,
             ),
           ),
@@ -188,10 +201,13 @@ class _OrderCard extends StatelessWidget {
     final asset = order.asset;
     final (label, icon) = switch (order.status) {
       OrderStatus.completed => (
-        'Hoàn thành',
+        tr('Hoàn thành', 'Completed'),
         Icons.check_circle_outline_rounded,
       ),
-      OrderStatus.claimWindow => ('Chờ xác nhận', Icons.shield_outlined),
+      OrderStatus.claimWindow => (
+        tr('Chờ xác nhận', 'Awaiting confirmation'),
+        Icons.shield_outlined,
+      ),
       OrderStatus.awaitingPayment ||
       OrderStatus.refundPending => (null, Icons.schedule_rounded),
       OrderStatus.disputed => (null, Icons.error_outline_rounded),
@@ -208,7 +224,7 @@ class _OrderCard extends StatelessWidget {
         color: AppColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.cardMD,
-          side: const BorderSide(color: RefTokens.cardBorder),
+          side: BorderSide(color: RefTokens.cardBorder),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -235,7 +251,7 @@ class _OrderCard extends StatelessWidget {
                       ),
                       SizedBox(height: 3 * s),
                       AppText.body(
-                        '${order.role == OrderRole.buyer ? 'Người bán' : 'Người mua'}: '
+                        '${order.role == OrderRole.buyer ? tr('Người bán', 'Seller') : tr('Người mua', 'Buyer')}: '
                         '${order.counterpart}',
                         maxLines: 2,
                         color: RefTokens.cardMeta,
@@ -262,7 +278,7 @@ class _OrderCard extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: 8 * s),
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
                   size: 21,
                   color: RefTokens.ink,
@@ -296,7 +312,9 @@ class _Empty extends StatelessWidget {
           ),
           SizedBox(height: 13 * s),
           Text(
-            buyer ? 'Chưa có đơn mua nào' : 'Chưa có đơn bán nào',
+            buyer
+                ? tr('Chưa có đơn mua nào', 'No purchases yet')
+                : tr('Chưa có đơn bán nào', 'No sales yet'),
             textAlign: TextAlign.center,
             style: RefTokens.text(14, weight: FontWeight.w700),
           ),
@@ -304,16 +322,25 @@ class _Empty extends StatelessWidget {
           Text(
             buyer
                 ? (storeBuildOf(context)
-                      ? 'Đơn của bạn sẽ hiện ở đây.'
-                      : 'Mua tài sản trên Marketplace, đơn sẽ hiện ở đây ngay khi tạo.')
-                : 'Khi có người mua tài sản của bạn, đơn sẽ hiện ở đây.',
+                      ? tr(
+                          'Đơn của bạn sẽ hiện ở đây.',
+                          'Your orders will show here.',
+                        )
+                      : tr(
+                          'Mua tài sản trên Marketplace, đơn sẽ hiện ở đây ngay khi tạo.',
+                          'Buy an asset on the Marketplace and the order shows here right away.',
+                        ))
+                : tr(
+                    'Khi có người mua tài sản của bạn, đơn sẽ hiện ở đây.',
+                    'When someone buys your asset, the order shows here.',
+                  ),
             textAlign: TextAlign.center,
             style: RefTokens.text(12.5, color: RefTokens.muted, height: 1.5),
           ),
           if (buyer && !storeBuildOf(context)) ...[
             SizedBox(height: 17 * s),
             RefOutlinedButton(
-              label: 'Mở Marketplace',
+              label: tr('Mở Marketplace', 'Open Marketplace'),
               scale: s,
               onPressed: () => context.push(RouteNames.marketplace),
             ),

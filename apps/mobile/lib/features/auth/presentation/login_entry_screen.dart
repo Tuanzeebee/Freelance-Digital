@@ -4,6 +4,7 @@ import '../../../core/config/theme/app_colors.dart';
 import '../data/auth_controller.dart';
 import 'login_screen.dart';
 import 'quick_login_screen.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Cold start reads display metadata only; no native biometric prompt on launch.
 class LoginEntryScreen extends StatefulWidget {
@@ -27,11 +28,14 @@ class _LoginEntryScreenState extends State<LoginEntryScreen> {
           future: _loaded,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Scaffold(
+              return Scaffold(
                 backgroundColor: AppColors.darkBgStart,
                 body: Center(
                   child: CircularProgressIndicator(
-                    semanticsLabel: 'Đang tải tài khoản đã lưu',
+                    semanticsLabel: tr(
+                      'Đang tải tài khoản đã lưu',
+                      'Loading your saved account',
+                    ),
                   ),
                 ),
               );

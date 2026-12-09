@@ -15,6 +15,7 @@ import '../data/kyc_repository.dart';
 import 'kyc_disclosure_screen.dart';
 import '../providers/kyc_providers.dart';
 import 'widgets/account_settings_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 enum _Slot { front, back }
 
@@ -125,18 +126,18 @@ class _KycFormState extends ConsumerState<_KycForm> {
             ListTile(title: Text(title, style: AppTypography.headingMD)),
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Chụp ảnh'),
+              title: Text(tr('Chụp ảnh', 'Take photo')),
               onTap: () => Navigator.pop(sheet, 'camera'),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Chọn từ thư viện'),
+              title: Text(tr('Chọn từ thư viện', 'Choose from library')),
               onTap: () => Navigator.pop(sheet, 'gallery'),
             ),
             if (_demo)
               ListTile(
                 leading: const Icon(Icons.image_outlined),
-                title: const Text('Dùng ảnh mẫu'),
+                title: Text(tr('Dùng ảnh mẫu', 'Use sample photo')),
                 onTap: () => Navigator.pop(sheet, 'sample'),
               ),
           ],
@@ -155,7 +156,10 @@ class _KycFormState extends ConsumerState<_KycForm> {
   Future<void> _takeSelfie() async {
     if (!_consent) {
       setState(
-        () => _error = 'Hãy đồng ý điều khoản trước khi chụp chân dung.',
+        () => _error = tr(
+          'Hãy đồng ý điều khoản trước khi chụp chân dung.',
+          'Agree to the terms before taking the portrait.',
+        ),
       );
       return;
     }
@@ -172,13 +176,18 @@ class _KycFormState extends ConsumerState<_KycForm> {
       final go = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: const Text('Trước khi chụp ảnh'),
+          title: Text(tr('Trước khi chụp ảnh', 'Before taking photos')),
           scrollable: true,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Viết mã này lên một tờ giấy:'),
+              Text(
+                tr(
+                  'Viết mã này lên một tờ giấy:',
+                  'Write this code on a sheet of paper:',
+                ),
+              ),
               const SizedBox(height: 8),
               Center(
                 child: Text(
@@ -187,10 +196,11 @@ class _KycFormState extends ConsumerState<_KycForm> {
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
-                '• Cầm giấy tờ tùy thân thật của bạn, không dùng ảnh chụp hay màn hình.\n'
-                '• Cầm tờ giấy có viết mã cạnh khuôn mặt.\n'
-                '• Khuôn mặt, giấy tờ và mã đều phải rõ, không bị lóa hay che khuất.',
+              Text(
+                tr(
+                  '• Cầm giấy tờ tùy thân thật của bạn, không dùng ảnh chụp hay màn hình.\n• Cầm tờ giấy có viết mã cạnh khuôn mặt.\n• Khuôn mặt, giấy tờ và mã đều phải rõ, không bị lóa hay che khuất.',
+                  '• Hold your real ID, not a photo or a screen.\n• Hold the paper with the code next to your face.\n• Your face, the ID and the code must be clear, with no glare or cover.',
+                ),
                 style: AppTypography.bodySM,
               ),
             ],
@@ -198,11 +208,15 @@ class _KycFormState extends ConsumerState<_KycForm> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Huỷ'),
+              child: Text(tr('Huỷ', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: Text(_demo ? 'Dùng ảnh mẫu' : 'Mở camera'),
+              child: Text(
+                _demo
+                    ? tr('Dùng ảnh mẫu', 'Use sample photo')
+                    : tr('Mở camera', 'Open camera'),
+              ),
             ),
           ],
         ),
@@ -227,7 +241,12 @@ class _KycFormState extends ConsumerState<_KycForm> {
         (!_doc.needsBack || _photos.containsKey(_Slot.back)) &&
         _selfie;
     if (!photos) {
-      setState(() => _error = 'Vui lòng chụp đủ ảnh giấy tờ và chân dung.');
+      setState(
+        () => _error = tr(
+          'Vui lòng chụp đủ ảnh giấy tờ và chân dung.',
+          'Please take all ID and portrait photos.',
+        ),
+      );
     }
     if (!valid || !photos || _busy) return;
     await _guard(() async {
@@ -265,15 +284,22 @@ class _KycFormState extends ConsumerState<_KycForm> {
     final sub = widget.submission;
     final approved = sub?.status == 'approved';
     final waiting = sub != null && !approved && sub.status != 'rejected';
-    final frontLabel = _doc.needsBack ? 'Mặt trước' : 'Trang thông tin';
+    final frontLabel = _doc.needsBack
+        ? tr('Mặt trước', 'Front')
+        : tr('Trang thông tin', 'Info page');
     return AccountSettingsFrame(
       inbox: widget.inbox,
-      title: 'Xác minh danh tính (KYC)',
-      description:
-          'Hoàn tất xác minh danh tính để tăng độ tin cậy và mở khóa các tính năng trên Prova.',
+      title: tr('Xác minh danh tính (KYC)', 'Identity verification (KYC)'),
+      description: tr(
+        'Hoàn tất xác minh danh tính để tăng độ tin cậy và mở khóa các tính năng trên Prova.',
+        'Verify your identity to build trust and unlock features on Prova.',
+      ),
       footer: widget.locked
           ? null
-          : AccountAction('Gửi xác minh', onPressed: _busy ? null : _submit),
+          : AccountAction(
+              tr('Gửi xác minh', 'Submit for verification'),
+              onPressed: _busy ? null : _submit,
+            ),
       child: Form(
         key: _form,
         child: Column(
@@ -285,11 +311,20 @@ class _KycFormState extends ConsumerState<_KycForm> {
                   : waiting
                   ? 2
                   : 0,
-              steps: const [
-                ('Tải lên\ngiấy tờ', Icons.upload_rounded),
-                ('OCR hỗ trợ\nkiểm tra', Icons.document_scanner_outlined),
-                ('Admin\nduyệt', Icons.person_outline_rounded),
-                ('Hoàn tất\nVerified', Icons.verified_user_outlined),
+              steps: [
+                (tr('Tải lên\ngiấy tờ', 'Upload\nID'), Icons.upload_rounded),
+                (
+                  tr('OCR hỗ trợ\nkiểm tra', 'OCR helps\ncheck'),
+                  Icons.document_scanner_outlined,
+                ),
+                (
+                  tr('Admin\nduyệt', 'Admin\nreview'),
+                  Icons.person_outline_rounded,
+                ),
+                (
+                  tr('Hoàn tất\nVerified', 'Done\nVerified'),
+                  Icons.verified_user_outlined,
+                ),
               ],
             ),
             const SizedBox(height: 20),
@@ -304,7 +339,10 @@ class _KycFormState extends ConsumerState<_KycForm> {
   }
 
   List<Widget> _formFields(String frontLabel) => [
-    const Text('Loại giấy tờ tùy thân', style: AppTypography.headingSM),
+    Text(
+      tr('Loại giấy tờ tùy thân', 'ID type'),
+      style: AppTypography.headingSM,
+    ),
     Wrap(
       spacing: 12,
       children: [
@@ -345,26 +383,33 @@ class _KycFormState extends ConsumerState<_KycForm> {
       ],
     ),
     const SizedBox(height: 7),
-    const Text('Thông tin trên giấy tờ', style: AppTypography.headingSM),
+    Text(
+      tr('Thông tin trên giấy tờ', 'Details on the ID'),
+      style: AppTypography.headingSM,
+    ),
     const SizedBox(height: 8),
     TextFormField(
       key: const Key('kyc-name'),
       controller: _name,
       textCapitalization: TextCapitalization.characters,
-      decoration: _field('Họ và tên'),
-      validator: (v) =>
-          (v ?? '').trim().length < 2 ? 'Nhập họ tên như trên giấy tờ.' : null,
+      decoration: _field(tr('Họ và tên', 'Full name')),
+      validator: (v) => (v ?? '').trim().length < 2
+          ? tr('Nhập họ tên như trên giấy tờ.', 'Enter your name as on the ID.')
+          : null,
     ),
     const SizedBox(height: 8),
     TextFormField(
       key: const Key('kyc-dob'),
       controller: _dob,
       keyboardType: TextInputType.datetime,
-      decoration: _field('Ngày sinh', hint: 'dd/mm/yyyy'),
+      decoration: _field(tr('Ngày sinh', 'Date of birth'), hint: 'dd/mm/yyyy'),
       validator: (v) {
         final d = _parseDay(v ?? '');
         return d == null || d.isAfter(DateTime.now())
-            ? 'Nhập ngày sinh dạng dd/mm/yyyy.'
+            ? tr(
+                'Nhập ngày sinh dạng dd/mm/yyyy.',
+                'Enter the date of birth as dd/mm/yyyy.',
+              )
             : null;
       },
     ),
@@ -372,7 +417,7 @@ class _KycFormState extends ConsumerState<_KycForm> {
     TextFormField(
       key: const Key('kyc-number'),
       controller: _number,
-      decoration: _field('Số giấy tờ'),
+      decoration: _field(tr('Số giấy tờ', 'ID number')),
       validator: (v) => _doc.validNumber(v ?? '') ? null : _doc.numberHint,
     ),
     const SizedBox(height: 8),
@@ -381,11 +426,17 @@ class _KycFormState extends ConsumerState<_KycForm> {
         key: const Key('kyc-expiry'),
         controller: _expiry,
         keyboardType: TextInputType.datetime,
-        decoration: _field('Ngày hết hạn', hint: 'dd/mm/yyyy'),
+        decoration: _field(
+          tr('Ngày hết hạn', 'Expiry date'),
+          hint: 'dd/mm/yyyy',
+        ),
         validator: (v) {
           final d = _parseDay(v ?? '');
           return d == null || d.isBefore(DateTime.now())
-              ? 'Nhập ngày hết hạn còn hiệu lực (dd/mm/yyyy).'
+              ? tr(
+                  'Nhập ngày hết hạn còn hiệu lực (dd/mm/yyyy).',
+                  'Enter a future expiry date (dd/mm/yyyy).',
+                )
               : null;
         },
       ),
@@ -395,9 +446,15 @@ class _KycFormState extends ConsumerState<_KycForm> {
       contentPadding: EdgeInsets.zero,
       dense: true,
       controlAffinity: ListTileControlAffinity.leading,
-      title: const Text('Không thời hạn', style: AppTypography.bodySM),
+      title: Text(
+        tr('Không thời hạn', 'No expiry'),
+        style: AppTypography.bodySM,
+      ),
     ),
-    const Text('Tải lên hình ảnh giấy tờ', style: AppTypography.headingSM),
+    Text(
+      tr('Tải lên hình ảnh giấy tờ', 'Upload ID photos'),
+      style: AppTypography.headingSM,
+    ),
     const SizedBox(height: 8),
     Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -416,24 +473,23 @@ class _KycFormState extends ConsumerState<_KycForm> {
           Expanded(
             child: _UploadTile(
               art: 'id-back',
-              title: 'Mặt sau',
+              title: tr('Mặt sau', 'Back'),
               detail: _doc.label,
               picked: _photos.containsKey(_Slot.back),
-              onTap: () => _pickDocument(_Slot.back, 'Mặt sau'),
+              onTap: () => _pickDocument(_Slot.back, tr('Mặt sau', 'Back')),
             ),
           ),
         ],
       ],
     ),
     const SizedBox(height: 14),
-    const AccountPanel(
+    AccountPanel(
       tint: AppColors.surfaceSecondary,
       child: Text(
-        'Cách Prova xử lý giấy tờ của bạn:\n'
-        '• Mục đích: xác minh danh tính để phòng chống gian lận và cho phép rút tiền.\n'
-        '• Ảnh được mã hóa và chỉ người duyệt được cấp quyền mới xem được. Mỗi lần xem đều được ghi lại.\n'
-        '• Ảnh bị xóa ngay sau khi có kết quả duyệt, hoặc sau 30 ngày nếu chưa được duyệt.\n'
-        '• Sau khi duyệt, Prova chỉ giữ họ tên, ngày hết hạn giấy tờ, mã băm của số giấy tờ và của ảnh.',
+        tr(
+          'Cách Prova xử lý giấy tờ của bạn:\n• Mục đích: xác minh danh tính để phòng chống gian lận và cho phép rút tiền.\n• Ảnh được mã hóa và chỉ người duyệt được cấp quyền mới xem được. Mỗi lần xem đều được ghi lại.\n• Ảnh bị xóa ngay sau khi có kết quả duyệt, hoặc sau 30 ngày nếu chưa được duyệt.\n• Sau khi duyệt, Prova chỉ giữ họ tên, ngày hết hạn giấy tờ, mã băm của số giấy tờ và của ảnh.',
+          'How Prova handles your ID:\n• Purpose: verify identity to prevent fraud and allow payouts.\n• Photos are encrypted and only authorized reviewers can see them. Every view is logged.\n• Photos are deleted right after the review result, or after 30 days if not reviewed.\n• After review, Prova keeps only the name, ID expiry date, and hashes of the ID number and photos.',
+        ),
         style: AppTypography.bodySM,
       ),
     ),
@@ -443,17 +499,26 @@ class _KycFormState extends ConsumerState<_KycForm> {
       onChanged: (v) => setState(() => _consent = v ?? false),
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
-      title: const Text(
-        'Tôi đồng ý cho Prova xử lý giấy tờ và ảnh chân dung của tôi cho mục đích trên, và xác nhận đây là giấy tờ của chính tôi.',
+      title: Text(
+        tr(
+          'Tôi đồng ý cho Prova xử lý giấy tờ và ảnh chân dung của tôi cho mục đích trên, và xác nhận đây là giấy tờ của chính tôi.',
+          'I agree that Prova processes my ID and portrait for the purpose above, and confirm this is my own ID.',
+        ),
         style: AppTypography.bodySM,
       ),
     ),
-    const Text('Ảnh chân dung xác thực', style: AppTypography.headingSM),
+    Text(
+      tr('Ảnh chân dung xác thực', 'Verification portrait'),
+      style: AppTypography.headingSM,
+    ),
     const SizedBox(height: 8),
     _UploadTile(
       art: 'selfie',
-      title: 'Chụp chân dung',
-      detail: 'Cầm giấy tờ và tờ giấy có mã cạnh khuôn mặt',
+      title: tr('Chụp chân dung', 'Take portrait'),
+      detail: tr(
+        'Cầm giấy tờ và tờ giấy có mã cạnh khuôn mặt',
+        'Hold the ID and the paper with the code next to your face',
+      ),
       picked: _selfie,
       onTap: _busy ? () {} : _takeSelfie,
     ),
@@ -476,24 +541,30 @@ class _StatusPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final (title, lines, tint) = switch (sub.status) {
       'approved' => (
-        'Đã xác minh danh tính',
+        tr('Đã xác minh danh tính', 'Identity verified'),
         [?sub.verifiedName],
         AppColors.verifiedBg,
       ),
       'rejected' => (
-        'Hồ sơ bị từ chối',
+        tr('Hồ sơ bị từ chối', 'Submission rejected'),
         [
           ?kycRejections[sub.rejectCode],
           ?sub.rejectReason,
           if (sub.cooldownUntil?.isAfter(DateTime.now()) ?? false)
-            'Bạn có thể gửi lại từ ${formatDateTime(sub.cooldownUntil!.toLocal())}.',
+            tr(
+              'Bạn có thể gửi lại từ ${formatDateTime(sub.cooldownUntil!.toLocal())}.',
+              'You can submit again from ${formatDateTime(sub.cooldownUntil!.toLocal())}.',
+            ),
         ],
         AppColors.surfaceSecondary,
       ),
       _ => (
-        'Hồ sơ đang chờ duyệt',
-        const [
-          'Người duyệt kiểm tra giấy tờ và chân dung trước khi cấp huy hiệu.',
+        tr('Hồ sơ đang chờ duyệt', 'Submission awaiting review'),
+        [
+          tr(
+            'Người duyệt kiểm tra giấy tờ và chân dung trước khi cấp huy hiệu.',
+            'A reviewer checks the ID and portrait before granting the badge.',
+          ),
         ],
         AppColors.surfaceSecondary,
       ),
@@ -533,13 +604,16 @@ class _AfterApproval extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Sau khi được duyệt',
+                tr('Sau khi được duyệt', 'After approval'),
                 style: AppTypography.labelMD.copyWith(
                   color: AppColors.textPrimary,
                 ),
               ),
-              const Text(
-                'Hồ sơ sẽ hiển thị huy hiệu Verified.',
+              Text(
+                tr(
+                  'Hồ sơ sẽ hiển thị huy hiệu Verified.',
+                  'Your profile shows the Verified badge.',
+                ),
                 style: AppTypography.bodySM,
               ),
             ],
@@ -547,7 +621,10 @@ class _AfterApproval extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Semantics(
-          label: 'Huy hiệu được cấp sau khi duyệt',
+          label: tr(
+            'Huy hiệu được cấp sau khi duyệt',
+            'The badge is granted after review',
+          ),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: AppColors.surface,
@@ -625,7 +702,12 @@ class _UploadTile extends StatelessWidget {
                     Text(detail, style: AppTypography.bodySM),
                     const SizedBox(height: 4),
                     Text(
-                      picked ? 'Đã có ảnh' : 'Nhấn để chụp hoặc chọn ảnh',
+                      picked
+                          ? tr('Đã có ảnh', 'Photo added')
+                          : tr(
+                              'Nhấn để chụp hoặc chọn ảnh',
+                              'Tap to take or choose a photo',
+                            ),
                       style: AppTypography.labelSM.copyWith(
                         color: AppColors.primary,
                       ),

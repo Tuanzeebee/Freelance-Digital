@@ -4,25 +4,33 @@ import '../../../../shared/widgets/store_purchase_notice.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import 'onboarding_choice_surface.dart';
 import 'onboarding_icon_tile.dart';
+import '../../../../core/config/app_prefs.dart';
 
 enum OnboardingRole {
+  // vi-only-begin: labels are translated by the label getters below.
   freelancer(
     'freelancer',
     'Freelancer & Chuyên gia',
     'Đăng bán sản phẩm số, nhận job và xây dựng danh tiếng.',
     OnboardingGlyph.laptop,
+    'Freelancer & expert',
+    'Sell digital products, take jobs and build your reputation.',
   ),
   client(
     'client',
     'Khách hàng',
     'Mua tài sản số, thuê freelancer và theo dõi bàn giao.',
     OnboardingGlyph.bag,
+    'Client',
+    'Buy digital assets, hire freelancers and track delivery.',
   ),
   business(
     'enterprise',
     'Doanh nghiệp',
     'Tìm giải pháp, quản lý đội nhóm và mở rộng hợp tác.',
     OnboardingGlyph.building,
+    'Business',
+    'Find solutions, manage teams and grow partnerships.',
   ),
   // Studios sell products, so they map to `creator` (buyer and seller);
   // `enterprise` would make the account buy-only.
@@ -31,14 +39,25 @@ enum OnboardingRole {
     'Studio',
     'Cộng tác theo nhóm, nhận dự án và bán sản phẩm số.',
     OnboardingGlyph.users,
+    'Studio',
+    'Work as a team, take projects and sell digital products.',
   );
 
-  const OnboardingRole(this.apiValue, this.title, this.description, this.icon);
+  // vi-only-end
+  const OnboardingRole(
+    this.apiValue,
+    this._title,
+    this._description,
+    this.icon,
+    this._titleEn,
+    this._descriptionEn,
+  );
 
   /// Value of `entity.OnboardingPersonas` in user-service.
   final String apiValue;
-  final String title;
-  final String description;
+  final String _title, _description, _titleEn, _descriptionEn;
+  String get title => tr(_title, _titleEn);
+  String get description => tr(_description, _descriptionEn);
   final OnboardingGlyph icon;
 }
 
@@ -94,7 +113,10 @@ class OnboardingRoleCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       storeBuildOf(context) && role == OnboardingRole.client
-                          ? 'Tìm tài sản số, thuê freelancer và theo dõi bàn giao.'
+                          ? tr(
+                              'Tìm tài sản số, thuê freelancer và theo dõi bàn giao.',
+                              'Find digital assets, hire freelancers and track delivery.',
+                            )
                           : role.description,
                       style: AppTypography.bodyMD.copyWith(height: 1.3),
                     ),

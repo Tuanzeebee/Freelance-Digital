@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Bump together with user-service `entity.KYCConsentVersion` (and web
 /// `KYC_CONSENT_VERSION`) whenever the consent text changes.
@@ -9,6 +10,7 @@ const kycConsentVersion = '2026-10-30';
 
 /// The `doc_type` values user-service accepts (X17).
 enum KycDocType {
+  // vi-only-begin: labels are translated by the label getters below.
   cccd('CCCD', r'^\d{12}$', 'Số CCCD gồm 12 chữ số.'),
   cmnd('CMND', r'^(\d{9}|\d{12})$', 'Số CMND gồm 9 hoặc 12 chữ số.'),
   passport(
@@ -17,8 +19,16 @@ enum KycDocType {
     'Số hộ chiếu gồm 6–12 chữ hoặc số.',
   );
 
-  const KycDocType(this.label, this._pattern, this.numberHint);
-  final String label, _pattern, numberHint;
+  // vi-only-end
+  const KycDocType(this._label, this._pattern, this._numberHint);
+  final String _label, _pattern, _numberHint;
+
+  String get label => this == passport ? tr(_label, 'Passport') : _label;
+  String get numberHint => tr(_numberHint, switch (this) {
+    cccd => 'A CCCD number has 12 digits.',
+    cmnd => 'A CMND number has 9 or 12 digits.',
+    passport => 'A passport number has 6–12 letters or digits.',
+  });
 
   /// A passport has no back side.
   bool get needsBack => this != passport;
@@ -67,16 +77,32 @@ class KycSubmitRequest {
 }
 
 /// What the reviewer's reject code means (web `ProfileKycPanel` REJECTIONS).
-const kycRejections = {
-  'blurry': 'Ảnh bị mờ hoặc không đọc được.',
-  'doc_expired': 'Giấy tờ đã hết hạn.',
-  'doc_invalid': 'Giấy tờ không hợp lệ hoặc không đúng loại đã chọn.',
-  'selfie_mismatch': 'Ảnh chân dung không khớp với giấy tờ.',
-  'suspected_fake': 'Không thể xác thực giấy tờ này.',
-  'doc_in_use':
-      'Giấy tờ này đã được dùng để xác minh một tài khoản khác, và mỗi người chỉ xác minh một tài khoản. Nếu đây là nhầm lẫn, hãy gửi lại bằng giấy tờ của chính bạn hoặc liên hệ hỗ trợ.',
-  'expired':
-      'Hồ sơ chưa được duyệt kịp nên ảnh đã bị xóa. Đây không phải lỗi của bạn.',
+Map<String, String> get kycRejections => {
+  'blurry': tr(
+    'Ảnh bị mờ hoặc không đọc được.',
+    'The photo is blurry or unreadable.',
+  ),
+  'doc_expired': tr('Giấy tờ đã hết hạn.', 'The ID has expired.'),
+  'doc_invalid': tr(
+    'Giấy tờ không hợp lệ hoặc không đúng loại đã chọn.',
+    'The ID is not valid or not the chosen type.',
+  ),
+  'selfie_mismatch': tr(
+    'Ảnh chân dung không khớp với giấy tờ.',
+    'The portrait does not match the ID.',
+  ),
+  'suspected_fake': tr(
+    'Không thể xác thực giấy tờ này.',
+    'This ID cannot be verified.',
+  ),
+  'doc_in_use': tr(
+    'Giấy tờ này đã được dùng để xác minh một tài khoản khác, và mỗi người chỉ xác minh một tài khoản. Nếu đây là nhầm lẫn, hãy gửi lại bằng giấy tờ của chính bạn hoặc liên hệ hỗ trợ.',
+    'This ID was already used to verify another account, and each person verifies only one account. If this is a mistake, submit again with your own ID or contact support.',
+  ),
+  'expired': tr(
+    'Hồ sơ chưa được duyệt kịp nên ảnh đã bị xóa. Đây không phải lỗi của bạn.',
+    'The submission was not reviewed in time, so the photos were deleted. This is not your fault.',
+  ),
 };
 
 /// Identity verification (T12), as web `lib/kyc.ts`.

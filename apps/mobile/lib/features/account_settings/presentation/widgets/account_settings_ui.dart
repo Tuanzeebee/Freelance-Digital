@@ -7,6 +7,7 @@ import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../shared/widgets/prova_logo.dart';
 import '../../../inbox/data/inbox_preview.dart';
+import '../../../../core/config/app_prefs.dart';
 
 const accountMedia = 'assets/images/account/';
 
@@ -30,17 +31,14 @@ class AccountSettingsFrame extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       leading: IconButton(
-        tooltip: 'Quay lại',
+        tooltip: tr('Quay lại', 'Back'),
         onPressed: () =>
             context.canPop() ? context.pop() : context.go(RouteNames.profile),
         icon: const Icon(Icons.chevron_left_rounded),
       ),
       centerTitle: false,
       titleSpacing: 0,
-      title: const ProvaWordmark(
-        markSize: 29,
-        textStyle: AppTypography.headingXL,
-      ),
+      title: ProvaWordmark(markSize: 29, textStyle: AppTypography.headingXL),
       actions: [
         ListenableBuilder(
           listenable: inbox,
@@ -50,7 +48,7 @@ class AccountSettingsFrame extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Hồ sơ cá nhân',
+          tooltip: tr('Hồ sơ cá nhân', 'Profile'),
           onPressed: () => context.go(RouteNames.profile),
           icon: AccountAvatar(avatar, size: 36),
         ),
@@ -150,20 +148,18 @@ class AccountAction extends StatelessWidget {
 }
 
 class AccountPanel extends StatelessWidget {
-  const AccountPanel({
-    super.key,
-    required this.child,
-    this.tint = AppColors.surface,
-  });
+  const AccountPanel({super.key, required this.child, this.tint});
 
   final Widget child;
-  final Color tint;
+
+  /// Null: AppColors.surface (follows light/dark mode).
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(11),
     decoration: BoxDecoration(
-      color: tint,
+      color: (tint ?? AppColors.surface),
       border: Border.all(color: AppColors.borderSoft),
       borderRadius: AppRadius.cardSM,
     ),
@@ -180,7 +176,7 @@ InputDecoration accountField({String? hint, Widget? prefixIcon}) =>
       border: OutlineInputBorder(borderRadius: AppRadius.cardSM),
       enabledBorder: OutlineInputBorder(
         borderRadius: AppRadius.cardSM,
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: BorderSide(color: AppColors.border),
       ),
     );
 

@@ -1,5 +1,6 @@
 import '../../jobs/data/job_draft.dart';
 import 'contract_models.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Field rules of the contract forms, as web `lib/contracts.ts` /
 /// `lib/deliveries.ts` (which mirror job-service): same keys, first message
@@ -31,16 +32,30 @@ class _Checker {
   void signed(String k, String v, int lo, int hi) {
     final n = v.trim().runes.length;
     if (hasHiddenChars(v)) {
-      fail(k, 'Chứa ký tự điều khiển hoặc ký tự định dạng ẩn');
+      fail(
+        k,
+        tr(
+          'Chứa ký tự điều khiển hoặc ký tự định dạng ẩn',
+          'Contains control or hidden formatting characters',
+        ),
+      );
     } else if (n < lo) {
-      fail(k, 'Bắt buộc');
+      fail(k, tr('Bắt buộc', 'Required'));
     } else if (n > hi) {
-      fail(k, 'Tối đa $hi ký tự');
+      fail(k, tr('Tối đa $hi ký tự', 'At most $hi characters'));
     }
   }
 
   void range(String k, int v, int lo, int hi) {
-    if (v < lo || v > hi) fail(k, 'Từ ${_group(lo)} đến ${_group(hi)}');
+    if (v < lo || v > hi) {
+      fail(
+        k,
+        tr(
+          'Từ ${_group(lo)} đến ${_group(hi)}',
+          'From ${_group(lo)} to ${_group(hi)}',
+        ),
+      );
+    }
   }
 }
 
@@ -58,7 +73,7 @@ Map<String, String> validateTerms(ContractTermsInput c, DateTime now) {
     k.range('portfolio_days', c.portfolioDays, 1, 365);
   }
   if (c.milestones.isEmpty || c.milestones.length > 5) {
-    k.fail('milestones', 'Từ 1 đến 5 milestone');
+    k.fail('milestones', tr('Từ 1 đến 5 milestone', '1 to 5 milestones'));
   }
   final today = vnTodayYmd(now);
   final last = addDaysYmd(today, 730);
@@ -68,12 +83,21 @@ Map<String, String> validateTerms(ContractTermsInput c, DateTime now) {
     k.signed(f('title'), m.title, 1, 120);
     k.range(f('amount_vnd'), m.amountVnd, 100000, 2000000000);
     if (!validYmd(m.dueDate)) {
-      k.fail(f('due_date'), 'Chọn ngày');
+      k.fail(f('due_date'), tr('Chọn ngày', 'Pick a date'));
     } else if (m.dueDate.compareTo(today) < 0 ||
         m.dueDate.compareTo(last) > 0) {
-      k.fail(f('due_date'), 'Từ hôm nay đến 730 ngày tới');
+      k.fail(
+        f('due_date'),
+        tr('Từ hôm nay đến 730 ngày tới', 'From today up to 730 days ahead'),
+      );
     } else if (m.dueDate.compareTo(prev) < 0) {
-      k.fail(f('due_date'), 'Không được sớm hơn milestone trước');
+      k.fail(
+        f('due_date'),
+        tr(
+          'Không được sớm hơn milestone trước',
+          'Cannot be earlier than the previous milestone',
+        ),
+      );
     } else {
       prev = m.dueDate;
     }
@@ -99,7 +123,7 @@ Map<String, String> validateTermination(
 ) {
   final k = _Checker();
   if (!reasonsFor(role).any((r) => r.code == code)) {
-    k.fail('reason_code', 'Chọn một lý do');
+    k.fail('reason_code', tr('Chọn một lý do', 'Pick a reason'));
   }
   k.signed('explanation', explanation, 1, maxTerminationText);
   return k.e;
@@ -132,7 +156,13 @@ Map<String, String> validateStartPlan(
 ) {
   final k = _Checker();
   if (!validYmd(date) || date.compareTo(min) < 0 || date.compareTo(max) > 0) {
-    k.fail('start_date', 'Chọn ngày từ ${dmy(min)} đến ${dmy(max)}');
+    k.fail(
+      'start_date',
+      tr(
+        'Chọn ngày từ ${dmy(min)} đến ${dmy(max)}',
+        'Pick a date from ${dmy(min)} to ${dmy(max)}',
+      ),
+    );
   }
   k.signed('note', note, 0, maxProgressNote);
   return k.e;
@@ -146,17 +176,34 @@ Map<String, String> validateProgress(
 ) {
   final k = _Checker()..signed('note', note, 1, maxProgressNote);
   if (links.length > maxProgressLinks) {
-    k.fail('links', 'Tối đa $maxProgressLinks link');
+    k.fail(
+      'links',
+      tr('Tối đa $maxProgressLinks link', 'At most $maxProgressLinks links'),
+    );
   }
   for (final l in links) {
-    if (!httpsLinkOk(l)) k.fail('links', 'Phải là link https có tên miền');
+    if (!httpsLinkOk(l)) {
+      k.fail(
+        'links',
+        tr(
+          'Phải là link https có tên miền',
+          'Must be an https link with a domain',
+        ),
+      );
+    }
   }
   final today = vnTodayYmd(now);
   if (expected != null &&
       (!validYmd(expected) ||
           expected.compareTo(today) < 0 ||
           expected.compareTo(addDaysYmd(today, 365)) > 0)) {
-    k.fail('expected_date', 'Chọn ngày từ hôm nay tới một năm nữa');
+    k.fail(
+      'expected_date',
+      tr(
+        'Chọn ngày từ hôm nay tới một năm nữa',
+        'Pick a date between today and one year from now',
+      ),
+    );
   }
   return k.e;
 }
@@ -176,18 +223,36 @@ Map<String, String> validateDelivery(
 ) {
   final k = _Checker()..signed('note', note, 1, maxDeliveryNote);
   if (links.length > maxDeliveryLinks) {
-    k.fail('links', 'Tối đa $maxDeliveryLinks link');
+    k.fail(
+      'links',
+      tr('Tối đa $maxDeliveryLinks link', 'At most $maxDeliveryLinks links'),
+    );
   }
   for (final l in links) {
     if (!httpsLinkOk(l.trim())) {
-      k.fail('links', 'Phải là link https có tên miền');
+      k.fail(
+        'links',
+        tr(
+          'Phải là link https có tên miền',
+          'Must be an https link with a domain',
+        ),
+      );
     }
   }
   if (files > maxDeliveryFiles) {
-    k.fail('file_ids', 'Tối đa $maxDeliveryFiles file');
+    k.fail(
+      'file_ids',
+      tr('Tối đa $maxDeliveryFiles file', 'At most $maxDeliveryFiles files'),
+    );
   }
   if (links.isEmpty && files == 0) {
-    k.fail('file_ids', 'Thêm ít nhất một file hoặc một link');
+    k.fail(
+      'file_ids',
+      tr(
+        'Thêm ít nhất một file hoặc một link',
+        'Add at least one file or link',
+      ),
+    );
   }
   return k.e;
 }

@@ -16,7 +16,9 @@ import '../../home/presentation/widgets/home_icons.dart';
 import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
 import 'widgets/job_application_card.dart';
+import 'widgets/jobs_ui.dart';
 import 'widgets/reconfirm_sheet.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// My proposals by state (X9) and the invitations I received (T5).
 class JobApplicationsScreen extends ConsumerStatefulWidget {
@@ -43,21 +45,24 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hủy ứng tuyển?'),
+        title: Text(tr('Hủy ứng tuyển?', 'Withdraw application?')),
         content: Text(
-          'Đề xuất của bạn sẽ được rút khỏi job ${application.jobTitle}.',
+          tr(
+            'Đề xuất của bạn sẽ được rút khỏi job ${application.jobTitle}.',
+            'Your proposal will be withdrawn from ${application.jobTitle}.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Giữ ứng tuyển'),
+            child: Text(tr('Giữ ứng tuyển', 'Keep application')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: TextButton.styleFrom(
               foregroundColor: ProposalState.rejected.ink,
             ),
-            child: const Text('Xác nhận hủy'),
+            child: Text(tr('Xác nhận hủy', 'Withdraw')),
           ),
         ],
       ),
@@ -66,7 +71,7 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
     try {
       await ref.read(jobsRepositoryProvider).withdraw(application.proposal.id);
       ref.invalidate(myProposalsProvider);
-      if (mounted) _say('Đã rút đề xuất.');
+      if (mounted) _say(tr('Đã rút đề xuất.', 'Proposal withdrawn.'));
     } catch (e) {
       if (mounted) _say(errorText(e));
     }
@@ -82,7 +87,7 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
     );
     if (done == true && mounted) {
       ref.invalidate(myProposalsProvider);
-      _say('Đã xác nhận lại đề xuất.');
+      _say(tr('Đã xác nhận lại đề xuất.', 'Proposal reconfirmed.'));
     }
   }
 
@@ -92,7 +97,7 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
           .read(jobsRepositoryProvider)
           .declineInvitation(invitation.invitation.id);
       ref.invalidate(myInvitationsProvider);
-      if (mounted) _say('Đã từ chối lời mời.');
+      if (mounted) _say(tr('Đã từ chối lời mời.', 'Invitation declined.'));
     } catch (e) {
       if (mounted) _say(errorText(e));
     }
@@ -102,7 +107,7 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.dark,
+    value: AppColors.statusBarStyle,
     child: Scaffold(
       backgroundColor: AppColors.surfaceSecondary,
       body: Container(
@@ -127,16 +132,24 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 5),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: ProvaWordmark(
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: tr('Quay lại', 'Back'),
+                        icon: Icon(
+                          Icons.arrow_back_rounded,
+                          color: JobsStyle.ink,
+                        ),
+                        onPressed: () => context.canPop()
+                            ? context.pop()
+                            : context.go(RouteNames.jobs),
+                      ),
+                      ProvaWordmark(
                         markSize: 27,
                         textStyle: AppTypography.headingLG,
                         vaColor: AppColors.textPrimary,
                       ),
-                    ),
+                    ],
                   ),
                   const SizedBox(height: 7),
                   Padding(
@@ -146,14 +159,17 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
                       children: [
                         Semantics(
                           header: true,
-                          child: const AppText.headingLG(
-                            'Job đang ứng tuyển',
+                          child: AppText.headingLG(
+                            tr('Job đang ứng tuyển', 'Jobs I applied to'),
                             weight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 4),
-                        const AppText.bodySM(
-                          'Quản lý các job bạn đã ứng tuyển và theo dõi trạng thái.',
+                        AppText.bodySM(
+                          tr(
+                            'Quản lý các job bạn đã ứng tuyển và theo dõi trạng thái.',
+                            'Manage the jobs you applied to and follow their status.',
+                          ),
                         ),
                       ],
                     ),
@@ -190,7 +206,10 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
                             child: Row(
                               children: [
                                 _Filter(
-                                  label: 'Tất cả (${entries.length})',
+                                  label: tr(
+                                    'Tất cả (${entries.length})',
+                                    'All (${entries.length})',
+                                  ),
                                   selected: filter == null,
                                   onTap: () => _pick(null),
                                 ),
@@ -205,7 +224,10 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
                                 ],
                                 const SizedBox(width: 5),
                                 _Filter(
-                                  label: 'Lời mời (${invites.length})',
+                                  label: tr(
+                                    'Lời mời (${invites.length})',
+                                    'Invitations (${invites.length})',
+                                  ),
                                   icon: HomeIcons.bell,
                                   selected: filter == _invitations,
                                   onTap: () => _pick(_invitations),
@@ -215,7 +237,13 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
                           ),
                           const SizedBox(height: 4),
                           if (filter == _invitations) ...[
-                            if (invites.isEmpty) _empty('Chưa có lời mời nào.'),
+                            if (invites.isEmpty)
+                              _empty(
+                                tr(
+                                  'Chưa có lời mời nào.',
+                                  'No invitations yet.',
+                                ),
+                              ),
                             for (final i in invites)
                               Padding(
                                 padding: const EdgeInsets.only(
@@ -239,8 +267,14 @@ class _JobApplicationsScreenState extends ConsumerState<JobApplicationsScreen> {
                             if (matches.isEmpty)
                               _empty(
                                 filter == null
-                                    ? 'Bạn chưa ứng tuyển job nào.'
-                                    : 'Chưa có job ở trạng thái này.',
+                                    ? tr(
+                                        'Bạn chưa ứng tuyển job nào.',
+                                        'You have not applied to any jobs yet.',
+                                      )
+                                    : tr(
+                                        'Chưa có job ở trạng thái này.',
+                                        'No jobs in this status.',
+                                      ),
                               ),
                             for (final entry in matches)
                               Padding(
@@ -298,22 +332,22 @@ class _Overview extends StatelessWidget {
   Widget build(BuildContext context) {
     final metrics = [
       (
-        'Đang chờ',
+        tr('Đang chờ', 'Pending'),
         counts[ProposalState.sent]! + counts[ProposalState.reconfirm]!,
         AppColors.primary,
       ),
       (
-        'Cần xác nhận',
+        tr('Cần xác nhận', 'To confirm'),
         counts[ProposalState.reconfirm]!,
         ProposalState.reconfirm.ink,
       ),
       (
-        'Có hợp đồng',
+        tr('Có hợp đồng', 'Contracted'),
         counts[ProposalState.contract]!,
         ProposalState.contract.ink,
       ),
       (
-        'Đã từ chối',
+        tr('Đã từ chối', 'Declined'),
         counts[ProposalState.rejected]!,
         ProposalState.rejected.ink,
       ),
@@ -371,8 +405,8 @@ class _Overview extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const AppText.label(
-                        'Tổng quan ứng tuyển',
+                      AppText.label(
+                        tr('Tổng quan ứng tuyển', 'Application overview'),
                         color: AppColors.textPrimary,
                       ),
                       const SizedBox(height: 4),

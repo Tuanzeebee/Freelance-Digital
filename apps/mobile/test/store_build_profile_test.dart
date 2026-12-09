@@ -47,8 +47,9 @@ Future<void> _open(WidgetTester tester, String path, bool store) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _openOnChainTab(WidgetTester tester) async {
-  final tab = find.text('On-chain').first;
+Future<void> _openOnChainTab(WidgetTester tester, bool store) async {
+  // The Play build names the tab "Chứng nhận" (no on-chain wording, ADR-055).
+  final tab = find.text(store ? 'Chứng nhận' : 'On-chain').first;
   await tester.ensureVisible(tab);
   await tester.pumpAndSettle();
   await tester.tap(tab);
@@ -65,14 +66,14 @@ void main() {
       expect(find.textContaining('AVAX'), found);
       expect(find.text('12.500.000đ'), findsOneWidget);
       expect(tester.widget<Text>(find.text('12.500.000đ')).maxLines, 1);
-      await _openOnChainTab(tester);
+      await _openOnChainTab(tester, store);
       expect(find.text('Avalanche Fuji'), found);
     });
 
     testWidgets('$label: the portfolio names no test network', (tester) async {
       await _open(tester, RouteNames.portfolio, store);
       expect(find.text('Fuji · Demo'), found);
-      await _openOnChainTab(tester);
+      await _openOnChainTab(tester, store);
       expect(find.text('Avalanche Fuji'), found);
     });
   }

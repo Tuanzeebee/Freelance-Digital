@@ -13,6 +13,7 @@ import '../../orders/providers/orders_providers.dart';
 import '../data/wallet_preview.dart';
 import 'widgets/wallet_chart.dart';
 import 'widgets/wallet_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Income (my sales) or spending (my purchases) computed from my orders
 /// (X16): digital products only, contract work is not paid through Prova.
@@ -74,35 +75,42 @@ class _WalletDashboardScreenState extends ConsumerState<WalletDashboardScreen> {
     );
     final metrics = [
       _Metric(
-        earnings ? 'Tổng thu nhập' : 'Tổng chi tiêu',
+        earnings
+            ? tr('Tổng thu nhập', 'Total income')
+            : tr('Tổng chi tiêu', 'Total spending'),
         formatVnd(earnings ? settledTotal + held : settledTotal),
         earnings ? Icons.monetization_on_outlined : Icons.shopping_cart_rounded,
         earnings ? RefTokens.successText : AppColors.error,
         valueKey: const Key('wallet-dashboard-total'),
       ),
       _Metric(
-        earnings ? 'Đang bảo chứng' : 'Đơn đang bảo chứng',
+        earnings
+            ? tr('Đang bảo chứng', 'Held')
+            : tr('Đơn đang bảo chứng', 'Orders held'),
         formatVnd(held),
         earnings ? Icons.schedule_rounded : Icons.lock_outline_rounded,
         RefTokens.warnText,
       ),
       if (earnings)
         _Metric(
-          'Đã hoàn tất',
+          tr('Đã hoàn tất', 'Completed'),
           formatVnd(settledTotal),
           Icons.account_balance_wallet_outlined,
           RefTokens.blue,
         )
       else ...[
         _Metric(
-          'Đã hoàn thành',
-          '${settled.length} giao dịch',
+          tr('Đã hoàn thành', 'Completed'),
+          tr('${settled.length} giao dịch', '${settled.length} transactions'),
           Icons.check_circle_rounded,
           RefTokens.successText,
         ),
         _Metric(
-          'Tài sản đã sở hữu',
-          '${settled.where((entry) => entry.category == FinanceCategory.asset).length} sản phẩm',
+          tr('Tài sản đã sở hữu', 'Assets owned'),
+          tr(
+            '${settled.where((entry) => entry.category == FinanceCategory.asset).length} sản phẩm',
+            '${settled.where((entry) => entry.category == FinanceCategory.asset).length} products',
+          ),
           Icons.view_in_ar_rounded,
           AppColors.aiAccent,
         ),
@@ -111,18 +119,24 @@ class _WalletDashboardScreenState extends ConsumerState<WalletDashboardScreen> {
 
     return WalletFrame(
       inbox: widget.inbox,
-      title: earnings ? 'Thu nhập' : 'Chi tiêu',
+      title: earnings ? tr('Thu nhập', 'Income') : tr('Chi tiêu', 'Spending'),
       subtitle: earnings
-          ? 'Thu nhập từ sản phẩm số bạn bán trên Prova'
-          : 'Chi tiêu cho sản phẩm số bạn mua trên Prova',
+          ? tr(
+              'Thu nhập từ sản phẩm số bạn bán trên Prova',
+              'Income from digital products you sell on Prova',
+            )
+          : tr(
+              'Chi tiêu cho sản phẩm số bạn mua trên Prova',
+              'Spending on digital products you buy on Prova',
+            ),
       trailing: PopupMenuButton<int>(
-        tooltip: 'Kỳ báo cáo',
+        tooltip: tr('Kỳ báo cáo', 'Report period'),
         initialValue: _days,
         onSelected: (days) => setState(() => _days = days),
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: 7, child: Text('7 ngày')),
-          PopupMenuItem(value: 30, child: Text('30 ngày')),
-          PopupMenuItem(value: 90, child: Text('90 ngày')),
+        itemBuilder: (_) => [
+          PopupMenuItem(value: 7, child: Text(tr('7 ngày', '7 days'))),
+          PopupMenuItem(value: 30, child: Text(tr('30 ngày', '30 days'))),
+          PopupMenuItem(value: 90, child: Text(tr('90 ngày', '90 days'))),
         ],
         child: SizedBox(
           height: 44,
@@ -137,7 +151,10 @@ class _WalletDashboardScreenState extends ConsumerState<WalletDashboardScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppText.labelSM('$_days ngày', color: RefTokens.ink),
+                    AppText.labelSM(
+                      tr('$_days ngày', '$_days days'),
+                      color: RefTokens.ink,
+                    ),
                     const SizedBox(width: 4),
                     const Icon(Icons.expand_more_rounded, size: 16),
                   ],
@@ -175,7 +192,9 @@ class _WalletDashboardScreenState extends ConsumerState<WalletDashboardScreen> {
         const SizedBox(height: 12),
         WalletChart(
           key: ValueKey(_days),
-          title: earnings ? 'Biểu đồ thu nhập' : 'Biểu đồ chi tiêu',
+          title: earnings
+              ? tr('Biểu đồ thu nhập', 'Income chart')
+              : tr('Biểu đồ chi tiêu', 'Spending chart'),
           points: series,
           bars: !earnings,
         ),
@@ -188,28 +207,36 @@ class _WalletDashboardScreenState extends ConsumerState<WalletDashboardScreen> {
     );
   }
 
-  Widget _recent(
-    BuildContext context,
-    List<FinanceEntry> entries,
-  ) => WalletPanel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+  Widget _recent(BuildContext context, List<FinanceEntry> entries) =>
+      WalletPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Expanded(child: AppText.headingMD('Thu nhập gần đây')),
-            TextButton(
-              onPressed: () => _showIncome(context, entries),
-              style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-              child: const AppText.labelSM('Xem tất cả', color: RefTokens.blue),
+            Row(
+              children: [
+                Expanded(
+                  child: AppText.headingMD(
+                    tr('Thu nhập gần đây', 'Recent income'),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => _showIncome(context, entries),
+                  style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                  child: AppText.labelSM(
+                    tr('Xem tất cả', 'See all'),
+                    color: RefTokens.blue,
+                  ),
+                ),
+              ],
             ),
+            for (final entry in entries.take(3)) _IncomeRow(entry),
+            if (entries.isEmpty)
+              AppText.bodySM(
+                tr('Chưa có thu nhập trong kỳ.', 'No income in this period.'),
+              ),
           ],
         ),
-        for (final entry in entries.take(3)) _IncomeRow(entry),
-        if (entries.isEmpty) const AppText.bodySM('Chưa có thu nhập trong kỳ.'),
-      ],
-    ),
-  );
+      );
 
   Future<void> _showIncome(BuildContext context, List<FinanceEntry> entries) =>
       showModalBottomSheet<void>(
@@ -224,9 +251,11 @@ class _WalletDashboardScreenState extends ConsumerState<WalletDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: AppText.headingLG('Giao dịch thu nhập'),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: AppText.headingLG(
+                    tr('Giao dịch thu nhập', 'Income transactions'),
+                  ),
                 ),
                 Expanded(
                   child: ListView(
@@ -234,7 +263,12 @@ class _WalletDashboardScreenState extends ConsumerState<WalletDashboardScreen> {
                     children: [
                       for (final entry in entries) _IncomeRow(entry),
                       if (entries.isEmpty)
-                        const AppText.bodySM('Chưa có thu nhập trong kỳ.'),
+                        AppText.bodySM(
+                          tr(
+                            'Chưa có thu nhập trong kỳ.',
+                            'No income in this period.',
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -248,7 +282,7 @@ class _WalletDashboardScreenState extends ConsumerState<WalletDashboardScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const AppText.headingMD('Chi tiêu theo loại'),
+        AppText.headingMD(tr('Chi tiêu theo loại', 'Spending by type')),
         const SizedBox(height: 9),
         for (final category in FinanceCategory.values)
           _CategoryRow(
@@ -352,8 +386,8 @@ class _IncomeRow extends StatelessWidget {
               AppText.label(entry.title, color: RefTokens.ink),
               AppText.bodySM(
                 entry.category == FinanceCategory.asset
-                    ? 'Bán sản phẩm số'
-                    : 'Dịch vụ freelance',
+                    ? tr('Bán sản phẩm số', 'Digital product sales')
+                    : tr('Dịch vụ freelance', 'Freelance services'),
                 color: RefTokens.cardMeta,
               ),
             ],
@@ -372,7 +406,7 @@ class _IncomeRow extends StatelessWidget {
                 align: TextAlign.end,
               ),
               AppText.bodySM(
-                entry.held ? 'Đang ký quỹ' : formatDate(entry.date),
+                entry.held ? tr('Đang ký quỹ', 'Held') : formatDate(entry.date),
                 color: RefTokens.cardMeta,
                 align: TextAlign.end,
               ),

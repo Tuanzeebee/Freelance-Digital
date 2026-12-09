@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/config/theme/app_gradients.dart';
 import '../../../../core/config/theme/app_shadows.dart';
+import '../../../../shared/widgets/store_purchase_notice.dart';
 
 /// Glowing NFT hexagon centerpiece used in the NFT Ownership banner.
 class NftHexagon extends StatelessWidget {
@@ -34,10 +35,10 @@ class NftHexagon extends StatelessWidget {
             size: Size(size * 0.70, size * 0.70),
             painter: const _HexagonPainter(strokeOnly: true),
           ),
-          // Inner "NFT" label.
-          const Text(
-            'NFT',
-            style: TextStyle(
+          // Inner "NFT" label; the Play build shows a check (ADR-055).
+          Text(
+            storeBuildOf(context) ? '✓' : 'NFT',
+            style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 24,
               fontWeight: FontWeight.w800,

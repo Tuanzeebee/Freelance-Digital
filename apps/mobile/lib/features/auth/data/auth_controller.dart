@@ -11,6 +11,7 @@ import 'auth_session.dart';
 import 'device_credentials.dart';
 import 'privy_gateway.dart';
 import 'wallet_connector.dart';
+import '../../../core/config/app_prefs.dart';
 
 final mobileAuth = _mobileAuth(AppConfig.fromEnvironment());
 
@@ -70,6 +71,10 @@ class AuthController extends ChangeNotifier implements SessionTokens {
   }
 
   bool quickLoginEnabled = false;
+
+  /// This phone has signed in before: `/onboarding` opens login instead of
+  /// the intro (the account's own onboarding is checked after sign-in).
+  bool introSeen = false;
   bool get needsMfa => _mfaToken != null;
 
   Future<void> initialize() => _initialization ??= _initialize();
@@ -89,6 +94,7 @@ class AuthController extends ChangeNotifier implements SessionTokens {
             await device.clear();
           }
         }
+        introSeen = await device.readIntroSeen();
         biometricAvailable = await device.canUseBiometrics();
       } on Object {
         // Missing, inaccessible or corrupt metadata never authenticates anyone.
@@ -179,6 +185,14 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     quickLoginEnabled = false;
     session = verified;
     _mfaToken = null;
+    if (!introSeen) {
+      introSeen = true;
+      try {
+        await device.markIntroSeen();
+      } on Object {
+        // Only the intro shows again next launch; the login stands.
+      }
+    }
     if (_viaPrivy && !storeBuild) await _linkEmbeddedWallet(verified);
     return true;
   }
@@ -202,13 +216,19 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     final verified = session;
     if (verified == null ||
         !verified.account.refreshExpiresAt.isAfter(_now())) {
-      throw const AuthFailure(
-        'Vui lòng đăng nhập bằng OTP trước khi bật vân tay.',
+      throw AuthFailure(
+        tr(
+          'Vui lòng đăng nhập bằng OTP trước khi bật vân tay.',
+          'Sign in with a code before turning on fingerprint.',
+        ),
       );
     }
     if (!await device.canUseBiometrics()) {
-      throw const AuthFailure(
-        'Thiết bị chưa có sinh trắc học phù hợp. Hãy thiết lập vân tay trong cài đặt thiết bị.',
+      throw AuthFailure(
+        tr(
+          'Thiết bị chưa có sinh trắc học phù hợp. Hãy thiết lập vân tay trong cài đặt thiết bị.',
+          'This device has no suitable biometrics. Set up a fingerprint in the device settings.',
+        ),
       );
     }
     try {
@@ -237,14 +257,22 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     session = null;
     if (!account.refreshExpiresAt.isAfter(_now())) {
       await _invalidateQuickLogin();
-      throw const AuthFailure('Phiên đã hết hạn. Vui lòng đăng nhập bằng OTP.');
+      throw AuthFailure(
+        tr(
+          'Phiên đã hết hạn. Vui lòng đăng nhập bằng OTP.',
+          'Your session expired. Please sign in with a code.',
+        ),
+      );
     }
     // Native biometric cancellation happens before any network request.
     final token = await device.unlockRefreshToken();
     if (token == null || token.isEmpty) {
       await _invalidateQuickLogin();
-      throw const AuthFailure(
-        'Phiên đã lưu không còn khả dụng. Vui lòng dùng OTP.',
+      throw AuthFailure(
+        tr(
+          'Phiên đã lưu không còn khả dụng. Vui lòng dùng OTP.',
+          'The saved session is no longer available. Please use a code.',
+        ),
       );
     }
     try {
@@ -349,7 +377,10 @@ class AuthController extends ChangeNotifier implements SessionTokens {
       try {
         await device.clear();
       } on Object {
-        error = 'Không xóa được phiên trên thiết bị. Vui lòng thử lại.';
+        error = tr(
+          'Không xóa được phiên trên thiết bị. Vui lòng thử lại.',
+          'Could not remove the session from this device. Please try again.',
+        );
         notifyListeners();
         rethrow;
       }
@@ -383,10 +414,15 @@ class AuthController extends ChangeNotifier implements SessionTokens {
     } on AuthFailure catch (failure) {
       error = failure.isCancelled ? null : failure.message;
     } on PlatformException {
-      error =
-          'Chưa thể xác thực sinh trắc học. Bạn có thể thử lại hoặc dùng OTP.';
+      error = tr(
+        'Chưa thể xác thực sinh trắc học. Bạn có thể thử lại hoặc dùng OTP.',
+        'Biometric check failed. Try again or use a code.',
+      );
     } on Object {
-      error = 'Không thể hoàn tất đăng nhập. Vui lòng dùng OTP hoặc thử lại.';
+      error = tr(
+        'Không thể hoàn tất đăng nhập. Vui lòng dùng OTP hoặc thử lại.',
+        'Could not finish signing in. Use a code or try again.',
+      );
     } finally {
       busy = false;
       _idle?.complete();

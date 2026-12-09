@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/theme/app_colors.dart';
 import '../../core/config/theme/app_typography.dart';
 import '../../core/network/api_exception.dart';
+import '../../core/config/app_prefs.dart';
 
 /// Loading spinner, error with "Thử lại", or [data] for an [AsyncValue].
 class AsyncView<T> extends StatelessWidget {
@@ -35,7 +36,10 @@ class AsyncView<T> extends StatelessWidget {
             style: AppTypography.bodyMD.copyWith(color: AppColors.textPrimary),
           ),
           if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Thử lại')),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(tr('Thử lại', 'Try again')),
+            ),
         ],
       ),
     ),
@@ -45,4 +49,7 @@ class AsyncView<T> extends StatelessWidget {
 /// What to show for a failed call.
 String errorText(Object error) => error is ApiException
     ? error.message
-    : 'Đã có lỗi xảy ra. Vui lòng thử lại.';
+    : tr(
+        'Đã có lỗi xảy ra. Vui lòng thử lại.',
+        'Something went wrong. Please try again.',
+      );
