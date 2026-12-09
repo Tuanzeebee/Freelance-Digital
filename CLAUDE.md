@@ -9,7 +9,7 @@ Cập nhật file này khi có quyết định kiến trúc mới. Chi tiết t�
 
 - **Web:** Next.js 14 (App Router), TypeScript, TailwindCSS, shadcn/ui. Web3: wagmi v2 + viem, KHÔNG dùng ethers.js trực tiếp trong app. OCR giấy tờ KYC: tesseract.js chạy trên trình duyệt người duyệt; đọc QR: zxing-wasm trên trình duyệt (ADR-033). Hướng dẫn sử dụng (product tour): tự viết bằng `motion`, nội dung ở `apps/web/lib/tours.ts`, trạng thái đã xem ở `accounts.tours_seen` của user-service (ADR-052)
 - **Mobile:** Flutter 3.x, Dart, Riverpod
-  - Đăng nhập email OTP/MFA và sinh trắc học: Gateway + `local_auth`/`flutter_secure_storage`, bật bằng `PROVA_API_BASE_URL` (ADR-044). Các màn nghiệp vụ mobile đã nối API qua Gateway (ADR-045). Bản Google Play build bằng `PROVA_STORE_BUILD=true`: chỉ xem và dùng, không mua trong app, không có bề mặt crypto (ADR-055).
+  - Đăng nhập email OTP/MFA và sinh trắc học: Gateway + `local_auth`/`flutter_secure_storage`, bật bằng `PROVA_API_BASE_URL` (ADR-044). Các màn nghiệp vụ mobile đã nối API qua Gateway (ADR-045). Bản Google Play build bằng `PROVA_STORE_BUILD=true`: chỉ xem và dùng, không mua trong app, không có bề mặt crypto (ADR-055). Đăng nhập Google qua Privy chỉ trên Android 9+, máy Android 7–8 dùng OTP email. Ngôn ngữ VI/EN (`tr(vi, en)`) và chế độ sáng/tối (`AppPrefs`, màu trung tính là getter) theo ADR-066.
 - **Go services:** Go 1.26 toolchain (`golang:1.26-alpine`) + Fiber v2. Build/CI/test luôn dùng bản vá 1.26.x mới nhất; `go.mod` ≥ 1.22, chỉ nâng `go` directive khi dependency cần (ADR-003 phụ lục)
 - **AI service:** Python 3.11 + FastAPI
   - Matching: BM25 cho query tiếng Anh; SBERT đa ngôn ngữ cho query tiếng Việt có/không dấu, dịch vi→en → BM25 chỉ là fallback (ADR-042)

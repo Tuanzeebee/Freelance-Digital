@@ -80,7 +80,7 @@ Vì là getter nên các màu này và các kiểu chữ `AppTypography` mang m�
 
 ## Nội dung
 
-- Chữ hiển thị tiếng Việt, giữ thuật ngữ Web3 tiếng Anh khi cần (AI Matching, Smart Contract, NFT Ownership).
+- Chữ hiển thị tiếng Việt (mặc định) hoặc tiếng Anh theo Cài đặt, viết `tr('…', '…')` (ADR-066); giữ thuật ngữ Web3 tiếng Anh khi cần (AI Matching, Smart Contract, NFT Ownership).
 - Tiền thật là VND (ADR-011). Ví crypto chỉ là demo trên Fuji, phải gắn nhãn demo. Giá hiển thị qua `formatVnd` (`lib/core/utils/formatters.dart`): `1.490.000đ`.
 - Tài sản chưa có ảnh xem trước dùng `AssetThumb` (`features/marketplace/presentation/widgets/`): nền `RefTokens.thumbBg`, icon loại tài sản ở giữa màu `RefTokens.hint`, không phóng to ảnh nhỏ. Màn chuyển từ web lấy giá trị từ `RefTokens` / `ref_widgets.dart` (bảng ở `docs/ui/MOBILE_PORT_REFERENCE.md`).
 
