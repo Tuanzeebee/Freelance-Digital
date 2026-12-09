@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/declared_upload.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Order disputes as the buyer or seller sees them (dispute-service,
 /// ADR-006; web `lib/cases.ts`). Staff actions stay on web.
@@ -15,38 +16,50 @@ List<Map<String, Object?>> _list(Object? v) => [
 String _s(Object? v) => v is String ? v : '';
 DateTime? _t(Object? v) => v is String ? DateTime.tryParse(v)?.toLocal() : null;
 
-const caseStatusLabels = {
-  'AWAITING_SELLER': 'Chờ người bán trả lời',
-  'NEGOTIATING': 'Đang thương lượng',
-  'ANALYZING': 'Đang phân tích',
-  'IN_REVIEW': 'Đang xét',
-  'AWAITING_APPROVAL': 'Chờ duyệt',
-  'AWAITING_INFO': 'Chờ bổ sung thông tin',
-  'CONFIRMED': 'Đã xác nhận',
-  'ENFORCED': 'Đã thi hành',
-  'REJECTED': 'Bị bác',
-  'WITHDRAWN': 'Đã rút',
-  'APPEAL_WINDOW': 'Trong hạn kháng nghị',
-  'APPEALED': 'Đã kháng nghị',
-  'IN_APPEAL_REVIEW': 'Đang xét kháng nghị',
-  'CLOSED': 'Đã đóng',
-  'FINAL': 'Chung thẩm',
+Map<String, String> get caseStatusLabels => {
+  'AWAITING_SELLER': tr('Chờ người bán trả lời', 'Waiting for the seller'),
+  'NEGOTIATING': tr('Đang thương lượng', 'Negotiating'),
+  'ANALYZING': tr('Đang phân tích', 'Analyzing'),
+  'IN_REVIEW': tr('Đang xét', 'Under review'),
+  'AWAITING_APPROVAL': tr('Chờ duyệt', 'Awaiting approval'),
+  'AWAITING_INFO': tr('Chờ bổ sung thông tin', 'Waiting for more information'),
+  'CONFIRMED': tr('Đã xác nhận', 'Confirmed'),
+  'ENFORCED': tr('Đã thi hành', 'Enforced'),
+  'REJECTED': tr('Bị bác', 'Dismissed'),
+  'WITHDRAWN': tr('Đã rút', 'Withdrawn'),
+  'APPEAL_WINDOW': tr('Trong hạn kháng nghị', 'Appeal period'),
+  'APPEALED': tr('Đã kháng nghị', 'Appealed'),
+  'IN_APPEAL_REVIEW': tr('Đang xét kháng nghị', 'Appeal under review'),
+  'CLOSED': tr('Đã đóng', 'Closed'),
+  'FINAL': tr('Chung thẩm', 'Final'),
 };
 
-const outcomeLabels = {
-  'favor_buyer': 'Nghiêng về người mua (hoàn tiền)',
-  'favor_seller': 'Nghiêng về người bán',
-  'confirm_violation': 'Xác nhận vi phạm',
-  'reject_violation': 'Bác báo cáo vi phạm',
+Map<String, String> get outcomeLabels => {
+  'favor_buyer': tr(
+    'Nghiêng về người mua (hoàn tiền)',
+    'In favour of the buyer (refund)',
+  ),
+  'favor_seller': tr('Nghiêng về người bán', 'In favour of the seller'),
+  'confirm_violation': tr('Xác nhận vi phạm', 'Violation confirmed'),
+  'reject_violation': tr('Bác báo cáo vi phạm', 'Violation report dismissed'),
 };
 
 /// The steps a party sees (web `PARTY_STEPS`).
-const casePartySteps = [
-  ('Người bán trả lời', ['AWAITING_SELLER', 'NEGOTIATING']),
-  ('Xét xử', ['ANALYZING', 'IN_REVIEW', 'AWAITING_INFO', 'AWAITING_APPROVAL']),
-  ('Hạn kháng nghị', ['APPEAL_WINDOW', 'APPEALED', 'IN_APPEAL_REVIEW']),
+List<(String, List<String>)> get casePartySteps => [
   (
-    'Kết thúc',
+    tr('Người bán trả lời', 'Seller replies'),
+    ['AWAITING_SELLER', 'NEGOTIATING'],
+  ),
+  (
+    tr('Xét xử', 'Review'),
+    ['ANALYZING', 'IN_REVIEW', 'AWAITING_INFO', 'AWAITING_APPROVAL'],
+  ),
+  (
+    tr('Hạn kháng nghị', 'Appeal deadline'),
+    ['APPEAL_WINDOW', 'APPEALED', 'IN_APPEAL_REVIEW'],
+  ),
+  (
+    tr('Kết thúc', 'Ended'),
     ['CLOSED', 'FINAL', 'WITHDRAWN', 'REJECTED', 'ENFORCED', 'CONFIRMED'],
   ),
 ];
@@ -344,7 +357,8 @@ class PreviewCasesRepository implements CasesRepository {
       messages: [
         (
           party: 'buyer',
-          body: 'Gói tải về thiếu thư mục backend như mô tả.',
+          body:
+              'Gói tải về thiếu thư mục backend như mô tả.', // vi-only: preview demo data
           at: DateTime.now().subtract(const Duration(hours: 5)),
         ),
       ],

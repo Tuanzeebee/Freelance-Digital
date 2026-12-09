@@ -12,10 +12,17 @@ import '../../jobs/presentation/widgets/job_workspace_ui.dart';
 import '../../jobs/presentation/widgets/jobs_ui.dart';
 import '../data/seller_repository.dart';
 import '../providers/seller_providers.dart';
+import '../../../core/config/app_prefs.dart';
 
-const _screenTitle = 'Sửa thông tin';
-const _titleError = 'Tiêu đề cần từ 5 đến 120 ký tự.';
-const _descriptionError = 'Mô tả tối đa 5000 ký tự.';
+String get _screenTitle => tr('Sửa thông tin', 'Edit details');
+String get _titleError => tr(
+  'Tiêu đề cần từ 5 đến 120 ký tự.',
+  'The title needs 5 to 120 characters.',
+);
+String get _descriptionError => tr(
+  'Mô tả tối đa 5000 ký tự.',
+  'The description can have at most 5000 characters.',
+);
 
 /// An asset's title and description. Files and images stay on the web.
 class EditAssetScreen extends ConsumerWidget {
@@ -38,7 +45,10 @@ class EditAssetScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(myAssetsProvider),
           data: (_) => JobPanel(
             child: Text(
-              'Không tìm thấy tài sản này trong danh sách của bạn.',
+              tr(
+                'Không tìm thấy tài sản này trong danh sách của bạn.',
+                'This asset is not in your list.',
+              ),
               style: workspaceText(12),
             ),
           ),
@@ -128,7 +138,10 @@ class _AssetFormState extends ConsumerState<_AssetForm> {
   @override
   Widget build(BuildContext context) => JobWorkspaceFrame(
     title: _screenTitle,
-    subtitle: 'Ảnh và file được thay trên web',
+    subtitle: tr(
+      'Ảnh và file được thay trên web',
+      'Images and files are replaced on the web',
+    ),
     backFallback: RouteNames.myAssets,
     footer: Column(
       mainAxisSize: MainAxisSize.min,
@@ -136,12 +149,15 @@ class _AssetFormState extends ConsumerState<_AssetForm> {
       children: [
         if (_stale) ...[
           Text(
-            'Tài sản vừa thay đổi. Tải lại để xem bản mới nhất.',
+            tr(
+              'Tài sản vừa thay đổi. Tải lại để xem bản mới nhất.',
+              'The asset just changed. Reload to see the latest version.',
+            ),
             style: AppTypography.bodySM.copyWith(color: AppColors.error),
           ),
           TextButton(
             onPressed: () => ref.invalidate(myAssetsProvider),
-            child: const Text('Tải lại'),
+            child: Text(tr('Tải lại', 'Reload')),
           ),
         ],
         if (_error case final error?)
@@ -154,7 +170,7 @@ class _AssetFormState extends ConsumerState<_AssetForm> {
           ),
         FilledButton(
           onPressed: _changed && !_saving ? _save : null,
-          child: const Text('Lưu thông tin'),
+          child: Text(tr('Lưu thông tin', 'Save details')),
         ),
       ],
     ),
@@ -165,7 +181,7 @@ class _AssetFormState extends ConsumerState<_AssetForm> {
         enabled: !_saving,
         maxLength: 120,
         decoration: InputDecoration(
-          labelText: 'Tiêu đề',
+          labelText: tr('Tiêu đề', 'Title'),
           errorText: _titleProblem,
         ),
         onChanged: (_) => setState(() => _titleProblem = null),
@@ -180,7 +196,7 @@ class _AssetFormState extends ConsumerState<_AssetForm> {
         maxLength: 5000,
         keyboardType: TextInputType.multiline,
         decoration: InputDecoration(
-          labelText: 'Mô tả',
+          labelText: tr('Mô tả', 'Description'),
           alignLabelWithHint: true,
           errorText: _descriptionProblem,
         ),

@@ -1,9 +1,11 @@
+// vi-only-file: enums are translated (label getters); the rest is preview demo data.
 import 'package:flutter/material.dart';
 
 import '../../../core/config/theme/app_colors.dart';
 import '../../marketplace/data/marketplace_preview.dart';
 import '../../../core/network/api_exception.dart';
 import 'orders_store.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// `Order.status` of escrow-service.
 enum OrderStatus {
@@ -16,8 +18,18 @@ enum OrderStatus {
   expired('Hết hạn thanh toán', OrderTone.neutral, 0),
   cancelled('Đã huỷ', OrderTone.neutral, 0);
 
-  const OrderStatus(this.label, this.tone, this.step);
-  final String label;
+  const OrderStatus(this._label, this.tone, this.step);
+  final String _label;
+  String get label => tr(_label, switch (this) {
+    awaitingPayment => 'Awaiting payment',
+    claimWindow => 'Paid, money held',
+    disputed => 'In dispute',
+    completed => 'Completed',
+    refundPending => 'Refund pending',
+    refunded => 'Refunded',
+    expired => 'Payment expired',
+    cancelled => 'Cancelled',
+  });
   final OrderTone tone;
 
   /// 0 payment · 1 in escrow (download open) · 2 settled.

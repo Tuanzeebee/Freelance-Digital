@@ -9,6 +9,7 @@ import '../../../../shared/widgets/store_purchase_notice.dart';
 import '../../data/marketplace_preview.dart';
 import 'asset_thumb.dart';
 import '../../../../core/config/theme/app_colors.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class MarketAssetCard extends StatelessWidget {
   const MarketAssetCard(
@@ -112,8 +113,11 @@ class MarketAssetCard extends StatelessWidget {
                               Flexible(
                                 child: AppText.labelSM(
                                   storeBuildOf(context)
-                                      ? 'Đã đăng ký'
-                                      : 'Đã đăng ký on-chain',
+                                      ? tr('Đã đăng ký', 'Registered')
+                                      : tr(
+                                          'Đã đăng ký on-chain',
+                                          'Registered on-chain',
+                                        ),
                                   color: RefTokens.successInk,
                                 ),
                               ),

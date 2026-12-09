@@ -5,19 +5,27 @@ import '../../../../core/config/theme/app_colors.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../data/asset_preview_repository.dart';
 import '../../providers/asset_preview_providers.dart';
+import '../../../../core/config/app_prefs.dart';
 
 const _ink = AppColors.gradientDarkStart;
 
 /// Same words as web `PREVIEW_NOTE` and `CONVERTED_NOTE` (lib/previews.ts).
-const previewNote =
-    'Bản xem trước có đóng dấu. Dấu chìm và giới hạn tải không ngăn được chụp hoặc quay màn hình.';
-const convertedNote =
-    'Prova đã chuyển tài liệu này sang PDF để xem trước. Font và bố cục có thể khác bản gốc.';
+String get previewNote => tr(
+  'Bản xem trước có đóng dấu. Dấu chìm và giới hạn tải không ngăn được chụp hoặc quay màn hình.',
+  'Previews are watermarked. Watermarks and download limits do not stop screenshots or screen recording.',
+);
+String get convertedNote => tr(
+  'Prova đã chuyển tài liệu này sang PDF để xem trước. Font và bố cục có thể khác bản gốc.',
+  'Prova converted this document to PDF for the preview. Fonts and layout may differ from the original.',
+);
 
 String _title(PreviewKind kind) => switch (kind) {
-  PreviewKind.images => 'Ảnh xem trước',
-  PreviewKind.pdf => 'Tài liệu PDF',
-  PreviewKind.office => 'Tài liệu văn phòng (đã chuyển đổi)',
+  PreviewKind.images => tr('Ảnh xem trước', 'Preview images'),
+  PreviewKind.pdf => tr('Tài liệu PDF', 'PDF document'),
+  PreviewKind.office => tr(
+    'Tài liệu văn phòng (đã chuyển đổi)',
+    'Office document (converted)',
+  ),
 };
 
 /// Read-only viewer of the watermarked pages a seller published (D-23 R-4).
@@ -47,11 +55,11 @@ class AssetPreviewPages extends ConsumerWidget {
           _Pager(assetId: assetId, preview: p),
           if (p.kind == PreviewKind.office) ...[
             const SizedBox(height: 6),
-            const _Note(Icons.sync_alt_rounded, convertedNote),
+            _Note(Icons.sync_alt_rounded, convertedNote),
           ],
           const SizedBox(height: 14),
         ],
-        const _Note(Icons.verified_user_outlined, previewNote),
+        _Note(Icons.verified_user_outlined, previewNote),
       ],
     );
   }
@@ -164,8 +172,16 @@ class _Refused extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const AppText.bodySM('Phiên xem đã hết hạn hoặc bị thu hồi.'),
-        TextButton(onPressed: onRenew, child: const Text('Xem tiếp')),
+        AppText.bodySM(
+          tr(
+            'Phiên xem đã hết hạn hoặc bị thu hồi.',
+            'The preview session expired or was revoked.',
+          ),
+        ),
+        TextButton(
+          onPressed: onRenew,
+          child: Text(tr('Xem tiếp', 'Continue viewing')),
+        ),
       ],
     ),
   );

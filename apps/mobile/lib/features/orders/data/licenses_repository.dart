@@ -89,10 +89,10 @@ class PreviewLicensesRepository implements LicensesRepository {
     code: 'PRV-DEMO-0001',
     orderId: 'o3',
     assetId: 'a1',
-    assetTitle: 'Bộ mã nguồn website bán hàng',
+    assetTitle: 'Bộ mã nguồn website bán hàng', // vi-only: preview demo data
     assetVersion: 1,
     tier: 'commercial',
-    projectName: 'Cửa hàng mẫu',
+    projectName: 'Cửa hàng mẫu', // vi-only: preview demo data
     termsVersion: '2026-11',
     issuedAt: DateTime(2026, 11, 2),
   );

@@ -13,6 +13,7 @@ import '../../jobs/presentation/widgets/job_workspace_ui.dart';
 import '../../jobs/presentation/widgets/jobs_ui.dart';
 import '../data/cases_repository.dart';
 import '../providers/cases_providers.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// My order disputes (T11).
 class CasesScreen extends ConsumerWidget {
@@ -20,8 +21,11 @@ class CasesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => JobWorkspaceFrame(
-    title: 'Tranh chấp',
-    subtitle: 'Khiếu nại đơn hàng bạn mua hoặc bán',
+    title: tr('Tranh chấp', 'Disputes'),
+    subtitle: tr(
+      'Khiếu nại đơn hàng bạn mua hoặc bán',
+      'Claims on orders you bought or sold',
+    ),
     backFallback: RouteNames.more,
     children: [
       AsyncView(
@@ -30,7 +34,10 @@ class CasesScreen extends ConsumerWidget {
         data: (cases) => cases.isEmpty
             ? JobPanel(
                 child: Text(
-                  'Bạn chưa có tranh chấp nào. Khiếu nại một đơn trong thời hạn bảo chứng ở Chi tiết đơn.',
+                  tr(
+                    'Bạn chưa có tranh chấp nào. Khiếu nại một đơn trong thời hạn bảo chứng ở Chi tiết đơn.',
+                    'You have no disputes. File a claim on an order during its protection period in Order details.',
+                  ),
                   style: workspaceText(12),
                 ),
               )
@@ -59,7 +66,10 @@ class CasesScreen extends ConsumerWidget {
                                       ),
                                       if (c.createdAt case final at?)
                                         Text(
-                                          'Mở ngày ${formatDate(at)}',
+                                          tr(
+                                            'Mở ngày ${formatDate(at)}',
+                                            'Opened ${formatDate(at)}',
+                                          ),
                                           style: workspaceText(11),
                                         ),
                                     ],
@@ -108,11 +118,14 @@ class _ClaimAmounts extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppText.label('Khiếu nại sau hoàn tất', color: AppColors.textPrimary),
+          AppText.label(
+            tr('Khiếu nại sau hoàn tất', 'Claim after completion'),
+            color: AppColors.textPrimary,
+          ),
           const SizedBox(height: 4),
-          row('Yêu cầu hoàn', dispute.amountVnd),
-          row('Tối đa', dispute.maxAmountVnd),
-          row('Được duyệt', approved),
+          row(tr('Yêu cầu hoàn', 'Refund requested'), dispute.amountVnd),
+          row(tr('Tối đa', 'Maximum'), dispute.maxAmountVnd),
+          row(tr('Được duyệt', 'Approved'), approved),
         ],
       ),
     );
@@ -170,11 +183,11 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(d, false),
-              child: const Text('Huỷ'),
+              child: Text(tr('Huỷ', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(d, true),
-              child: const Text('Đồng ý'),
+              child: Text(tr('Đồng ý', 'Agree')),
             ),
           ],
         ),
@@ -190,9 +203,17 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final (k, label, icon) in [
-              ('text', 'Mô tả bằng chữ', Icons.notes_rounded),
-              ('link', 'Đường link', Icons.link_rounded),
-              ('file', 'Tệp hoặc ảnh chụp', Icons.upload_file_rounded),
+              (
+                'text',
+                tr('Mô tả bằng chữ', 'Written description'),
+                Icons.notes_rounded,
+              ),
+              ('link', tr('Đường link', 'Link'), Icons.link_rounded),
+              (
+                'file',
+                tr('Tệp hoặc ảnh chụp', 'File or screenshot'),
+                Icons.upload_file_rounded,
+              ),
             ])
               ListTile(
                 leading: Icon(icon),
@@ -211,14 +232,18 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
         for (final f in files) {
           await _repo.evidenceFile(_no, f.name, f.bytes);
         }
-      }, 'Đã gửi bằng chứng.');
+      }, tr('Đã gửi bằng chứng.', 'Evidence sent.'));
       return;
     }
     final text = await askReason(
       context,
-      title: kind == 'link' ? 'Thêm link bằng chứng' : 'Thêm bằng chứng',
-      hint: kind == 'link' ? 'https://…' : 'Mô tả điều bạn thấy',
-      action: 'Gửi bằng chứng',
+      title: kind == 'link'
+          ? tr('Thêm link bằng chứng', 'Add evidence link')
+          : tr('Thêm bằng chứng', 'Add evidence'),
+      hint: kind == 'link'
+          ? 'https://…'
+          : tr('Mô tả điều bạn thấy', 'Describe what you saw'),
+      action: tr('Gửi bằng chứng', 'Send evidence'),
       max: kind == 'link' ? 2000 : maxCaseMessage,
     );
     if (text == null) return;
@@ -226,7 +251,7 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
       () => kind == 'link'
           ? _repo.evidenceLink(_no, text)
           : _repo.evidenceText(_no, text),
-      'Đã gửi bằng chứng.',
+      tr('Đã gửi bằng chứng.', 'Evidence sent.'),
     );
   }
 
@@ -239,9 +264,21 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final (k, label) in [
-              ('accept_refund', 'Đồng ý hoàn tiền'),
-              ('offer', 'Đề nghị sửa trong thời hạn'),
-              ('contest', 'Không đồng ý, để quản trị viên xét'),
+              ('accept_refund', tr('Đồng ý hoàn tiền', 'Agree to refund')),
+              (
+                'offer',
+                tr(
+                  'Đề nghị sửa trong thời hạn',
+                  'Offer to fix within a deadline',
+                ),
+              ),
+              (
+                'contest',
+                tr(
+                  'Không đồng ý, để quản trị viên xét',
+                  'Disagree, let an admin review',
+                ),
+              ),
             ])
               ListTile(title: Text(label), onTap: () => Navigator.pop(s, k)),
           ],
@@ -256,36 +293,44 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
         context: context,
         firstDate: now.add(const Duration(days: 1)),
         lastDate: now.add(const Duration(days: maxFixDays)),
-        helpText: 'Sửa xong trước ngày',
+        helpText: tr('Sửa xong trước ngày', 'Fixed by'),
       );
       if (d == null || !mounted) return;
       due = DateTime(d.year, d.month, d.day, 23, 59);
     }
     final message = await askReason(
       context,
-      title: 'Trả lời người mua',
-      hint: 'Giải thích ngắn gọn',
-      action: 'Gửi trả lời',
+      title: tr('Trả lời người mua', 'Reply to buyer'),
+      hint: tr('Giải thích ngắn gọn', 'Short explanation'),
+      action: tr('Gửi trả lời', 'Send reply'),
       max: maxCaseMessage,
     );
     if (message == null) return;
     await _run(
       () => _repo.sellerRespond(_no, action, message: message, fixDueAt: due),
-      'Đã gửi trả lời.',
+      tr('Đã gửi trả lời.', 'Reply sent.'),
     );
   }
 
   Future<void> _appeal(CaseDetail c) async {
     final reason = await askReason(
       context,
-      title: 'Kháng nghị',
-      hint: 'Lý do (ít nhất $minAppeal ký tự)',
-      action: 'Gửi kháng nghị',
+      title: tr('Kháng nghị', 'Appeal'),
+      hint: tr(
+        'Lý do (ít nhất $minAppeal ký tự)',
+        'Reason (at least $minAppeal characters)',
+      ),
+      action: tr('Gửi kháng nghị', 'Send appeal'),
       max: maxAppeal,
     );
     if (reason == null) return;
     if (reason.runes.length < minAppeal) {
-      _say('Lý do kháng nghị cần ít nhất $minAppeal ký tự.');
+      _say(
+        tr(
+          'Lý do kháng nghị cần ít nhất $minAppeal ký tự.',
+          'The appeal reason needs at least $minAppeal characters.',
+        ),
+      );
       return;
     }
     // A new piece of evidence goes with the appeal (1–20 required).
@@ -294,14 +339,17 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
       return '';
     });
     if (id.isEmpty) return;
-    await _run(() => _repo.appeal(_no, reason, [id]), 'Đã gửi kháng nghị.');
+    await _run(
+      () => _repo.appeal(_no, reason, [id]),
+      tr('Đã gửi kháng nghị.', 'Appeal sent.'),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(caseDetailProvider(_no));
     return JobWorkspaceFrame(
-      title: 'Khiếu nại $_no',
+      title: tr('Khiếu nại $_no', 'Claim $_no'),
       backFallback: RouteNames.cases,
       children: [
         AsyncView(
@@ -342,8 +390,8 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
                   Expanded(
                     child: Text(
                       c.role == 'seller'
-                          ? 'Bạn là người bán'
-                          : 'Bạn là người mua',
+                          ? tr('Bạn là người bán', 'You are the seller')
+                          : tr('Bạn là người mua', 'You are the buyer'),
                       style: workspaceText(12),
                     ),
                   ),
@@ -377,7 +425,10 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
               if (d.deadlineAt case final at? when c.open) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'Hạn bước này: ${formatDateTime(at)}',
+                  tr(
+                    'Hạn bước này: ${formatDateTime(at)}',
+                    'This step is due: ${formatDateTime(at)}',
+                  ),
                   style: workspaceText(11),
                 ),
               ],
@@ -385,50 +436,61 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
                 TextButton(
                   onPressed: () =>
                       context.push(RouteNames.orderDetailPath(orderId)),
-                  child: const Text('Xem đơn hàng'),
+                  child: Text(tr('Xem đơn hàng', 'View order')),
                 ),
             ],
           ),
         ),
         if (d.postRelease) ...[gap, _ClaimAmounts(d)],
-        if (c.canRespond) action('Trả lời khiếu nại', _respond),
+        if (c.canRespond)
+          action(tr('Trả lời khiếu nại', 'Reply to claim'), _respond),
         if (c.canAnswerOffer) ...[
           action(
-            'Đồng ý đề nghị sửa',
+            tr('Đồng ý đề nghị sửa', 'Accept the fix offer'),
             () => _run(
               () => _repo.answerOffer(_no, 'accept'),
-              'Đã đồng ý đề nghị.',
+              tr('Đã đồng ý đề nghị.', 'Offer accepted.'),
             ),
           ),
           action(
-            'Từ chối đề nghị',
+            tr('Từ chối đề nghị', 'Decline the offer'),
             () => _run(
               () => _repo.answerOffer(_no, 'reject'),
-              'Đã từ chối đề nghị.',
+              tr('Đã từ chối đề nghị.', 'Offer declined.'),
             ),
             outlined: true,
           ),
         ],
         if (c.canAcceptDecision)
-          action('Chấp nhận phán quyết', () async {
+          action(tr('Chấp nhận phán quyết', 'Accept the decision'), () async {
             if (await _confirm(
-              'Chấp nhận phán quyết?',
-              'Bạn không kháng nghị được nữa.',
+              tr('Chấp nhận phán quyết?', 'Accept the decision?'),
+              tr(
+                'Bạn không kháng nghị được nữa.',
+                'You will not be able to appeal anymore.',
+              ),
             )) {
               await _run(
                 () => _repo.acceptDecision(_no),
-                'Đã chấp nhận phán quyết.',
+                tr('Đã chấp nhận phán quyết.', 'Decision accepted.'),
               );
             }
           }),
-        if (c.canAppeal) action('Kháng nghị', () => _appeal(c), outlined: true),
+        if (c.canAppeal)
+          action(tr('Kháng nghị', 'Appeal'), () => _appeal(c), outlined: true),
         if (c.canWithdraw)
-          action('Rút khiếu nại', () async {
+          action(tr('Rút khiếu nại', 'Withdraw claim'), () async {
             if (await _confirm(
-              'Rút khiếu nại?',
-              'Đơn quay lại thời hạn bảo chứng như trước.',
+              tr('Rút khiếu nại?', 'Withdraw the claim?'),
+              tr(
+                'Đơn quay lại thời hạn bảo chứng như trước.',
+                'The order goes back to its protection period as before.',
+              ),
             )) {
-              await _run(() => _repo.withdraw(_no), 'Đã rút khiếu nại.');
+              await _run(
+                () => _repo.withdraw(_no),
+                tr('Đã rút khiếu nại.', 'Claim withdrawn.'),
+              );
             }
           }, outlined: true),
         if (c.decisions.isNotEmpty) ...[
@@ -437,7 +499,10 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Phán quyết', style: workspaceText(13, strong: true)),
+                Text(
+                  tr('Phán quyết', 'Decision'),
+                  style: workspaceText(13, strong: true),
+                ),
                 for (final dec in c.decisions) ...[
                   const SizedBox(height: 6),
                   Text(
@@ -459,33 +524,36 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Bằng chứng',
+                      tr('Bằng chứng', 'Evidence'),
                       style: workspaceText(13, strong: true),
                     ),
                   ),
                   if (c.open)
                     IconButton(
-                      tooltip: 'Thêm bằng chứng',
+                      tooltip: tr('Thêm bằng chứng', 'Add evidence'),
                       icon: const Icon(Icons.add_rounded),
                       onPressed: _busy ? null : _addEvidence,
                     ),
                 ],
               ),
               if (c.evidence.isEmpty)
-                Text('Chưa có bằng chứng.', style: workspaceText(11.5)),
+                Text(
+                  tr('Chưa có bằng chứng.', 'No evidence yet.'),
+                  style: workspaceText(11.5),
+                ),
               for (final e in c.evidence)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     '${e.party == c.role
-                        ? 'Bạn'
+                        ? tr('Bạn', 'You')
                         : e.party == 'seller'
-                        ? 'Người bán'
-                        : 'Người mua'}: '
+                        ? tr('Người bán', 'Seller')
+                        : tr('Người mua', 'Buyer')}: '
                     '${switch (e.kind) {
                       'text' => e.text,
                       'link' => e.url,
-                      _ => '${e.filename}${e.scanStatus == 'clean' ? '' : ' (đang quét)'}',
+                      _ => '${e.filename}${e.scanStatus == 'clean' ? '' : tr(' (đang quét)', ' (scanning)')}',
                     }}',
                     style: workspaceText(11.5),
                   ),
@@ -498,9 +566,15 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Trao đổi', style: workspaceText(13, strong: true)),
+              Text(
+                tr('Trao đổi', 'Messages'),
+                style: workspaceText(13, strong: true),
+              ),
               if (c.messages.isEmpty)
-                Text('Chưa có tin nhắn.', style: workspaceText(11.5)),
+                Text(
+                  tr('Chưa có tin nhắn.', 'No messages yet.'),
+                  style: workspaceText(11.5),
+                ),
               for (final m in c.messages)
                 Align(
                   alignment: m.party == c.role
@@ -535,12 +609,15 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
                         maxLines: 4,
                         decoration: JobsStyle.input(
                           context,
-                          hint: 'Nhắn trong vụ việc',
+                          hint: tr(
+                            'Nhắn trong vụ việc',
+                            'Message in this case',
+                          ),
                         ).copyWith(counterText: ''),
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Gửi tin nhắn',
+                      tooltip: tr('Gửi tin nhắn', 'Send message'),
                       icon: const Icon(Icons.send_rounded),
                       onPressed: _busy
                           ? null
@@ -550,7 +627,7 @@ class _CaseDetailScreenState extends ConsumerState<CaseDetailScreen> {
                               _run(() async {
                                 await _repo.message(_no, body);
                                 _message.clear();
-                              }, 'Đã gửi tin nhắn.');
+                              }, tr('Đã gửi tin nhắn.', 'Message sent.'));
                             },
                     ),
                   ],

@@ -19,6 +19,7 @@ import '../data/marketplace_preview.dart';
 import '../providers/market_providers.dart';
 import 'widgets/load_more.dart';
 import 'widgets/market_asset_card.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Browse and search listed assets (asset-service search, the newest
 /// listings when search is empty or down).
@@ -169,10 +170,14 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                             ),
                             AppText.body(
                               storeBuildOf(context)
-                                  ? 'Mã nguồn, template, ứng dụng và workflow '
-                                        'từ người bán trên Prova.'
-                                  : 'Chợ tài sản số cho mã nguồn, template, ứng dụng và '
-                                        'workflow, có bản ghi on-chain (testnet).',
+                                  ? tr(
+                                      'Mã nguồn, template, ứng dụng và workflow từ người bán trên Prova.',
+                                      'Source code, templates, apps and workflows from sellers on Prova.',
+                                    )
+                                  : tr(
+                                      'Chợ tài sản số cho mã nguồn, template, ứng dụng và workflow, có bản ghi on-chain (testnet).',
+                                      'A marketplace for source code, templates, apps and workflows, with on-chain records (testnet).',
+                                    ),
                               color: RefTokens.cardMeta,
                             ),
                             SizedBox(height: 10 * s),
@@ -292,7 +297,10 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
         isDense: true,
         filled: true,
         fillColor: RefTokens.searchFill,
-        hintText: 'Tìm kiếm mã nguồn, template, ứng dụng...',
+        hintText: tr(
+          'Tìm kiếm mã nguồn, template, ứng dụng...',
+          'Search source code, templates, apps...',
+        ),
         hintStyle: AppTypography.bodyMD.copyWith(color: RefTokens.iconMuted),
         contentPadding: EdgeInsets.symmetric(vertical: 10 * s),
         prefixIcon: Icon(Icons.search_rounded, color: RefTokens.iconMuted),
@@ -302,7 +310,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
           minHeight: 44,
         ),
         suffixIcon: IconButton(
-          tooltip: 'Bộ lọc',
+          tooltip: tr('Bộ lọc', 'Filters'),
           onPressed: () => _openFilters(s),
           icon: Icon(
             Icons.tune_rounded,
@@ -360,7 +368,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                     ),
                     textStyle: AppTypography.bodySM,
                   ),
-                  child: Text(kind?.shortLabel ?? 'Tất cả'),
+                  child: Text(kind?.shortLabel ?? tr('Tất cả', 'All')),
                 ),
               ),
             ),
@@ -390,7 +398,9 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                 child: Semantics(
                   liveRegion: true,
                   child: Text(
-                    more ? '$total+ sản phẩm' : '$total sản phẩm',
+                    more
+                        ? tr('$total+ sản phẩm', '$total+ products')
+                        : tr('$total sản phẩm', '$total products'),
                     style: AppTypography.price.copyWith(color: RefTokens.ink),
                   ),
                 ),
@@ -410,7 +420,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                               spacing: 4,
                               children: [
                                 AppText.bodySM(
-                                  'Sắp xếp:',
+                                  tr('Sắp xếp:', 'Sort:'),
                                   color: RefTokens.ink,
                                 ),
                                 AppText.label(
@@ -442,7 +452,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                   RefTag(
                     label,
                     scale: s,
-                    removeTooltip: 'Bỏ lọc $label',
+                    removeTooltip: tr('Bỏ lọc $label', 'Remove filter $label'),
                     onRemove: () => _set(without),
                   ),
               ],
@@ -466,7 +476,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Sắp xếp theo',
+                  tr('Sắp xếp theo', 'Sort by'),
                   style: RefTokens.text(
                     16,
                     weight: FontWeight.w700,
@@ -552,11 +562,11 @@ class _FilterSheetState extends State<_FilterSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Bộ lọc',
+              tr('Bộ lọc', 'Filters'),
               style: RefTokens.text(16, weight: FontWeight.w700, height: 1.375),
             ),
             SizedBox(height: 17 * s),
-            label('Khoảng giá'),
+            label(tr('Khoảng giá', 'Price range')),
             Wrap(
               spacing: 8 * s,
               runSpacing: 8 * s,
@@ -579,7 +589,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               children: [
                 Expanded(
                   child: RefTonalButton(
-                    label: 'Xoá bộ lọc',
+                    label: tr('Xoá bộ lọc', 'Clear filters'),
                     scale: s,
                     onPressed: _draft.sheetCount == 0
                         ? null
@@ -589,7 +599,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                 SizedBox(width: 12 * s),
                 Expanded(
                   child: RefCtaButton(
-                    label: 'Xem $count kết quả',
+                    label: tr('Xem $count kết quả', 'Show $count results'),
                     scale: s,
                     onPressed: () => Navigator.pop(context, _draft),
                   ),
@@ -624,20 +634,23 @@ class _Empty extends StatelessWidget {
           Icon(Icons.search_off_rounded, size: 40 * s, color: RefTokens.hint),
           SizedBox(height: 13 * s),
           Text(
-            'Không có tài sản khớp',
+            tr('Không có tài sản khớp', 'No matching assets'),
             textAlign: TextAlign.center,
             style: RefTokens.text(14, weight: FontWeight.w700),
           ),
           SizedBox(height: 5 * s),
           Text(
-            'Thử từ khoá ngắn hơn, tên công nghệ tiếng Anh, hoặc bỏ bớt bộ lọc.',
+            tr(
+              'Thử từ khoá ngắn hơn, tên công nghệ tiếng Anh, hoặc bỏ bớt bộ lọc.',
+              'Try a shorter keyword, a technology name, or fewer filters.',
+            ),
             textAlign: TextAlign.center,
             style: RefTokens.text(12.5, color: RefTokens.muted, height: 1.5),
           ),
           if (canClear) ...[
             SizedBox(height: 17 * s),
             RefOutlinedButton(
-              label: 'Xoá tìm kiếm và bộ lọc',
+              label: tr('Xoá tìm kiếm và bộ lọc', 'Clear search and filters'),
               scale: s,
               onPressed: onClear,
             ),

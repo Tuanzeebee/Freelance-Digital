@@ -22,6 +22,7 @@ import '../data/orders_preview.dart';
 import '../data/orders_store.dart';
 import '../providers/orders_providers.dart';
 import 'widgets/order_ref_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// One order's escrow as the buyer or seller sees it (web: OrderEscrowDetail),
 /// read from the server each time it opens.
@@ -71,7 +72,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                           onPressed: () => setState(
                             () => _loading = orders.load(widget.orderId),
                           ),
-                          child: const Text('Thử lại'),
+                          child: Text(tr('Thử lại', 'Try again')),
                         ),
                       ],
                     ),
@@ -101,7 +102,9 @@ class _OrderDetailView extends StatelessWidget {
       final buyer = order.role == OrderRole.buyer;
       final status = order.status;
       final scale = RefTokens.scale(context, frame: 424);
-      final counterpartLabel = buyer ? 'Người bán' : 'Người mua';
+      final counterpartLabel = buyer
+          ? tr('Người bán', 'Seller')
+          : tr('Người mua', 'Buyer');
       final ends = order.claimWindowEndsAt;
       final canDownload =
           buyer &&
@@ -121,14 +124,16 @@ class _OrderDetailView extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(18 * scale, 0, 18 * scale, 16),
                 children: [
                   OrderPageHeader(
-                    title: 'Chi tiết đơn',
+                    title: tr('Chi tiết đơn', 'Order details'),
                     scale: scale,
                     fallback: RouteNames.orders,
                     titleStyle: AppTypography.headingXL.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                     trailing: IconButton(
-                      tooltip: buyer ? 'Nhắn người bán' : 'Nhắn người mua',
+                      tooltip: buyer
+                          ? tr('Nhắn người bán', 'Message seller')
+                          : tr('Nhắn người mua', 'Message buyer'),
                       icon: const Icon(Icons.chat_bubble_outline_rounded),
                       style: IconButton.styleFrom(
                         minimumSize: const Size.square(44),
@@ -158,15 +163,21 @@ class _OrderDetailView extends StatelessWidget {
                   if (canDownload) _LicenseLink(order),
                   SizedBox(height: 14 * scale),
                   AppText.headingLG(
-                    'Lịch sử đơn',
+                    tr('Lịch sử đơn', 'Order history'),
                     color: RefTokens.ink,
                     weight: FontWeight.w800,
                   ),
                   const SizedBox(height: 3),
                   AppText.bodySM(
                     storeBuildOf(context)
-                        ? 'Mỗi bước được nối thành chuỗi hash để đối chiếu.'
-                        : 'Mỗi bước được nối thành chuỗi hash và neo lên Avalanche.',
+                        ? tr(
+                            'Mỗi bước được nối thành chuỗi hash để đối chiếu.',
+                            'Each step is linked into a hash chain you can check.',
+                          )
+                        : tr(
+                            'Mỗi bước được nối thành chuỗi hash và neo lên Avalanche.',
+                            'Each step is linked into a hash chain and anchored on Avalanche.',
+                          ),
                     color: RefTokens.cardMeta,
                   ),
                   const SizedBox(height: 12),
@@ -234,7 +245,10 @@ class _OrderDetailView extends StatelessWidget {
           children: [
             if (ends != null) ...[
               AppText.bodySM(
-                'Còn ${ends.difference(orders.now).inDays + 1} ngày để kiểm tra.',
+                tr(
+                  'Còn ${ends.difference(orders.now).inDays + 1} ngày để kiểm tra.',
+                  '${ends.difference(orders.now).inDays + 1} days left to check.',
+                ),
                 color: AppColors.textSecondary,
                 align: TextAlign.center,
               ),
@@ -259,8 +273,8 @@ class _OrderDetailView extends StatelessWidget {
                       textStyle: AppTypography.labelLG,
                     ),
                     onPressed: () => _report(context),
-                    child: const Text(
-                      'Báo vấn đề',
+                    child: Text(
+                      tr('Báo vấn đề', 'Report a problem'),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -268,7 +282,10 @@ class _OrderDetailView extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   flex: 5,
-                  child: _action('Xác nhận hoàn tất', () => _confirm(context)),
+                  child: _action(
+                    tr('Xác nhận hoàn tất', 'Confirm completion'),
+                    () => _confirm(context),
+                  ),
                 ),
               ],
             ),
@@ -277,7 +294,7 @@ class _OrderDetailView extends StatelessWidget {
       case OrderStatus.awaitingPayment:
         if (storeBuildOf(context)) return null;
         action = _action(
-          'Tiếp tục thanh toán',
+          tr('Tiếp tục thanh toán', 'Continue payment'),
           () => context.push(RouteNames.checkoutPath(order.asset.id)),
         );
       default:
@@ -331,8 +348,14 @@ class _OrderDetailView extends StatelessWidget {
   ) => switch (order.status) {
     OrderStatus.claimWindow when ends != null => _OrderNotice(
       buyer
-          ? 'Tiền đang được giữ trung gian. Hãy kiểm tra sản phẩm và xác nhận hoàn tất trước '
-          : 'Tiền đang được giữ trung gian. Bạn nhận tiền khi người mua xác nhận hoặc hết hạn khiếu nại ngày ',
+          ? tr(
+              'Tiền đang được giữ trung gian. Hãy kiểm tra sản phẩm và xác nhận hoàn tất trước ',
+              'The money is held. Check the product and confirm completion before ',
+            )
+          : tr(
+              'Tiền đang được giữ trung gian. Bạn nhận tiền khi người mua xác nhận hoặc hết hạn khiếu nại ngày ',
+              'The money is held. You get paid when the buyer confirms or the claim period ends on ',
+            ),
       emphasis: '${formatDate(ends)}.',
       icon: Icons.verified_user_outlined,
       tone: OrderTone.info,
@@ -340,8 +363,11 @@ class _OrderDetailView extends StatelessWidget {
     OrderStatus.awaitingPayment => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _OrderNotice(
-          'Đơn chưa nhận được tiền chuyển khoản.',
+        _OrderNotice(
+          tr(
+            'Đơn chưa nhận được tiền chuyển khoản.',
+            'No transfer has been received for this order.',
+          ),
           icon: Icons.hourglass_empty_rounded,
         ),
         if (storeBuildOf(context))
@@ -355,34 +381,52 @@ class _OrderDetailView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _OrderNotice(
-          'Khiếu nại ${order.caseNo ?? ''} đang được xem xét. Tiền vẫn được giữ trung gian.',
+          tr(
+            'Khiếu nại ${order.caseNo ?? ''} đang được xem xét. Tiền vẫn được giữ trung gian.',
+            'Claim ${order.caseNo ?? ''} is under review. The money is still held.',
+          ),
           icon: Icons.gavel_rounded,
           tone: OrderTone.warn,
         ),
         if (order.caseNo case final no? when no.isNotEmpty)
           TextButton(
             onPressed: () => context.push(RouteNames.casePath(no)),
-            child: const Text('Xem khiếu nại'),
+            child: Text(tr('Xem khiếu nại', 'View claim')),
           ),
       ],
     ),
     OrderStatus.completed => _OrderNotice(
       buyer
-          ? 'Hoàn tất ${formatDate(order.completedAt ?? orders.now)}. Bạn có thể đánh giá người bán.'
-          : 'Hoàn tất ${formatDate(order.completedAt ?? orders.now)}. Tiền đã chuyển về tài khoản nhận của bạn.',
+          ? tr(
+              'Hoàn tất ${formatDate(order.completedAt ?? orders.now)}. Bạn có thể đánh giá người bán.',
+              'Completed ${formatDate(order.completedAt ?? orders.now)}. You can rate the seller.',
+            )
+          : tr(
+              'Hoàn tất ${formatDate(order.completedAt ?? orders.now)}. Tiền đã chuyển về tài khoản nhận của bạn.',
+              'Completed ${formatDate(order.completedAt ?? orders.now)}. The money went to your payout account.',
+            ),
       icon: Icons.check_circle_outline_rounded,
       tone: OrderTone.success,
     ),
-    OrderStatus.refundPending => const _OrderNotice(
-      'Khiếu nại được chấp nhận. Tiền sẽ hoàn về đúng tài khoản đã thanh toán.',
+    OrderStatus.refundPending => _OrderNotice(
+      tr(
+        'Khiếu nại được chấp nhận. Tiền sẽ hoàn về đúng tài khoản đã thanh toán.',
+        'Claim accepted. The money goes back to the account that paid.',
+      ),
       tone: OrderTone.warn,
     ),
-    OrderStatus.expired => const _OrderNotice(
-      'Đơn hết hạn vì không nhận được tiền trong 15 phút.',
+    OrderStatus.expired => _OrderNotice(
+      tr(
+        'Đơn hết hạn vì không nhận được tiền trong 15 phút.',
+        'The order expired because no payment arrived within 15 minutes.',
+      ),
       icon: Icons.do_not_disturb_on_outlined,
     ),
-    OrderStatus.cancelled => const _OrderNotice(
-      'Đơn đã huỷ trước khi thanh toán.',
+    OrderStatus.cancelled => _OrderNotice(
+      tr(
+        'Đơn đã huỷ trước khi thanh toán.',
+        'The order was cancelled before payment.',
+      ),
       icon: Icons.do_not_disturb_on_outlined,
     ),
     _ => null,
@@ -397,7 +441,14 @@ class _OrderDetailView extends StatelessWidget {
     );
     if (done) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Đã xác nhận. Đơn hoàn tất.')),
+        SnackBar(
+          content: Text(
+            tr(
+              'Đã xác nhận. Đơn hoàn tất.',
+              'Confirmed. The order is complete.',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -443,7 +494,14 @@ class _LicenseLink extends ConsumerWidget {
           final license = mine.where((l) => l.orderId == order.id).firstOrNull;
           if (license == null) {
             messenger.showSnackBar(
-              const SnackBar(content: Text('Đơn này chưa có chứng nhận.')),
+              SnackBar(
+                content: Text(
+                  tr(
+                    'Đơn này chưa có chứng nhận.',
+                    'This order has no certificate yet.',
+                  ),
+                ),
+              ),
             );
           } else if (context.mounted) {
             await context.push(RouteNames.licenseDetailPath(license.code));
@@ -452,7 +510,7 @@ class _LicenseLink extends ConsumerWidget {
           messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
         }
       },
-      child: const Text('Xem chứng nhận'),
+      child: Text(tr('Xem chứng nhận', 'View certificate')),
     ),
   );
 }
@@ -514,7 +572,7 @@ class _OrderSummary extends StatelessWidget {
               children: [
                 OrderStatusChip(
                   order.status,
-                  label: inEscrow ? 'Đang bảo chứng' : null,
+                  label: inEscrow ? tr('Đang bảo chứng', 'Held') : null,
                   icon: inEscrow ? Icons.verified_user_outlined : null,
                   foregroundColor: inEscrow ? AppColors.primary : null,
                 ),
@@ -542,7 +600,7 @@ class _OrderSummary extends StatelessWidget {
                     ),
                     const SizedBox(width: 3),
                     OrderCopyButton(
-                      label: 'Mã đơn',
+                      label: tr('Mã đơn', 'Order code'),
                       value: order.code,
                       backgroundColor: RefTokens.panelBg,
                     ),
@@ -561,13 +619,20 @@ class _OrderProgress extends StatelessWidget {
   const _OrderProgress(this.status);
   final OrderStatus status;
 
-  static const _steps = ['Thanh toán', 'Đang bảo chứng', 'Kết thúc'];
+  static List<String> get _steps => [
+    tr('Thanh toán', 'Payment'),
+    tr('Đang bảo chứng', 'Held'),
+    tr('Kết thúc', 'Ended'),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final reached = status.ended ? -1 : status.step;
     return Semantics(
-      label: 'Tiến trình đơn: ${reached < 0 ? status.label : _steps[reached]}',
+      label: tr(
+        'Tiến trình đơn: ${reached < 0 ? status.label : _steps[reached]}',
+        'Order progress: ${reached < 0 ? status.label : _steps[reached]}',
+      ),
       excludeSemantics: true,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -716,14 +781,22 @@ class _OrderFacts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final facts = [
-      ('Số tiền', formatVnd(order.amountVnd), AppTypography.price),
-      ('Giấy phép', order.licenseLabel, AppTypography.bodySM),
+      (
+        tr('Số tiền', 'Amount'),
+        formatVnd(order.amountVnd),
+        AppTypography.price,
+      ),
+      (tr('Giấy phép', 'License'), order.licenseLabel, AppTypography.bodySM),
       if (order.projectName case final name?)
-        ('Dự án', name, AppTypography.bodySM),
-      ('Thanh toán qua', 'VietQR', AppTypography.bodySM),
+        (tr('Dự án', 'Project'), name, AppTypography.bodySM),
+      (tr('Thanh toán qua', 'Paid with'), 'VietQR', AppTypography.bodySM),
       (counterpartLabel, order.counterpart, AppTypography.bodySM),
-      ('Ngày tạo', formatDateTime(order.createdAt), AppTypography.bodySM),
-      ('Mã đơn', order.code, AppTypography.monoSM),
+      (
+        tr('Ngày tạo', 'Created on'),
+        formatDateTime(order.createdAt),
+        AppTypography.bodySM,
+      ),
+      (tr('Mã đơn', 'Order code'), order.code, AppTypography.monoSM),
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -785,7 +858,7 @@ class _DownloadButton extends ConsumerWidget {
           onPressed: () =>
               context.push(RouteNames.nftProofPath(order.asset.id)),
           icon: const Icon(Icons.verified_outlined),
-          label: const Text('Xem quyền sở hữu NFT'),
+          label: Text(tr('Xem quyền sở hữu NFT', 'View NFT ownership')),
           style: TextButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
             foregroundColor: AppColors.primary,
@@ -806,21 +879,33 @@ class _DownloadButton extends ConsumerWidget {
       try {
         final link = await orders.downloadLink(order);
         if (link == null) {
-          say('Bản demo: gói "${order.asset.title}" không có tệp để tải.');
+          say(
+            tr(
+              'Bản demo: gói "${order.asset.title}" không có tệp để tải.',
+              'Demo: package "${order.asset.title}" has no file to download.',
+            ),
+          );
           return;
         }
-        say('Đang tải gói…');
+        say(tr('Đang tải gói…', 'Downloading package…'));
         final opened = await ref.read(openDownloadProvider)(
           link,
           '${order.code}.zip',
         );
-        if (!opened) say('Đã tải gói nhưng máy chưa có ứng dụng mở được tệp.');
+        if (!opened) {
+          say(
+            tr(
+              'Đã tải gói nhưng máy chưa có ứng dụng mở được tệp.',
+              'The package was downloaded, but no app on this phone can open it.',
+            ),
+          );
+        }
       } catch (e) {
         say(errorText(e));
       }
     },
     icon: const Icon(Icons.download_rounded),
-    label: const Text('Tải gói đã mua'),
+    label: Text(tr('Tải gói đã mua', 'Download purchased package')),
     style: OutlinedButton.styleFrom(
       minimumSize: const Size.fromHeight(48),
       foregroundColor: AppColors.primary,
@@ -880,7 +965,7 @@ class _History extends StatelessWidget {
                     children: [
                       AppText(
                         e.to == OrderStatus.claimWindow
-                            ? 'Đã thanh toán'
+                            ? tr('Đã thanh toán', 'Paid')
                             : e.to.label,
                         style: AppTypography.labelLG,
                         color: RefTokens.ink,
@@ -893,9 +978,14 @@ class _History extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       e.anchorTx == null
-                          ? const AppText.bodySM('Chờ neo lên chain')
+                          ? AppText.bodySM(
+                              tr('Chờ neo lên chain', 'Waiting to be anchored'),
+                            )
                           : Text(
-                              'Đã neo ${shortHash(e.anchorTx!)}',
+                              tr(
+                                'Đã neo ${shortHash(e.anchorTx!)}',
+                                'Anchored ${shortHash(e.anchorTx!)}',
+                              ),
                               style: AppTypography.monoSM,
                             ),
                     ],

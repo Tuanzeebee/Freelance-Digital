@@ -10,6 +10,7 @@ import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../data/report_repository.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Reports a violation on an asset (web `ReportViolationButton`). Errors
 /// appear only after the first press of the send button.
@@ -75,7 +76,10 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
     appBar: AppBar(
       backgroundColor: AppColors.surface,
       scrolledUnderElevation: 0,
-      title: AppText.headingSM('Báo cáo vi phạm', color: AppColors.textPrimary),
+      title: AppText.headingSM(
+        tr('Báo cáo vi phạm', 'Report a violation'),
+        color: AppColors.textPrimary,
+      ),
     ),
     body: SafeArea(child: _receipt == null ? _form() : _done(_receipt!)),
   );
@@ -85,19 +89,28 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppText.headingMD('Đã gửi báo cáo', color: AppColors.textPrimary),
+        AppText.headingMD(
+          tr('Đã gửi báo cáo', 'Report sent'),
+          color: AppColors.textPrimary,
+        ),
         const SizedBox(height: AppSpacing.sm),
         AppText.body(
           receipt.caseNo == null
-              ? 'Prova đã nhận báo cáo và sẽ xem xét.'
-              : 'Báo cáo đã được ghi nhận trong vụ ${receipt.caseNo}.',
+              ? tr(
+                  'Prova đã nhận báo cáo và sẽ xem xét.',
+                  'Prova received the report and will review it.',
+                )
+              : tr(
+                  'Báo cáo đã được ghi nhận trong vụ ${receipt.caseNo}.',
+                  'The report was filed as case ${receipt.caseNo}.',
+                ),
         ),
         const SizedBox(height: AppSpacing.lg),
         if (receipt.caseNo case final no?)
           FilledButton(
             onPressed: () => context.pushReplacement(RouteNames.casePath(no)),
             style: _buttonStyle(AppColors.primary),
-            child: const Text('Xem vụ việc'),
+            child: Text(tr('Xem vụ việc', 'View case')),
           ),
       ],
     ),
@@ -124,11 +137,17 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const AppText.bodySM(
-                'Tài sản vẫn được bán trong lúc kiểm duyệt xem xét, trừ khi có căn cứ rõ ràng. Báo cáo sai sự thật có chủ ý sẽ bị ghi lỗi.',
+              AppText.bodySM(
+                tr(
+                  'Tài sản vẫn được bán trong lúc kiểm duyệt xem xét, trừ khi có căn cứ rõ ràng. Báo cáo sai sự thật có chủ ý sẽ bị ghi lỗi.',
+                  'The asset stays on sale while moderators review it, unless there is clear evidence. Knowingly false reports are recorded against you.',
+                ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              AppText.label('Loại vi phạm', color: AppColors.textPrimary),
+              AppText.label(
+                tr('Loại vi phạm', 'Violation type'),
+                color: AppColors.textPrimary,
+              ),
               RadioGroup<String>(
                 groupValue: _type,
                 onChanged: (v) => setState(() => _type = v ?? _type),
@@ -154,13 +173,19 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
                 value: _holder,
                 onChanged: (v) => setState(() => _holder = v ?? false),
                 title: AppText.body(
-                  'Tôi là chủ sở hữu quyền, hoặc được chủ sở hữu uỷ quyền.',
+                  tr(
+                    'Tôi là chủ sở hữu quyền, hoặc được chủ sở hữu uỷ quyền.',
+                    'I own the rights, or the owner authorized me.',
+                  ),
                   color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
               AppText.label(
-                'Link tới bản gốc (không bắt buộc)',
+                tr(
+                  'Link tới bản gốc (không bắt buộc)',
+                  'Link to the original (optional)',
+                ),
                 color: AppColors.textPrimary,
               ),
               const SizedBox(height: AppSpacing.xs),
@@ -172,12 +197,18 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
                 decoration: InputDecoration(
                   hintText: 'https://',
                   errorText: _urlBad
-                      ? 'Link phải bắt đầu bằng http:// hoặc https://.'
+                      ? tr(
+                          'Link phải bắt đầu bằng http:// hoặc https://.',
+                          'The link must start with http:// or https://.',
+                        )
                       : null,
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              AppText.label('Mô tả vi phạm', color: AppColors.textPrimary),
+              AppText.label(
+                tr('Mô tả vi phạm', 'Describe the violation'),
+                color: AppColors.textPrimary,
+              ),
               const SizedBox(height: AppSpacing.xs),
               TextField(
                 key: const Key('report-statement'),
@@ -185,15 +216,20 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
                 minLines: 4,
                 maxLines: 8,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  hintText:
-                      'Phần nào bị sao chép, từ đâu, và vì sao bạn cho rằng đây là vi phạm.',
+                decoration: InputDecoration(
+                  hintText: tr(
+                    'Phần nào bị sao chép, từ đâu, và vì sao bạn cho rằng đây là vi phạm.',
+                    'What was copied, from where, and why you think it is a violation.',
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
               AppText.bodySM(
                 _statementBad
-                    ? 'Cần từ $statementMin đến $statementMax ký tự (hiện $_count).'
+                    ? tr(
+                        'Cần từ $statementMin đến $statementMax ký tự (hiện $_count).',
+                        'Needs $statementMin to $statementMax characters (now $_count).',
+                      )
                     : '$_count/$statementMax',
                 color: _statementBad
                     ? AppColors.error
@@ -207,12 +243,15 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
                 value: _goodFaith,
                 onChanged: (v) => setState(() => _goodFaith = v ?? false),
                 title: AppText.body(
-                  'Tôi cam kết thông tin trên là trung thực, gửi với thiện chí.',
+                  tr(
+                    'Tôi cam kết thông tin trên là trung thực, gửi với thiện chí.',
+                    'I confirm the information above is true and sent in good faith.',
+                  ),
                   color: AppColors.textPrimary,
                 ),
                 subtitle: _goodFaithBad
-                    ? const AppText.bodySM(
-                        'Cần xác nhận để gửi.',
+                    ? AppText.bodySM(
+                        tr('Cần xác nhận để gửi.', 'Please confirm to send.'),
                         color: AppColors.error,
                       )
                     : null,
@@ -235,7 +274,11 @@ class _ReportAssetScreenState extends ConsumerState<ReportAssetScreen> {
           key: const Key('report-send'),
           onPressed: _sending ? null : _send,
           style: _buttonStyle(AppColors.primary),
-          child: Text(_sending ? 'Đang gửi…' : 'Gửi báo cáo'),
+          child: Text(
+            _sending
+                ? tr('Đang gửi…', 'Sending…')
+                : tr('Gửi báo cáo', 'Send report'),
+          ),
         ),
       ),
     ],

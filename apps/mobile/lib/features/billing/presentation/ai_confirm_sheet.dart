@@ -12,6 +12,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../data/billing_repository.dart';
 import '../providers/billing_providers.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// A random v4 UUID: one per confirmed run, so a retry cannot pay twice.
 String newIdempotencyKey([Random? random]) {
@@ -20,8 +21,7 @@ String newIdempotencyKey([Random? random]) {
   b[6] = (b[6] & 0x0f) | 0x40;
   b[8] = (b[8] & 0x3f) | 0x80;
   final h = [for (final x in b) x.toRadixString(16).padLeft(2, '0')].join();
-  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
-      '${h.substring(16, 20)}-${h.substring(20)}';
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
 }
 
 enum AiStep { idle, confirm, short, running, result, failed }
@@ -266,15 +266,21 @@ class _AiOptimizeButtonState extends ConsumerState<AiOptimizeButton> {
               onPressed: inFlight || canStart ? () => _open(cost) : null,
               icon: const Icon(Icons.auto_awesome_outlined, size: 16),
               label: Text(switch (_run.step) {
-                AiStep.running => 'AI đang tối ưu…',
-                AiStep.result => 'Xem kết quả AI',
-                _ when cost == null => 'Tối ưu bằng AI',
-                _ => 'Tối ưu bằng AI, $cost Credit',
+                AiStep.running => tr('AI đang tối ưu…', 'AI is improving…'),
+                AiStep.result => tr('Xem kết quả AI', 'View AI result'),
+                _ when cost == null => tr('Tối ưu bằng AI', 'Improve with AI'),
+                _ => tr(
+                  'Tối ưu bằng AI, $cost Credit',
+                  'Improve with AI, $cost Credit',
+                ),
               }),
             ),
             if (tooLong)
               Text(
-                'Dài hơn ${price.maxChars} ký tự, hãy rút gọn trước.',
+                tr(
+                  'Dài hơn ${price.maxChars} ký tự, hãy rút gọn trước.',
+                  'Longer than ${price.maxChars} characters, please shorten it first.',
+                ),
                 style: AppTypography.bodySM,
               ),
             if (_run.step == AiStep.failed)
@@ -291,8 +297,14 @@ class _AiOptimizeButtonState extends ConsumerState<AiOptimizeButton> {
 }
 
 String _failure(AiRun run) => run.timedOut
-    ? 'AI chưa trả kết quả. Credit sẽ được hoàn nếu lần này không thành công.'
-    : 'Chưa tối ưu được. Đã hoàn ${run.cost} Credit.';
+    ? tr(
+        'AI chưa trả kết quả. Credit sẽ được hoàn nếu lần này không thành công.',
+        'AI has not returned a result yet. Credit is refunded if this run fails.',
+      )
+    : tr(
+        'Chưa tối ưu được. Đã hoàn ${run.cost} Credit.',
+        'Could not improve it. ${run.cost} Credit refunded.',
+      );
 
 class _AiSheet extends ConsumerWidget {
   const _AiSheet({required this.run, required this.chars, required this.onUse});
@@ -320,7 +332,10 @@ class _AiSheet extends ConsumerWidget {
           AiStep.running => _running(context),
           AiStep.result => _result(context),
           AiStep.failed => [
-            Text('Chưa có kết quả', style: AppTypography.headingLG),
+            Text(
+              tr('Chưa có kết quả', 'No result yet'),
+              style: AppTypography.headingLG,
+            ),
             const SizedBox(height: AppSpacing.sm),
             Text(_failure(run), style: AppTypography.bodyMD),
             const SizedBox(height: AppSpacing.lg),
@@ -334,7 +349,7 @@ class _AiSheet extends ConsumerWidget {
 
   Widget _close(BuildContext context) => OutlinedButton(
     onPressed: () => Navigator.pop(context),
-    child: const Text('Đóng'),
+    child: Text(tr('Đóng', 'Close')),
   );
 
   Widget _row(String label, String value) => Padding(
@@ -358,27 +373,41 @@ class _AiSheet extends ConsumerWidget {
   List<Widget> _confirm(BuildContext context) {
     final balance = run.balance;
     return [
-      Text('Tối ưu bằng AI?', style: AppTypography.headingLG),
+      Text(
+        tr('Tối ưu bằng AI?', 'Improve with AI?'),
+        style: AppTypography.headingLG,
+      ),
       const SizedBox(height: AppSpacing.sm),
       if (run.costChanged)
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
           child: Text(
-            'Số Credit cần dùng đã thay đổi. Hãy xem lại trước khi tiếp tục.',
+            tr(
+              'Số Credit cần dùng đã thay đổi. Hãy xem lại trước khi tiếp tục.',
+              'The Credit cost changed. Please review it before continuing.',
+            ),
             style: AppTypography.labelMD.copyWith(color: AppColors.warning),
           ),
         ),
-      _row('Độ dài nội dung', '$chars ký tự'),
-      _row('Chi phí', '${run.cost} Credit'),
-      _row('Số dư hiện tại', balance == null ? '…' : '$balance Credit'),
       _row(
-        'Số dư sau khi dùng',
+        tr('Độ dài nội dung', 'Content length'),
+        tr('$chars ký tự', '$chars characters'),
+      ),
+      _row(tr('Chi phí', 'Cost'), '${run.cost} Credit'),
+      _row(
+        tr('Số dư hiện tại', 'Current balance'),
+        balance == null ? '…' : '$balance Credit',
+      ),
+      _row(
+        tr('Số dư sau khi dùng', 'Balance after'),
         balance == null ? '…' : '${balance - run.cost} Credit',
       ),
       const SizedBox(height: AppSpacing.sm),
       Text(
-        'Chỉ trừ Credit khi AI trả kết quả. Nội dung được gửi tới OpenAI để '
-        'viết lại, không kèm tên hay thông tin liên hệ của bạn.',
+        tr(
+          'Chỉ trừ Credit khi AI trả kết quả. Nội dung được gửi tới OpenAI để viết lại, không kèm tên hay thông tin liên hệ của bạn.',
+          'Credit is only deducted when AI returns a result. The content is sent to OpenAI to rewrite, without your name or contact details.',
+        ),
         style: AppTypography.bodySM,
       ),
       if (run.error case final error?) ...[
@@ -388,16 +417,19 @@ class _AiSheet extends ConsumerWidget {
           style: AppTypography.bodySM.copyWith(color: AppColors.error),
         ),
         if (balance == null)
-          TextButton(onPressed: run.loadQuote, child: const Text('Thử lại')),
+          TextButton(
+            onPressed: run.loadQuote,
+            child: Text(tr('Thử lại', 'Try again')),
+          ),
       ],
       const SizedBox(height: AppSpacing.lg),
       FilledButton(
         onPressed: balance == null || run.sending ? null : run.confirm,
-        child: Text('Dùng ${run.cost} Credit'),
+        child: Text(tr('Dùng ${run.cost} Credit', 'Use ${run.cost} Credit')),
       ),
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Huỷ'),
+        child: Text(tr('Huỷ', 'Cancel')),
       ),
     ];
   }
@@ -405,11 +437,13 @@ class _AiSheet extends ConsumerWidget {
   List<Widget> _short(BuildContext context, WidgetRef ref) {
     final renews = ref.watch(billingMeProvider).value?.wallet.periodEnd;
     return [
-      Text('Không đủ AI Credit', style: AppTypography.headingLG),
+      Text(
+        tr('Không đủ AI Credit', 'Not enough AI Credit'),
+        style: AppTypography.headingLG,
+      ),
       const SizedBox(height: AppSpacing.sm),
       Text(
-        'Lần này cần ${run.cost} Credit, bạn còn ${run.balance ?? 0}.'
-        '${renews == null ? '' : ' Credit được cấp lại ngày ${formatDate(renews)}.'}',
+        '${tr('Lần này cần ${run.cost} Credit, bạn còn ${run.balance ?? 0}.', 'This run needs ${run.cost} Credit, you have ${run.balance ?? 0}.')}${renews == null ? '' : tr(' Credit được cấp lại ngày ${formatDate(renews)}.', ' Credit renews on ${formatDate(renews)}.')}',
         style: AppTypography.bodyMD,
       ),
       const SizedBox(height: AppSpacing.lg),
@@ -418,12 +452,18 @@ class _AiSheet extends ConsumerWidget {
   }
 
   List<Widget> _running(BuildContext context) => [
-    Text('AI đang viết lại', style: AppTypography.headingLG),
+    Text(
+      tr('AI đang viết lại', 'AI is rewriting'),
+      style: AppTypography.headingLG,
+    ),
     const SizedBox(height: AppSpacing.md),
     const LinearProgressIndicator(),
     const SizedBox(height: AppSpacing.md),
     Text(
-      'Bạn có thể đóng bảng này. Ô nội dung được khoá đến khi có kết quả.',
+      tr(
+        'Bạn có thể đóng bảng này. Ô nội dung được khoá đến khi có kết quả.',
+        'You can close this sheet. The text field stays locked until the result arrives.',
+      ),
       style: AppTypography.bodyMD,
     ),
     const SizedBox(height: AppSpacing.lg),
@@ -431,7 +471,7 @@ class _AiSheet extends ConsumerWidget {
   ];
 
   List<Widget> _result(BuildContext context) => [
-    Text('Bản AI đề xuất', style: AppTypography.headingLG),
+    Text(tr('Bản AI đề xuất', 'AI suggestion'), style: AppTypography.headingLG),
     const SizedBox(height: AppSpacing.sm),
     DecoratedBox(
       decoration: BoxDecoration(
@@ -450,14 +490,14 @@ class _AiSheet extends ConsumerWidget {
         run.reset();
         Navigator.pop(context);
       },
-      child: const Text('Dùng kết quả'),
+      child: Text(tr('Dùng kết quả', 'Use result')),
     ),
     TextButton(
       onPressed: () {
         run.reset();
         Navigator.pop(context);
       },
-      child: const Text('Giữ bản cũ'),
+      child: Text(tr('Giữ bản cũ', 'Keep original')),
     ),
   ];
 }

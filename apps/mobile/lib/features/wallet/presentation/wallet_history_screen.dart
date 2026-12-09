@@ -13,6 +13,7 @@ import '../../orders/data/orders_preview.dart';
 import '../../orders/providers/orders_providers.dart';
 import '../data/wallet_preview.dart';
 import 'widgets/wallet_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Money in (sales) and out (purchases), from my orders, in VND.
 class WalletHistoryScreen extends ConsumerStatefulWidget {
@@ -53,8 +54,11 @@ class _WalletHistoryScreenState extends ConsumerState<WalletHistoryScreen> {
       ]..sort((a, b) => b.$2.date.compareTo(a.$2.date));
       return WalletFrame(
         inbox: widget.inbox,
-        title: 'Lịch sử giao dịch',
-        subtitle: 'Tiền bán và mua sản phẩm số qua bảo chứng (VND)',
+        title: tr('Lịch sử giao dịch', 'Transaction history'),
+        subtitle: tr(
+          'Tiền bán và mua sản phẩm số qua bảo chứng (VND)',
+          'Money from selling and buying digital products, held per order (VND)',
+        ),
         showBack: true,
         children: [
           Wrap(
@@ -62,7 +66,7 @@ class _WalletHistoryScreenState extends ConsumerState<WalletHistoryScreen> {
             children: [
               for (final flow in [null, ...WalletFlow.values])
                 ChoiceChip(
-                  label: Text(flow?.label ?? 'Tất cả'),
+                  label: Text(flow?.label ?? tr('Tất cả', 'All')),
                   selected: _filter == flow,
                   showCheckmark: false,
                   selectedColor: RefTokens.blue,
@@ -88,9 +92,14 @@ class _WalletHistoryScreenState extends ConsumerState<WalletHistoryScreen> {
                   _ActivityRow(flow: flow, entry: entry),
                 ],
                 if (rows.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: AppText.body('Chưa có giao dịch ở nhóm này.'),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: AppText.body(
+                      tr(
+                        'Chưa có giao dịch ở nhóm này.',
+                        'No transactions in this group.',
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -135,7 +144,9 @@ class _ActivityRow extends StatelessWidget {
                   AppText.label(entry.title, color: RefTokens.ink),
                   const SizedBox(height: 2),
                   AppText.bodySM(
-                    income ? 'Bán sản phẩm số' : 'Mua sản phẩm số',
+                    income
+                        ? tr('Bán sản phẩm số', 'Digital product sales')
+                        : tr('Mua sản phẩm số', 'Digital product purchases'),
                     color: RefTokens.cardMeta,
                   ),
                   const SizedBox(height: 2),
@@ -160,9 +171,12 @@ class _ActivityRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   entry.held
-                      ? WalletTag('Đang bảo chứng', color: RefTokens.warnText)
-                      : const WalletTag(
-                          'Hoàn tất',
+                      ? WalletTag(
+                          tr('Đang bảo chứng', 'Held'),
+                          color: RefTokens.warnText,
+                        )
+                      : WalletTag(
+                          tr('Hoàn tất', 'Completed'),
                           color: RefTokens.successText,
                         ),
                 ],

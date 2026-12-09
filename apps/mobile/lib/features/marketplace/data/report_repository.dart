@@ -2,15 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Violation reports on an asset (dispute-service, web `lib/reports.ts`).
-const violationTypes = [
-  ('copyright', 'Vi phạm bản quyền'),
-  ('trademark', 'Vi phạm nhãn hiệu'),
-  ('malware', 'Chứa mã độc'),
-  ('illegal_content', 'Nội dung bất hợp pháp'),
-  ('fraud', 'Lừa đảo, mô tả sai sự thật'),
-  ('other', 'Khác'),
+List<(String, String)> get violationTypes => [
+  ('copyright', tr('Vi phạm bản quyền', 'Copyright infringement')),
+  ('trademark', tr('Vi phạm nhãn hiệu', 'Trademark infringement')),
+  ('malware', tr('Chứa mã độc', 'Contains malware')),
+  ('illegal_content', tr('Nội dung bất hợp pháp', 'Illegal content')),
+  ('fraud', tr('Lừa đảo, mô tả sai sự thật', 'Scam or false description')),
+  ('other', tr('Khác', 'Other')),
 ];
 
 const statementMin = 30, statementMax = 5000, reportUrlMax = 2000;

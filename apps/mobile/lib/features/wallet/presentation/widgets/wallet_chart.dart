@@ -8,6 +8,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../data/wallet_preview.dart';
 import 'wallet_ui.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class WalletChart extends StatefulWidget {
   const WalletChart({
@@ -48,7 +49,7 @@ class _WalletChartState extends State<WalletChart> {
           Row(
             children: [
               Expanded(child: AppText.headingMD(widget.title)),
-              const WalletTag('Triệu đồng'),
+              WalletTag(tr('Triệu đồng', 'Million VND')),
             ],
           ),
           const SizedBox(height: 6),
@@ -80,9 +81,10 @@ class _WalletChartState extends State<WalletChart> {
                   child: LayoutBuilder(
                     builder: (context, constraints) => Semantics(
                       label: widget.bars
-                          ? 'Biểu đồ cột chi tiêu'
-                          : 'Biểu đồ đường thu nhập',
-                      value: summary ?? 'Chưa chọn mốc',
+                          ? tr('Biểu đồ cột chi tiêu', 'Spending bar chart')
+                          : tr('Biểu đồ đường thu nhập', 'Income line chart'),
+                      value:
+                          summary ?? tr('Chưa chọn mốc', 'No point selected'),
                       increasedValue: next == null ? null : _describe(next),
                       decreasedValue: previous == null
                           ? null

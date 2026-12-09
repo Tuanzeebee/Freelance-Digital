@@ -10,6 +10,7 @@ import '../../../../shared/widgets/app_text.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../data/orders_preview.dart';
 import '../../data/orders_store.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// ADR-053 D10: confirming pays the seller, so the buyer reads what changes,
 /// ticks the check and waits three seconds. True when the order was confirmed.
@@ -91,16 +92,18 @@ class _ConfirmCompletionSheetState extends State<ConfirmCompletionSheet> {
   }
 
   String get _label => _sending
-      ? 'Đang xác nhận…'
+      ? tr('Đang xác nhận…', 'Confirming…')
       : _left > 0
-      ? 'Xác nhận (${_left}s)'
-      : 'Xác nhận hoàn tất';
+      ? tr('Xác nhận (${_left}s)', 'Confirm (${_left}s)')
+      : tr('Xác nhận hoàn tất', 'Confirm completion');
 
   @override
   Widget build(BuildContext context) {
     final order = widget.order;
     final days = order.postReleaseClaimDays;
-    final within = days > 0 ? '$days ngày' : 'thời hạn quy định';
+    final within = days > 0
+        ? tr('$days ngày', '$days days')
+        : tr('thời hạn quy định', 'the set period');
     final claims = order.claimsAfterRelease;
     final ready = _left == 0 && _checked && !_sending;
     return PopScope(
@@ -125,30 +128,51 @@ class _ConfirmCompletionSheetState extends State<ConfirmCompletionSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     AppText.headingMD(
-                      'Bạn đã kiểm tra sản phẩm chưa?',
+                      tr(
+                        'Bạn đã kiểm tra sản phẩm chưa?',
+                        'Have you checked the product?',
+                      ),
                       color: AppColors.textPrimary,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    const AppText.body(
-                      'Hãy mở thử tệp tải xuống, mã nguồn, tài liệu và xem lại quyền sử dụng trước khi xác nhận.',
+                    AppText.body(
+                      tr(
+                        'Hãy mở thử tệp tải xuống, mã nguồn, tài liệu và xem lại quyền sử dụng trước khi xác nhận.',
+                        'Open the downloaded files, source code and docs, and review the usage rights before confirming.',
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     _Warning(
                       claims
-                          ? 'Phát sinh lỗi sau khi xác nhận? Bạn báo được ngay, bất cứ lúc nào trong $within: mở đơn này trong Đơn hàng của tôi rồi bấm Báo lỗi sau mua.'
-                          : 'Đơn này không báo lỗi được sau khi xác nhận.',
+                          ? tr(
+                              'Phát sinh lỗi sau khi xác nhận? Bạn báo được ngay, bất cứ lúc nào trong $within: mở đơn này trong Đơn hàng của tôi rồi bấm Báo lỗi sau mua.',
+                              'Found a problem after confirming? You can report it any time within $within: open this order in My orders and tap Report after purchase.',
+                            )
+                          : tr(
+                              'Đơn này không báo lỗi được sau khi xác nhận.',
+                              'This order cannot be reported after confirming.',
+                            ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    const _Bullet(
-                      'Tiền sẽ chuyển cho người bán và đơn được đánh dấu hoàn tất.',
+                    _Bullet(
+                      tr(
+                        'Tiền sẽ chuyển cho người bán và đơn được đánh dấu hoàn tất.',
+                        'The money goes to the seller and the order is marked complete.',
+                      ),
                     ),
                     if (claims)
-                      const _Bullet(
-                        'Khi báo lỗi sau xác nhận, số tiền hoàn tối đa chỉ còn phần Prova đang giữ lại của đơn, không phải toàn bộ đơn.',
+                      _Bullet(
+                        tr(
+                          'Khi báo lỗi sau xác nhận, số tiền hoàn tối đa chỉ còn phần Prova đang giữ lại của đơn, không phải toàn bộ đơn.',
+                          'If you report after confirming, the most you can get back is the part Prova still holds for the order, not the whole order.',
+                        ),
                       ),
                     const SizedBox(height: AppSpacing.sm),
-                    const AppText.body(
-                      'Đang có vấn đề thì đừng xác nhận. Hãy nhắn người bán; nếu họ không trả lời hoặc không xử lý, chụp lại đoạn tin nhắn và đính kèm khi Báo vấn đề.',
+                    AppText.body(
+                      tr(
+                        'Đang có vấn đề thì đừng xác nhận. Hãy nhắn người bán; nếu họ không trả lời hoặc không xử lý, chụp lại đoạn tin nhắn và đính kèm khi Báo vấn đề.',
+                        'If something is wrong, do not confirm. Message the seller; if they do not reply or fix it, take a screenshot of the chat and attach it when you report a problem.',
+                      ),
                     ),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
@@ -162,7 +186,7 @@ class _ConfirmCompletionSheetState extends State<ConfirmCompletionSheet> {
                           Icons.chat_bubble_outline_rounded,
                           size: 18,
                         ),
-                        label: const Text('Nhắn người bán'),
+                        label: Text(tr('Nhắn người bán', 'Message seller')),
                       ),
                     ),
                   ],
@@ -191,7 +215,10 @@ class _ConfirmCompletionSheetState extends State<ConfirmCompletionSheet> {
                           ? null
                           : (v) => setState(() => _checked = v ?? false),
                       title: AppText.label(
-                        'Tôi đã kiểm tra sản phẩm và đồng ý xác nhận hoàn tất.',
+                        tr(
+                          'Tôi đã kiểm tra sản phẩm và đồng ý xác nhận hoàn tất.',
+                          'I have checked the product and agree to confirm completion.',
+                        ),
                         color: AppColors.textPrimary,
                       ),
                     ),
@@ -220,8 +247,8 @@ class _ConfirmCompletionSheetState extends State<ConfirmCompletionSheet> {
                               ),
                               textStyle: AppTypography.labelLG,
                             ),
-                            child: const Text(
-                              'Quay lại',
+                            child: Text(
+                              tr('Quay lại', 'Back'),
                               textAlign: TextAlign.center,
                             ),
                           ),

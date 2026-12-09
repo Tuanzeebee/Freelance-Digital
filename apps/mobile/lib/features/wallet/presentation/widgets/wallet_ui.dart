@@ -8,6 +8,7 @@ import '../../../../shared/widgets/app_text.dart';
 import '../../../home/presentation/widgets/home_navigation_header.dart';
 import '../../../inbox/data/inbox_preview.dart';
 import '../../../../core/config/theme/app_colors.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class WalletFrame extends StatelessWidget {
   const WalletFrame({
@@ -49,7 +50,7 @@ class WalletFrame extends StatelessWidget {
                     children: [
                       if (showBack)
                         IconButton(
-                          tooltip: 'Quay lại ví',
+                          tooltip: tr('Quay lại ví', 'Back to wallet'),
                           icon: const Icon(Icons.arrow_back_rounded, size: 20),
                           onPressed: () => context.canPop()
                               ? context.pop()

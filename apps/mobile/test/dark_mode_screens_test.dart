@@ -114,9 +114,7 @@ List<String> lowContrastTexts(
     final scaffold = element.widget as Scaffold;
     final ground = scaffold.backgroundColor ?? theme.scaffoldBackgroundColor;
     if (ground.a > 0.6 && ground.computeLuminance() > 0.4) {
-      problems.add(
-        '$route: light page ${ground.toARGB32().toRadixString(16)}',
-      );
+      problems.add('$route: light page ${ground.toARGB32().toRadixString(16)}');
     }
   }
   return problems;

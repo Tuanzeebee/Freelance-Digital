@@ -45,7 +45,7 @@ void main() {
     await AppPrefs.setLang(AppLangChoice.vi);
     expect(JobLevel.expert.label, 'Chuyên gia');
     await AppPrefs.setLang(AppLangChoice.en);
-    final errors = JobDraft().validate(DateTime(2026, 12, 9));
+    final errors = const JobDraft().validate(DateTime(2026, 12, 9));
     expect(errors['category'], 'Pick a category');
   });
 

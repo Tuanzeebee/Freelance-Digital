@@ -13,6 +13,7 @@ import '../../jobs/presentation/widgets/jobs_ui.dart';
 import '../data/seller_repository.dart';
 import '../providers/seller_providers.dart';
 import 'widgets/load_more.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// T9: my assets with their price and sale switch. Uploading a new asset
 /// stays on web (wallet signature + on-chain registration).
@@ -55,13 +56,15 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
     final saved = await context.push<bool>(RouteNames.editLicensesPath(a.id));
     if (saved == true && mounted) {
       ref.invalidate(assetLimitProvider);
-      _say('Đã cập nhật các gói.');
+      _say(tr('Đã cập nhật các gói.', 'Tiers updated.'));
     }
   }
 
   Future<void> _details(SellerAsset a) async {
     final saved = await context.push<bool>(RouteNames.editAssetPath(a.id));
-    if (saved == true && mounted) _say('Đã cập nhật thông tin.');
+    if (saved == true && mounted) {
+      _say(tr('Đã cập nhật thông tin.', 'Details updated.'));
+    }
   }
 
   Future<void> _price(SellerAsset a) async {
@@ -69,7 +72,7 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
     final vnd = await showDialog<int>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Giá bán (VND)'),
+        title: Text(tr('Giá bán (VND)', 'Price (VND)')),
         content: TextField(
           key: const Key('asset-price'),
           controller: input,
@@ -84,18 +87,24 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(d),
-            child: const Text('Huỷ'),
+            child: Text(tr('Huỷ', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(d, int.tryParse(input.text)),
-            child: const Text('Lưu giá'),
+            child: Text(tr('Lưu giá', 'Save price')),
           ),
         ],
       ),
     );
     if (vnd == null || !mounted) return;
-    if (vnd <= 0) return _say('Giá phải lớn hơn 0.');
-    await _run(a.id, () => _repo.setPrice(a, vnd), 'Đã cập nhật giá.');
+    if (vnd <= 0) {
+      return _say(tr('Giá phải lớn hơn 0.', 'The price must be more than 0.'));
+    }
+    await _run(
+      a.id,
+      () => _repo.setPrice(a, vnd),
+      tr('Đã cập nhật giá.', 'Price updated.'),
+    );
   }
 
   @override
@@ -104,15 +113,21 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
       if (mounted) ref.read(myAssetsProvider.notifier).loadMore();
     },
     child: JobWorkspaceFrame(
-      title: 'Tài sản của tôi',
-      subtitle: 'Giá bán, trạng thái và chứng nhận NFT',
+      title: tr('Tài sản của tôi', 'My assets'),
+      subtitle: tr(
+        'Giá bán, trạng thái và chứng nhận NFT',
+        'Prices, status and NFT certificates',
+      ),
       backFallback: RouteNames.more,
       children: [
         if (ref.watch(assetLimitProvider).value case final limit?)
           ProjectLimitLine(
             limit: limit,
-            noun: 'tài sản đang bán',
-            whenFull: 'Tạm ngừng bán một tài sản để đăng thêm.',
+            noun: tr('tài sản đang bán', 'assets on sale'),
+            whenFull: tr(
+              'Tạm ngừng bán một tài sản để đăng thêm.',
+              'Pause an asset to list more.',
+            ),
           ),
         AsyncView(
           value: ref.watch(myAssetsProvider),
@@ -123,8 +138,10 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
               if (list.items.isEmpty)
                 JobPanel(
                   child: Text(
-                    'Bạn chưa có tài sản nào. Đăng tài sản mới trên web Prova. '
-                    'Chứng nhận NFT của sản phẩm đã mua nằm trong Chi tiết đơn.',
+                    tr(
+                      'Bạn chưa có tài sản nào. Đăng tài sản mới trên web Prova. Chứng nhận NFT của sản phẩm đã mua nằm trong Chi tiết đơn.',
+                      'You have no assets yet. List a new asset on the Prova web. NFT certificates for products you bought are in Order details.',
+                    ),
                     style: workspaceText(12),
                   ),
                 ),
@@ -139,7 +156,9 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                a.title.isEmpty ? 'Chưa đặt tên' : a.title,
+                                a.title.isEmpty
+                                    ? tr('Chưa đặt tên', 'Untitled')
+                                    : a.title,
                                 style: workspaceText(13, strong: true),
                               ),
                             ),
@@ -148,7 +167,7 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
                         ),
                         Text(
                           a.priceVnd == null
-                              ? 'Chưa đặt giá'
+                              ? tr('Chưa đặt giá', 'No price')
                               : formatVnd(a.priceVnd!),
                           style: workspaceText(12),
                         ),
@@ -163,14 +182,19 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
                                         a.hasLicenses ? _licenses(a) : _price(a)
                                   : null,
                               child: Text(
-                                a.hasLicenses ? 'Sửa giá theo gói' : 'Sửa giá',
+                                a.hasLicenses
+                                    ? tr(
+                                        'Sửa giá theo gói',
+                                        'Edit prices by tier',
+                                      )
+                                    : tr('Sửa giá', 'Edit price'),
                               ),
                             ),
                             TextButton(
                               onPressed: _busy == null
                                   ? () => _details(a)
                                   : null,
-                              child: const Text('Sửa thông tin'),
+                              child: Text(tr('Sửa thông tin', 'Edit details')),
                             ),
                             if (a.registered)
                               TextButton(
@@ -179,19 +203,26 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
                                         a.id,
                                         () => _repo.setListed(a.id, !a.listed),
                                         a.listed
-                                            ? 'Đã tạm ngừng bán.'
-                                            : 'Đã đăng bán.',
+                                            ? tr('Đã tạm ngừng bán.', 'Paused.')
+                                            : tr(
+                                                'Đã đăng bán.',
+                                                'Listed for sale.',
+                                              ),
                                       )
                                     : null,
                                 child: Text(
-                                  a.listed ? 'Tạm ngừng bán' : 'Đăng bán',
+                                  a.listed
+                                      ? tr('Tạm ngừng bán', 'Paused')
+                                      : tr('Đăng bán', 'List for sale'),
                                 ),
                               ),
                             if (a.registered)
                               TextButton(
                                 onPressed: () =>
                                     context.push(RouteNames.nftProofPath(a.id)),
-                                child: const Text('Chứng nhận NFT'),
+                                child: Text(
+                                  tr('Chứng nhận NFT', 'NFT certificate'),
+                                ),
                               ),
                           ],
                         ),
@@ -221,10 +252,10 @@ class NftProofScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => JobWorkspaceFrame(
-    title: 'Chứng nhận NFT',
+    title: tr('Chứng nhận NFT', 'NFT certificate'),
     subtitle: storeBuildOf(context)
-        ? 'Bản ghi xác minh tài sản'
-        : 'Bản ghi trên Avalanche',
+        ? tr('Bản ghi xác minh tài sản', 'Asset verification record')
+        : tr('Bản ghi trên Avalanche', 'Record on Avalanche'),
     backFallback: RouteNames.more,
     children: [
       AsyncView(
@@ -233,7 +264,10 @@ class NftProofScreen extends ConsumerWidget {
         data: (o) => !o.registered
             ? JobPanel(
                 child: Text(
-                  'Tài sản chưa đăng ký on-chain.',
+                  tr(
+                    'Tài sản chưa đăng ký on-chain.',
+                    'The asset is not registered on-chain yet.',
+                  ),
                   style: workspaceText(12),
                 ),
               )
@@ -243,20 +277,23 @@ class NftProofScreen extends ConsumerWidget {
                   children: [
                     for (final (label, value) in [
                       (
-                        'Mạng',
+                        tr('Mạng', 'Network'),
                         storeBuildOf(context)
-                            ? 'Mạng thử nghiệm'
+                            ? tr('Mạng thử nghiệm', 'Test network')
                             : o.chainId == 43113
                             ? 'Avalanche Fuji (demo)'
                             : 'Chain ${o.chainId}',
                       ),
-                      ('Hợp đồng', o.contract),
-                      ('Mã tài sản', o.onchainAssetId),
-                      ('Hash nội dung', o.contentHash),
-                      ('Ví sở hữu', o.ownerWallet),
-                      ('Giao dịch', o.txHash),
+                      (tr('Hợp đồng', 'Contract'), o.contract),
+                      (tr('Mã tài sản', 'Asset ID'), o.onchainAssetId),
+                      (tr('Hash nội dung', 'Content hash'), o.contentHash),
+                      (tr('Ví sở hữu', 'Owner wallet'), o.ownerWallet),
+                      (tr('Giao dịch', 'Transaction'), o.txHash),
                       if (o.registeredAt case final at?)
-                        ('Đăng ký lúc', formatDateTime(at.toLocal())),
+                        (
+                          tr('Đăng ký lúc', 'Registered at'),
+                          formatDateTime(at.toLocal()),
+                        ),
                     ])
                       if (value.isNotEmpty)
                         ListTile(
@@ -268,7 +305,7 @@ class NftProofScreen extends ConsumerWidget {
                             style: workspaceText(12, strong: true),
                           ),
                           trailing: IconButton(
-                            tooltip: 'Sao chép $label',
+                            tooltip: tr('Sao chép $label', 'Copy $label'),
                             icon: const Icon(Icons.copy_rounded, size: 18),
                             onPressed: () async {
                               await Clipboard.setData(
@@ -278,8 +315,10 @@ class NftProofScreen extends ConsumerWidget {
                                 ScaffoldMessenger.of(context)
                                   ..hideCurrentSnackBar()
                                   ..showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Đã sao chép.'),
+                                    SnackBar(
+                                      content: Text(
+                                        tr('Đã sao chép.', 'Copied.'),
+                                      ),
                                     ),
                                   );
                               }
@@ -288,7 +327,10 @@ class NftProofScreen extends ConsumerWidget {
                         ),
                     if (o.explorerTxUrl.isNotEmpty)
                       Text(
-                        'Tra cứu: ${o.explorerTxUrl}',
+                        tr(
+                          'Tra cứu: ${o.explorerTxUrl}',
+                          'Look up: ${o.explorerTxUrl}',
+                        ),
                         style: workspaceText(11),
                       ),
                   ],

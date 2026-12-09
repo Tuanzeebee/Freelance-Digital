@@ -1,16 +1,20 @@
 import '../../../shared/media/open_file.dart' show PickedFile;
 import 'orders_preview.dart';
 import 'orders_store.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Rules of the problem report (ADR-053, web `DisputeForm` and `lib/cases.ts`).
-const disputeCategories = [
-  ('not_as_described', 'Không đúng mô tả'),
-  ('not_working', 'Không chạy được'),
-  ('missing_files', 'Thiếu file'),
-  ('corrupted_file', 'File hỏng, không mở được'),
-  ('malware', 'Chứa mã độc'),
-  ('license_issue', 'Sai giấy phép sử dụng'),
-  ('other', 'Lý do khác về gói đã nhận'),
+List<(String, String)> get disputeCategories => [
+  ('not_as_described', tr('Không đúng mô tả', 'Not as described')),
+  ('not_working', tr('Không chạy được', 'Does not run')),
+  ('missing_files', tr('Thiếu file', 'Missing files')),
+  (
+    'corrupted_file',
+    tr('File hỏng, không mở được', 'Broken file, cannot open'),
+  ),
+  ('malware', tr('Chứa mã độc', 'Contains malware')),
+  ('license_issue', tr('Sai giấy phép sử dụng', 'Wrong license')),
+  ('other', tr('Lý do khác về gói đã nhận', 'Other issue with the package')),
 ];
 
 const reasonMin = 10, reasonMax = 2000;
@@ -39,12 +43,19 @@ bool reasonValid(String text) {
 }
 
 enum EvidenceError {
-  tooMany('Tối đa $maxEvidenceFiles tệp cho mỗi lần gửi.'),
-  tooBig('Mỗi tệp tối đa 50 MB.'),
-  type('Chỉ nhận PNG, JPG, GIF, WEBP, MP4, WEBM, MOV, PDF, TXT, LOG, ZIP.');
+  tooMany(
+    'Tối đa $maxEvidenceFiles tệp cho mỗi lần gửi.',
+    'At most $maxEvidenceFiles files per submission.',
+  ),
+  tooBig('Mỗi tệp tối đa 50 MB.', 'Each file at most 50 MB.'),
+  type(
+    'Chỉ nhận PNG, JPG, GIF, WEBP, MP4, WEBM, MOV, PDF, TXT, LOG, ZIP.',
+    'Only PNG, JPG, GIF, WEBP, MP4, WEBM, MOV, PDF, TXT, LOG, ZIP are accepted.',
+  );
 
-  const EvidenceError(this.message);
-  final String message;
+  const EvidenceError(this._vi, this._en);
+  final String _vi, _en;
+  String get message => tr(_vi, _en);
 }
 
 String fileExtension(String name) =>

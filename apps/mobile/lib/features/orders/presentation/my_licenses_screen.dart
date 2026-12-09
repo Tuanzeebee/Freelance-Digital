@@ -15,15 +15,19 @@ import '../../../shared/widgets/async_view.dart';
 import '../../jobs/presentation/widgets/job_workspace_ui.dart';
 import '../../marketplace/data/license_rules.dart';
 import '../data/licenses_repository.dart';
+import '../../../core/config/app_prefs.dart';
 
 String _tierText(IssuedLicense l) =>
-    '${tierName(l.tier)}${l.exclusive ? ', Độc quyền' : ''}';
+    '${tierName(l.tier)}${l.exclusive ? tr(', Độc quyền', ', exclusive') : ''}';
 
 String _statusText(IssuedLicense l) => l.active
-    ? 'Còn hiệu lực'
+    ? tr('Còn hiệu lực', 'Valid')
     : l.revokedAt == null
-    ? 'Đã thu hồi'
-    : 'Đã thu hồi ${formatDate(l.revokedAt!)}';
+    ? tr('Đã thu hồi', 'Revoked')
+    : tr(
+        'Đã thu hồi ${formatDate(l.revokedAt!)}',
+        'Revoked ${formatDate(l.revokedAt!)}',
+      );
 
 /// The licenses the signed-in buyer holds (web `LicenseCertificate`).
 class MyLicensesScreen extends ConsumerWidget {
@@ -31,8 +35,8 @@ class MyLicensesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => JobWorkspaceFrame(
-    title: 'Giấy phép của tôi',
-    subtitle: 'Quyền sử dụng tài sản bạn đã có',
+    title: tr('Giấy phép của tôi', 'My licenses'),
+    subtitle: tr('Quyền sử dụng tài sản bạn đã có', 'Usage rights you hold'),
     backFallback: RouteNames.more,
     children: [
       Align(
@@ -41,16 +45,19 @@ class MyLicensesScreen extends ConsumerWidget {
           onPressed: () => context.push(RouteNames.licenseVerify),
           style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
           icon: const Icon(Icons.search_rounded, size: 18),
-          label: const Text('Tra mã giấy phép'),
+          label: Text(tr('Tra mã giấy phép', 'Check a license code')),
         ),
       ),
       AsyncView(
         value: ref.watch(myLicensesProvider),
         onRetry: () => ref.invalidate(myLicensesProvider),
         data: (items) => items.isEmpty
-            ? const JobPanel(
+            ? JobPanel(
                 child: AppText.body(
-                  'Giấy phép sẽ xuất hiện ở đây sau khi đơn được thanh toán.',
+                  tr(
+                    'Giấy phép sẽ xuất hiện ở đây sau khi đơn được thanh toán.',
+                    'Licenses appear here once an order is paid.',
+                  ),
                 ),
               )
             : Column(
@@ -77,7 +84,10 @@ class MyLicensesScreen extends ConsumerWidget {
                             color: AppColors.textPrimary,
                           ),
                           subtitle: AppText.bodySM(
-                            '${_tierText(l)}. Cấp ngày ${formatDate(l.issuedAt)}. ${_statusText(l)}.',
+                            tr(
+                              '${_tierText(l)}. Cấp ngày ${formatDate(l.issuedAt)}. ${_statusText(l)}.',
+                              '${_tierText(l)}. Issued ${formatDate(l.issuedAt)}. ${_statusText(l)}.',
+                            ),
                           ),
                           trailing: const Icon(Icons.chevron_right_rounded),
                         ),
@@ -96,7 +106,7 @@ class LicenseDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => JobWorkspaceFrame(
-    title: 'Chứng nhận giấy phép',
+    title: tr('Chứng nhận giấy phép', 'License certificate'),
     backFallback: RouteNames.licenses,
     children: [
       AsyncView(
@@ -105,8 +115,13 @@ class LicenseDetailScreen extends ConsumerWidget {
         data: (items) {
           final license = items.where((l) => l.code == code).firstOrNull;
           return license == null
-              ? const JobPanel(
-                  child: AppText.body('Không tìm thấy giấy phép này.'),
+              ? JobPanel(
+                  child: AppText.body(
+                    tr(
+                      'Không tìm thấy giấy phép này.',
+                      'This license was not found.',
+                    ),
+                  ),
                 )
               : _Certificate(license);
         },
@@ -130,8 +145,11 @@ class _Certificate extends StatelessWidget {
         _Facts(l),
         if (l.projectName != null) ...[
           const SizedBox(height: AppSpacing.sm),
-          const AppText.bodySM(
-            'Tên dự án hiện công khai khi có người tra mã giấy phép này.',
+          AppText.bodySM(
+            tr(
+              'Tên dự án hiện công khai khi có người tra mã giấy phép này.',
+              'The project name is shown publicly when someone checks this license code.',
+            ),
           ),
         ],
         const SizedBox(height: AppSpacing.sm),
@@ -142,7 +160,10 @@ class _Certificate extends StatelessWidget {
             shape: const Border(),
             collapsedShape: const Border(),
             expandedCrossAxisAlignment: CrossAxisAlignment.start,
-            title: AppText.label('Điều khoản', color: AppColors.textPrimary),
+            title: AppText.label(
+              tr('Điều khoản', 'Terms'),
+              color: AppColors.textPrimary,
+            ),
             children: [
               for (final term in licenseTerms(l.tier))
                 Padding(
@@ -175,13 +196,13 @@ class _CodePanel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const AppText.bodySM('Mã giấy phép'),
+              AppText.bodySM(tr('Mã giấy phép', 'License code')),
               AppText.mono(code, color: AppColors.textPrimary),
             ],
           ),
         ),
         IconButton(
-          tooltip: 'Sao chép mã',
+          tooltip: tr('Sao chép mã', 'Copy code'),
           constraints: const BoxConstraints.tightFor(width: 44, height: 44),
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: code));
@@ -189,7 +210,11 @@ class _CodePanel extends StatelessWidget {
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
-                  const SnackBar(content: Text('Đã sao chép mã giấy phép.')),
+                  SnackBar(
+                    content: Text(
+                      tr('Đã sao chép mã giấy phép.', 'License code copied.'),
+                    ),
+                  ),
                 );
             }
           },
@@ -212,17 +237,25 @@ class _Facts extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (label, value) in [
-            ('Tài sản', '${l.assetTitle}, phiên bản ${l.assetVersion}'),
-            ('Loại giấy phép', _tierText(l)),
-            ('Dự án', l.projectName ?? 'Không có'),
-            ('Ngày cấp', formatDate(l.issuedAt)),
-            ('Trạng thái', _statusText(l)),
             (
-              'Ghi nguồn',
-              l.attributionRequired ? 'Bắt buộc' : 'Không bắt buộc',
+              tr('Tài sản', 'Asset'),
+              tr(
+                '${l.assetTitle}, phiên bản ${l.assetVersion}',
+                '${l.assetTitle}, version ${l.assetVersion}',
+              ),
+            ),
+            (tr('Loại giấy phép', 'License type'), _tierText(l)),
+            (tr('Dự án', 'Project'), l.projectName ?? tr('Không có', 'None')),
+            (tr('Ngày cấp', 'Issued on'), formatDate(l.issuedAt)),
+            (tr('Trạng thái', 'Status'), _statusText(l)),
+            (
+              tr('Ghi nguồn', 'Attribution'),
+              l.attributionRequired
+                  ? tr('Bắt buộc', 'Required')
+                  : tr('Không bắt buộc', 'Not required'),
             ),
             if (l.termsVersion case final version?)
-              ('Phiên bản điều khoản', version),
+              (tr('Phiên bản điều khoản', 'Terms version'), version),
           ])
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -276,7 +309,10 @@ class _LicenseVerifyScreenState extends ConsumerState<LicenseVerifyScreen> {
       if (mounted) {
         setState(
           () => _error = e.status == 404
-              ? 'Không tìm thấy giấy phép với mã này.'
+              ? tr(
+                  'Không tìm thấy giấy phép với mã này.',
+                  'No license found with this code.',
+                )
               : e.message,
         );
       }
@@ -289,7 +325,7 @@ class _LicenseVerifyScreenState extends ConsumerState<LicenseVerifyScreen> {
 
   @override
   Widget build(BuildContext context) => JobWorkspaceFrame(
-    title: 'Tra mã giấy phép',
+    title: tr('Tra mã giấy phép', 'Check a license code'),
     backFallback: RouteNames.licenses,
     children: [
       TextField(
@@ -298,9 +334,9 @@ class _LicenseVerifyScreenState extends ConsumerState<LicenseVerifyScreen> {
         textInputAction: TextInputAction.search,
         onSubmitted: (_) => _check(),
         decoration: InputDecoration(
-          hintText: 'Nhập mã giấy phép',
+          hintText: tr('Nhập mã giấy phép', 'Enter a license code'),
           suffixIcon: IconButton(
-            tooltip: 'Tra cứu',
+            tooltip: tr('Tra cứu', 'Check'),
             onPressed: _busy ? null : _check,
             icon: const Icon(Icons.search_rounded),
           ),
@@ -311,14 +347,19 @@ class _LicenseVerifyScreenState extends ConsumerState<LicenseVerifyScreen> {
       if (_error case final error?) AppText.body(error, color: AppColors.error),
       if (_result case final found?) ...[
         AppText.label(
-          found.active ? 'Giấy phép hợp lệ' : 'Giấy phép không còn hiệu lực',
+          found.active
+              ? tr('Giấy phép hợp lệ', 'Valid license')
+              : tr('Giấy phép không còn hiệu lực', 'License no longer valid'),
           color: AppColors.textPrimary,
         ),
         const SizedBox(height: AppSpacing.sm),
         _Facts(found),
         const SizedBox(height: AppSpacing.sm),
-        const AppText.bodySM(
-          'Thông tin người mua được bảo mật. Trang này chỉ xác minh quyền sử dụng đã được cấp.',
+        AppText.bodySM(
+          tr(
+            'Thông tin người mua được bảo mật. Trang này chỉ xác minh quyền sử dụng đã được cấp.',
+            'Buyer details are kept private. This page only verifies that usage rights were granted.',
+          ),
         ),
       ],
     ],

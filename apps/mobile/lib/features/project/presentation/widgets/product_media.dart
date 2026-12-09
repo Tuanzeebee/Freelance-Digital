@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../shared/widgets/app_text.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class ProductMedia extends StatelessWidget {
   const ProductMedia(this.name, {super.key, this.fit = BoxFit.cover});
@@ -81,7 +82,11 @@ class _ProductGalleryState extends State<ProductGallery> {
           child: ClipRRect(
             borderRadius: AppRadius.cardMD,
             child: cover != null
-                ? Semantics(image: true, label: 'Ảnh sản phẩm', child: cover)
+                ? Semantics(
+                    image: true,
+                    label: tr('Ảnh sản phẩm', 'Product image'),
+                    child: cover,
+                  )
                 : PageView.builder(
                     controller: _pages,
                     itemCount: _photos.length,
@@ -92,8 +97,10 @@ class _ProductGalleryState extends State<ProductGallery> {
                         children: [
                           Semantics(
                             image: true,
-                            label:
-                                'Ảnh sản phẩm ${index + 1} trên ${_photos.length}',
+                            label: tr(
+                              'Ảnh sản phẩm ${index + 1} trên ${_photos.length}',
+                              'Product image ${index + 1} of ${_photos.length}',
+                            ),
                             child: ColoredBox(
                               color: AppColors.surfaceSecondary,
                               child: ProductMedia(
@@ -140,7 +147,10 @@ class _ProductGalleryState extends State<ProductGallery> {
                 for (final (index, photo) in _photos.indexed) ...[
                   if (index != 0) const SizedBox(width: _thumbGap),
                   Semantics(
-                    label: 'Xem ảnh ${index + 1}',
+                    label: tr(
+                      'Xem ảnh ${index + 1}',
+                      'View image ${index + 1}',
+                    ),
                     selected: _selected == index,
                     button: true,
                     child: InkWell(

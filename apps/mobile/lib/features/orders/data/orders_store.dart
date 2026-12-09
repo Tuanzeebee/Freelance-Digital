@@ -7,6 +7,7 @@ import '../../jobs/data/jobs_repository.dart';
 import '../../marketplace/data/market_repository.dart';
 import '../../marketplace/data/marketplace_preview.dart';
 import 'orders_preview.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// The buyer's and seller's orders (escrow-service, ADR-004/011): the
 /// screens read the cached lists and await the writes. VietQR is the only
@@ -209,14 +210,19 @@ class ApiOrdersStore extends OrdersStore {
       code: _s(j['order_code']),
       asset: asset,
       role: buyer ? OrderRole.buyer : OrderRole.seller,
-      counterpart: _names[other] ?? (buyer ? 'Người bán' : 'Người mua'),
+      counterpart:
+          _names[other] ??
+          (buyer ? tr('Người bán', 'Seller') : tr('Người mua', 'Buyer')),
       createdAt: _t(j['created_at']) ?? now,
       status: orderStatusFromApi(_s(j['status'])),
       payment: p['qr_url'] is String
           ? QrPayment(
               bank:
                   vietQrBanks[_s(p['bank_bin'])] ??
-                  'Ngân hàng ${_s(p['bank_bin'])}',
+                  tr(
+                    'Ngân hàng ${_s(p['bank_bin'])}',
+                    'Bank ${_s(p['bank_bin'])}',
+                  ),
               accountNo: _s(p['account_no']),
               accountName: _s(p['account_name']),
               amountVnd: _i(p['amount_vnd']),
@@ -314,12 +320,12 @@ class ApiOrdersStore extends OrdersStore {
   }
 
   String _actor(String a) {
-    if (a == accountId) return 'Bạn';
+    if (a == accountId) return tr('Bạn', 'You');
     return switch (a) {
-      'system' || 'scheduler' => 'Hệ thống',
-      'bank' || 'webhook' || 'sepay' => 'Ngân hàng',
-      'staff' || 'moderator' => 'Quản trị viên',
-      _ => _names[a] ?? 'Bên kia',
+      'system' || 'scheduler' => tr('Hệ thống', 'System'),
+      'bank' || 'webhook' || 'sepay' => tr('Ngân hàng', 'Bank'),
+      'staff' || 'moderator' => tr('Quản trị viên', 'Admin'),
+      _ => _names[a] ?? tr('Bên kia', 'Other party'),
     };
   }
 
