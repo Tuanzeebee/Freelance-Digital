@@ -407,3 +407,15 @@ func (s *Store) ChatCounterpart(ctx context.Context, self uuid.UUID, ref entity.
 	}
 	return *peer, nil
 }
+
+// ChatJobOpenToAsk reports whether self may message client about job before applying: the job is
+// client's, public (ADR-012 does not hide its client), open and not deleted.
+func (s *Store) ChatJobOpenToAsk(ctx context.Context, self, client, job uuid.UUID) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM job.jobs
+ WHERE id=$3 AND client_id=$2 AND client_id<>$1 AND visibility='public' AND status='open' AND deleted_at IS NULL)`, self, client, job).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("repository.ChatJobOpenToAsk: %w", err)
+	}
+	return ok, nil
+}

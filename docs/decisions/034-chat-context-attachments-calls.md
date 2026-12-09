@@ -56,6 +56,12 @@ Nút nhắn tin có chủ đề chọn sẵn: trang tài sản, từng đơn mua
 - Không có TURN thì người dùng 4G/mạng công ty có thể không kết nối được. Production bắt buộc `CHAT_TURN_SECRET`, `TURN_REALM`, `TURN_EXTERNAL_IP`, `TURN_PUBLIC_HOST`; mở 3478/udp+tcp và 49160–49200/udp trên VPS, bản ghi DNS của TURN để DNS-only.
 - Nối chat với tranh chấp (đính kèm đoạn chat của đơn làm bằng chứng) chưa làm; cần quyết định riêng.
 
+## Phụ lục 2026-12-09: hỏi client trước khi ứng tuyển, nhắn freelancer từ AI Matching
+
+- Freelancer được mở chat với client của một job **công khai** (`visibility='public'`), đang mở và chưa xoá, kể cả khi chưa gửi đề xuất. `OpenAbout` với chủ đề job: nếu job chưa là chủ đề chung (chưa có đề xuất/lời mời) mà `ChatJobOpenToAsk` đúng thì mở hội thoại thường và trả `context: null`. Job ẩn danh và NDA vẫn 404 như cũ, vì ADR-012 giấu danh tính client.
+- Quy tắc chủ đề chung (`chatContextsSQL`) không đổi: job chỉ gắn được vào tin nhắn khi có đề xuất hoặc lời mời, nên tin nhắn trước khi ứng tuyển không mang chủ đề.
+- Web: trang ứng tuyển có nút "Nhắn tin cho client" (chỉ job công khai). AI Matching thay nút yêu thích (chưa từng lưu đi đâu) bằng nút nhắn tin; nếu freelancer chưa có đề xuất/lời mời thì mở chat thường qua `fallbackPeer`.
+
 ## Sửa lỗi phát hiện khi làm
 
 - Tài khoản tạo bằng email chưa có username (`NULL`) làm danh sách hội thoại trả 500, và không tìm được theo tên vì `username||' '||display_name` thành `NULL`. Truy vấn đã dùng `COALESCE`; migration `0007` dựng lại index tìm kiếm với biểu thức an toàn với `NULL`.

@@ -19,6 +19,7 @@ CREATE SCHEMA IF NOT EXISTS escrow;
 CREATE TABLE IF NOT EXISTS escrow.orders(id uuid PRIMARY KEY,order_code text NOT NULL,buyer_id uuid NOT NULL,seller_id uuid NOT NULL,asset_id uuid NOT NULL,status text NOT NULL,amount numeric(78,0) NOT NULL,currency text NOT NULL);
 CREATE SCHEMA IF NOT EXISTS job;
 CREATE TABLE IF NOT EXISTS job.jobs(id uuid PRIMARY KEY,client_id uuid NOT NULL,title text NOT NULL DEFAULT '',summary text NOT NULL DEFAULT '',visibility text NOT NULL DEFAULT 'public',budget_max_vnd bigint,deleted_at timestamptz);
+ALTER TABLE job.jobs ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'open';
 CREATE TABLE IF NOT EXISTS job.proposals(id uuid PRIMARY KEY,job_id uuid NOT NULL,freelancer_id uuid NOT NULL,status text NOT NULL,price_vnd bigint NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS job.invitations(id uuid PRIMARY KEY,job_id uuid NOT NULL,freelancer_id uuid NOT NULL,status text NOT NULL);
 CREATE TABLE IF NOT EXISTS job.contracts(id uuid PRIMARY KEY,job_id uuid NOT NULL,client_id uuid NOT NULL,freelancer_id uuid NOT NULL,status text NOT NULL);
@@ -215,6 +216,32 @@ func TestChatArchive_PerParticipant_NewMessageRestores(t *testing.T) {
 	}
 	if err := s.ArchiveChat(ctx, p.a, p.conv, false); err != nil || !has(p.a, false) {
 		t.Fatal("unarchive failed")
+	}
+}
+
+func TestChatJobOpenToAsk_OnlyPublicOpenJobOfThatClient(t *testing.T) {
+	pool := chatTestPool(t)
+	ctx := context.Background()
+	mustExec(t, ctx, pool, chatContextStubs)
+	s := NewStore(pool)
+	client, freelancer := uuid.New(), uuid.New()
+	public, anon, nda, closed, deleted := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	mustExec(t, ctx, pool, `INSERT INTO job.jobs(id,client_id,visibility,status,deleted_at) VALUES
+ ($1,$6,'public','open',NULL),($2,$6,'anonymous','open',NULL),($3,$6,'nda','open',NULL),($4,$6,'public','closed',NULL),($5,$6,'public','open',now())`, public, anon, nda, closed, deleted, client)
+	if ok, err := s.ChatJobOpenToAsk(ctx, freelancer, client, public); err != nil || !ok {
+		t.Fatalf("public open job: %v %v", ok, err)
+	}
+	cases := []struct {
+		name              string
+		self, client, job uuid.UUID
+	}{
+		{"anonymous", freelancer, client, anon}, {"nda", freelancer, client, nda}, {"closed", freelancer, client, closed},
+		{"deleted", freelancer, client, deleted}, {"own job", client, client, public}, {"wrong client", freelancer, uuid.New(), public},
+	}
+	for _, c := range cases {
+		if ok, err := s.ChatJobOpenToAsk(ctx, c.self, c.client, c.job); err != nil || ok {
+			t.Fatalf("%s: %v %v", c.name, ok, err)
+		}
 	}
 }
 

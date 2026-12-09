@@ -18,6 +18,8 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../lib/profile', () => ({ useMyProfile: () => m.profile, updateMyProfile: m.update, MY_PROFILE_KEY: ['profiles', 'me'] }));
+const chat = vi.hoisted(() => vi.fn());
+vi.mock('../workspace/chat/useOpenChatAbout', () => ({ useOpenChatAbout: () => ({ open: chat, opening: false, failed: false, hidden: false }) }));
 vi.mock('../workspace/ProfileSkillsEditor', () => ({ default: (p: { compact?: boolean }) => <div data-testid="skills-editor" data-compact={String(!!p.compact)} /> }));
 
 const pickHeadline = (search: string, option: RegExp) => {
@@ -278,6 +280,23 @@ describe('FreelancerApplyJobView', () => {
     renderView();
     expect(screen.queryByText(/File đính kèm/)).toBeNull();
     expect(screen.queryByText(/Tải lên tài liệu/)).toBeNull();
+  });
+
+  it('a public job lets the freelancer message the client about it before applying', () => {
+    chat.mockReset();
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: /Nhắn tin cho client/ }));
+    expect(chat).toHaveBeenCalledWith({ kind: 'job', id: 'j1' });
+  });
+
+  it('an anonymous or nda job hides the message button, so the client stays hidden (ADR-012)', () => {
+    for (const visibility of ['anonymous', 'nda'] as const) {
+      const v = jobView();
+      v.job.visibility = visibility;
+      render(<FreelancerApplyJobView lang="VN" theme="light" job={v} onBack={vi.fn()} onSubmitSuccess={vi.fn()} />);
+      expect(screen.queryByRole('button', { name: /Nhắn tin cho client/ })).toBeNull();
+      cleanup();
+    }
   });
 
   it('downloads the clicked file through downloadAttachment', async () => {

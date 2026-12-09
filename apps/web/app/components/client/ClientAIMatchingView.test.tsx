@@ -10,6 +10,8 @@ import ClientAIMatchingView from './ClientAIMatchingView';
 const m = vi.hoisted(() => ({ match: vi.fn(), refresh: vi.fn(), api: vi.fn(), profile: vi.fn(), invitations: [] as unknown[], mine: [] as unknown[] }));
 
 vi.mock('../../../lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../../lib/api')>()), api: m.api }));
+const chat = vi.hoisted(() => vi.fn());
+vi.mock('../workspace/chat/useOpenChatAbout', () => ({ useOpenChatAbout: () => ({ open: chat, opening: false, failed: false, hidden: false }) }));
 vi.mock('./InviteDialog', () => ({
   default: (p: { freelancerIds: string[]; onClose: () => void }) => (
     <div role="dialog">
@@ -106,6 +108,15 @@ describe('ClientAIMatchingView', () => {
     renderView();
     expect(await screen.findByText(/vượt giới hạn thao tác/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Thử lại' })).toBeTruthy();
+  });
+
+  it('the message button opens a chat with that freelancer about this job, falling back to a plain chat', async () => {
+    chat.mockReset();
+    m.match.mockResolvedValue(ready([fl({})]));
+    renderView();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nhắn tin cho Nguyễn Minh' }));
+    expect(chat).toHaveBeenCalledWith({ kind: 'job', id: 'j1' }, { peer: 'f1', fallbackPeer: 'f1' });
+    expect(screen.queryByRole('button', { name: /yêu thích/i })).toBeNull();
   });
 
   it('does not match anything without a job', () => {

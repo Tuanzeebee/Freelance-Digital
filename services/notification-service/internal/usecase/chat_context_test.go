@@ -130,6 +130,11 @@ type openFake struct {
 	*chatFake
 	counterpart uuid.UUID
 	opened      int
+	askable     bool
+}
+
+func (f *openFake) ChatJobOpenToAsk(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (bool, error) {
+	return f.askable, nil
 }
 
 func (f *openFake) ChatCounterpart(context.Context, uuid.UUID, entity.ChatContextRef) (uuid.UUID, error) {
@@ -158,6 +163,23 @@ func TestChatOpenAbout_HiddenContext_NoConversationCreated(t *testing.T) {
 	_, _, err := NewChatUsecase(f, nil).OpenAbout(context.Background(), self, uuid.Nil, entity.ChatContextRef{Kind: "job", ID: job})
 	if !errors.Is(err, ErrNotFound) || f.opened != 0 {
 		t.Fatalf("hidden job opened a conversation: %v", err)
+	}
+}
+
+func TestChatOpenAbout_PublicOpenJobNotShared_OpensPlainChat(t *testing.T) {
+	self, job := uuid.New(), uuid.New()
+	f := &openFake{chatFake: &chatFake{shared: map[uuid.UUID][]entity.ChatContext{}}, counterpart: uuid.New(), askable: true}
+	id, c, err := NewChatUsecase(f, nil).OpenAbout(context.Background(), self, uuid.Nil, entity.ChatContextRef{Kind: "job", ID: job})
+	if err != nil || id == uuid.Nil || c != nil || f.opened != 1 {
+		t.Fatalf("public job: %v %+v", err, c)
+	}
+}
+
+func TestChatOpenAbout_UnsharedNonJob_NotFoundEvenIfAskable(t *testing.T) {
+	f := &openFake{chatFake: &chatFake{shared: map[uuid.UUID][]entity.ChatContext{}}, counterpart: uuid.New(), askable: true}
+	_, _, err := NewChatUsecase(f, nil).OpenAbout(context.Background(), uuid.New(), uuid.Nil, entity.ChatContextRef{Kind: "asset", ID: uuid.New()})
+	if !errors.Is(err, ErrNotFound) || f.opened != 0 {
+		t.Fatalf("unshared asset opened a conversation: %v", err)
 	}
 }
 
