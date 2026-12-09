@@ -259,7 +259,9 @@ class _RecommendationCard extends StatelessWidget {
                             ? tr('Đăng hôm nay', 'Posted today')
                             : tr(
                                 'Đăng $days ngày trước',
-                                'Posted $days days ago',
+                                days == 1
+                                    ? 'Posted 1 day ago'
+                                    : 'Posted $days days ago',
                               ),
                         style: workspaceText(10),
                       ),

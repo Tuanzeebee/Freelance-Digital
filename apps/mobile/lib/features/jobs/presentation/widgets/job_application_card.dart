@@ -57,8 +57,15 @@ String proposalBadge(MyProposal m) => m.endedByTermination
 String elapsed(DateTime? date) {
   if (date == null) return '—';
   final days = DateTime.now().difference(date).inDays;
-  if (days >= 7) return tr('${days ~/ 7} tuần trước', '${days ~/ 7} weeks ago');
-  if (days > 0) return tr('$days ngày trước', '$days days ago');
+  if (days >= 7) {
+    return tr(
+      '${days ~/ 7} tuần trước',
+      days < 14 ? '1 week ago' : '${days ~/ 7} weeks ago',
+    );
+  }
+  if (days > 0) {
+    return tr('$days ngày trước', days == 1 ? '1 day ago' : '$days days ago');
+  }
   return tr('Hôm nay', 'Today');
 }
 
