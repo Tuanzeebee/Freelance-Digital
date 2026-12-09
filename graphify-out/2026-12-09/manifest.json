@@ -11586,9 +11586,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/job_recommendations_screen.dart": {
-    "mtime": 1796784766.1919768,
-    "seen": 1796785309.058128,
-    "ast_hash": "358e7905a06cd29ca2e1139ea61b57ae",
+    "mtime": 1796791240.613479,
+    "seen": 1796791928.0800884,
+    "ast_hash": "dfaf16c0b88624a921fec356a38c7511",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/job_status_screen.dart": {
@@ -12600,9 +12600,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/jobs/presentation/widgets/job_application_card.dart": {
-    "mtime": 1796784766.1930766,
-    "seen": 1796785309.058128,
-    "ast_hash": "2f56a0c4e3fa427e135e302a58b67739",
+    "mtime": 1796791381.4059584,
+    "seen": 1796791928.0800884,
+    "ast_hash": "520ed0be298e910d768f0f9993b4872a",
     "semantic_hash": ""
   },
   "apps/mobile/test/job_applications_test.dart": {
@@ -29850,9 +29850,9 @@
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-08-mobile-ux-update.md": {
-    "mtime": 1796787846.063949,
-    "seen": 1796788184.211701,
-    "ast_hash": "4255e68a51179512f14c0119628face7",
+    "mtime": 1796791500.7633693,
+    "seen": 1796791928.839648,
+    "ast_hash": "c4d8d4b8731af3131873c20e7e81b98f",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/config/app_prefs.dart": {
