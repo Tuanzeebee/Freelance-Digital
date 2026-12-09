@@ -1,0 +1,166 @@
+- generic [ref=e1]:
+  - region "Prova" [ref=e2]:
+    - generic [ref=e3]:
+      - generic [ref=e4]: BETA
+      - generic [ref=e5]: "Prova đang chạy thử: thanh toán VietQR ở chế độ test, ví crypto là bản demo trên Avalanche Fuji."
+      - link "Thử ngay" [ref=e6] [cursor=pointer]:
+        - /url: "#solutions"
+    - generic [ref=e9]:
+      - link "Prova" [ref=e10] [cursor=pointer]:
+        - /url: "#"
+      - navigation [ref=e13]:
+        - link "AI Matching" [ref=e14] [cursor=pointer]:
+          - /url: "#aimatching"
+        - link "Sản phẩm" [ref=e15] [cursor=pointer]:
+          - /url: "#products"
+        - link "MCP" [ref=e16] [cursor=pointer]:
+          - /url: "#mcp"
+        - link "Bảng giá" [ref=e17] [cursor=pointer]:
+          - /url: "#pricing"
+        - link "Tài liệu" [ref=e18] [cursor=pointer]:
+          - /url: "#docs"
+      - generic [ref=e19]:
+        - button "Toggle Global Theme" [ref=e20] [cursor=pointer]
+        - button "Select language" [ref=e24] [cursor=pointer]:
+          - generic [ref=e28]: VN
+        - button "Đăng nhập" [ref=e32] [cursor=pointer]
+    - main [ref=e33]:
+      - generic [ref=e554]:
+        - generic [ref=e555]:
+          - navigation "Đường dẫn" [ref=e556]:
+            - button "Trang chủ" [ref=e557] [cursor=pointer]
+            - text: /Sản phẩm
+          - group "Loại sản phẩm" [ref=e558]:
+            - button "Tài sản số" [ref=e559] [cursor=pointer]
+            - button "Job đang tuyển" [active] [pressed] [ref=e565] [cursor=pointer]
+        - generic [ref=e570]:
+          - paragraph [ref=e571]: Bạn đang xem với tư cách khách. Đăng nhập khi muốn mua tài sản, thêm vào giỏ hoặc ứng tuyển job.
+          - button "Đăng nhập" [ref=e572] [cursor=pointer]
+        - generic [ref=e576]:
+          - generic [ref=e577]:
+            - paragraph [ref=e578]: FREELANCER
+            - heading "Danh sách Job" [level=1] [ref=e579]
+            - paragraph [ref=e580]: Khám phá các dự án phù hợp với kỹ năng của bạn.
+            - list [ref=e581]:
+              - listitem [ref=e582]:
+                - generic [ref=e586]:
+                  - strong [ref=e587]: Dự án uy tín
+                  - generic [ref=e588]: Thanh toán qua escrow
+              - listitem [ref=e589]:
+                - generic [ref=e595]:
+                  - strong [ref=e596]: Nhiều cơ hội
+                  - generic [ref=e597]: Khám phá dự án mới
+              - listitem [ref=e598]:
+                - generic [ref=e601]:
+                  - strong [ref=e602]: Linh hoạt làm việc
+                  - generic [ref=e603]: Làm việc mọi nơi
+          - region "Lọc dự án" [ref=e604]:
+            - generic [ref=e605]:
+              - textbox "Tìm kiếm job" [ref=e610]:
+                - /placeholder: Tìm kiếm job theo từ khóa...
+              - combobox "Danh mục" [ref=e611] [cursor=pointer]:
+                - option "Danh mục" [selected]
+                - option "Thiết kế & Đồ họa"
+                - option "Lập trình & CNTT"
+                - option "Blockchain"
+                - option "Viết lách & Dịch thuật"
+                - option "Marketing"
+                - option "Âm nhạc & Âm thanh"
+              - combobox "Kỹ năng" [ref=e612] [cursor=pointer]:
+                - option "Kỹ năng" [selected]
+                - option "Figma"
+                - option "Solidity"
+                - option "Branding"
+              - combobox "Ngân sách" [ref=e613] [cursor=pointer]:
+                - option "Ngân sách" [selected]
+                - option "Dưới 5 triệu"
+                - option "5 – 20 triệu"
+                - option "Trên 20 triệu"
+              - button "Bộ lọc nâng cao" [ref=e614] [cursor=pointer]
+          - navigation "Danh mục" [ref=e616]:
+            - button "Tất cả" [pressed] [ref=e617] [cursor=pointer]
+            - button "Thiết kế & Đồ họa" [ref=e619] [cursor=pointer]
+            - button "Lập trình & CNTT" [ref=e626] [cursor=pointer]
+            - button "Blockchain" [ref=e631] [cursor=pointer]
+            - button "Viết lách & Dịch thuật" [ref=e642] [cursor=pointer]
+            - button "Marketing" [ref=e645] [cursor=pointer]
+            - button "Âm nhạc & Âm thanh" [ref=e649] [cursor=pointer]
+          - generic [ref=e654]:
+            - region "Danh sách dự án" [ref=e655]:
+              - generic [ref=e656]:
+                - paragraph [ref=e657]:
+                  - text: Tìm thấy
+                  - strong [ref=e658]: 1 dự án
+                - combobox "Sắp xếp job" [ref=e661] [cursor=pointer]:
+                  - 'option "Sắp xếp: Mới nhất" [selected]'
+                  - option "Ngân sách cao nhất"
+                  - option "Thời gian ngắn nhất"
+              - article "Thiết kế logo *** 6a244b3d" [ref=e662] [cursor=pointer]:
+                - generic [ref=e671]:
+                  - generic [ref=e672]:
+                    - heading [level=3] [ref=e673]:
+                      - button "Thiết kế logo *** 6a244b3d" [ref=e674]
+                    - generic [ref=e675]: Thanh toán bảo đảm
+                  - paragraph [ref=e679]: Brief *** rõ lắm. Cần logo cho các shop, dành cho bố mẹ và người cao lớn.
+                  - generic [ref=e680]: Figma
+                - generic [ref=e682]:
+                  - generic [ref=e683]:
+                    - term [ref=e684]:
+                      - generic [ref=e688]: Ngân sách
+                    - definition [ref=e689]: 1.000.000 ₫ – 2.000.000 ₫
+                  - generic [ref=e690]:
+                    - term [ref=e691]:
+                      - generic [ref=e695]: Thời gian
+                    - definition [ref=e696]: 10 ngày
+                  - generic [ref=e697]:
+                    - term [ref=e698]:
+                      - generic [ref=e701]: Đăng tải
+                    - definition [ref=e702]: 18:36 9 thg 12, 2026
+                - generic [ref=e703]:
+                  - button "Lưu job" [ref=e704]
+                  - button "Ứng tuyển ngay" [ref=e707]
+            - complementary [ref=e710]:
+              - generic [ref=e711]:
+                - heading "Thống kê Job" [level=2] [ref=e712]
+                - paragraph [ref=e713]: Trong kết quả đã tải
+                - generic [ref=e714]:
+                  - generic [ref=e715]:
+                    - term [ref=e720]: Dự án
+                    - definition [ref=e721]: "1"
+                  - generic [ref=e722]:
+                    - term [ref=e725]: Đã lưu
+                    - definition [ref=e726]: "0"
+                  - generic [ref=e727]:
+                    - term [ref=e731]: Có NDA
+                    - definition [ref=e732]: "0"
+                  - generic [ref=e733]:
+                    - term [ref=e738]: Danh mục
+                    - definition [ref=e739]: "1"
+    - generic [ref=e536]:
+      - link "Prova — Trang chủ" [ref=e537] [cursor=pointer]:
+        - /url: /
+        - generic [ref=e539]:
+          - text: Prova
+          - generic [ref=e540]: Prova Inc.
+      - navigation "Khám phá Prova" [ref=e541]:
+        - link "Thuê freelancer" [ref=e542] [cursor=pointer]:
+          - /url: /thue-freelancer
+        - link "Việc freelance" [ref=e543] [cursor=pointer]:
+          - /url: /viec-freelance
+        - link "Mua bán source code" [ref=e544] [cursor=pointer]:
+          - /url: /mua-ban-source-code
+        - link "Thanh toán ký quỹ" [ref=e545] [cursor=pointer]:
+          - /url: /thanh-toan-ky-quy
+        - link "Câu hỏi thường gặp" [ref=e546] [cursor=pointer]:
+          - /url: /cau-hoi-thuong-gap
+        - link "Giới thiệu" [ref=e547] [cursor=pointer]:
+          - /url: /gioi-thieu
+      - navigation "Tài liệu và kiểm chứng" [ref=e548]:
+        - link "Vận hành & bảo mật" [ref=e549] [cursor=pointer]:
+          - /url: /?v=docs
+        - link "Tra cứu bản ghi sở hữu" [ref=e550] [cursor=pointer]:
+          - /url: /verify
+        - link "Bảng giá · Phí nền tảng 8%" [ref=e551] [cursor=pointer]:
+          - /url: /?v=pricing
+      - paragraph [ref=e552]: © 2026 Prova.
+  - alert [ref=e740]

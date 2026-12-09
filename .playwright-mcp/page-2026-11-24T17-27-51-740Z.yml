@@ -1,0 +1,18 @@
+- generic [active] [ref=e1]:
+  - alert [ref=e2]
+  - main [ref=e3]:
+    - generic [ref=e4]:
+      - link "Prova" [ref=e5] [cursor=pointer]:
+        - /url: /
+      - generic [ref=e8]:
+        - heading "Kiểm chứng quyền sở hữu tài sản" [level=1] [ref=e9]
+        - paragraph [ref=e10]: Trình duyệt của bạn tự đọc hợp đồng AssetRegistry trên Avalanche và so với bản ghi của Prova. Nếu hai bên lệch nhau, kết quả trên chain là đúng.
+        - paragraph [ref=e11]: Avalanche Fuji · Testnet
+      - generic [ref=e12]:
+        - text: Mã tài sản
+        - generic [ref=e13]:
+          - textbox "Mã tài sản" [ref=e14]:
+            - /placeholder: 2930e79a-c925-4db9-9e44-d8e7951bf181
+            - text: 8f42de15-7598-4aca-aceb-66623fc3234a
+          - button "Kiểm chứng" [ref=e15] [cursor=pointer]
+        - paragraph [ref=e20]: Mã UUID nằm ở trang chi tiết tài sản.

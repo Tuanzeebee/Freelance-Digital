@@ -1,0 +1,52 @@
+- generic [ref=e2]:
+  - alert [ref=e1]
+  - main [ref=e3]:
+    - generic [ref=e4]:
+      - link "Prova" [ref=e5] [cursor=pointer]:
+        - /url: /
+      - generic [ref=e8]:
+        - heading "Kiểm chứng lịch sử giao dịch" [level=1] [ref=e9]
+        - paragraph [ref=e10]: "Trình duyệt của bạn tự băm lại từng sự kiện, đi theo đường Merkle và đọc giao dịch neo trên chain qua RPC bạn chọn. Không cần tin Prova: chỉ cần dữ liệu khớp."
+      - generic [ref=e11]:
+        - generic [ref=e12]:
+          - generic [ref=e13]: Mã đơn hoặc số case
+          - textbox "Mã đơn hoặc số case" [ref=e14]:
+            - /placeholder: DSP-2026-000123
+            - text: d61668e7-5617-4a1e-904e-df493d905293
+        - group [ref=e15]:
+          - generic "RPC và địa chỉ neo" [active] [ref=e16] [cursor=pointer]
+          - generic [ref=e68]:
+            - generic [ref=e69]:
+              - generic [ref=e70]: RPC
+              - textbox "RPC" [ref=e71]: https://api.avax-test.network/ext/bc/C/rpc
+            - generic [ref=e72]:
+              - generic [ref=e73]: Địa chỉ neo công bố (nên điền)
+              - textbox "Địa chỉ neo công bố (nên điền)" [ref=e74]:
+                - /placeholder: 0x…
+        - button "Kiểm chứng" [ref=e17] [cursor=pointer]
+      - generic [ref=e23]:
+        - generic [ref=e28]:
+          - paragraph [ref=e29]: Đã kiểm chứng
+          - paragraph [ref=e30]: d61668e7-5617-4a1e-904e-df493d905293 · 3/3 sự kiện đã neo
+        - list [ref=e31]:
+          - listitem [ref=e32]:
+            - img "khớp" [ref=e33]
+            - paragraph [ref=e37]:
+              - generic [ref=e38]: "#1"
+              - text: → AWAITING_PAYMENT
+            - link "0x348a…1115" [ref=e39] [cursor=pointer]:
+              - /url: https://testnet.snowtrace.io/tx/0x348a872ea0b28a09265b37f1a96172bd117d2205291b9e97c8b4500524811115
+          - listitem [ref=e44]:
+            - img "khớp" [ref=e45]
+            - paragraph [ref=e49]:
+              - generic [ref=e50]: "#2"
+              - text: AWAITING_PAYMENT → CLAIM_WINDOW
+            - link "0x348a…1115" [ref=e51] [cursor=pointer]:
+              - /url: https://testnet.snowtrace.io/tx/0x348a872ea0b28a09265b37f1a96172bd117d2205291b9e97c8b4500524811115
+          - listitem [ref=e56]:
+            - img "khớp" [ref=e57]
+            - paragraph [ref=e61]:
+              - generic [ref=e62]: "#3"
+              - text: CLAIM_WINDOW → COMPLETED
+            - link "0x348a…1115" [ref=e63] [cursor=pointer]:
+              - /url: https://testnet.snowtrace.io/tx/0x348a872ea0b28a09265b37f1a96172bd117d2205291b9e97c8b4500524811115

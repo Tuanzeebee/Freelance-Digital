@@ -1,0 +1,24 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - link "Prova" [ref=e4] [cursor=pointer]:
+      - /url: /
+    - generic [ref=e7]:
+      - button "Chế độ Tối" [ref=e8]
+      - button "VN" [ref=e12]
+  - main [ref=e18]:
+    - generic [ref=e19]:
+      - generic [ref=e20]: Mã Lỗi 404 - Ngoài Phạm Vi Khối
+      - heading "404" [level=1] [ref=e23]
+      - heading "Ký Quỹ Chưa Được Thiết Lập" [level=2] [ref=e24]
+      - paragraph [ref=e25]: Trang bạn đang tìm kiếm không tồn tại trên hệ thống hoặc đã được di chuyển sang một phân vùng bảo mật khác. Giao dịch truy cập này đã được thu hồi an toàn bởi bộ lọc thông minh của Prova.
+      - generic [ref=e26]:
+        - button "Quay về trang chủ" [ref=e27]
+        - button "Khám phá Việc làm & Sản phẩm" [ref=e30]
+        - button "Xem Tài liệu Hướng dẫn" [ref=e37]
+    - generic [ref=e42]:
+      - generic [ref=e48]: PHÂN VÙNG TRỐNG
+      - heading "Bảo Chứng Mật Mã" [level=3] [ref=e49]
+      - paragraph [ref=e50]: Hợp đồng thông minh bảo vệ mọi phiên làm việc và giao dịch của đối tác trên mạng lưới Avalanche.
+      - generic [ref=e51]: OPENZEPPELIN SECURITY SEAL
+  - contentinfo [ref=e55]:
+    - paragraph [ref=e56]: © 2026 Prova. All rights reserved.

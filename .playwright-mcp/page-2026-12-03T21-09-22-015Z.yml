@@ -1,0 +1,265 @@
+- generic [active] [ref=f1e1]:
+  - alert [ref=f1e553]
+  - region "Prova" [ref=f1e554]:
+    - generic [ref=f1e555]:
+      - generic [ref=f1e556]: BETA
+      - generic [ref=f1e557]: "Prova đang chạy thử: thanh toán VietQR ở chế độ test, ví crypto là bản demo trên Avalanche Fuji."
+      - link "Thử ngay" [ref=f1e558] [cursor=pointer]:
+        - /url: "#solutions"
+    - generic [ref=f1e561]:
+      - link "Prova" [ref=f1e562] [cursor=pointer]:
+        - /url: "#"
+      - navigation [ref=f1e565]:
+        - link "AI Matching" [ref=f1e566] [cursor=pointer]:
+          - /url: "#aimatching"
+        - link "Sản phẩm" [ref=f1e567] [cursor=pointer]:
+          - /url: "#products"
+        - link "MCP" [ref=f1e569] [cursor=pointer]:
+          - /url: "#mcp"
+        - link "Bảng giá" [ref=f1e570] [cursor=pointer]:
+          - /url: "#pricing"
+        - link "Tài liệu" [ref=f1e571] [cursor=pointer]:
+          - /url: "#docs"
+      - generic [ref=f1e572]:
+        - button "Toggle Global Theme" [ref=f1e573] [cursor=pointer]
+        - button "Select language" [ref=f1e577] [cursor=pointer]:
+          - generic [ref=f1e581]: VN
+        - button "Đăng nhập" [ref=f1e585] [cursor=pointer]
+    - main [ref=f1e586]:
+      - generic [ref=f1e587]:
+        - generic [ref=f1e588]:
+          - navigation "Đường dẫn" [ref=f1e589]:
+            - button "Trang chủ" [ref=f1e590] [cursor=pointer]
+            - text: /Sản phẩm
+          - group "Loại sản phẩm" [ref=f1e591]:
+            - button "Tài sản số" [pressed] [ref=f1e592] [cursor=pointer]
+            - button "Job đang tuyển" [ref=f1e598] [cursor=pointer]
+        - generic [ref=f1e603]:
+          - paragraph [ref=f1e604]: Bạn đang xem với tư cách khách. Đăng nhập khi muốn mua tài sản, thêm vào giỏ hoặc ứng tuyển job.
+          - button "Đăng nhập" [ref=f1e605] [cursor=pointer]
+        - generic [ref=f1e609]:
+          - button "Marketplace" [ref=f1e610] [cursor=pointer]
+          - generic [ref=f1e613]:
+            - generic [ref=f1e614]:
+              - generic [ref=f1e615]:
+                - generic [ref=f1e616]:
+                  - generic [ref=f1e617]: Template web
+                  - generic [ref=f1e622]: Landing page
+                  - generic [ref=f1e625]: v1
+                  - generic [ref=f1e628]: Đã đăng ký on-chain
+                  - generic [ref=f1e631]: Đang bán
+                - heading "Office 08b87592" [level=1] [ref=f1e634]
+              - region [ref=f1e635]:
+                - heading "Báo cáo kiểm tra" [level=2] [ref=f1e636]
+                - paragraph [ref=f1e637]: Mỗi mục ghi rõ đã kiểm gì, chưa kiểm gì và kết quả không chứng minh điều gì. Không có điểm tổng.
+                - list [ref=f1e638]:
+                  - listitem [ref=f1e639]:
+                    - group [ref=f1e640]:
+                      - generic "Tính nguyên vẹn của tệp đã lưu Đã giải mã bản lưu, tính lại mã băm 8 tệp (603 KB) và khớp với mã lúc tải lên. Đạt" [ref=f1e641] [cursor=pointer]:
+                        - generic [ref=f1e645]:
+                          - generic [ref=f1e646]: Tính nguyên vẹn của tệp đã lưu
+                          - generic [ref=f1e647]: Đã giải mã bản lưu, tính lại mã băm 8 tệp (603 KB) và khớp với mã lúc tải lên.
+                        - generic [ref=f1e648]: Đạt
+                  - listitem [ref=f1e651]:
+                    - group [ref=f1e652]:
+                      - generic "Cấu trúc gói .zip Đã mở và kiểm tra 8 tệp (603 KB). Đạt" [ref=f1e653] [cursor=pointer]:
+                        - generic [ref=f1e657]:
+                          - generic [ref=f1e658]: Cấu trúc gói .zip
+                          - generic [ref=f1e659]: Đã mở và kiểm tra 8 tệp (603 KB).
+                        - generic [ref=f1e660]: Đạt
+                  - listitem [ref=f1e663]:
+                    - group [ref=f1e664]:
+                      - generic "Quét mã độc ClamAV quét cả gói (603 KB) và không báo gì. Đạt" [ref=f1e665] [cursor=pointer]:
+                        - generic [ref=f1e669]:
+                          - generic [ref=f1e670]: Quét mã độc
+                          - generic [ref=f1e671]: ClamAV quét cả gói (603 KB) và không báo gì.
+                        - generic [ref=f1e672]: Đạt
+                  - listitem [ref=f1e675]:
+                    - group [ref=f1e676]:
+                      - generic "Trùng cả gói trên Prova Không tài sản nào khác trên Prova có cùng mã băm gói. Đạt" [ref=f1e677] [cursor=pointer]:
+                        - generic [ref=f1e681]:
+                          - generic [ref=f1e682]: Trùng cả gói trên Prova
+                          - generic [ref=f1e683]: Không tài sản nào khác trên Prova có cùng mã băm gói.
+                        - generic [ref=f1e684]: Đạt
+                  - listitem [ref=f1e687]:
+                    - group [ref=f1e688]:
+                      - generic "Trùng từng tệp trên Prova 7 tệp được so với tệp của 104 tài sản khác trên Prova; không tệp nào trùng. Đạt, kiểm một phần" [ref=f1e689] [cursor=pointer]:
+                        - generic [ref=f1e699]:
+                          - generic [ref=f1e700]: Trùng từng tệp trên Prova
+                          - generic [ref=f1e701]: 7 tệp được so với tệp của 104 tài sản khác trên Prova; không tệp nào trùng.
+                        - generic [ref=f1e702]: Đạt, kiểm một phần
+                  - listitem [ref=f1e705]:
+                    - group [ref=f1e706]:
+                      - 'generic "Đối chiếu mã nguồn 0 / 0 tệp được so với kho mã tham chiếu. Chưa kiểm: không có gì để so" [ref=f1e707] [cursor=pointer]':
+                        - generic [ref=f1e710]:
+                          - generic [ref=f1e711]: Đối chiếu mã nguồn
+                          - generic [ref=f1e712]: 0 / 0 tệp được so với kho mã tham chiếu.
+                        - generic [ref=f1e713]: "Chưa kiểm: không có gì để so"
+                - generic [ref=f1e716]:
+                  - heading "Prova không kiểm những điều này" [level=3] [ref=f1e717]
+                  - list [ref=f1e718]:
+                    - listitem [ref=f1e719]: Mã có build được không
+                    - listitem [ref=f1e720]: Mã làm gì khi chạy
+                    - listitem [ref=f1e721]: Lỗ hổng trong thư viện
+                    - listitem [ref=f1e722]: Giấy phép của thư viện
+                    - listitem [ref=f1e723]: Khoá hoặc mật khẩu lộ trong mã
+                    - listitem [ref=f1e724]: Nguồn gốc hình ảnh
+                    - listitem [ref=f1e725]: Nguồn gốc tài liệu
+                    - listitem [ref=f1e726]: Ai là tác giả
+              - generic [ref=f1e727]:
+                - heading "Xem trước" [level=2] [ref=f1e728]
+                - generic [ref=f1e729]:
+                  - generic [ref=f1e730]:
+                    - tablist "Bản xem trước" [ref=f1e731]:
+                      - tab "Cấu trúc 8" [ref=f1e732] [cursor=pointer]:
+                        - generic [ref=f1e734]:
+                          - text: Cấu trúc
+                          - generic [ref=f1e737]: "8"
+                      - tab "README" [ref=f1e738] [cursor=pointer]
+                      - tab "Tài liệu 2" [selected] [ref=f1e744] [cursor=pointer]:
+                        - generic [ref=f1e747]:
+                          - text: Tài liệu
+                          - generic [ref=f1e751]: "2"
+                    - generic [ref=f1e752]: Mã nguồn gốc được mã hoá — đây chỉ là bản xem trước
+                  - generic [ref=f1e763]:
+                    - generic [ref=f1e764]:
+                      - generic [ref=f1e766]: .md
+                      - generic [ref=f1e767]: 12.5%
+                    - generic [ref=f1e768]:
+                      - generic [ref=f1e770]: .doc
+                      - generic [ref=f1e771]: 12.5%
+                    - generic [ref=f1e772]:
+                      - generic [ref=f1e774]: .odp
+                      - generic [ref=f1e775]: 12.5%
+                    - generic [ref=f1e776]:
+                      - generic [ref=f1e778]: .odt
+                      - generic [ref=f1e779]: 12.5%
+                    - generic [ref=f1e780]:
+                      - generic [ref=f1e782]: .ppt
+                      - generic [ref=f1e783]: 12.5%
+                  - generic [ref=f1e785]:
+                    - figure "1 / 2" [ref=f1e786]:
+                      - img "Trang 1 / 2" [ref=f1e787]
+                      - generic:
+                        - button "Trang trước" [disabled] [ref=f1e788]
+                        - button "Trang sau" [ref=f1e791] [cursor=pointer]
+                    - list "Các trang" [ref=f1e795]:
+                      - listitem [ref=f1e796]:
+                        - button "Trang 1" [ref=f1e797] [cursor=pointer]
+                      - listitem [ref=f1e798]:
+                        - button "Trang 2" [ref=f1e799] [cursor=pointer]
+                    - paragraph [ref=f1e800]: Prova đã chuyển tài liệu này sang PDF để xem trước. Font và bố cục có thể khác bản gốc.
+                    - paragraph [ref=f1e813]: Bản xem trước có đóng dấu. Dấu chìm và giới hạn tải không ngăn được chụp hoặc quay màn hình.
+              - generic [ref=f1e817]:
+                - generic [ref=f1e818]:
+                  - generic [ref=f1e823]:
+                    - paragraph [ref=f1e824]: Không đọc được blockchain
+                    - paragraph [ref=f1e825]: Nút RPC công khai không phản hồi. Hãy thử lại sau ít phút.
+                  - button "Thử lại" [ref=f1e826] [cursor=pointer]
+                - generic [ref=f1e829]:
+                  - paragraph [ref=f1e830]: Ví chủ sở hữu
+                  - paragraph [ref=f1e831]: "0x70997970c51812dc3a010c7d01b50e0d17dc79c8"
+                - generic [ref=f1e832]:
+                  - generic [ref=f1e833]:
+                    - term [ref=f1e834]: Asset ID
+                    - definition [ref=f1e835]:
+                      - button "0xf732…151e" [ref=f1e836] [cursor=pointer]
+                  - generic [ref=f1e841]:
+                    - term [ref=f1e842]: Content hash (SHA-256)
+                    - definition [ref=f1e843]:
+                      - button "0x60f9…a519" [ref=f1e844] [cursor=pointer]
+                  - generic [ref=f1e849]:
+                    - term [ref=f1e850]: Hợp đồng
+                    - definition [ref=f1e851]:
+                      - button "0x5FbD…0aa3" [ref=f1e852] [cursor=pointer]
+                  - generic [ref=f1e857]:
+                    - term [ref=f1e858]: Đăng ký lúc
+                    - definition [ref=f1e859]: 04:03 4 thg 12, 2026
+                  - generic [ref=f1e860]:
+                    - term [ref=f1e861]: Mạng
+                    - definition [ref=f1e862]: Avalanche Fuji
+                - generic [ref=f1e863]:
+                  - generic [ref=f1e864]: Trình duyệt của bạn đọc thẳng hợp đồng. Địa chỉ hợp đồng và mã băm lấy từ Prova.
+                  - link "Trang kiểm chứng công khai" [ref=f1e868] [cursor=pointer]:
+                    - /url: /verify?asset=26a7334d-5aab-41d6-a1ac-25436e82eb10
+                  - link "Giao dịch" [ref=f1e873] [cursor=pointer]:
+                    - /url: https://testnet.snowtrace.io/tx/0x7523acf52d56ef9e1553299a755e092b4cfe69e787d2094235085f8a19bc42a0
+                  - link "Ví chủ sở hữu" [ref=f1e878] [cursor=pointer]:
+                    - /url: https://testnet.snowtrace.io/address/0x70997970c51812dc3a010c7d01b50e0d17dc79c8
+            - complementary "Mua và thông tin tài sản" [ref=f1e883]:
+              - generic [ref=f1e884]:
+                - paragraph [ref=f1e886]: Giá
+                - generic [ref=f1e887]: 199.000 ₫
+                - radiogroup "Chọn giấy phép" [ref=f1e891]:
+                  - generic [ref=f1e892]:
+                    - radio "Cá nhân 199.000 ₫" [checked] [ref=f1e893] [cursor=pointer]:
+                      - generic [ref=f1e899]: Cá nhân
+                      - generic [ref=f1e901]: 199.000 ₫
+                    - button "Xem quyền & điều khoản" [ref=f1e902] [cursor=pointer]
+                - link "Đăng nhập để mua" [ref=f1e906] [cursor=pointer]:
+                  - /url: /?v=login
+                - link "Thêm vào giỏ" [ref=f1e911] [cursor=pointer]:
+                  - /url: /?v=login
+                - button "Xem trước file" [ref=f1e916] [cursor=pointer]
+              - generic [ref=f1e920]:
+                - paragraph [ref=f1e921]: Bạn nhận được
+                - list [ref=f1e922]:
+                  - listitem [ref=f1e923]:
+                    - generic [ref=f1e929]:
+                      - paragraph [ref=f1e930]: Gói mã nguồn đầy đủ (.zip)
+                      - paragraph [ref=f1e931]: 8 file, 603 KB
+                  - listitem [ref=f1e932]:
+                    - generic [ref=f1e937]:
+                      - paragraph [ref=f1e938]: Giấy phép Cá nhân
+                      - paragraph [ref=f1e939]: Dùng cho dự án cá nhân, không thương mại.
+                  - listitem [ref=f1e940]:
+                    - generic [ref=f1e945]:
+                      - paragraph [ref=f1e946]: Tải xuống bảo mật, có thời hạn
+                      - paragraph [ref=f1e947]: Liên kết riêng dùng trong 5 phút, giải mã khi tải
+                  - listitem [ref=f1e948]:
+                    - generic [ref=f1e953]:
+                      - paragraph [ref=f1e954]: Bản ghi sở hữu công khai
+                      - paragraph [ref=f1e955]: Trên Avalanche Fuji (testnet)
+              - generic [ref=f1e956]:
+                - paragraph [ref=f1e957]: Người bán
+                - generic [ref=f1e958]:
+                  - button "0x7099…79c8" [ref=f1e961] [cursor=pointer]
+                  - link "Snowtrace" [ref=f1e966] [cursor=pointer]:
+                    - /url: https://testnet.snowtrace.io/address/0x70997970c51812dc3a010c7d01b50e0d17dc79c8
+                - link "Đăng nhập để nhắn tin" [ref=f1e971] [cursor=pointer]:
+                  - /url: /?v=login
+                - generic [ref=f1e974]:
+                  - generic [ref=f1e975]:
+                    - term [ref=f1e976]: Niêm yết
+                    - definition [ref=f1e977]: 04:03 4 thg 12, 2026
+                  - generic [ref=f1e978]:
+                    - term [ref=f1e979]: Mạng
+                    - definition [ref=f1e980]: Avalanche Fuji
+                - button "Báo cáo vi phạm" [ref=f1e982] [cursor=pointer]
+    - generic [ref=f1e986]:
+      - link "Prova — Trang chủ" [ref=f1e987] [cursor=pointer]:
+        - /url: /
+        - generic [ref=f1e989]:
+          - text: Prova
+          - generic [ref=f1e990]: Prova Inc.
+      - navigation "Khám phá Prova" [ref=f1e991]:
+        - link "Thuê freelancer" [ref=f1e992] [cursor=pointer]:
+          - /url: /thue-freelancer
+        - link "Việc freelance" [ref=f1e993] [cursor=pointer]:
+          - /url: /viec-freelance
+        - link "Mua bán source code" [ref=f1e994] [cursor=pointer]:
+          - /url: /mua-ban-source-code
+        - link "Thanh toán ký quỹ" [ref=f1e995] [cursor=pointer]:
+          - /url: /thanh-toan-ky-quy
+        - link "Câu hỏi thường gặp" [ref=f1e996] [cursor=pointer]:
+          - /url: /cau-hoi-thuong-gap
+        - link "Giới thiệu" [ref=f1e997] [cursor=pointer]:
+          - /url: /gioi-thieu
+      - navigation "Tài liệu và kiểm chứng" [ref=f1e998]:
+        - link "Vận hành & bảo mật" [ref=f1e999] [cursor=pointer]:
+          - /url: /?v=docs
+        - link "Tra cứu bản ghi sở hữu" [ref=f1e1000] [cursor=pointer]:
+          - /url: /verify
+        - link "Bảng giá · Phí nền tảng 8%" [ref=f1e1001] [cursor=pointer]:
+          - /url: /?v=pricing
+      - paragraph [ref=f1e1002]: © 2026 Prova.

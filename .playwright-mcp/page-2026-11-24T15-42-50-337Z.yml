@@ -1,0 +1,50 @@
+- generic [active] [ref=f1e1]:
+  - alert [ref=f1e2]
+  - main [ref=f1e3]:
+    - generic [ref=f1e4]:
+      - link "Prova" [ref=f1e5] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f1e8]:
+        - heading "Kiểm chứng quyền sở hữu tài sản" [level=1] [ref=f1e9]
+        - paragraph [ref=f1e10]: Trình duyệt của bạn tự đọc hợp đồng AssetRegistry trên Avalanche và so với bản ghi của Prova. Nếu hai bên lệch nhau, kết quả trên chain là đúng.
+        - paragraph [ref=f1e11]: Avalanche Fuji · Testnet
+      - generic [ref=f1e12]:
+        - text: Mã tài sản
+        - generic [ref=f1e13]:
+          - textbox "Mã tài sản" [ref=f1e14]:
+            - /placeholder: 2930e79a-c925-4db9-9e44-d8e7951bf181
+            - text: 2930e79a-c925-4db9-9e44-d8e7951bf181
+          - button "Kiểm chứng" [ref=f1e15] [cursor=pointer]
+        - paragraph [ref=f1e20]: Mã UUID nằm ở trang chi tiết tài sản.
+      - generic [ref=f1e21]:
+        - generic [ref=f1e27]:
+          - paragraph [ref=f1e28]: Blockchain xác nhận quyền sở hữu
+          - paragraph [ref=f1e29]: Ví bên dưới sở hữu đúng nội dung có mã băm này.
+        - generic [ref=f1e32]:
+          - paragraph [ref=f1e33]: Ví chủ sở hữu
+          - paragraph [ref=f1e34]: "0x9d333382a85d2a0478dd9e0dd9d58776039c79f3"
+        - generic [ref=f1e35]:
+          - generic [ref=f1e36]:
+            - term [ref=f1e37]: Asset ID
+            - definition [ref=f1e38]:
+              - button "0x470e…421f" [ref=f1e39] [cursor=pointer]
+          - generic [ref=f1e44]:
+            - term [ref=f1e45]: Content hash (SHA-256)
+            - definition [ref=f1e46]:
+              - button "0xc138…e4a3" [ref=f1e47] [cursor=pointer]
+          - generic [ref=f1e52]:
+            - term [ref=f1e53]: Hợp đồng
+            - definition [ref=f1e54]:
+              - button "0x73a3…f8B5" [ref=f1e55] [cursor=pointer]
+          - generic [ref=f1e60]:
+            - term [ref=f1e61]: Đăng ký lúc
+            - definition [ref=f1e62]: 18:56 18 thg 11, 2026
+          - generic [ref=f1e63]:
+            - term [ref=f1e64]: Mạng
+            - definition [ref=f1e65]: Avalanche Fuji
+        - generic [ref=f1e66]:
+          - generic [ref=f1e67]: Kết quả đọc thẳng từ hợp đồng, không phụ thuộc máy chủ của chúng tôi.
+          - link "Giao dịch" [ref=f1e71] [cursor=pointer]:
+            - /url: https://testnet.snowtrace.io/tx/0xb769d548f3530dfb1b829373455dc14395c52666728922649a776acfc865ecda
+          - link "Ví chủ sở hữu" [ref=f1e76] [cursor=pointer]:
+            - /url: https://testnet.snowtrace.io/address/0x9d333382a85d2a0478dd9e0dd9d58776039c79f3

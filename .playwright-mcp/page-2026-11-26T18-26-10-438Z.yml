@@ -1,0 +1,14 @@
+- generic [active] [ref=e1]:
+  - main "Prova UNIHACK 2026 pitch" [ref=e3]:
+    - region "Live demo" [ref=e4]:
+      - heading "Live demo" [level=2] [ref=e9]
+      - list [ref=e10]:
+        - listitem [ref=e11]: Register an asset, mint its PROVA NFT
+        - listitem [ref=e12]: "Open /verify signed out: the chain confirms the owner"
+        - listitem [ref=e13]: Follow the tx to Snowtrace
+      - paragraph [ref=e14]: provaspace.app
+      - generic "Recorded demo on provaspace.app" [ref=e15]
+      - paragraph [ref=e16]: Recorded on provaspace.app, Avalanche Fuji testnet
+  - generic [ref=e17]: 7 / 13
+  - generic [aria-hidden] [ref=e18] [cursor=pointer]
+  - button "EDIT"

@@ -1,0 +1,50 @@
+- generic [active] [ref=e1]:
+  - alert [ref=e2]
+  - main [ref=e3]:
+    - generic [ref=e4]:
+      - link "Prova" [ref=e5] [cursor=pointer]:
+        - /url: /
+      - generic [ref=e8]:
+        - heading "Kiểm chứng quyền sở hữu tài sản" [level=1] [ref=e9]
+        - paragraph [ref=e10]: Trình duyệt của bạn tự đọc hợp đồng AssetRegistry trên Avalanche và so với bản ghi của Prova. Nếu hai bên lệch nhau, kết quả trên chain là đúng.
+        - paragraph [ref=e11]: Avalanche Fuji · Testnet
+      - generic [ref=e12]:
+        - text: Mã tài sản
+        - generic [ref=e13]:
+          - textbox "Mã tài sản" [ref=e14]:
+            - /placeholder: 2930e79a-c925-4db9-9e44-d8e7951bf181
+            - text: 8f42de15-7598-4aca-aceb-66623fc3234a
+          - button "Kiểm chứng" [ref=e15] [cursor=pointer]
+        - paragraph [ref=e20]: Mã UUID nằm ở trang chi tiết tài sản.
+      - generic [ref=e23]:
+        - generic [ref=e29]:
+          - paragraph [ref=e30]: Blockchain xác nhận quyền sở hữu
+          - paragraph [ref=e31]: Ví bên dưới sở hữu đúng nội dung có mã băm này.
+        - generic [ref=e34]:
+          - paragraph [ref=e35]: Ví chủ sở hữu
+          - paragraph [ref=e36]: "0x928058aaae5a1b6272dbe81cbccd2775fab6ad6b"
+        - generic [ref=e37]:
+          - generic [ref=e38]:
+            - term [ref=e39]: Asset ID
+            - definition [ref=e40]:
+              - button "0x181e…9a5e" [ref=e41] [cursor=pointer]
+          - generic [ref=e46]:
+            - term [ref=e47]: Content hash (SHA-256)
+            - definition [ref=e48]:
+              - button "0xcf60…f2ea" [ref=e49] [cursor=pointer]
+          - generic [ref=e54]:
+            - term [ref=e55]: Hợp đồng
+            - definition [ref=e56]:
+              - button "0x73a3…f8B5" [ref=e57] [cursor=pointer]
+          - generic [ref=e62]:
+            - term [ref=e63]: Đăng ký lúc
+            - definition [ref=e64]: 15:42 13 thg 11, 2026
+          - generic [ref=e65]:
+            - term [ref=e66]: Mạng
+            - definition [ref=e67]: Avalanche Fuji
+        - generic [ref=e68]:
+          - generic [ref=e69]: Kết quả đọc thẳng từ hợp đồng, không phụ thuộc máy chủ của chúng tôi.
+          - link "Giao dịch" [ref=e73] [cursor=pointer]:
+            - /url: https://testnet.snowtrace.io/tx/0x832519020e89ba5c422c55fd113a9dec6e407077f254234c78ec12c933296de2
+          - link "Ví chủ sở hữu" [ref=e78] [cursor=pointer]:
+            - /url: https://testnet.snowtrace.io/address/0x928058aaae5a1b6272dbe81cbccd2775fab6ad6b

@@ -1,0 +1,293 @@
+- generic [ref=e1]:
+  - region "Prova" [ref=e2]:
+    - generic [ref=e3]:
+      - generic [ref=e4]: BETA
+      - generic [ref=e5]: "Prova đang chạy thử: thanh toán VietQR ở chế độ test, ví crypto là bản demo trên Avalanche Fuji."
+      - link "Thử ngay" [ref=e6] [cursor=pointer]:
+        - /url: "#solutions"
+    - generic [ref=e9]:
+      - link "Prova" [ref=e10] [cursor=pointer]:
+        - /url: "#"
+      - navigation [ref=e13]:
+        - link "AI Matching" [ref=e14] [cursor=pointer]:
+          - /url: "#aimatching"
+        - link "Sản phẩm" [ref=e15] [cursor=pointer]:
+          - /url: "#products"
+        - link "Giải pháp" [ref=e16] [cursor=pointer]:
+          - /url: "#solutions"
+        - link "Bảng giá" [ref=e17] [cursor=pointer]:
+          - /url: "#pricing"
+        - link "Tài liệu" [ref=e18] [cursor=pointer]:
+          - /url: "#docs"
+      - generic [ref=e19]:
+        - button "Toggle Global Theme" [pressed] [ref=e20] [cursor=pointer]
+        - button "Select language" [ref=e24] [cursor=pointer]:
+          - generic [ref=e28]: VN
+        - button "Đăng nhập" [ref=e32] [cursor=pointer]
+    - main [ref=e33]:
+      - generic [ref=e568]:
+        - generic [ref=e569]:
+          - navigation "Đường dẫn" [ref=e570]:
+            - button "Trang chủ" [ref=e571] [cursor=pointer]
+            - text: /Sản phẩm
+          - group "Loại sản phẩm" [ref=e572]:
+            - button "Tài sản số" [ref=e573] [cursor=pointer]
+            - button "Job đang tuyển" [active] [pressed] [ref=e579] [cursor=pointer]
+        - generic [ref=e584]:
+          - paragraph [ref=e585]: Bạn đang xem với tư cách khách. Đăng nhập khi muốn mua tài sản, thêm vào giỏ hoặc ứng tuyển job.
+          - button "Đăng nhập" [ref=e586] [cursor=pointer]
+        - generic [ref=e590]:
+          - generic [ref=e591]:
+            - paragraph [ref=e592]: FREELANCER
+            - heading "Danh sách Job" [level=1] [ref=e593]
+            - paragraph [ref=e594]: Khám phá các dự án phù hợp với kỹ năng của bạn.
+            - list [ref=e595]:
+              - listitem [ref=e596]:
+                - generic [ref=e600]:
+                  - strong [ref=e601]: Dự án uy tín
+                  - generic [ref=e602]: Thanh toán qua escrow
+              - listitem [ref=e603]:
+                - generic [ref=e609]:
+                  - strong [ref=e610]: Nhiều cơ hội
+                  - generic [ref=e611]: Khám phá dự án mới
+              - listitem [ref=e612]:
+                - generic [ref=e615]:
+                  - strong [ref=e616]: Linh hoạt làm việc
+                  - generic [ref=e617]: Làm việc mọi nơi
+          - region "Lọc dự án" [ref=e618]:
+            - generic [ref=e619]:
+              - textbox "Tìm kiếm job" [ref=e624]:
+                - /placeholder: Tìm kiếm job theo từ khóa...
+              - combobox "Danh mục" [ref=e625] [cursor=pointer]:
+                - option "Danh mục" [selected]
+                - option "Thiết kế & Đồ họa"
+                - option "Lập trình & CNTT"
+                - option "Blockchain"
+                - option "Viết lách & Dịch thuật"
+                - option "Marketing"
+                - option "Âm nhạc & Âm thanh"
+              - combobox "Kỹ năng" [ref=e626] [cursor=pointer]:
+                - option "Kỹ năng" [selected]
+                - option "Figma"
+                - option "Solidity"
+                - option "Branding"
+              - combobox "Ngân sách" [ref=e627] [cursor=pointer]:
+                - option "Ngân sách" [selected]
+                - option "Dưới 5 triệu"
+                - option "5 – 20 triệu"
+                - option "Trên 20 triệu"
+              - button "Bộ lọc nâng cao" [ref=e628] [cursor=pointer]
+          - navigation "Danh mục" [ref=e630]:
+            - button "Tất cả" [pressed] [ref=e631] [cursor=pointer]
+            - button "Thiết kế & Đồ họa" [ref=e633] [cursor=pointer]
+            - button "Lập trình & CNTT" [ref=e640] [cursor=pointer]
+            - button "Blockchain" [ref=e645] [cursor=pointer]
+            - button "Viết lách & Dịch thuật" [ref=e656] [cursor=pointer]
+            - button "Marketing" [ref=e659] [cursor=pointer]
+            - button "Âm nhạc & Âm thanh" [ref=e663] [cursor=pointer]
+          - generic [ref=e668]:
+            - region "Danh sách dự án" [ref=e669]:
+              - generic [ref=e670]:
+                - paragraph [ref=e671]:
+                  - text: Tìm thấy
+                  - strong [ref=e672]: 5 dự án
+                - combobox "Sắp xếp job" [ref=e675] [cursor=pointer]:
+                  - 'option "Sắp xếp: Mới nhất" [selected]'
+                  - option "Ngân sách cao nhất"
+                  - option "Thời gian ngắn nhất"
+              - article "Xây dựng ứng dụng di động" [ref=e676] [cursor=pointer]:
+                - generic [ref=e683]:
+                  - generic [ref=e684]:
+                    - heading [level=3] [ref=e685]:
+                      - button "Xây dựng ứng dụng di động" [ref=e686]
+                    - generic [ref=e687]: Bảo mật (NDA)
+                    - generic [ref=e691]: Thanh toán bảo đảm
+                  - paragraph [ref=e695]: Mô tả công khai dự án cho ứng viên trước khi ký NDA.
+                  - generic [ref=e696]: Mobile App Design
+                - generic [ref=e698]:
+                  - generic [ref=e699]:
+                    - term [ref=e700]:
+                      - generic [ref=e704]: Ngân sách
+                    - definition [ref=e705]: 1.700.000 ₫
+                  - generic [ref=e706]:
+                    - term [ref=e707]:
+                      - generic [ref=e711]: Thời gian
+                    - definition [ref=e712]: 1 ngày
+                  - generic [ref=e713]:
+                    - term [ref=e714]:
+                      - generic [ref=e717]: Đăng tải
+                    - definition [ref=e718]: 22:01 19 thg 11, 2026
+                - generic [ref=e719]:
+                  - button "Lưu job" [ref=e720]
+                  - button "Ứng tuyển ngay" [ref=e723]
+              - article "Thiết kế một phần mềm có thể mã hóa cuộc trò chuyện và phát hiện lừa đảo" [ref=e726] [cursor=pointer]:
+                - generic [ref=e733]:
+                  - generic [ref=e734]:
+                    - heading [level=3] [ref=e735]:
+                      - button "Thiết kế một phần mềm có thể mã hóa cuộc trò chuyện và phát hiện lừa đảo" [ref=e736]
+                    - generic [ref=e737]: Bảo mật (NDA)
+                    - generic [ref=e741]: Thanh toán bảo đảm
+                  - paragraph [ref=e745]: Cam kết đầu ra không đưa thông tin của khách hàng ra bên ngoài hoặc 1 bên thứ 3
+                  - generic [ref=e746]:
+                    - generic [ref=e747]: Tailwind CSS
+                    - generic [ref=e748]: Design System
+                    - generic [ref=e749]: Next.js
+                    - generic [ref=e750]: AI / Machine Learning
+                    - generic [ref=e751]: React
+                    - generic [ref=e752]: Solidity
+                    - generic [ref=e753]: Prompt Engineering
+                    - generic [ref=e754]: OpenAI API
+                    - generic [ref=e755]: Copywriting
+                - generic [ref=e756]:
+                  - generic [ref=e757]:
+                    - term [ref=e758]:
+                      - generic [ref=e762]: Ngân sách
+                    - definition [ref=e763]: 8.700.000 ₫ – 14.100.000 ₫
+                  - generic [ref=e764]:
+                    - term [ref=e765]:
+                      - generic [ref=e769]: Thời gian
+                    - definition [ref=e770]: 15 ngày
+                  - generic [ref=e771]:
+                    - term [ref=e772]:
+                      - generic [ref=e775]: Đăng tải
+                    - definition [ref=e776]: 15:54 13 thg 11, 2026
+                - generic [ref=e777]:
+                  - button "Lưu job" [ref=e778]
+                  - button "Ứng tuyển ngay" [ref=e781]
+              - article "Thiết kế trang web bán hàng online cho tạp hóa" [ref=e784] [cursor=pointer]:
+                - generic [ref=e791]:
+                  - generic [ref=e792]:
+                    - heading [level=3] [ref=e793]:
+                      - button "Thiết kế trang web bán hàng online cho tạp hóa" [ref=e794]
+                    - generic [ref=e795]: Thanh toán bảo đảm
+                  - paragraph [ref=e799]: mô tả ngắn gọn để kiểm tra xem thử sản phẩm và một chút mô tả sẽ thêm Ai vào phần này.
+                  - generic [ref=e800]:
+                    - generic [ref=e801]: UI/UX Design
+                    - generic [ref=e802]: Figma
+                    - generic [ref=e803]: Landing Page
+                    - generic [ref=e804]: Design System
+                    - generic [ref=e805]: Web3
+                - generic [ref=e806]:
+                  - generic [ref=e807]:
+                    - term [ref=e808]:
+                      - generic [ref=e812]: Ngân sách
+                    - definition [ref=e813]: 8.700.000 ₫ – 14.100.000 ₫
+                  - generic [ref=e814]:
+                    - term [ref=e815]:
+                      - generic [ref=e819]: Thời gian
+                    - definition [ref=e820]: 16 ngày
+                  - generic [ref=e821]:
+                    - term [ref=e822]:
+                      - generic [ref=e825]: Đăng tải
+                    - definition [ref=e826]: 12:53 13 thg 11, 2026
+                - generic [ref=e827]:
+                  - button "Lưu job" [ref=e828]
+                  - button "Ứng tuyển ngay" [ref=e831]
+              - article "Thám tử tư" [ref=e834] [cursor=pointer]:
+                - generic [ref=e836]:
+                  - generic [ref=e837]:
+                    - heading [level=3] [ref=e838]:
+                      - button "Thám tử tư" [ref=e839]
+                    - generic [ref=e840]: Thanh toán bảo đảm
+                  - paragraph [ref=e844]: "Thám tử tư Kỹ năng: Community Management, Content Writing, Copywriting, SEO Optimization, Growth Marketing"
+                  - generic [ref=e845]:
+                    - generic [ref=e846]: Community Management
+                    - generic [ref=e847]: Content Writing
+                    - generic [ref=e848]: Copywriting
+                    - generic [ref=e849]: SEO Optimization
+                    - generic [ref=e850]: Growth Marketing
+                - generic [ref=e851]:
+                  - generic [ref=e852]:
+                    - term [ref=e853]:
+                      - generic [ref=e857]: Ngân sách
+                    - definition [ref=e858]: 4.100.000 ₫ – 7.200.000 ₫
+                  - generic [ref=e859]:
+                    - term [ref=e860]:
+                      - generic [ref=e864]: Thời gian
+                    - definition [ref=e865]: 7 ngày
+                  - generic [ref=e866]:
+                    - term [ref=e867]:
+                      - generic [ref=e870]: Đăng tải
+                    - definition [ref=e871]: 12:45 13 thg 11, 2026
+                - generic [ref=e872]:
+                  - button "Lưu job" [ref=e873]
+                  - button "Ứng tuyển ngay" [ref=e876]
+              - article "thiết kế 1 trang web dành cho người mới khởi nghiệp" [ref=e879] [cursor=pointer]:
+                - generic [ref=e881]:
+                  - generic [ref=e882]:
+                    - heading [level=3] [ref=e883]:
+                      - button "thiết kế 1 trang web dành cho người mới khởi nghiệp" [ref=e884]
+                    - generic [ref=e885]: Thanh toán bảo đảm
+                  - paragraph [ref=e889]: "thiết kế 1 trang web dành cho người mới khởi nghiệp Kỹ năng: UI/UX Design, Figma, Landing Page, Mobile App Design, Design System, Prototyping, 3D UI / Spline, React, Next.js, TypeScript Bàn giao: - Figma Prototype hoàn chỉnh (Desktop & Mobile) - Brand Guidelines Kit & Typography Spec - Wireframes & User Flow Diagrams - Design System & Bộ UI Components tiêu chuẩn - Bộ Asset xuất SVG/PNG độ phân giải cao"
+                  - generic [ref=e890]:
+                    - generic [ref=e891]: UI/UX Design
+                    - generic [ref=e892]: Figma
+                    - generic [ref=e893]: Landing Page
+                    - generic [ref=e894]: Mobile App Design
+                    - generic [ref=e895]: Design System
+                    - generic [ref=e896]: Prototyping
+                    - generic [ref=e897]: 3D UI / Spline
+                    - generic [ref=e898]: React
+                    - generic [ref=e899]: Next.js
+                    - generic [ref=e900]: TypeScript
+                - generic [ref=e901]:
+                  - generic [ref=e902]:
+                    - term [ref=e903]:
+                      - generic [ref=e907]: Ngân sách
+                    - definition [ref=e908]: 29.999.999 ₫
+                  - generic [ref=e909]:
+                    - term [ref=e910]:
+                      - generic [ref=e914]: Thời gian
+                    - definition [ref=e915]: 7 ngày
+                  - generic [ref=e916]:
+                    - term [ref=e917]:
+                      - generic [ref=e920]: Đăng tải
+                    - definition [ref=e921]: 12:24 13 thg 11, 2026
+                - generic [ref=e922]:
+                  - button "Lưu job" [ref=e923]
+                  - button "Ứng tuyển ngay" [ref=e926]
+            - complementary [ref=e929]:
+              - generic [ref=e930]:
+                - heading "Thống kê Job" [level=2] [ref=e931]
+                - paragraph [ref=e932]: Trong kết quả đã tải
+                - generic [ref=e933]:
+                  - generic [ref=e934]:
+                    - term [ref=e939]: Dự án
+                    - definition [ref=e940]: "5"
+                  - generic [ref=e941]:
+                    - term [ref=e944]: Đã lưu
+                    - definition [ref=e945]: "0"
+                  - generic [ref=e946]:
+                    - term [ref=e950]: Có NDA
+                    - definition [ref=e951]: "2"
+                  - generic [ref=e952]:
+                    - term [ref=e957]: Danh mục
+                    - definition [ref=e958]: "2"
+    - generic [ref=e540]:
+      - link "Prova — Trang chủ" [ref=e541] [cursor=pointer]:
+        - /url: /
+        - generic [ref=e543]:
+          - text: Prova
+          - generic [ref=e544]: Prova Inc.
+      - navigation "Khám phá Prova" [ref=e545]:
+        - link "Thuê freelancer" [ref=e546] [cursor=pointer]:
+          - /url: /thue-freelancer
+        - link "Việc freelance" [ref=e547] [cursor=pointer]:
+          - /url: /viec-freelance
+        - link "Mua bán source code" [ref=e548] [cursor=pointer]:
+          - /url: /mua-ban-source-code
+        - link "Thanh toán ký quỹ" [ref=e549] [cursor=pointer]:
+          - /url: /thanh-toan-ky-quy
+        - link "Câu hỏi thường gặp" [ref=e550] [cursor=pointer]:
+          - /url: /cau-hoi-thuong-gap
+        - link "Giới thiệu" [ref=e551] [cursor=pointer]:
+          - /url: /gioi-thieu
+      - navigation "Tài liệu và kiểm chứng" [ref=e552]:
+        - link "Vận hành & bảo mật" [ref=e553] [cursor=pointer]:
+          - /url: /?v=docs
+        - link "Tra cứu bằng chứng sở hữu" [ref=e554] [cursor=pointer]:
+          - /url: /verify
+        - link "Bảng giá · Phí nền tảng 8%" [ref=e555] [cursor=pointer]:
+          - /url: /?v=pricing
+      - paragraph [ref=e556]: © 2026 Prova.
+  - alert [ref=e959]

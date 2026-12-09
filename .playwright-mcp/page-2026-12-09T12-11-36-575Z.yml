@@ -1,0 +1,338 @@
+- region "Prova" [ref=f1e2]:
+  - generic [ref=f1e3]:
+    - generic [ref=f1e4]: BETA
+    - generic [ref=f1e5]: "Prova đang chạy thử: thanh toán VietQR ở chế độ test, ví crypto là bản demo trên Avalanche Fuji."
+    - link "Thử ngay" [ref=f1e6] [cursor=pointer]:
+      - /url: "#solutions"
+  - generic [ref=f1e9]:
+    - link "Prova" [ref=f1e10] [cursor=pointer]:
+      - /url: "#"
+    - navigation [ref=f1e13]:
+      - link "AI Matching" [ref=f1e14] [cursor=pointer]:
+        - /url: "#aimatching"
+      - link "Sản phẩm" [ref=f1e15] [cursor=pointer]:
+        - /url: "#products"
+      - link "MCP" [ref=f1e16] [cursor=pointer]:
+        - /url: "#mcp"
+      - link "Bảng giá" [ref=f1e17] [cursor=pointer]:
+        - /url: "#pricing"
+      - link "Tài liệu" [ref=f1e18] [cursor=pointer]:
+        - /url: "#docs"
+    - generic [ref=f1e19]:
+      - button "Toggle Global Theme" [ref=f1e20] [cursor=pointer]
+      - button "Select language" [ref=f1e24] [cursor=pointer]:
+        - generic [ref=f1e28]: VN
+      - button "Đăng nhập" [ref=f1e32] [cursor=pointer]
+  - main [ref=f1e33]:
+    - region "Thuê freelancer. Mua bán tài sản số." [ref=f1e34]:
+      - generic [ref=f1e35]:
+        - generic [ref=f1e36]:
+          - group "Trưng bày Asset 3D tương tác" [ref=f1e37]
+          - generic:
+            - generic:
+              - generic:
+                - text: Smart Contract Kit
+                - generic: SOL
+            - generic:
+              - generic:
+                - text: Glass Geometry
+                - generic: GLB
+            - generic:
+              - generic:
+                - text: Web3 Dashboard UI
+                - generic: FIG
+            - generic:
+              - generic:
+                - text: Blue Motion Study
+                - generic: PNG
+            - generic:
+              - generic:
+                - text: Orbit Sound Pack
+                - generic: WAV
+          - paragraph:
+            - generic: Kéo ngang để xoay
+            - generic: Cuộn để khám phá
+          - generic [ref=f1e39]: Dùng phím mũi tên trái/phải để xoay, Home để đặt lại. Smart Contract Kit (SOL), Glass Geometry (GLB), Web3 Dashboard UI (FIG), Blue Motion Study (PNG), Orbit Sound Pack (WAV)
+        - generic:
+          - heading "Thuê freelancer. Mua bán tài sản số." [level=1]: Thuê freelancer.Mua bán tài sản số.
+          - paragraph: Minh bạch. Có ký quỹ. Sở hữu có bản ghi.
+          - paragraph: Prova dành cho freelancer, khách hàng, doanh nghiệp và studio. Khám phá tài sản số, tìm người phù hợp với dự án và bàn giao trên cùng một nền tảng.
+          - generic:
+            - link "Khám phá Marketplace" [ref=f1e40] [cursor=pointer]:
+              - /url: /?v=dashboard&role=client&tab=asset-marketplace
+            - link "Tìm freelancer" [ref=f1e41] [cursor=pointer]:
+              - /url: /?v=aimatching
+        - generic [ref=f1e42]:
+          - generic [ref=f1e43]: VietQR · VND
+          - generic [ref=f1e50]: Ký quỹ đến khi nghiệm thu
+          - generic [ref=f1e54]: Avalanche Fuji (testnet)
+          - generic [ref=f1e60]: Mã băm SHA-256 trên chuỗi
+    - region [ref=f1e70]:
+      - generic [ref=f1e71]:
+        - heading "Công nghệ nền tảng" [level=2] [ref=f1e72]
+        - generic [ref=f1e73]:
+          - link "Avalanche Avalanche" [ref=f1e74] [cursor=pointer]:
+            - /url: https://www.avax.network/
+            - img "Avalanche" [ref=f1e75]
+            - generic [ref=f1e77]: Avalanche
+          - link "OpenZeppelin OpenZeppelin" [ref=f1e78] [cursor=pointer]:
+            - /url: https://www.openzeppelin.com/
+            - img "OpenZeppelin" [ref=f1e79]
+            - generic [ref=f1e81]: OpenZeppelin
+    - generic [ref=f1e82]:
+      - region [ref=f1e83]:
+        - generic [ref=f1e84]:
+          - heading "Prova dành cho bạn" [level=2] [ref=f1e85]
+          - generic [ref=f1e86]:
+            - article [ref=f1e87]:
+              - generic [ref=f1e93]:
+                - heading "Freelancers" [level=3] [ref=f1e94]
+                - paragraph [ref=f1e95]: Bán tài sản số và nhận dự án phù hợp với kỹ năng.
+                - link "Bắt đầu bán" [ref=f1e96] [cursor=pointer]:
+                  - /url: /?v=dashboard&role=freelancer&tab=asset-upload
+              - generic [ref=f1e98]:
+                - generic [ref=f1e99]: Tải lên tài sản số
+                - generic [ref=f1e104]:
+                  - generic [ref=f1e105]: Tệp gốc của bạn
+                  - generic [ref=f1e110]:
+                    - generic [ref=f1e111]: SOL
+                    - generic [ref=f1e117]: FIG
+                    - generic [ref=f1e123]: WAV
+            - article [ref=f1e125]:
+              - generic [ref=f1e131]:
+                - heading "Khách hàng" [level=3] [ref=f1e132]
+                - paragraph [ref=f1e133]: Mua tài sản số hoặc tìm freelancer cho công việc của bạn.
+                - link "Khám phá Marketplace" [ref=f1e134] [cursor=pointer]:
+                  - /url: /?v=dashboard&role=client&tab=asset-marketplace
+              - generic [ref=f1e136]:
+                - generic [ref=f1e137]: Tìm tài sản số
+                - generic [ref=f1e142]:
+                  - generic [ref=f1e143]: Mã nguồn
+                  - generic [ref=f1e144]: Thiết kế
+                  - generic [ref=f1e145]: 3D
+                  - generic [ref=f1e146]: Âm thanh
+                - generic [ref=f1e177]:
+                  - generic [ref=f1e182]: "contract Asset {"
+                  - generic [ref=f1e183]: function mint()
+                  - generic [ref=f1e184]: "public { … }"
+                  - generic [ref=f1e185]: "}"
+            - article [ref=f1e186]:
+              - generic [ref=f1e193]:
+                - heading "Doanh nghiệp & studio" [level=3] [ref=f1e194]
+                - paragraph [ref=f1e195]: Thuê freelancer, quản lý dự án, hợp đồng và bàn giao.
+                - link "Đăng dự án" [ref=f1e196] [cursor=pointer]:
+                  - /url: /?v=dashboard&role=client&tab=post-job
+              - generic [ref=f1e198]:
+                - generic [ref=f1e199]: Dự án của bạn
+                - generic [ref=f1e205]:
+                  - generic [ref=f1e206]:
+                    - generic [ref=f1e207]: "01"
+                    - generic [ref=f1e208]: Yêu cầu
+                  - generic [ref=f1e209]:
+                    - generic [ref=f1e210]: "02"
+                    - generic [ref=f1e211]: Hợp đồng
+                  - generic [ref=f1e212]:
+                    - generic [ref=f1e213]: "03"
+                    - generic [ref=f1e214]: Bàn giao
+      - region [ref=f1e215]:
+        - generic [ref=f1e216]:
+          - heading "Từ tìm người đến bàn giao tài sản" [level=2] [ref=f1e217]
+          - article [ref=f1e218]:
+            - generic [ref=f1e219]:
+              - heading "Digital Asset Marketplace" [level=3] [ref=f1e220]
+              - paragraph [ref=f1e221]: Khám phá mã nguồn, thiết kế, mô hình 3D, nghệ thuật số và âm thanh.
+              - link "Khám phá tài sản số" [ref=f1e222] [cursor=pointer]:
+                - /url: /?v=dashboard&role=client&tab=asset-marketplace
+            - generic [ref=f1e225]:
+              - generic [ref=f1e226]:
+                - generic [ref=f1e227]: Prova
+                - generic [ref=f1e232]: Marketplace
+                - generic [ref=f1e233]: Tìm tài sản
+              - generic [ref=f1e237]:
+                - generic [ref=f1e238]:
+                  - strong [ref=f1e239]: Danh mục
+                  - generic [ref=f1e240]: Tất cả
+                  - generic [ref=f1e241]: Mã nguồn
+                  - generic [ref=f1e242]: Thiết kế
+                  - generic [ref=f1e243]: Mô hình 3D
+                  - generic [ref=f1e244]: Âm thanh
+                - list [ref=f1e245]:
+                  - listitem [ref=f1e246]:
+                    - generic [ref=f1e248]:
+                      - strong [ref=f1e249]: Web3 Dashboard UI
+                      - generic [ref=f1e250]: FIG
+                  - listitem [ref=f1e251]:
+                    - generic [ref=f1e253]:
+                      - strong [ref=f1e254]: Blue Motion Study
+                      - generic [ref=f1e255]: PNG
+                  - listitem [ref=f1e256]:
+                    - generic [ref=f1e264]:
+                      - strong [ref=f1e265]: Glass Geometry
+                      - generic [ref=f1e266]: GLB
+                  - listitem [ref=f1e267]:
+                    - generic [ref=f1e287]:
+                      - strong [ref=f1e288]: Orbit Sound Pack
+                      - generic [ref=f1e289]: WAV
+                  - listitem [ref=f1e290]:
+                    - generic [ref=f1e292]:
+                      - generic [ref=f1e297]: "contract Asset {"
+                      - generic [ref=f1e298]: function mint()
+                      - generic [ref=f1e299]: "public { … }"
+                      - generic [ref=f1e300]: "}"
+                    - generic [ref=f1e301]:
+                      - strong [ref=f1e302]: Smart Contract Kit
+                      - generic [ref=f1e303]: SOL
+          - generic [ref=f1e304]:
+            - article [ref=f1e305]:
+              - generic [ref=f1e306]:
+                - heading "AI-powered Freelancer Matching" [level=3] [ref=f1e307]
+                - paragraph [ref=f1e308]: AI gợi ý freelancer theo kỹ năng và kinh nghiệm, hỗ trợ tiếng Việt.
+                - link "Tìm freelancer" [ref=f1e309] [cursor=pointer]:
+                  - /url: /?v=aimatching
+              - generic [ref=f1e313]:
+                - generic [ref=f1e314]: Kỹ năng cần thiết
+                - generic [ref=f1e318]:
+                  - generic [ref=f1e319]: Solidity
+                  - generic [ref=f1e320]: UI/UX
+                  - generic [ref=f1e321]: React
+                - generic [ref=f1e322]: Kỹ năng & kinh nghiệm
+                - generic [ref=f1e327]:
+                  - generic [ref=f1e328]: Tiếng Việt
+                  - generic [ref=f1e329]: ↔
+                  - generic [ref=f1e330]: English
+            - article [ref=f1e331]:
+              - generic [ref=f1e332]:
+                - heading "NFT Ownership & Verification" [level=3] [ref=f1e333]
+                - paragraph [ref=f1e334]: Tra cứu mã tài sản và bản ghi sở hữu trên blockchain.
+              - generic [ref=f1e336]:
+                - generic [ref=f1e337]: AssetRegistry · Fuji testnet
+                - strong [ref=f1e352]: SHA-256
+                - generic [ref=f1e353]: Tra cứu bản ghi
+            - article [ref=f1e358]:
+              - generic [ref=f1e359]:
+                - heading "Smart Contract & Transaction Transparency" [level=3] [ref=f1e360]
+                - paragraph [ref=f1e361]: Theo dõi lịch sử giao dịch và trạng thái ký quỹ.
+                - generic [ref=f1e362]:
+                  - generic [ref=f1e363]: VietQR · Test
+                  - generic [ref=f1e367]: Ví crypto · Demo Fuji
+              - generic [ref=f1e372]:
+                - generic [ref=f1e373]: Trạng thái ký quỹ
+                - generic [ref=f1e378]:
+                  - generic [ref=f1e379]:
+                    - generic [ref=f1e380]: "1"
+                    - generic [ref=f1e381]: Ký quỹ
+                  - generic [ref=f1e382]:
+                    - generic [ref=f1e383]: "2"
+                    - generic [ref=f1e384]: Bàn giao
+                  - generic [ref=f1e385]:
+                    - generic [ref=f1e386]: "3"
+                    - generic [ref=f1e387]: Nghiệm thu
+                - generic [ref=f1e388]: Chờ nghiệm thu
+            - article [ref=f1e389]:
+              - generic [ref=f1e390]:
+                - heading "Secure Digital Asset Delivery" [level=3] [ref=f1e391]
+                - paragraph [ref=f1e392]: Bàn giao trong dự án, nghiệm thu trước khi giải ngân.
+              - generic [ref=f1e394]:
+                - generic [ref=f1e395]: Bàn giao tài sản
+                - generic [ref=f1e402]:
+                  - strong [ref=f1e403]: Web3 Dashboard UI
+                  - generic [ref=f1e404]: FIG · Tệp gốc
+                - generic [ref=f1e405]:
+                  - generic [ref=f1e406]: Yêu cầu chỉnh sửa
+                  - generic [ref=f1e407]: Nghiệm thu
+      - region [ref=f1e408]:
+        - generic [ref=f1e409]:
+          - heading "Giao dịch tài sản số, hoàn chỉnh trong 4 bước" [level=2] [ref=f1e410]
+          - list "Quy trình giao dịch" [ref=f1e411]:
+            - listitem [ref=f1e412]:
+              - generic [ref=f1e413]: "01"
+              - heading "Đăng tài sản số" [level=3] [ref=f1e418]
+              - paragraph [ref=f1e419]: Tải tệp gốc và tính mã băm.
+            - listitem [ref=f1e420]:
+              - generic [ref=f1e421]: "02"
+              - heading "AI Matching" [level=3] [ref=f1e425]
+              - paragraph [ref=f1e426]: Tìm freelancer theo kỹ năng.
+            - listitem [ref=f1e427]:
+              - generic [ref=f1e428]: "03"
+              - heading "Ký quỹ đến khi nghiệm thu" [level=3] [ref=f1e433]
+              - paragraph [ref=f1e434]: Giữ tiền đến khi bạn nghiệm thu.
+            - listitem [ref=f1e435]:
+              - generic [ref=f1e436]: "04"
+              - heading "Bản ghi sở hữu on-chain" [level=3] [ref=f1e447]
+              - paragraph [ref=f1e448]: Tra cứu bản ghi trên Fuji testnet.
+      - region [ref=f1e449]:
+        - generic [ref=f1e450]:
+          - heading "Bắt đầu theo nhu cầu của bạn" [level=2] [ref=f1e451]
+          - generic [ref=f1e452]:
+            - article [ref=f1e453]:
+              - generic [ref=f1e464]:
+                - generic [ref=f1e469]: "contract Asset {"
+                - generic [ref=f1e470]: function mint()
+                - generic [ref=f1e471]: "public { … }"
+                - generic [ref=f1e472]: "}"
+              - heading "Khám phá tài sản số" [level=3] [ref=f1e473]
+              - paragraph [ref=f1e474]: Tìm và mua mã nguồn, thiết kế, mô hình 3D và âm thanh cho dự án của bạn.
+              - link "Khám phá Marketplace" [ref=f1e475] [cursor=pointer]:
+                - /url: /?v=dashboard&role=client&tab=asset-marketplace
+            - article [ref=f1e478]:
+              - generic [ref=f1e480]:
+                - generic [ref=f1e481]: Kỹ năng cần thiết
+                - generic [ref=f1e485]:
+                  - generic [ref=f1e486]: Solidity
+                  - generic [ref=f1e487]: UI/UX
+                  - generic [ref=f1e488]: React
+                - generic [ref=f1e489]: Kỹ năng & kinh nghiệm
+                - generic [ref=f1e494]:
+                  - generic [ref=f1e495]: Tiếng Việt
+                  - generic [ref=f1e496]: ↔
+                  - generic [ref=f1e497]: English
+              - heading "Thuê freelancer" [level=3] [ref=f1e498]
+              - paragraph [ref=f1e499]: Tìm freelancer phù hợp với kỹ năng và bắt đầu làm việc trên Prova.
+              - link "Tìm freelancer" [ref=f1e500] [cursor=pointer]:
+                - /url: /?v=aimatching
+            - article [ref=f1e503]:
+              - generic [ref=f1e505]:
+                - generic [ref=f1e506]: Dự án của bạn
+                - generic [ref=f1e512]:
+                  - generic [ref=f1e513]:
+                    - generic [ref=f1e514]: "01"
+                    - generic [ref=f1e515]: Yêu cầu
+                  - generic [ref=f1e516]:
+                    - generic [ref=f1e517]: "02"
+                    - generic [ref=f1e518]: Hợp đồng
+                  - generic [ref=f1e519]:
+                    - generic [ref=f1e520]: "03"
+                    - generic [ref=f1e521]: Bàn giao
+              - heading "Đăng nhu cầu dự án" [level=3] [ref=f1e522]
+              - paragraph [ref=f1e523]: Mô tả công việc, nhận đề xuất phù hợp và quản lý bàn giao trên cùng một nền tảng.
+              - link "Đăng dự án" [ref=f1e524] [cursor=pointer]:
+                - /url: /?v=dashboard&role=client&tab=post-job
+  - status [ref=f1e530]:
+    - generic [ref=f1e533]: Đang chuẩn bị nội dung và kiểm tra bảo mật...
+  - generic [ref=f1e535]:
+    - link "Prova — Trang chủ" [ref=f1e536] [cursor=pointer]:
+      - /url: /
+      - generic [ref=f1e538]:
+        - text: Prova
+        - generic [ref=f1e539]: Prova Inc.
+    - navigation "Khám phá Prova" [ref=f1e540]:
+      - link "Thuê freelancer" [ref=f1e541] [cursor=pointer]:
+        - /url: /thue-freelancer
+      - link "Việc freelance" [ref=f1e542] [cursor=pointer]:
+        - /url: /viec-freelance
+      - link "Mua bán source code" [ref=f1e543] [cursor=pointer]:
+        - /url: /mua-ban-source-code
+      - link "Thanh toán ký quỹ" [ref=f1e544] [cursor=pointer]:
+        - /url: /thanh-toan-ky-quy
+      - link "Câu hỏi thường gặp" [ref=f1e545] [cursor=pointer]:
+        - /url: /cau-hoi-thuong-gap
+      - link "Giới thiệu" [ref=f1e546] [cursor=pointer]:
+        - /url: /gioi-thieu
+    - navigation "Tài liệu và kiểm chứng" [ref=f1e547]:
+      - link "Vận hành & bảo mật" [ref=f1e548] [cursor=pointer]:
+        - /url: /?v=docs
+      - link "Tra cứu bản ghi sở hữu" [ref=f1e549] [cursor=pointer]:
+        - /url: /verify
+      - link "Bảng giá · Phí nền tảng 8%" [ref=f1e550] [cursor=pointer]:
+        - /url: /?v=pricing
+    - paragraph [ref=f1e551]: © 2026 Prova.

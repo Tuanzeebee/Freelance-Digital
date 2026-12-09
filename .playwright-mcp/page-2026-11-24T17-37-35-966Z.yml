@@ -1,0 +1,37 @@
+- generic [active] [ref=f2e2]:
+  - alert [ref=f2e1]
+  - main [ref=f2e3]:
+    - generic [ref=f2e4]:
+      - link "Prova" [ref=f2e5] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f2e8]:
+        - heading "Kiểm chứng lịch sử giao dịch" [level=1] [ref=f2e9]
+        - paragraph [ref=f2e10]: "Trình duyệt của bạn tự băm lại từng sự kiện, đi theo đường Merkle và đọc giao dịch neo trên chain qua RPC bạn chọn. Không cần tin Prova: chỉ cần dữ liệu khớp."
+      - generic [ref=f2e11]:
+        - generic [ref=f2e12]:
+          - generic [ref=f2e13]: Mã đơn hoặc số case
+          - textbox "Mã đơn hoặc số case" [ref=f2e14]:
+            - /placeholder: DSP-2026-000123
+            - text: a9a4b364-4d4b-4cb1-a335-fb26648bd6ac
+        - group [ref=f2e15]:
+          - generic "RPC và địa chỉ neo" [ref=f2e16] [cursor=pointer]
+        - button "Kiểm chứng" [ref=f2e17] [cursor=pointer]
+      - generic [ref=f2e21]:
+        - generic [ref=f2e26]:
+          - paragraph [ref=f2e27]: Đã kiểm chứng
+          - paragraph [ref=f2e28]: a9a4b364-4d4b-4cb1-a335-fb26648bd6ac · 2/2 sự kiện đã neo
+        - list [ref=f2e29]:
+          - listitem [ref=f2e30]:
+            - img "khớp" [ref=f2e31]
+            - paragraph [ref=f2e35]:
+              - generic [ref=f2e36]: "#1"
+              - text: → AWAITING_PAYMENT
+            - link "0xe4ea…a38e" [ref=f2e37] [cursor=pointer]:
+              - /url: https://testnet.snowtrace.io/tx/0xe4eafda381db3063b96bba684681ccaf27b3acd90c804dba6d5414fbdeb0a38e
+          - listitem [ref=f2e42]:
+            - img "khớp" [ref=f2e43]
+            - paragraph [ref=f2e47]:
+              - generic [ref=f2e48]: "#2"
+              - text: AWAITING_PAYMENT → CLAIM_WINDOW
+            - link "0xe4ea…a38e" [ref=f2e49] [cursor=pointer]:
+              - /url: https://testnet.snowtrace.io/tx/0xe4eafda381db3063b96bba684681ccaf27b3acd90c804dba6d5414fbdeb0a38e
