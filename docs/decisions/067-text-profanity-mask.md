@@ -30,4 +30,4 @@ A text model (PhoBERT/ViSoBERT trained on ViHSD, toxic-bert for English) scores 
 
 1. `packages/go-profanity` + lists + tests. Done 09/12, coverage 97.3%.
 2. Wired into job-service, asset-service, user-service and notification-service, with tests per field; Dockerfiles copy the package; CI path filters and a `go-profanity` unit job. Done 09/12.
-3. Local stack check (post a job, an asset, a profile and a chat message with listed words), then staging.
+3. Local stack check, done 09/12: `scripts/e2e_profanity.mjs` through the real gateway passes 14 checks (job fields, guest read, proposal, profile, skill proposal refused, asset title/description/tags, chat as the reader sees it, ordinary words kept). The public job list on the web shows the masked title. Staging after merge.
