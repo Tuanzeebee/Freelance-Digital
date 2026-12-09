@@ -103,8 +103,8 @@ class SellerAsset {
     'DRAFT' || 'PENDING' => tr('Đang tải lên', 'Uploading'),
     'DETECTING' => tr('Đang đối chiếu mã nguồn', 'Checking the source code'),
     'PASSED' || 'REGISTERING' => tr(
-      'Chờ đăng ký on-chain',
-      'Waiting for on-chain registration',
+      'Chờ đăng ký trên blockchain',
+      'Waiting for blockchain registration',
     ),
     'HOLD' => tr('Chờ duyệt', 'Awaiting approval'),
     'REJECTED' => tr('Bị từ chối', 'Rejected'),

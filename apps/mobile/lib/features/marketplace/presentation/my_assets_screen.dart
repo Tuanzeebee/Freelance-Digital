@@ -114,10 +114,15 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
     },
     child: JobWorkspaceFrame(
       title: tr('Tài sản của tôi', 'My assets'),
-      subtitle: tr(
-        'Giá bán, trạng thái và chứng nhận NFT',
-        'Prices, status and NFT certificates',
-      ),
+      subtitle: storeBuildOf(context)
+          ? tr(
+              'Giá bán, trạng thái và chứng nhận sở hữu',
+              'Prices, status and ownership proofs',
+            )
+          : tr(
+              'Giá bán, trạng thái và chứng nhận NFT',
+              'Prices, status and NFT certificates',
+            ),
       backFallback: RouteNames.more,
       children: [
         if (ref.watch(assetLimitProvider).value case final limit?)
@@ -138,10 +143,15 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
               if (list.items.isEmpty)
                 JobPanel(
                   child: Text(
-                    tr(
-                      'Bạn chưa có tài sản nào. Đăng tài sản mới trên web Prova. Chứng nhận NFT của sản phẩm đã mua nằm trong Chi tiết đơn.',
-                      'You have no assets yet. List a new asset on the Prova web. NFT certificates for products you bought are in Order details.',
-                    ),
+                    storeBuildOf(context)
+                        ? tr(
+                            'Bạn chưa có tài sản nào. Đăng tài sản mới trên web Prova. Chứng nhận sở hữu của sản phẩm đã mua nằm trong Chi tiết đơn.',
+                            'You have no assets yet. List a new asset on the Prova web. Ownership proofs for products you bought are in Order details.',
+                          )
+                        : tr(
+                            'Bạn chưa có tài sản nào. Đăng tài sản mới trên web Prova. Chứng nhận NFT của sản phẩm đã mua nằm trong Chi tiết đơn.',
+                            'You have no assets yet. List a new asset on the Prova web. NFT certificates for products you bought are in Order details.',
+                          ),
                     style: workspaceText(12),
                   ),
                 ),
@@ -220,9 +230,7 @@ class _MyAssetsScreenState extends ConsumerState<MyAssetsScreen> {
                               TextButton(
                                 onPressed: () =>
                                     context.push(RouteNames.nftProofPath(a.id)),
-                                child: Text(
-                                  tr('Chứng nhận NFT', 'NFT certificate'),
-                                ),
+                                child: Text(certificateLabel(context)),
                               ),
                           ],
                         ),
@@ -252,7 +260,7 @@ class NftProofScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => JobWorkspaceFrame(
-    title: tr('Chứng nhận NFT', 'NFT certificate'),
+    title: certificateLabel(context),
     subtitle: storeBuildOf(context)
         ? tr('Bản ghi xác minh tài sản', 'Asset verification record')
         : tr('Bản ghi trên Avalanche', 'Record on Avalanche'),
@@ -265,8 +273,8 @@ class NftProofScreen extends ConsumerWidget {
             ? JobPanel(
                 child: Text(
                   tr(
-                    'Tài sản chưa đăng ký on-chain.',
-                    'The asset is not registered on-chain yet.',
+                    'Tài sản chưa đăng ký trên blockchain.',
+                    'The asset is not registered on the blockchain yet.',
                   ),
                   style: workspaceText(12),
                 ),
@@ -340,3 +348,8 @@ class NftProofScreen extends ConsumerWidget {
     ],
   );
 }
+
+/// Play build wording (ADR-055): an ownership proof, not an NFT.
+String certificateLabel(BuildContext context) => storeBuildOf(context)
+    ? tr('Chứng nhận sở hữu', 'Ownership proof')
+    : tr('Chứng nhận NFT', 'NFT certificate');

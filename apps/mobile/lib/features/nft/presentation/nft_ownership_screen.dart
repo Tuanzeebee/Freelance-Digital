@@ -13,6 +13,7 @@ import 'widgets/nft_banner.dart';
 import 'widgets/nft_info_row.dart';
 import 'widgets/ownership_timeline.dart';
 import '../../../core/config/app_prefs.dart';
+import '../../../shared/widgets/store_purchase_notice.dart';
 
 /// Screen 4 — NFT Ownership.
 class NftOwnershipScreen extends StatelessWidget {
@@ -71,7 +72,9 @@ class NftOwnershipScreen extends StatelessWidget {
                   ),
                   Center(
                     child: Text(
-                      'NFT Ownership',
+                      storeBuildOf(context)
+                          ? tr('Chứng nhận sở hữu', 'Ownership proof')
+                          : 'NFT Ownership',
                       style: AppTypography.sized(
                         18,
                         base: AppTypography.headingLG,

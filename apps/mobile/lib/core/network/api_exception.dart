@@ -91,8 +91,8 @@ class ApiException implements Exception {
       'The code is wrong or has expired.',
     ),
     'ASSET_NOT_REGISTERED' => tr(
-      'Tài sản cần đăng ký on-chain xong mới đăng bán được.',
-      'The asset can be listed once its on-chain registration is done.',
+      'Tài sản cần đăng ký trên blockchain xong mới đăng bán được.',
+      'The asset can be listed once its blockchain registration is done.',
     ),
     'ASSET_FROZEN' => tr(
       'Tài sản đang tạm ngừng bán vì có báo cáo vi phạm.',

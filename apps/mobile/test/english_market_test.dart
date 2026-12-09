@@ -57,6 +57,26 @@ void main() {
     expect(_bannedEnglish.hasMatch(screenText(tester)), isFalse);
   });
 
+  for (final lang in AppLangChoice.values) {
+    for (final location in [
+      RouteNames.myAssets,
+      RouteNames.orderDetailPath('o1'),
+      RouteNames.orderDetailPath('o2'),
+      RouteNames.orderDetailPath('o3'),
+      '/cases/DSP-E5PL7',
+      RouteNames.licenseDetailPath('PRV-DEMO-0001'),
+      RouteNames.nftOwnership,
+    ]) {
+      testWidgets('Play build (${lang.name}) has no escrow or crypto words on '
+          '$location', (tester) async {
+        await AppPrefs.setLang(lang);
+        await openEnglish(tester, location, store: true);
+        final text = screenText(tester);
+        expect(_bannedEnglish.hasMatch(text), isFalse, reason: text);
+      });
+    }
+  }
+
   for (final location in [
     RouteNames.marketplace,
     RouteNames.orders,

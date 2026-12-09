@@ -288,6 +288,7 @@ Dark values — "Navy Prova" (owner pick; same navy as onboarding/login, cobalt 
 | 13 | The Play profile and portfolio said "NFT sở hữu", "On-chain" and "Portfolio on-chain" (older text); now "Chứng nhận sở hữu" / "Ownership proofs", "Chứng nhận" / "Proofs", "Portfolio". | Same rule. | Play users see new wording for the same data. |
 | 13 | `ApiException.network` keeps one instance per language. | Callers compare it with `same`. | — |
 | 13 | The background push isolate loads the language before wording a push. | Pushes must follow the chosen language. | A push in Vietnamese while the app is in English. |
+| 14 | My assets and the NFT page (reachable from More, Explore and Home in the Play build) said "chứng nhận NFT" / "NFT Ownership" (older text); the Play build now says "Chứng nhận sở hữu" / "Ownership proof", and "on-chain registration" reads "blockchain" everywhere. `store_build_wording_test` checks every parameterless screen in both languages. | Same rule. | Play users see new wording for the same data. |
 | 14 | No phone was attached at install time: the APK went to the Pixel_9 emulator. | Goal rule. | Install on the phone with `adb install -r`. |
 
 Not verified: Android 7–8 on a real device (covered by tests only, as agreed).
