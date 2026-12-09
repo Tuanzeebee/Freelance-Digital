@@ -268,3 +268,26 @@ Dark values — "Navy Prova" (owner pick; same navy as onboarding/login, cobalt 
   6. Settings → Tối / Theo hệ thống: every tab readable; Sáng back to normal.
   7. Settings → English: every screen in English; no Escrow/NFT/on-chain wording in the Play build.
   8. Restart the app → language and display mode kept.
+
+## Decision log (decided during the run, 08–09/12/2026)
+
+| Task | Decision | Why | If wrong |
+|------|----------|-----|----------|
+| 2 | `/login/social` redirects to the login methods when Privy cannot run (Android < 9). | Nothing in the app links there; a redirect also covers deep links. | A deep link lands on the login methods. |
+| 4 | Hero art made with Canva `generate-image`, not Codex. | Codex CLI 0.174 `exec` has no image tool and the Blender MCP was offline. | Swap `assets/images/home/hero.png`. |
+| 4 | New `tool/render_ux.dart` instead of fixing the stale `tool/render_home.dart`. | Reused for every dark and English render. | One extra tool file. |
+| 6 | Changing language or display mode marks every element dirty; the app is not re-keyed. | Re-keying would reparent GoRouter navigators; state is kept. | A widget that caches a colour in `initState` keeps it until reopened. |
+| 7 | Theme-aware colours and the styles that carry them are getters, never `static final`. | `static final` freezes the first value. | Small per-build allocations. |
+| 8 | Sign-in panels go dark too (header art unchanged). | A light panel with dark inputs looked broken. | Revert the `AppColors.tone` calls in `features/auth`. |
+| 8 | The contrast test skips icons and image grounds. | It cannot read bitmaps; those were checked on renders. | — |
+| 9 | "on Blockchain" in the sign-in tagline stays in the Play build. | Not in ADR-055's banned words. | Reword one tagline. |
+| 11 | Deliverable suggestions (`job_catalog.dart`) and preview demo data stay Vietnamese (`vi-only`). | Suggestions are saved into the job as written; demo data stands in for user content. | English users see Vietnamese suggestions in the + picker. |
+| 11 | The jobs/contracts Play wording check scans every English `tr()` half in the code. | Rendered screens show demo jobs titled "marketplace NFT" that 5 tests rely on. | — (real Play builds read jobs from the API) |
+| 12 | License clauses stay Vietnamese (`vi-only-begin/end`). | A legal text under Vietnamese law, like the plan's "legal templates". | English users read the clauses in Vietnamese. |
+| 12 | The Play asset page said "on-chain" (older text); now "blockchain" in both languages. | The goal bans on-chain in the Play build in both languages. | One sentence changed for Vietnamese users. |
+| 13 | The Play profile and portfolio said "NFT sở hữu", "On-chain" and "Portfolio on-chain" (older text); now "Chứng nhận sở hữu" / "Ownership proofs", "Chứng nhận" / "Proofs", "Portfolio". | Same rule. | Play users see new wording for the same data. |
+| 13 | `ApiException.network` keeps one instance per language. | Callers compare it with `same`. | — |
+| 13 | The background push isolate loads the language before wording a push. | Pushes must follow the chosen language. | A push in Vietnamese while the app is in English. |
+| 14 | No phone was attached at install time: the APK went to the Pixel_9 emulator. | Goal rule. | Install on the phone with `adb install -r`. |
+
+Not verified: Android 7–8 on a real device (covered by tests only, as agreed).
