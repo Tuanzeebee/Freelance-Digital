@@ -1,0 +1,43 @@
+- generic [active] [ref=e1]:
+  - main "Prova UNIHACK 2026 pitch" [ref=e3]:
+    - region "Agent payments" [ref=e4]:
+      - heading [level=2] [ref=e6]:
+        - text: Agents pay
+        - emphasis [ref=e7]: per check.
+      - paragraph [ref=e8]: An AI agent with no Prova account buys one originality check for 0.01 USDC on Fuji, using the open x402 standard.
+      - generic [ref=e9]:
+        - generic [ref=e10]:
+          - generic [ref=e11]: "402"
+          - generic [ref=e12]:
+            - heading "Price" [level=3] [ref=e13]
+            - paragraph [ref=e14]: Prova answers HTTP 402 with the price.
+        - generic [ref=e15]:
+          - generic [ref=e16]: "1"
+          - generic [ref=e17]:
+            - heading "Sign" [level=3] [ref=e18]
+            - paragraph [ref=e19]: Signed offline. No account, no API key, no AVAX.
+        - generic [ref=e20]:
+          - generic [ref=e21]: "2"
+          - generic [ref=e22]:
+            - heading "Check" [level=3] [ref=e23]
+            - paragraph [ref=e24]: The AI runs. If it fails, nothing is charged.
+        - generic [ref=e25]:
+          - generic [ref=e26]: "3"
+          - generic [ref=e27]:
+            - heading "Settle" [level=3] [ref=e28]
+            - paragraph [ref=e29]: USDC moves on Avalanche. Prova pays the gas.
+      - img "Terminal output of the agent run on provaspace.app" [ref=e30]:
+        - generic [ref=e31]: $ node agent.mjs main.py python
+        - generic [ref=e32]: 402 pay 0.01 USDC, eip155:43113
+        - generic [ref=e33]: 200 score 0.11, level safe
+        - generic [ref=e34]: settled tx 0x9dbe…5ab3
+        - generic [ref=e35]: $ send the same payment again
+        - generic [ref=e36]: 402 nonce_used
+      - generic [ref=e37]:
+        - paragraph [ref=e38]: On Snowtrace
+        - paragraph [ref=e39]: Block 61,604,989
+        - paragraph [ref=e40]: Success. 0.01 USDC, agent to Prova.
+      - paragraph [ref=e41]: Live on provaspace.app. Every check is paid in testnet USDC.
+  - generic [ref=e42]: 9 / 13
+  - generic [aria-hidden] [ref=e43] [cursor=pointer]
+  - button "EDIT"

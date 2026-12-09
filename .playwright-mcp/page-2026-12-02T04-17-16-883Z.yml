@@ -1,0 +1,92 @@
+- generic [active] [ref=e1]:
+  - alert [ref=e2]
+  - main [ref=e3]:
+    - generic [ref=e4]:
+      - link "Prova" [ref=e5] [cursor=pointer]:
+        - /url: /
+      - generic [ref=e8]:
+        - heading "Đối chiếu bản ghi sở hữu tài sản" [level=1] [ref=e9]
+        - paragraph [ref=e10]: Trình duyệt của bạn tự đọc hợp đồng AssetRegistry trên Avalanche và so với bản ghi của Prova. Nếu hai bên lệch nhau, kết quả trên chain là đúng. Bên dưới, trình duyệt cũng kiểm biên nhận ký số của các lần kiểm gói và so được gói bạn đã tải về.
+        - paragraph [ref=e11]: Avalanche Fuji · Testnet
+      - generic [ref=e12]:
+        - text: Mã tài sản
+        - generic [ref=e13]:
+          - textbox "Mã tài sản" [ref=e14]:
+            - /placeholder: 2930e79a-c925-4db9-9e44-d8e7951bf181
+            - text: 9df2a2a0-677d-4863-a2a9-6ac39a73c918
+          - button "Kiểm chứng" [ref=e15] [cursor=pointer]
+        - paragraph [ref=e20]: Mã UUID nằm ở trang chi tiết tài sản.
+      - generic [ref=e21]:
+        - generic [ref=e27]:
+          - paragraph [ref=e28]: Bản ghi trên chuỗi khớp với Prova
+          - paragraph [ref=e29]: "AssetRegistry ghi ví bên dưới gắn với mã băm này. Mã băm do Prova đưa ra: kết quả không kiểm tệp bạn đã tải, không nói ai là tác giả và không nói mã có nguyên bản hay không."
+        - generic [ref=e32]:
+          - paragraph [ref=e33]: Ví chủ sở hữu
+          - paragraph [ref=e34]: "0x70997970c51812dc3a010c7d01b50e0d17dc79c8"
+        - generic [ref=e35]:
+          - generic [ref=e36]:
+            - term [ref=e37]: Asset ID
+            - definition [ref=e38]:
+              - button "0x6d5a…1753" [ref=e39] [cursor=pointer]
+          - generic [ref=e44]:
+            - term [ref=e45]: Content hash (SHA-256)
+            - definition [ref=e46]:
+              - button "0x38b0…2d2b" [ref=e47] [cursor=pointer]
+          - generic [ref=e52]:
+            - term [ref=e53]: Hợp đồng
+            - definition [ref=e54]:
+              - button "0x5FbD…0aa3" [ref=e55] [cursor=pointer]
+          - generic [ref=e60]:
+            - term [ref=e61]: Đăng ký lúc
+            - definition [ref=e62]: 11:15 2 thg 12, 2026
+          - generic [ref=e63]:
+            - term [ref=e64]: Mạng
+            - definition [ref=e65]: Avalanche Fuji
+        - generic [ref=e66]:
+          - generic [ref=e67]: Trình duyệt của bạn đọc thẳng hợp đồng. Địa chỉ hợp đồng và mã băm lấy từ Prova.
+          - link "Giao dịch" [ref=e71] [cursor=pointer]:
+            - /url: https://testnet.snowtrace.io/tx/0x4e0a42918696e0b59c960525c5deaccd7441d01fb17e66163a005a00dab48a08
+          - link "Ví chủ sở hữu" [ref=e76] [cursor=pointer]:
+            - /url: https://testnet.snowtrace.io/address/0x70997970c51812dc3a010c7d01b50e0d17dc79c8
+      - region [ref=e81]:
+        - generic [ref=e82]:
+          - heading "Biên nhận kiểm tra" [level=2] [ref=e83]
+          - paragraph [ref=e84]: Mỗi lần Prova kiểm gói, kết quả được ký số và neo lên chain. Trình duyệt của bạn tự kiểm chữ ký với khoá Prova công bố, kiểm chuỗi biên nhận và đọc giao dịch neo qua RPC bạn chọn.
+        - group [ref=e85]:
+          - generic "RPC và địa chỉ neo" [ref=e86] [cursor=pointer]
+        - generic [ref=e87]:
+          - generic [ref=e92]:
+            - paragraph [ref=e93]: Biên nhận đã kiểm chứng
+            - paragraph [ref=e94]: Chữ ký, chuỗi và giao dịch neo đều khớp.
+          - list [ref=e95]:
+            - listitem [ref=e96]:
+              - img "khớp" [ref=e97]
+              - paragraph [ref=e101]:
+                - generic [ref=e102]: "#1"
+                - text: Tính nguyên vẹn của gói
+              - link "0x923a…63d6" [ref=e103] [cursor=pointer]:
+                - /url: https://testnet.snowtrace.io/tx/0x923a8704c9d5a674729aefbde1008657b46cc149e5f26f4165d9c3767a3263d6
+            - listitem [ref=e108]:
+              - img "khớp" [ref=e109]
+              - paragraph [ref=e113]:
+                - generic [ref=e114]: "#2"
+                - text: Kết quả kiểm tra
+              - link "0x923a…63d6" [ref=e115] [cursor=pointer]:
+                - /url: https://testnet.snowtrace.io/tx/0x923a8704c9d5a674729aefbde1008657b46cc149e5f26f4165d9c3767a3263d6
+            - listitem [ref=e120]:
+              - img "khớp" [ref=e121]
+              - paragraph [ref=e125]:
+                - generic [ref=e126]: "#3"
+                - text: Tính nguyên vẹn của gói
+              - link "0xcca7…20c8" [ref=e127] [cursor=pointer]:
+                - /url: https://testnet.snowtrace.io/tx/0xcca7763eabd8f31bae023d40f8966cf407410304f1b47855cdc6af6aa65420c8
+        - generic [ref=e132]:
+          - generic [ref=e133]:
+            - heading "So gói bạn đã tải về" [level=3] [ref=e134]
+            - paragraph [ref=e135]: Trình duyệt tính lại mã băm của gói và so với biên nhận ký số. Tệp không rời máy của bạn. Tối đa 200 MB.
+          - generic [ref=e136] [cursor=pointer]:
+            - text: Chọn tệp .zip
+            - button "Chọn tệp .zip" [ref=e141]
+          - generic [ref=e159]:
+            - paragraph [ref=e160]: "Không khớp: đây không phải gói đã được kiểm"
+            - paragraph [ref=e161]: 4 tệp · 059de4918852907812cf6570be8b77d9a479f1d11127565761217e93375ad2ef

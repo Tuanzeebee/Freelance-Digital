@@ -1,0 +1,174 @@
+- generic [ref=e1]:
+  - region "Prova" [ref=e2]:
+    - generic [ref=e3]:
+      - generic [ref=e4]: BETA
+      - generic [ref=e5]: "Prova đang chạy thử: thanh toán VietQR ở chế độ test, ví crypto là bản demo trên Avalanche Fuji."
+      - link "Thử ngay" [ref=e6] [cursor=pointer]:
+        - /url: "#solutions"
+    - generic [ref=e9]:
+      - link "Prova" [ref=e10] [cursor=pointer]:
+        - /url: "#"
+      - navigation [ref=e13]:
+        - link "AI Matching" [ref=e14] [cursor=pointer]:
+          - /url: "#aimatching"
+        - link "Sản phẩm" [ref=e15] [cursor=pointer]:
+          - /url: "#products"
+        - link "MCP" [ref=e16] [cursor=pointer]:
+          - /url: "#mcp"
+        - link "Bảng giá" [ref=e17] [cursor=pointer]:
+          - /url: "#pricing"
+        - link "Tài liệu" [ref=e18] [cursor=pointer]:
+          - /url: "#docs"
+      - generic [ref=e19]:
+        - button "Toggle Global Theme" [ref=e20] [cursor=pointer]
+        - button "Select language" [ref=e24] [cursor=pointer]:
+          - generic [ref=e28]: VN
+        - button "Đăng nhập" [ref=e32] [cursor=pointer]
+    - main [ref=e33]:
+      - main [ref=e558]:
+        - generic [ref=e559]:
+          - tablist "Ứng dụng AI" [ref=e560]:
+            - tab "Claude" [ref=e561] [cursor=pointer]
+            - tab "ChatGPT" [ref=e565] [cursor=pointer]
+            - tab "Claude Code" [active] [selected] [ref=e570] [cursor=pointer]
+            - tab "Ứng dụng khác" [ref=e575] [cursor=pointer]
+          - tabpanel "Claude Code" [ref=e579]:
+            - generic [ref=e580]:
+              - heading "Tìm freelancer và đăng job ngay trong Claude Code" [level=1] [ref=e581]
+              - paragraph [ref=e582]: "Kết nối một lần bằng tài khoản Prova. Hỏi bằng lời thường: tìm người phù hợp, xem job đang mở, biến bản mô tả thành bản nháp job. Mọi lượt AI tốn Credit đều chờ bạn xác nhận."
+              - generic [ref=e583]:
+                - button "Sao chép lệnh cài" [ref=e584] [cursor=pointer]
+                - button "Cách kết nối" [ref=e588] [cursor=pointer]
+              - paragraph [ref=e589]:
+                - generic [ref=e590]: URL máy chủ
+                - button "Sao chép https://provaspace.app/mcp" [ref=e591] [cursor=pointer]: https://provaspace.app/mcp
+            - figure "Ví dụ minh hoạ" [ref=e595]:
+              - generic [ref=e596]: claude
+              - generic [ref=e601]:
+                - paragraph [ref=e602]: "> Biến file brief.docx này thành bản nháp job trên Prova."
+                - paragraph [ref=e603]: ● prova · extract_document_text ✓
+                - paragraph [ref=e604]: ● prova · quote_ai_generation
+                - generic [ref=e605]:
+                  - paragraph [ref=e606]: "Prova: tạo job từ tài liệu tốn 50 Credit."
+                  - paragraph [ref=e607]: Xác nhận? (y/N) y
+                - paragraph [ref=e608]: ● prova · create_job_draft ✓
+                - paragraph [ref=e609]: Đã có bản nháp. Mở trên Prova để xem lại và đăng.
+        - generic [ref=e612]:
+          - heading "Kết nối Claude Code trong ba bước" [level=2] [ref=e613]
+          - list [ref=e614]:
+            - listitem [ref=e615]:
+              - generic [ref=e616]: "1"
+              - heading "Thêm máy chủ Prova" [level=3] [ref=e617]
+              - generic [ref=e618]:
+                - code [ref=e619]: claude mcp add --transport http prova https://provaspace.app/mcp
+                - button "Sao chép" [ref=e620] [cursor=pointer]
+            - listitem [ref=e624]:
+              - generic [ref=e625]: "2"
+              - heading "Gõ /mcp, chọn prova → Authenticate" [level=3] [ref=e626]
+              - paragraph [ref=e627]: Trình duyệt mở trang đăng nhập Prova. Đăng nhập, bỏ chọn quyền bạn không muốn cấp, rồi bấm Cho phép.
+            - listitem [ref=e628]:
+              - generic [ref=e629]: "3"
+              - heading "Làm việc như bình thường" [level=3] [ref=e630]
+              - paragraph [ref=e631]: Nhờ Claude Code tìm job khớp kỹ năng của bạn hoặc soạn job từ file trong repo.
+        - generic [ref=e632]:
+          - heading "Thử ngay sau khi kết nối" [level=2] [ref=e633]
+          - list [ref=e634]:
+            - listitem [ref=e635]:
+              - generic [ref=e636]:
+                - heading "Tìm freelancer" [level=3] [ref=e637]
+                - generic [ref=e638]: Miễn phí
+              - paragraph [ref=e639]: “Tìm 3 freelancer React trên Prova cho job làm landing page trong 2 tuần, kèm kỹ năng khớp của từng người.”
+              - button "Sao chép câu hỏi" [ref=e641] [cursor=pointer]
+            - listitem [ref=e645]:
+              - generic [ref=e646]:
+                - heading "Job hợp với bạn" [level=3] [ref=e647]
+                - generic [ref=e648]: Miễn phí
+              - paragraph [ref=e649]: “Liệt kê các job đang mở trên Prova khớp với kỹ năng trong hồ sơ của tôi.”
+              - button "Sao chép câu hỏi" [ref=e651] [cursor=pointer]
+            - listitem [ref=e655]:
+              - generic [ref=e656]:
+                - heading "Từ brief thành job" [level=3] [ref=e657]
+                - generic [ref=e658]: Tốn Credit, bạn xác nhận
+              - paragraph [ref=e659]: “Đọc file brief tôi gửi và tạo bản nháp job trên Prova. Báo giá Credit trước khi chạy.”
+              - button "Sao chép câu hỏi" [ref=e661] [cursor=pointer]
+            - listitem [ref=e665]:
+              - generic [ref=e666]:
+                - heading "Số dư Credit" [level=3] [ref=e667]
+                - generic [ref=e668]: Miễn phí
+              - paragraph [ref=e669]: “Tôi còn bao nhiêu AI Credit trên Prova, và tháng này đã dùng vào việc gì?”
+              - button "Sao chép câu hỏi" [ref=e671] [cursor=pointer]
+        - generic [ref=e676]:
+          - heading "Bạn cấp quyền nào, ứng dụng dùng được công cụ đó" [level=2] [ref=e677]
+          - paragraph [ref=e678]: Mỗi quyền mở một nhóm công cụ. Bỏ chọn quyền nào trên trang đồng ý thì nhóm đó bị khoá.
+          - generic [ref=e679]:
+            - generic [ref=e680]:
+              - term [ref=e681]: search
+              - definition [ref=e682]: Đọc job đang mở, hồ sơ công khai và kỹ năng trên hồ sơ của bạn.
+              - definition [ref=e683]:
+                - code [ref=e684]: search_freelancers
+                - code [ref=e685]: search_jobs
+                - code [ref=e686]: get_job
+                - code [ref=e687]: get_freelancer
+                - code [ref=e688]: extract_document_text
+            - generic [ref=e689]:
+              - term [ref=e690]: credits
+              - definition [ref=e691]: Xem gói, số dư và lịch sử Credit. Chỉ đọc.
+              - definition [ref=e692]:
+                - code [ref=e693]: get_credit_balance
+                - code [ref=e694]: list_credit_transactions
+            - generic [ref=e695]:
+              - term [ref=e696]: ai.generate
+              - definition [ref=e697]: Nhờ Prova AI xử lý nội dung của bạn. Báo giá trước, bạn xác nhận rồi mới chạy.
+              - definition [ref=e698]:
+                - code [ref=e699]: quote_ai_generation
+                - code [ref=e700]: get_quote
+                - code [ref=e701]: run_ai_generation
+                - code [ref=e702]: get_ai_generation
+            - generic [ref=e703]:
+              - term [ref=e704]: drafts.create
+              - definition [ref=e705]: Tạo bản nháp job hoặc tài sản từ kết quả AI. Bạn xem, sửa và đăng trên Prova.
+              - definition [ref=e706]:
+                - code [ref=e707]: create_job_draft
+                - code [ref=e708]: create_asset_draft
+        - generic [ref=e709]:
+          - heading "AI làm phần tìm kiếm, bạn giữ quyền quyết định" [level=2] [ref=e714]
+          - generic [ref=e715]:
+            - generic [ref=e716]:
+              - term [ref=e717]: Không trừ Credit khi chưa có bạn
+              - definition [ref=e718]: Mỗi lượt AI tốn Credit được báo giá trước. Bạn xác nhận trong ứng dụng hoặc trên trang Prova; nút "cho phép công cụ" của ứng dụng không tính là xác nhận.
+            - generic [ref=e719]:
+              - term [ref=e720]: Chỉ tạo bản nháp
+              - definition [ref=e721]: Ứng dụng AI không đăng, sửa hay thanh toán thay bạn. Job và tài sản chỉ lên Prova khi bạn tự bấm Đăng.
+            - generic [ref=e722]:
+              - term [ref=e723]: Ngắt kết nối bất cứ lúc nào
+              - definition [ref=e724]: Cài đặt → Ứng dụng đã kết nối → Ngắt kết nối. Refresh token hết hiệu lực ngay; access token còn tối đa 15 phút.
+          - link "Quản lý ứng dụng đã kết nối" [ref=e725] [cursor=pointer]:
+            - /url: /?v=dashboard&role=client&tab=settings
+    - generic [ref=e540]:
+      - link "Prova — Trang chủ" [ref=e541] [cursor=pointer]:
+        - /url: /
+        - generic [ref=e543]:
+          - text: Prova
+          - generic [ref=e544]: Prova Inc.
+      - navigation "Khám phá Prova" [ref=e545]:
+        - link "Thuê freelancer" [ref=e546] [cursor=pointer]:
+          - /url: /thue-freelancer
+        - link "Việc freelance" [ref=e547] [cursor=pointer]:
+          - /url: /viec-freelance
+        - link "Mua bán source code" [ref=e548] [cursor=pointer]:
+          - /url: /mua-ban-source-code
+        - link "Thanh toán ký quỹ" [ref=e549] [cursor=pointer]:
+          - /url: /thanh-toan-ky-quy
+        - link "Câu hỏi thường gặp" [ref=e550] [cursor=pointer]:
+          - /url: /cau-hoi-thuong-gap
+        - link "Giới thiệu" [ref=e551] [cursor=pointer]:
+          - /url: /gioi-thieu
+      - navigation "Tài liệu và kiểm chứng" [ref=e552]:
+        - link "Vận hành & bảo mật" [ref=e553] [cursor=pointer]:
+          - /url: /?v=docs
+        - link "Tra cứu bằng chứng sở hữu" [ref=e554] [cursor=pointer]:
+          - /url: /verify
+        - link "Bảng giá · Phí nền tảng 8%" [ref=e555] [cursor=pointer]:
+          - /url: /?v=pricing
+      - paragraph [ref=e556]: © 2026 Prova.
+  - alert [ref=e726]

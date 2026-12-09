@@ -33,8 +33,6 @@
       "Bash(git branch *)",
       "Bash(migrate *)",
       "Bash(npx slither *)",
-      "Bash(grep -r * services/)",
-      "Bash(grep -r * apps/)",
       "Bash(find . -name *.go)",
       "Bash(find . -name *.sol)",
       "Bash(cat *)",

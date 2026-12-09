@@ -1,0 +1,102 @@
+- generic [active] [ref=e1]:
+  - region "Prova" [ref=e2]:
+    - generic [ref=e3]:
+      - generic [ref=e4]: BETA
+      - generic [ref=e5]: "Prova đang chạy thử: thanh toán VietQR ở chế độ test, ví crypto là bản demo trên Avalanche Fuji."
+      - link "Thử ngay" [ref=e6] [cursor=pointer]:
+        - /url: "#solutions"
+    - generic [ref=e9]:
+      - link "Prova" [ref=e10] [cursor=pointer]:
+        - /url: "#"
+      - navigation [ref=e13]:
+        - link "AI Matching" [ref=e14] [cursor=pointer]:
+          - /url: "#aimatching"
+        - link "Sản phẩm" [ref=e15] [cursor=pointer]:
+          - /url: "#products"
+        - link "Giải pháp" [ref=e16] [cursor=pointer]:
+          - /url: "#solutions"
+        - link "Bảng giá" [ref=e17] [cursor=pointer]:
+          - /url: "#pricing"
+        - link "Tài liệu" [ref=e18] [cursor=pointer]:
+          - /url: "#docs"
+      - generic [ref=e19]:
+        - button "Toggle Global Theme" [pressed] [ref=e20] [cursor=pointer]
+        - button "Select language" [ref=e24] [cursor=pointer]:
+          - generic [ref=e28]: VN
+        - button "Đăng nhập" [ref=e32] [cursor=pointer]
+    - main [ref=e33]:
+      - generic [ref=e568]:
+        - generic [ref=e569]:
+          - navigation "Đường dẫn" [ref=e570]:
+            - button "Trang chủ" [ref=e571] [cursor=pointer]
+            - text: /Sản phẩm
+          - group "Loại sản phẩm" [ref=e572]:
+            - button "Tài sản số" [ref=e573] [cursor=pointer]
+            - button "Job đang tuyển" [pressed] [ref=e579] [cursor=pointer]
+        - generic [ref=e584]:
+          - paragraph [ref=e585]: Bạn đang xem với tư cách khách. Đăng nhập khi muốn mua tài sản, thêm vào giỏ hoặc ứng tuyển job.
+          - button "Đăng nhập" [ref=e586] [cursor=pointer]
+        - generic [ref=e960]:
+          - button "Danh sách job" [ref=e961] [cursor=pointer]
+          - generic [ref=e964]:
+            - article [ref=e965]:
+              - generic [ref=e972]:
+                - generic [ref=e973]:
+                  - generic [ref=e974]: Lập trình
+                  - generic [ref=e977]: "Trung cấp (Mid-level: 2 - 4 năm)"
+                  - generic [ref=e980]: Có NDA
+                - heading "Xây dựng ứng dụng di động" [level=1] [ref=e983]
+              - generic [ref=e984]:
+                - heading "Mô tả công việc" [level=2] [ref=e985]
+                - paragraph [ref=e987]: Mô tả công khai dự án cho ứng viên trước khi ký NDA.
+                - paragraph [ref=e988]: "Job bảo mật: mô tả đầy đủ, tài liệu và link thiết kế chỉ hiện sau khi bạn đăng nhập và ký NDA."
+                - generic [ref=e992]:
+                  - heading "Kỹ năng cần có" [level=3] [ref=e993]
+                  - list [ref=e994]:
+                    - listitem [ref=e995]: Mobile App Design
+            - complementary "Ngân sách và ứng tuyển" [ref=e996]:
+              - generic [ref=e997]:
+                - paragraph [ref=e998]: Ngân sách
+                - paragraph [ref=e999]: 1.700.000 ₫
+              - generic [ref=e1000]:
+                - generic [ref=e1001]:
+                  - term [ref=e1002]: Thời gian
+                  - definition [ref=e1006]: 1 ngày
+                - generic [ref=e1007]:
+                  - term [ref=e1008]: Hạn chót
+                  - definition [ref=e1011]: 07:00 20 thg 11, 2026
+                - generic [ref=e1012]:
+                  - term [ref=e1013]: Đã ứng tuyển
+                  - definition [ref=e1019]: "0"
+                - generic [ref=e1020]:
+                  - term [ref=e1021]: Đăng ngày
+                  - definition [ref=e1024]: 22:01 19 thg 11, 2026
+              - button "Đăng nhập để ứng tuyển" [ref=e1025] [cursor=pointer]
+    - generic [ref=e540]:
+      - link "Prova — Trang chủ" [ref=e541] [cursor=pointer]:
+        - /url: /
+        - generic [ref=e543]:
+          - text: Prova
+          - generic [ref=e544]: Prova Inc.
+      - navigation "Khám phá Prova" [ref=e545]:
+        - link "Thuê freelancer" [ref=e546] [cursor=pointer]:
+          - /url: /thue-freelancer
+        - link "Việc freelance" [ref=e547] [cursor=pointer]:
+          - /url: /viec-freelance
+        - link "Mua bán source code" [ref=e548] [cursor=pointer]:
+          - /url: /mua-ban-source-code
+        - link "Thanh toán ký quỹ" [ref=e549] [cursor=pointer]:
+          - /url: /thanh-toan-ky-quy
+        - link "Câu hỏi thường gặp" [ref=e550] [cursor=pointer]:
+          - /url: /cau-hoi-thuong-gap
+        - link "Giới thiệu" [ref=e551] [cursor=pointer]:
+          - /url: /gioi-thieu
+      - navigation "Tài liệu và kiểm chứng" [ref=e552]:
+        - link "Vận hành & bảo mật" [ref=e553] [cursor=pointer]:
+          - /url: /?v=docs
+        - link "Tra cứu bằng chứng sở hữu" [ref=e554] [cursor=pointer]:
+          - /url: /verify
+        - link "Bảng giá · Phí nền tảng 8%" [ref=e555] [cursor=pointer]:
+          - /url: /?v=pricing
+      - paragraph [ref=e556]: © 2026 Prova.
+  - alert [ref=e959]
