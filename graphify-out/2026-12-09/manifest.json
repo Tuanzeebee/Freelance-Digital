@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/nft/presentation/nft_ownership_screen.dart": {
-    "mtime": 1796785678.1284037,
-    "seen": 1796786067.1740544,
-    "ast_hash": "e677a4794b9a90352f7db5b95d6153bb",
+    "mtime": 1796787589.259964,
+    "seen": 1796788183.8939142,
+    "ast_hash": "0150334522627597e28bf8f1ae63287b",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/nft/presentation/widgets/nft_banner.dart": {
@@ -180,9 +180,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/nft/presentation/widgets/nft_hexagon.dart": {
-    "mtime": 1796731681.1980524,
-    "seen": 1796739160.724414,
-    "ast_hash": "7a45ce18b5f92beb001c13e18c02c092",
+    "mtime": 1796787630.0065124,
+    "seen": 1796788183.8939142,
+    "ast_hash": "a767b6349fd1f77d377536cb52d209ff",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/nft/presentation/widgets/nft_info_row.dart": {
@@ -2460,9 +2460,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/pubspec.yaml": {
-    "mtime": 1796731681.279823,
-    "seen": 1796739160.724414,
-    "ast_hash": "c5c9725ff01f3785d3f276a5981dd8ae",
+    "mtime": 1796787076.488697,
+    "seen": 1796788183.9079437,
+    "ast_hash": "71b05c9c62646fe5f67df5aa8a96472e",
     "semantic_hash": ""
   },
   "apps/web/AGENTS.md": {
@@ -23196,9 +23196,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/network/api_exception.dart": {
-    "mtime": 1796786790.0737803,
-    "seen": 1796787058.4039779,
-    "ast_hash": "394c7936c4af1d357387f8a1fc468198",
+    "mtime": 1796787544.0158045,
+    "seen": 1796788183.8743699,
+    "ast_hash": "f7bd440c22294edd970287c0e99d2c49",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/network/declared_upload.dart": {
@@ -23538,9 +23538,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/marketplace/data/seller_repository.dart": {
-    "mtime": 1796785677.977285,
-    "seen": 1796786067.1730592,
-    "ast_hash": "72670fe64b104ef7ed255217710634d1",
+    "mtime": 1796787544.0158045,
+    "seen": 1796788183.8889155,
+    "ast_hash": "1008d9c955c486978d589fdd5c3eb75d",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/marketplace/presentation/asset_loader.dart": {
@@ -23550,9 +23550,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/marketplace/presentation/my_assets_screen.dart": {
-    "mtime": 1796785763.65546,
-    "seen": 1796786067.1730592,
-    "ast_hash": "46af0db4b0efa2964f9cff37c88549ce",
+    "mtime": 1796787544.0158045,
+    "seen": 1796788183.889914,
+    "ast_hash": "6903f4358597657a181cf64013a48ea1",
     "semantic_hash": ""
   },
   "apps/mobile/lib/features/marketplace/providers/market_providers.dart": {
@@ -29850,9 +29850,9 @@
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-12-08-mobile-ux-update.md": {
-    "mtime": 1796732688.4226365,
-    "seen": 1796739160.7299762,
-    "ast_hash": "3fa7730d8fa4ac396d608c3e5d16071e",
+    "mtime": 1796787846.063949,
+    "seen": 1796788184.211701,
+    "ast_hash": "4255e68a51179512f14c0119628face7",
     "semantic_hash": ""
   },
   "apps/mobile/lib/core/config/app_prefs.dart": {
@@ -29898,9 +29898,9 @@
     "semantic_hash": ""
   },
   "docs/decisions/066-mobile-language-and-dark-mode.md": {
-    "mtime": 1796786933.9302444,
-    "seen": 1796787058.6118588,
-    "ast_hash": "ffb1ac33355d4cf9a06fce37b78ef3ad",
+    "mtime": 1796787846.063949,
+    "seen": 1796788184.1964607,
+    "ast_hash": "0261c889f546fc9b7a4b9f58a0d67976",
     "semantic_hash": ""
   },
   "apps/mobile/test/english_jobs_test.dart": {
@@ -29910,15 +29910,21 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/english_market_test.dart": {
-    "mtime": 1796785917.6179879,
-    "seen": 1796786067.181055,
-    "ast_hash": "08ae61c4f4258c2fb38bc47171d894d4",
+    "mtime": 1796787493.464488,
+    "seen": 1796788183.9099505,
+    "ast_hash": "eaa9d45de4a73fcaa714d1cfdb026faa",
     "semantic_hash": ""
   },
   "apps/mobile/test/english_rest_test.dart": {
     "mtime": 1796786652.9909158,
     "seen": 1796787058.421491,
     "ast_hash": "55c0a8e46e6f2066c30fca87585d16f8",
+    "semantic_hash": ""
+  },
+  "apps/mobile/test/store_build_wording_test.dart": {
+    "mtime": 1796787708.2743266,
+    "seen": 1796788183.9170492,
+    "ast_hash": "2012c67e8c2e77e27737fe14fbc53df3",
     "semantic_hash": ""
   },
   "package-lock.json": {
