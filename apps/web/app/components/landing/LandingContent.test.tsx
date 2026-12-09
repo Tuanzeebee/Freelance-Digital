@@ -93,7 +93,7 @@ describe('LandingContent', () => {
     expect(screen.queryByText(/Verified|0x[a-f0-9]{8}|\d+%/i)).toBeNull();
     const steps = screen.getByRole('list', { name: 'Quy trình giao dịch' });
     expect(within(steps).getAllByRole('heading').map((node) => node.textContent)).toEqual([
-      'Đăng tài sản số', 'AI Matching', 'Ký quỹ đến khi nghiệm thu', 'Bằng chứng sở hữu on-chain',
+      'Đăng tài sản số', 'AI Matching', 'Ký quỹ đến khi nghiệm thu', 'Bản ghi sở hữu on-chain',
     ]);
   });
 

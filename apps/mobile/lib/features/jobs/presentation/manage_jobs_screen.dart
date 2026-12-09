@@ -12,6 +12,7 @@ import '../data/job_models.dart';
 import '../providers/jobs_providers.dart';
 import 'widgets/job_workspace_ui.dart';
 import 'widgets/jobs_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// A freelancer's name from their card, else a short id.
 String cardName(ProfileCard? card, String accountId) =>
@@ -94,8 +95,11 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
         (s == _status ? jobs.length : 0);
 
     return JobWorkspaceFrame(
-      title: 'Quản lý Job đã đăng',
-      subtitle: 'Theo dõi và chọn freelancer phù hợp cho job của bạn',
+      title: tr('Quản lý Job đã đăng', 'Manage posted jobs'),
+      subtitle: tr(
+        'Theo dõi và chọn freelancer phù hợp cho job của bạn',
+        'Follow and pick the right freelancer for your job',
+      ),
       footer: open && selected != null && entry != null
           ? Row(
               children: [
@@ -104,7 +108,10 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Đã chọn 1 freelancer', style: workspaceText(10)),
+                      Text(
+                        tr('Đã chọn 1 freelancer', '1 freelancer selected'),
+                        style: workspaceText(10),
+                      ),
                       Text(
                         cardName(
                           cards[selected.freelancerId],
@@ -118,7 +125,7 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: JobAction(
-                    label: 'Tạo hợp đồng',
+                    label: tr('Tạo hợp đồng', 'Create contract'),
                     icon: Icons.description_outlined,
                     onPressed: _busy
                         ? null
@@ -136,8 +143,11 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
         if (ref.watch(jobLimitProvider).value case final limit?)
           ProjectLimitLine(
             limit: limit,
-            noun: 'job đang mở',
-            whenFull: 'Đóng một job để đăng thêm.',
+            noun: tr('job đang mở', 'open jobs'),
+            whenFull: tr(
+              'Đóng một job để đăng thêm.',
+              'Close a job to post more.',
+            ),
           ),
         WorkspaceTabs(
           labels: [
@@ -155,7 +165,14 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
           value: page,
           onRetry: () => ref.invalidate(myJobsProvider(_status)),
           data: (_) => entry == null
-              ? const JobPanel(child: Text('Chưa có job ở trạng thái này.'))
+              ? JobPanel(
+                  child: Text(
+                    tr(
+                      'Chưa có job ở trạng thái này.',
+                      'No jobs in this status.',
+                    ),
+                  ),
+                )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -185,11 +202,11 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
                     ManagedJobSummary(
                       entry,
                       action: IconButton(
-                        tooltip: 'Quản lý trạng thái',
+                        tooltip: tr('Quản lý trạng thái', 'Manage status'),
                         onPressed: () => context.push(
                           RouteNames.jobStatusPath(entry.job.id),
                         ),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.more_horiz_rounded,
                           color: JobsStyle.ink,
                           size: 20,
@@ -206,7 +223,7 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
                         onPressed: () => ref
                             .read(myJobsProvider(_status).notifier)
                             .loadMore(),
-                        child: const Text('Xem thêm job'),
+                        child: Text(tr('Xem thêm job', 'More jobs')),
                       ),
                   ],
                 ),
@@ -226,16 +243,25 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
         children: [
           Expanded(
             child: Text(
-              'Danh sách proposal (${proposals.length})',
+              tr(
+                'Danh sách proposal (${proposals.length})',
+                'Proposals (${proposals.length})',
+              ),
               style: workspaceText(14, strong: true),
             ),
           ),
           PopupMenuButton<bool>(
-            tooltip: 'Sắp xếp proposal',
+            tooltip: tr('Sắp xếp proposal', 'Sort proposals'),
             onSelected: (value) => setState(() => _shortestFirst = value),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: false, child: Text('Mới nhất')),
-              PopupMenuItem(value: true, child: Text('Thời gian ngắn nhất')),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: false,
+                child: Text(tr('Mới nhất', 'Newest')),
+              ),
+              PopupMenuItem(
+                value: true,
+                child: Text(tr('Thời gian ngắn nhất', 'Shortest time')),
+              ),
             ],
             child: Container(
               constraints: const BoxConstraints(minHeight: 44, maxWidth: 116),
@@ -245,7 +271,9 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
                 children: [
                   Flexible(
                     child: Text(
-                      _shortestFirst ? 'Thời gian' : 'Mới nhất',
+                      _shortestFirst
+                          ? tr('Thời gian', 'Duration')
+                          : tr('Mới nhất', 'Newest'),
                       style: workspaceText(11, strong: true),
                     ),
                   ),
@@ -257,7 +285,12 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
         ],
       ),
     ),
-    if (proposals.isEmpty) const JobPanel(child: Text('Job chưa có proposal.')),
+    if (proposals.isEmpty)
+      JobPanel(
+        child: Text(
+          tr('Job chưa có proposal.', 'This job has no proposals yet.'),
+        ),
+      ),
     for (final p in proposals)
       Padding(
         padding: const EdgeInsets.only(bottom: 7),
@@ -317,19 +350,22 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Từ chối đề xuất?'),
+        title: Text(tr('Từ chối đề xuất?', 'Decline the proposal?')),
         content: Text(
-          '${cardName(cards[p.freelancerId], p.freelancerId)} sẽ được báo là không được chọn. Không hoàn tác được.',
+          tr(
+            '${cardName(cards[p.freelancerId], p.freelancerId)} sẽ được báo là không được chọn. Không hoàn tác được.',
+            '${cardName(cards[p.freelancerId], p.freelancerId)} will be told they were not picked. This cannot be undone.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Hủy'),
+            child: Text(tr('Hủy', 'Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Từ chối'),
+            child: Text(tr('Từ chối', 'Decline')),
           ),
         ],
       ),
@@ -346,19 +382,21 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
       context: context,
       builder: (dialog) => AlertDialog(
         scrollable: true,
-        title: const Text('Tạo hợp đồng'),
+        title: Text(tr('Tạo hợp đồng', 'Create contract')),
         content: Text(
-          'Tạo hợp đồng nháp với $name: ${formatVnd(p.priceVnd)} trong ${p.days} ngày. '
-          'Bạn hoàn tất điều khoản và gửi cho freelancer ký ở mục Hợp đồng.',
+          tr(
+            'Tạo hợp đồng nháp với $name: ${formatVnd(p.priceVnd)} trong ${p.days} ngày. Bạn hoàn tất điều khoản và gửi cho freelancer ký ở mục Hợp đồng.',
+            'Create a draft contract with $name: ${formatVnd(p.priceVnd)} over ${p.days} days. You complete the terms and send it to the freelancer to sign under Contracts.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Hủy'),
+            child: Text(tr('Hủy', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Tạo hợp đồng'),
+            child: Text(tr('Tạo hợp đồng', 'Create contract')),
           ),
         ],
       ),
@@ -370,7 +408,12 @@ class _ManageJobsScreenState extends ConsumerState<ManageJobsScreen> {
           .read(jobsRepositoryProvider)
           .createContract(job.id, p.id);
       if (!mounted) return;
-      _say('Đã tạo hợp đồng nháp với $name.');
+      _say(
+        tr(
+          'Đã tạo hợp đồng nháp với $name.',
+          'Draft contract created with $name.',
+        ),
+      );
       context.push(RouteNames.contractPath(id));
     } catch (e) {
       if (mounted) _say(errorText(e));
@@ -391,12 +434,18 @@ class _ProposalMetrics extends StatelessWidget {
     int count(bool Function(Proposal) test) => proposals.where(test).length;
     final stats = [
       ('${proposals.length}', 'Proposal'),
-      ('${count((p) => p.clientStatus != ClientStatus.newly)}', 'Đã xem'),
+      (
+        '${count((p) => p.clientStatus != ClientStatus.newly)}',
+        tr('Đã xem', 'Viewed'),
+      ),
       (
         '${count((p) => p.clientStatus == ClientStatus.shortlisted)}',
-        'Đã chọn',
+        tr('Đã chọn', 'Selected'),
       ),
-      (days == null || days < 0 ? '—' : '$days ngày', 'Còn lại'),
+      (
+        days == null || days < 0 ? '—' : tr('$days ngày', '$days days'),
+        tr('Còn lại', 'Left'),
+      ),
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -461,7 +510,7 @@ class ProposalCard extends StatelessWidget {
         children: [
           if (onSelect != null)
             Semantics(
-              label: 'Chọn $name',
+              label: tr('Chọn $name', 'Pick $name'),
               child: Checkbox(
                 value: selected,
                 onChanged: rejected ? null : (_) => onSelect!(),
@@ -484,7 +533,10 @@ class ProposalCard extends StatelessWidget {
                           if (card != null && card!.ratingCount > 0)
                             WorkspaceMeta(
                               Icons.star_rounded,
-                              '${card!.ratingAvg.toStringAsFixed(1)} (${card!.ratingCount} đánh giá)',
+                              tr(
+                                '${card!.ratingAvg.toStringAsFixed(1)} (${card!.ratingCount} đánh giá)',
+                                '${card!.ratingAvg.toStringAsFixed(1)} (${card!.ratingCount} reviews)',
+                              ),
                               size: 10,
                             )
                           else if (card?.headline case final h?)
@@ -504,7 +556,10 @@ class ProposalCard extends StatelessWidget {
                           ),
                           WorkspaceMeta(
                             Icons.schedule,
-                            '${proposal.days} ngày',
+                            tr(
+                              '${proposal.days} ngày',
+                              '${proposal.days} days',
+                            ),
                             size: 10,
                           ),
                         ],
@@ -529,7 +584,9 @@ class ProposalCard extends StatelessWidget {
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: WorkspaceBadge(
-                        rejected ? 'Đã từ chối' : 'Trong danh sách chọn',
+                        rejected
+                            ? tr('Đã từ chối', 'Declined')
+                            : tr('Trong danh sách chọn', 'Shortlisted'),
                         neutral: rejected,
                       ),
                     ),
@@ -541,7 +598,7 @@ class ProposalCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: JobAction(
-                            label: 'Từ chối',
+                            label: tr('Từ chối', 'Decline'),
                             outlined: true,
                             compact: true,
                             onPressed: onReject,
@@ -551,7 +608,7 @@ class ProposalCard extends StatelessWidget {
                           const SizedBox(width: 6),
                           Expanded(
                             child: JobAction(
-                              label: 'Đưa vào danh sách chọn',
+                              label: tr('Đưa vào danh sách chọn', 'Shortlist'),
                               compact: true,
                               onPressed: onShortlist,
                             ),

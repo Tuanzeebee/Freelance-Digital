@@ -266,7 +266,7 @@ const COLUMNS: Record<string, [string, string]> = {
   asset_type: ['Loại tài sản', 'Asset type'],
   sale_status: ['Trạng thái bán', 'Sale status'],
   license: ['Giấy phép', 'License'],
-  detection_verdict: ['Kết quả kiểm duyệt', 'Detection verdict'],
+  detection_verdict: ['Kết quả đối chiếu đã lưu (thô)', 'Stored detection verdict (raw)'],
   size_bytes: ['Dung lượng (byte)', 'Size (bytes)'],
   popularity: ['Độ phổ biến', 'Popularity'],
   listed_at: ['Đăng bán lúc', 'Listed'],

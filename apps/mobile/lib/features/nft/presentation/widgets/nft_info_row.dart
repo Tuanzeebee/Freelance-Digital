@@ -44,7 +44,7 @@ class NftInfoRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          const Icon(Icons.copy_outlined, size: 14, color: AppColors.textHint),
+          Icon(Icons.copy_outlined, size: 14, color: AppColors.textHint),
         ],
       ),
     );

@@ -15,13 +15,20 @@ import asyncio
 import json
 import logging
 import os
+from collections import Counter
 from dataclasses import asdict
 
 import httpx
 
 from app.similarity.detection import policy
-from app.similarity.detection.engine import DetectionEngine, get_engine, project_of
-from app.similarity.detection.project_score import aggregate
+from app.similarity.detection.engine import (
+    DetectionEngine,
+    ScanResult,
+    get_engine,
+    project_of,
+    public_level,
+)
+from app.similarity.detection.project_score import aggregate, rank
 
 log = logging.getLogger("similarity.consumer")
 
@@ -60,6 +67,32 @@ def _unknown_owner(_project: str) -> str | None:
     return None
 
 
+def _coverage(scan: ScanResult, engine: DetectionEngine) -> dict:
+    """What the scan compared, so that no reader can take silence for a clean result."""
+    if not scan.files:
+        status = "none"
+    elif scan.partial or scan.files_limited or scan.skipped:
+        status = "partial"
+    else:
+        status = "full"
+    return {
+        "status": status,
+        "files_total": scan.files_total,
+        "files_compared": len(scan.files),
+        "files_limited": scan.files_limited,
+        "skipped": scan.skipped,
+        "languages": dict(sorted(Counter(f.lang for f in scan.files).items())),
+        "reference": engine.reference(),
+    }
+
+
+def _level(top, files) -> str:
+    """Band of the strongest match; "" when nothing was compared."""
+    if top:
+        return top.level
+    return public_level(max((f.level for f in files), key=rank)) if files else ""
+
+
 def handle_asset_uploaded(
     event: dict,
     engine: DetectionEngine,
@@ -86,18 +119,21 @@ def handle_asset_uploaded(
         )
     except Exception as exc:  # every failure must become an event
         log.exception("detection failed for asset %s", base["asset_id"])
-        return {**base, "verdict": "ERROR", "error": f"{type(exc).__name__}: {exc}"}
+        # Only the type: the message of an HTTP error quotes the presigned MinIO URL (internal host,
+        # access key id, signature), and asset-service shows this field to the seller.
+        return {**base, "verdict": "ERROR", "error": type(exc).__name__}
 
     top = matches[0] if matches else None
     verdict = policy.decide(
         top.level if top else None,
         same_owner=top is not None and owner_of(top.project) == base["owner_id"],
+        files_compared=len(scan.files),
     )
 
     payload = {
         **base,
         "verdict": verdict,
-        "level": top.level if top else "safe",
+        "level": _level(top, scan.files),
         "project_matches": [asdict(m) for m in matches[:5]],
         "evidence": [
             {"path": f.path, "score": f.score, "level": f.level, "matched_spans": f.matched_spans}
@@ -110,6 +146,7 @@ def handle_asset_uploaded(
             "suspects": sum(1 for f in scan.files if f.is_suspect),
             "partial": scan.partial,
             "elapsed_ms": scan.elapsed_ms,
+            "coverage": _coverage(scan, engine),
         },
         "error": None,
     }

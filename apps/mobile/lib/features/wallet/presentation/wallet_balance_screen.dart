@@ -18,6 +18,7 @@ import '../data/wallet_preview.dart';
 import '../data/wallet_repository.dart';
 import '../providers/wallet_providers.dart';
 import 'widgets/wallet_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// P7 (X15): no deposit / withdraw / transfer / stake. VND sits in escrow
 /// per order; AVAX is only the linked wallet's Fuji balance (demo).
@@ -38,10 +39,18 @@ class WalletBalanceScreen extends ConsumerWidget {
     final store = ref.watch(appConfigProvider).storeBuild;
     return WalletFrame(
       inbox: inbox,
-      title: store ? 'Thu nhập & chi tiêu' : 'Ví của bạn',
+      title: store
+          ? tr('Thu nhập & chi tiêu', 'Income & spending')
+          : tr('Ví của bạn', 'Your wallet'),
       subtitle: store
-          ? 'Tiền bảo chứng theo đơn hàng của bạn'
-          : 'Tiền bảo chứng theo đơn hàng và ví blockchain của bạn',
+          ? tr(
+              'Tiền bảo chứng theo đơn hàng của bạn',
+              'Money held for your orders',
+            )
+          : tr(
+              'Tiền bảo chứng theo đơn hàng và ví blockchain của bạn',
+              'Money held for your orders and your blockchain wallet',
+            ),
       children: [
         if (!store) ...[
           _BalanceCard(address: ref.watch(walletAddressProvider).value),
@@ -53,27 +62,27 @@ class WalletBalanceScreen extends ConsumerWidget {
           data: (s) => _summary(context, s),
         ),
         const SizedBox(height: 12),
-        const WalletPanel(
+        WalletPanel(
           padding: EdgeInsets.zero,
           child: Column(
             children: [
               _WalletLink(
-                'Lịch sử giao dịch',
+                tr('Lịch sử giao dịch', 'Transaction history'),
                 Icons.receipt_long_outlined,
                 RouteNames.walletHistory,
               ),
               _WalletLink(
-                'Thu nhập',
+                tr('Thu nhập', 'Income'),
                 Icons.trending_up_rounded,
                 RouteNames.walletEarnings,
               ),
               _WalletLink(
-                'Chi tiêu',
+                tr('Chi tiêu', 'Spending'),
                 Icons.bar_chart_rounded,
                 RouteNames.walletSpending,
               ),
               _WalletLink(
-                'Tài khoản nhận tiền',
+                tr('Tài khoản nhận tiền', 'Payout account'),
                 Icons.account_balance_outlined,
                 RouteNames.profilePayout,
               ),
@@ -91,32 +100,41 @@ class WalletBalanceScreen extends ConsumerWidget {
         for (final (i, (title, caption, amount, icon, color, flow))
             in <(String, String, int, IconData, Color, WalletFlow)>[
               (
-                'Đang bảo chứng',
-                'đơn bán trong thời hạn khiếu nại',
+                tr('Đang bảo chứng', 'Held'),
+                tr(
+                  'đơn bán trong thời hạn khiếu nại',
+                  'sales in their claim period',
+                ),
                 s.sellerInEscrow + s.sellerHoldback,
                 Icons.lock_outline_rounded,
                 RefTokens.warnText,
                 WalletFlow.income,
               ),
               (
-                'Chờ chi trả',
-                'sẽ chuyển vào tài khoản nhận tiền',
+                tr('Chờ chi trả', 'Awaiting payout'),
+                tr(
+                  'sẽ chuyển vào tài khoản nhận tiền',
+                  'goes to your payout account',
+                ),
                 s.sellerScheduled,
                 Icons.schedule_rounded,
                 RefTokens.blue,
                 WalletFlow.income,
               ),
               (
-                'Đã nhận',
-                'đã chuyển cho bạn',
+                tr('Đã nhận', 'Received'),
+                tr('đã chuyển cho bạn', 'paid to you'),
                 s.sellerPaidOut,
                 Icons.account_balance_wallet_outlined,
                 RefTokens.successText,
                 WalletFlow.income,
               ),
               (
-                'Đơn mua đang giữ',
-                'tiền bạn trả, chưa chuyển cho người bán',
+                tr('Đơn mua đang giữ', 'Purchases held'),
+                tr(
+                  'tiền bạn trả, chưa chuyển cho người bán',
+                  'money you paid, not yet sent to the seller',
+                ),
                 s.buyerInEscrow,
                 Icons.shopping_bag_outlined,
                 AppColors.aiAccent,
@@ -124,15 +142,15 @@ class WalletBalanceScreen extends ConsumerWidget {
               ),
               if (s.buyerRefunded > 0)
                 (
-                  'Đã hoàn',
-                  'về tài khoản đã thanh toán',
+                  tr('Đã hoàn', 'Refunded'),
+                  tr('về tài khoản đã thanh toán', 'to the account that paid'),
                   s.buyerRefunded,
                   Icons.undo_rounded,
                   RefTokens.cardMeta,
                   WalletFlow.spending,
                 ),
             ].indexed) ...[
-          if (i > 0) const Divider(height: 1, color: RefTokens.statDivider),
+          if (i > 0) Divider(height: 1, color: RefTokens.statDivider),
           _BalanceRow(
             title,
             caption,
@@ -158,7 +176,11 @@ class _BalanceCard extends ConsumerWidget {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Đã sao chép địa chỉ ví.')),
+          SnackBar(
+            content: Text(
+              tr('Đã sao chép địa chỉ ví.', 'Wallet address copied.'),
+            ),
+          ),
         );
     }
   }
@@ -208,13 +230,16 @@ class _BalanceCard extends ConsumerWidget {
               ),
               const SizedBox(height: 7),
               AppText.display(switch (balance) {
-                null => 'Chưa liên kết ví',
+                null => tr('Chưa liên kết ví', 'No wallet linked'),
                 AsyncValue(:final value?) => '$value AVAX',
                 AsyncValue(hasError: true) => '— AVAX',
                 _ => '… AVAX',
               }, color: Colors.white),
-              const AppText.bodySM(
-                'Số dư ví trên mạng thử nghiệm, không quy đổi ra VND',
+              AppText.bodySM(
+                tr(
+                  'Số dư ví trên mạng thử nghiệm, không quy đổi ra VND',
+                  'Wallet balance on the test network, not convertible to VND',
+                ),
                 color: AppColors.textOnDarkSub,
               ),
               const SizedBox(height: 7),
@@ -246,7 +271,10 @@ class _BalanceCard extends ConsumerWidget {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Sao chép địa chỉ ví',
+                        tooltip: tr(
+                          'Sao chép địa chỉ ví',
+                          'Copy wallet address',
+                        ),
                         icon: const Icon(
                           Icons.copy_rounded,
                           size: 16,
@@ -262,7 +290,7 @@ class _BalanceCard extends ConsumerWidget {
                 TextButton(
                   onPressed: () => context.push(RouteNames.settingsWallets),
                   style: TextButton.styleFrom(foregroundColor: Colors.white),
-                  child: const Text('Liên kết ví'),
+                  child: Text(tr('Liên kết ví', 'Link wallet')),
                 ),
               ],
             ],
@@ -315,11 +343,7 @@ class _BalanceRow extends StatelessWidget {
               align: TextAlign.end,
             ),
           ),
-          const Icon(
-            Icons.chevron_right_rounded,
-            size: 18,
-            color: RefTokens.ink,
-          ),
+          Icon(Icons.chevron_right_rounded, size: 18, color: RefTokens.ink),
         ],
       ),
     ),

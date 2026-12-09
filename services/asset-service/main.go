@@ -66,6 +66,7 @@ func main() {
 		uploadUC.WebBaseURL = cfg.WebBaseURL
 	}
 	statusUC := usecase.NewStatusUsecase(assetRepo)
+	statusUC.EvidenceEnabled = cfg.EvidenceEnabled
 	registrationUC := usecase.NewRegistrationUsecase(assetRepo, cfg.ExplorerBase)
 
 	rdb, err := redisx.New(ctx, cfg.RedisURL)
@@ -88,7 +89,7 @@ func main() {
 
 	// State machine consumer: detection + registry outcomes → Postgres. The
 	// outbox relay runs in asset-worker.
-	go publisher.ConsumeForever(ctx, queue.StatusQueue, []queue.Binding{
+	statusBindings := []queue.Binding{
 		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicDetectionCompleted, Handle: statusUC.ApplyDetection},
 		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicRegistryConfirmed, Handle: statusUC.ApplyRegistry},
 		{Exchange: queue.ExchangeAssetEvents, RoutingKey: usecase.TopicAttestationIssued, Handle: registrationUC.ApplyAttestation},
@@ -107,7 +108,15 @@ func main() {
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicViolationRestored, Handle: marketUC.ApplyViolationRestored},
 		// ADR-035: NSFW verdicts on preview images.
 		{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicImageModeratedAsset, Handle: imageUC.HandleModerated},
-	})
+	}
+	if cfg.EvidenceEnabled { // PE-1: anchor results of evidence batches (other services' batches are ignored)
+		marketUC.SetEvidence(repository.NewEvidenceRepository(pool), cfg.EvidencePublicKeys, cfg.ExplorerBase)
+		anchorUC := usecase.NewEvidenceAnchor(repository.NewEvidenceRepository(pool), cfg.EvidenceAnchorRetry)
+		statusBindings = append(statusBindings,
+			queue.Binding{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorConfirmed, Handle: anchorUC.ApplyConfirmed},
+			queue.Binding{Exchange: queue.ExchangePlatformEvents, RoutingKey: usecase.TopicAnchorFailed, Handle: anchorUC.ApplyFailed})
+	}
+	go publisher.ConsumeForever(ctx, queue.StatusQueue, statusBindings)
 	// Images still pending moderation are asked for again (lost message,
 	// ai-service down). Replicas may overlap: each image is re-checked under
 	// its row lock, so one request goes out per period.
@@ -145,6 +154,12 @@ func main() {
 		Commerce: commerceUC, Moderation: usecase.NewModerationUsecase(assetRepo), Images: imageUC,
 		Cart:   usecase.NewCartUsecase(assetRepo, repository.NewCartRepository(pool)),
 		Limits: limitUC,
+		Previews: usecase.NewPreviewUsecase(assetRepo, repository.NewPreviewRepository(pool), cfg.PreviewEnabled).
+			WithServing(redisx.NewPreviewKeys(rdb), store, cfg.BucketMedia). // PE-1 Part C: 404 while the flag is off
+			WithPDF(cfg.PreviewPDFEnabled).                                  // Part D: pdf hidden while off
+			WithOffice(cfg.PreviewOfficeEnabled).                            // PE-2: office hidden while off (or pdf off)
+			WithSite(cfg.PreviewSiteEnabled).                                // PE-2 Part B: sites hidden while off
+			WithSiteSessions(store, cfg.BucketPreviews, cfg.PreviewSiteKey, cfg.PreviewSiteURL),
 	}, redisx.NewRateLimiter(rdb)).Register(app, requireIdentity, optionalIdentity)
 
 	// --- Run with graceful shutdown

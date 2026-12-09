@@ -9,6 +9,7 @@ import '../../../../core/config/theme/app_spacing.dart';
 import '../../../../shared/widgets/store_purchase_notice.dart';
 import 'home_artwork.dart';
 import 'home_icons.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class HeroCard extends StatefulWidget {
   const HeroCard({super.key, required this.onExplorePressed});
@@ -20,45 +21,76 @@ class HeroCard extends StatefulWidget {
 }
 
 class _HeroCardState extends State<HeroCard> {
-  static const _slides = [
+  static List<(String, String, String)> get _slides => [
     (
       'AI Matching\nSmart Escrow\nNFT Ownership',
-      'An toàn hơn. Công bằng hơn.\nGiá trị thật cho tài sản số.',
-      'Khám phá ngay',
+      tr(
+        'Rõ ràng hơn. Công bằng hơn.\nGiá trị thật cho tài sản số.',
+        'Clearer. Fairer.\nReal value for digital assets.',
+      ),
+      tr('Khám phá ngay', 'Explore now'),
     ),
     (
       'AI Matching',
-      'Tìm công việc phù hợp\nvới kỹ năng của bạn.',
+      tr(
+        'Tìm công việc phù hợp\nvới kỹ năng của bạn.',
+        'Find work that fits\nyour skills.',
+      ),
       'Xem AI Matching',
     ),
     (
       'Smart Escrow',
-      'Theo dõi đơn hàng\nvà khoản tiền bảo chứng.',
-      'Xem đơn hàng',
+      tr(
+        'Theo dõi đơn hàng\nvà khoản tiền bảo chứng.',
+        'Track your orders\nand the money held for them.',
+      ),
+      tr('Xem đơn hàng', 'View orders'),
     ),
     (
       'NFT Ownership',
-      'Xem tài sản số và\nPortfolio on-chain.',
+      tr(
+        'Xem tài sản số và\nPortfolio on-chain.',
+        'See your digital assets\nand on-chain portfolio.',
+      ),
       'Xem portfolio',
     ),
   ];
 
   /// Play build (ADR-055): same slide order, no escrow, NFT or on-chain wording.
-  static const _storeSlides = [
+  static List<(String, String, String)> get _storeSlides => [
     (
-      'Freelance\nHợp đồng\nTài sản số',
-      'Tìm việc, quản lý hợp đồng\nvà tài sản số của bạn.',
-      'Khám phá ngay',
+      tr(
+        'Freelance\nHợp đồng\nTài sản số',
+        'Freelance\nContracts\nDigital assets',
+      ),
+      tr(
+        'Tìm việc, quản lý hợp đồng\nvà tài sản số của bạn.',
+        'Find work, manage contracts\nand your digital assets.',
+      ),
+      tr('Khám phá ngay', 'Explore now'),
     ),
     (
       'AI Matching',
-      'Tìm công việc phù hợp\nvới kỹ năng của bạn.',
+      tr(
+        'Tìm công việc phù hợp\nvới kỹ năng của bạn.',
+        'Find work that fits\nyour skills.',
+      ),
       'Xem AI Matching',
     ),
-    ('Đơn hàng', 'Theo dõi đơn hàng\nvà tiến độ bàn giao.', 'Xem đơn hàng'),
     (
-      'Hồ sơ năng lực',
-      'Xem tài sản số\nvà portfolio của bạn.',
+      tr('Đơn hàng', 'Orders'),
+      tr(
+        'Theo dõi đơn hàng\nvà tiến độ bàn giao.',
+        'Track orders\nand delivery progress.',
+      ),
+      tr('Xem đơn hàng', 'View orders'),
+    ),
+    (
+      tr('Hồ sơ năng lực', 'Portfolio'),
+      tr(
+        'Xem tài sản số\nvà portfolio của bạn.',
+        'See your digital assets\nand portfolio.',
+      ),
       'Xem portfolio',
     ),
   ];
@@ -74,7 +106,10 @@ class _HeroCardState extends State<HeroCard> {
   Widget _buildHero(BuildContext context, double width) {
     final store = storeBuildOf(context);
     final slides = store ? _storeSlides : _slides;
-    const badge = 'Marketplace tài sản số & Freelance';
+    final badge = tr(
+      'Marketplace tài sản số & Freelance',
+      'Digital asset marketplace & freelance',
+    );
     final badgeStyle = AppTypography.bodySM.copyWith(
       color: AppColors.textOnDark,
       height: 1.15,
@@ -120,27 +155,27 @@ class _HeroCardState extends State<HeroCard> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // The artwork shows an NFT badge, so the Play build leaves it out.
-              if (!store)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  height: height * 0.94,
-                  // The artwork is near square: cap its width on wide screens
-                  // so BoxFit.fill does not stretch it.
-                  width: math.min(width * 0.47, height * 0.94 * 1.1),
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [Colors.transparent, Colors.white, Colors.white],
-                      stops: [0, 0.19, 1],
-                    ).createShader(bounds),
-                    child: Opacity(
-                      opacity: compact ? 0.2 : 1,
-                      child: const HomeArtwork('hero', fit: BoxFit.fill),
-                    ),
+              // Trust artwork (shield, signed contract, lock): no NFT or
+              // crypto imagery, so the Play build shows it too.
+              Positioned(
+                top: 0,
+                right: 0,
+                height: height * 0.94,
+                // The artwork is near square: cap its width on wide screens
+                // so BoxFit.fill does not stretch it.
+                width: math.min(width * 0.47, height * 0.94 * 1.1),
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (bounds) => const LinearGradient(
+                    colors: [Colors.transparent, Colors.white, Colors.white],
+                    stops: [0, 0.19, 1],
+                  ).createShader(bounds),
+                  child: Opacity(
+                    opacity: compact ? 0.2 : 1,
+                    child: const HomeArtwork('hero', fit: BoxFit.fill),
                   ),
                 ),
+              ),
               PageView.builder(
                 itemCount: slides.length,
                 onPageChanged: (page) => setState(() => _active = page),
@@ -193,7 +228,7 @@ class _HeroCardState extends State<HeroCard> {
                             onPressed: () => widget.onExplorePressed(index),
                             style: FilledButton.styleFrom(
                               backgroundColor: Colors.white,
-                              foregroundColor: AppColors.textPrimary,
+                              foregroundColor: AppColors.textOnLight,
                               minimumSize: const Size(44, 44),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,

@@ -7,11 +7,12 @@ import '../../../../core/config/theme/app_typography.dart';
 import '../../../../shared/widgets/async_view.dart';
 import '../../data/inbox_preview.dart';
 import '../../data/safety_repository.dart';
+import '../../../../core/config/app_prefs.dart';
 
-const _titles = {
-  ReportKind.user: 'Báo cáo người dùng',
-  ReportKind.message: 'Báo cáo tin nhắn',
-  ReportKind.job: 'Báo cáo job',
+Map<ReportKind, String> get _titles => {
+  ReportKind.user: tr('Báo cáo người dùng', 'Report user'),
+  ReportKind.message: tr('Báo cáo tin nhắn', 'Report message'),
+  ReportKind.job: tr('Báo cáo job', 'Report job'),
 };
 
 /// Reports a person, message or job. [onBlock] adds the `Chặn người này`
@@ -87,15 +88,18 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text(
-        'Đã nhận báo cáo. Prova sẽ xem xét.',
+      Text(
+        tr(
+          'Đã nhận báo cáo. Prova sẽ xem xét.',
+          'Report received. Prova will review it.',
+        ),
         style: AppTypography.headingLG,
       ),
       const SizedBox(height: AppSpacing.xl),
       if (widget.canBlock) ...[
         OutlinedButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Chặn người này'),
+          child: Text(tr('Chặn người này', 'Block this person')),
         ),
         const SizedBox(height: AppSpacing.sm),
       ],
@@ -132,8 +136,8 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
         minLines: 2,
         maxLines: 4,
         maxLength: reportNoteMax,
-        decoration: const InputDecoration(
-          labelText: 'Ghi chú (không bắt buộc)',
+        decoration: InputDecoration(
+          labelText: tr('Ghi chú (không bắt buộc)', 'Note (optional)'),
         ),
       ),
       if (_error case final error?) ...[
@@ -146,7 +150,7 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
       const SizedBox(height: AppSpacing.md),
       FilledButton(
         onPressed: _reason == null || _busy ? null : _send,
-        child: const Text('Gửi báo cáo'),
+        child: Text(tr('Gửi báo cáo', 'Send report')),
       ),
     ],
   );
@@ -171,10 +175,13 @@ class ReportMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<void>(
-    tooltip: 'Tuỳ chọn khác',
+    tooltip: tr('Tuỳ chọn khác', 'More options'),
     icon: const Icon(Icons.more_horiz_rounded),
     itemBuilder: (_) => [
-      PopupMenuItem<void>(onTap: onReport, child: const Text('Báo cáo')),
+      PopupMenuItem<void>(
+        onTap: onReport,
+        child: Text(tr('Báo cáo', 'Report')),
+      ),
     ],
   );
 }
@@ -191,19 +198,21 @@ Future<void> blockUser(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
-      title: Text('Chặn $name?'),
+      title: Text(tr('Chặn $name?', 'Block $name?')),
       content: Text(
-        'Hai bên sẽ không nhắn tin hoặc gọi cho nhau được. '
-        '$name không nhận được thông báo về việc này.',
+        tr(
+          'Hai bên sẽ không nhắn tin hoặc gọi cho nhau được. $name không nhận được thông báo về việc này.',
+          'Neither of you will be able to message or call the other. $name is not told about this.',
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialog),
-          child: const Text('Huỷ'),
+          child: Text(tr('Huỷ', 'Cancel')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(dialog, true),
-          child: const Text('Chặn'),
+          child: Text(tr('Chặn', 'Block')),
         ),
       ],
     ),
@@ -215,7 +224,7 @@ Future<void> blockUser(
     accountId,
     name,
     true,
-    done: announce ? 'Đã chặn $name' : null,
+    done: announce ? tr('Đã chặn $name', 'Blocked $name') : null,
   );
 }
 

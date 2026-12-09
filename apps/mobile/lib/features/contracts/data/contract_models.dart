@@ -1,4 +1,5 @@
 import '../../jobs/data/job_models.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Contracts of a hired job (job-service ADR-017, Đợt 3; web
 /// `lib/contracts.ts` + `lib/deliveries.ts`). Read straight from the JSON:
@@ -15,16 +16,18 @@ bool _b(Object? v) => v == true;
 DateTime? _t(Object? v) => v is String ? DateTime.tryParse(v) : null;
 
 enum ContractStatus {
-  draft('Nháp'),
-  sent('Chờ ký'),
-  signed('Đã ký'),
-  declined('Bị từ chối'),
-  cancelled('Đã huỷ'),
-  terminated('Đã chấm dứt'),
-  completed('Hoàn tất');
+  draft('Nháp', 'Draft'),
+  sent('Chờ ký', 'Awaiting signature'),
+  signed('Đã ký', 'Signed'),
+  declined('Bị từ chối', 'Rejected'),
+  cancelled('Đã huỷ', 'Cancelled'),
+  terminated('Đã chấm dứt', 'Terminated'),
+  completed('Hoàn tất', 'Completed');
 
-  const ContractStatus(this.label);
-  final String label;
+  const ContractStatus(this._label, [this._labelEn]);
+  final String _label;
+  final String? _labelEn;
+  String get label => _labelEn == null ? _label : tr(_label, _labelEn);
 
   static ContractStatus of(String v) =>
       values.where((s) => s.name == v).firstOrNull ?? draft;
@@ -41,22 +44,34 @@ enum PartyRole {
       values.where((r) => r.name == v).firstOrNull;
 }
 
-const rightsLabels = {
-  'assignment': 'Chuyển nhượng quyền tài sản',
-  'exclusive_license': 'License độc quyền',
-  'non_exclusive_license': 'License không độc quyền',
+Map<String, String> get rightsLabels => {
+  'assignment': tr('Chuyển nhượng quyền tài sản', 'Transfer of rights'),
+  'exclusive_license': tr('License độc quyền', 'Exclusive license'),
+  'non_exclusive_license': tr(
+    'License không độc quyền',
+    'Non-exclusive license',
+  ),
 };
 
-const portfolioLabels = {
-  'none': 'Không được đưa vào portfolio',
-  'after_days': 'Được đưa vào sau một số ngày',
-  'allowed': 'Được đưa vào portfolio',
+Map<String, String> get portfolioLabels => {
+  'none': tr('Không được đưa vào portfolio', 'Not allowed in portfolio'),
+  'after_days': tr(
+    'Được đưa vào sau một số ngày',
+    'Allowed after a number of days',
+  ),
+  'allowed': tr('Được đưa vào portfolio', 'Allowed in portfolio'),
 };
 
 /// Shown on every contract screen (web `CONTRACT_NOTICES`).
-const contractNotices = [
-  'Bản demo: Prova chưa thu, giữ hay chi tiền cho hợp đồng này.',
-  'Mẫu hợp đồng chưa được luật sư xem.',
+List<String> get contractNotices => [
+  tr(
+    'Bản demo: Prova chưa thu, giữ hay chi tiền cho hợp đồng này.',
+    'Demo: Prova does not collect, hold or pay money for this contract.',
+  ),
+  tr(
+    'Mẫu hợp đồng chưa được luật sư xem.',
+    'This contract template has not been reviewed by a lawyer.',
+  ),
 ];
 
 class Milestone {
@@ -316,14 +331,16 @@ class ProgressView {
 }
 
 enum MilestoneState {
-  open('Chưa nộp'),
-  inReview('Chờ nghiệm thu'),
-  revisionRequested('Yêu cầu sửa'),
-  accepted('Đã nghiệm thu'),
-  autoAccepted('Tự nghiệm thu (hết hạn)');
+  open('Chưa nộp', 'Not submitted'),
+  inReview('Chờ nghiệm thu', 'Awaiting review'),
+  revisionRequested('Yêu cầu sửa', 'Request changes'),
+  accepted('Đã nghiệm thu', 'Accepted'),
+  autoAccepted('Tự nghiệm thu (hết hạn)', 'Auto-accepted (review expired)');
 
-  const MilestoneState(this.label);
-  final String label;
+  const MilestoneState(this._label, [this._labelEn]);
+  final String _label;
+  final String? _labelEn;
+  String get label => _labelEn == null ? _label : tr(_label, _labelEn);
 
   static MilestoneState of(String v) => switch (v) {
     'in_review' => inReview,
@@ -574,43 +591,65 @@ typedef TerminationReason = ({
   bool clientOnly,
 });
 
-const terminationReasons = <TerminationReason>[
+List<TerminationReason> get terminationReasons => [
   (
     code: 'personal',
-    label: 'Lý do cá nhân / quá tải',
-    sample: 'Vì lý do cá nhân, tôi không thể tiếp tục thực hiện hợp đồng này.',
+    label: tr('Lý do cá nhân / quá tải', 'Personal reasons / overload'),
+    sample: tr(
+      'Vì lý do cá nhân, tôi không thể tiếp tục thực hiện hợp đồng này.',
+      'For personal reasons, I cannot continue with this contract.',
+    ),
     clientOnly: false,
   ),
   (
     code: 'out_of_scope',
-    label: 'Yêu cầu ngoài phạm vi',
-    sample: 'Các yêu cầu mới nằm ngoài phạm vi đã thoả thuận trong hợp đồng.',
+    label: tr('Yêu cầu ngoài phạm vi', 'Out-of-scope requests'),
+    sample: tr(
+      'Các yêu cầu mới nằm ngoài phạm vi đã thoả thuận trong hợp đồng.',
+      'The new requests are outside the scope agreed in the contract.',
+    ),
     clientOnly: false,
   ),
   (
     code: 'unreachable',
-    label: 'Không liên lạc được bên kia',
-    sample:
-        'Tôi đã nhiều lần liên lạc nhưng không nhận được phản hồi từ bên kia.',
+    label: tr('Không liên lạc được bên kia', 'Cannot reach the other party'),
+    sample: tr(
+      'Tôi đã nhiều lần liên lạc nhưng không nhận được phản hồi từ bên kia.',
+      'I have tried to reach the other party many times without a reply.',
+    ),
     clientOnly: false,
   ),
   (
     code: 'late',
-    label: 'Freelancer không bắt đầu hoặc trễ hạn',
-    sample:
-        'Freelancer chưa bắt đầu hoặc đã trễ hạn so với kế hoạch đã thoả thuận.',
+    label: tr(
+      'Freelancer không bắt đầu hoặc trễ hạn',
+      'Freelancer did not start or is late',
+    ),
+    sample: tr(
+      'Freelancer chưa bắt đầu hoặc đã trễ hạn so với kế hoạch đã thoả thuận.',
+      'The freelancer has not started or is behind the agreed plan.',
+    ),
     clientOnly: true,
   ),
   (
     code: 'quality',
-    label: 'Chất lượng không đạt tiêu chí',
-    sample: 'Sản phẩm bàn giao chưa đạt tiêu chí nghiệm thu đã thoả thuận.',
+    label: tr(
+      'Chất lượng không đạt tiêu chí',
+      'Quality does not meet the criteria',
+    ),
+    sample: tr(
+      'Sản phẩm bàn giao chưa đạt tiêu chí nghiệm thu đã thoả thuận.',
+      'The deliverables do not meet the agreed acceptance criteria.',
+    ),
     clientOnly: true,
   ),
   (
     code: 'other',
-    label: 'Khác',
-    sample: 'Tôi cần chấm dứt hợp đồng vì lý do sau:',
+    label: tr('Khác', 'Other'),
+    sample: tr(
+      'Tôi cần chấm dứt hợp đồng vì lý do sau:',
+      'I need to end this contract for the following reason:',
+    ),
     clientOnly: false,
   ),
 ];
@@ -627,35 +666,65 @@ String terminationReasonLabel(String code) =>
 String reminderText(ContractReminder r) {
   final n = r.milestoneSeq;
   final text = switch (r.kind) {
-    'plan_missing' => 'Chưa xác nhận ngày bắt đầu',
-    'start_due' => 'Đã tới ngày bắt đầu mà chưa có cập nhật',
-    'start_overdue' => 'Quá ngày bắt đầu mà chưa có cập nhật',
-    'start_final' => 'Vẫn chưa phản hồi sau cảnh báo',
-    'milestone_due_soon' => 'Milestone $n sắp đến hạn',
-    'milestone_overdue' => 'Milestone $n đã quá hạn',
-    'review_due_soon' => 'Milestone $n sắp hết hạn nghiệm thu',
-    'review_overdue' => 'Milestone $n đã quá hạn nghiệm thu',
+    'plan_missing' => tr(
+      'Chưa xác nhận ngày bắt đầu',
+      'Start date not confirmed',
+    ),
+    'start_due' => tr(
+      'Đã tới ngày bắt đầu mà chưa có cập nhật',
+      'Start date reached with no update',
+    ),
+    'start_overdue' => tr(
+      'Quá ngày bắt đầu mà chưa có cập nhật',
+      'Past the start date with no update',
+    ),
+    'start_final' => tr(
+      'Vẫn chưa phản hồi sau cảnh báo',
+      'Still no reply after the warning',
+    ),
+    'milestone_due_soon' => tr(
+      'Milestone $n sắp đến hạn',
+      'Milestone $n is due soon',
+    ),
+    'milestone_overdue' => tr(
+      'Milestone $n đã quá hạn',
+      'Milestone $n is overdue',
+    ),
+    'review_due_soon' => tr(
+      'Milestone $n sắp hết hạn nghiệm thu',
+      'Milestone $n review period ends soon',
+    ),
+    'review_overdue' => tr(
+      'Milestone $n đã quá hạn nghiệm thu',
+      'Milestone $n review period is over',
+    ),
     _ => r.kind,
   };
-  return '$text (cấp ${r.level})';
+  return tr('$text (cấp ${r.level})', '$text (level ${r.level})');
 }
 
 /// Progress note chips (web `PROGRESS_CHIPS`); `late` also proposes an
 /// expected date two days out.
-const progressChips = [
+List<({String code, String label, String text})> get progressChips => [
   (
     code: 'on_track',
-    label: 'Đúng tiến độ',
-    text: 'Công việc đang đúng tiến độ.',
+    label: tr('Đúng tiến độ', 'On track'),
+    text: tr('Công việc đang đúng tiến độ.', 'Work is on track.'),
   ),
   (
     code: 'late',
-    label: 'Chậm 1–2 ngày',
-    text: 'Công việc chậm khoảng 1–2 ngày so với kế hoạch.',
+    label: tr('Chậm 1–2 ngày', '1–2 days behind'),
+    text: tr(
+      'Công việc chậm khoảng 1–2 ngày so với kế hoạch.',
+      'Work is about 1–2 days behind plan.',
+    ),
   ),
   (
     code: 'needs_client',
-    label: 'Cần client phản hồi',
-    text: 'Tôi cần client phản hồi để tiếp tục.',
+    label: tr('Cần client phản hồi', 'Need client feedback'),
+    text: tr(
+      'Tôi cần client phản hồi để tiếp tục.',
+      'I need feedback from the client to continue.',
+    ),
   ),
 ];

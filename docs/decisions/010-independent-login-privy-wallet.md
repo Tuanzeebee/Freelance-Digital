@@ -342,6 +342,19 @@ Không làm:
 Bật proxy, WAF, Managed Challenge và rate limit của Cloudflare (MinIO, TURN giữ DNS only; không bật
 Bot Fight Mode toàn domain) sẽ có ADR riêng sau khi phần này qua UAT. Plan: `docs/superpowers/plans/2026-11-21-privy-captcha.md`.
 
+## Phụ lục 2026-12-04: khoảng ân hạn khi refresh token bị trình lại
+
+**Vấn đề.** Khi rà UI trên staging, phiên bị mất sau vài lần tải lại trang liên tiếp. Mỗi lần tải trang, web gửi refresh cookie lên `/auth/refresh`; server xoay sang token mới trong cùng family. Nếu trang bị huỷ trước khi trình duyệt lưu cookie mới (F5 nhanh), hoặc hai tab cùng refresh, token cũ quay lại lần nữa và bị coi là đánh cắp: cả family bị thu hồi, người dùng bị đăng xuất.
+
+**Quyết định (owner duyệt 04/12/2026).** Token đã dùng được trình lại **không quá 30 giây** sau lần dùng, khi nó chưa bị thu hồi và **chưa token con nào được dùng hoặc bị thu hồi**, thì được xoay tiếp (cấp thêm một token con trong cùng family) thay vì khoá. Mọi trường hợp khác giữ nguyên phát hiện tái dùng: thu hồi cả family và trả `TOKEN_REUSED`.
+
+- Token con đã được dùng nghĩa là client thật đã đi tiếp, nên token cũ quay lại vẫn là dấu hiệu đánh cắp.
+- Đăng xuất thu hồi token con, nên token cha không thể hồi sinh phiên đã đăng xuất.
+- Lần xoay trong khoảng ân hạn ghi audit `refresh.reuse_within_grace` để theo dõi.
+- Đánh đổi: kẻ gian có token cha trong 30 giây đầu, trước khi client thật dùng token con, cũng nhận được token. Đây là cùng cửa sổ mà các nhà cung cấp lớn cho phép (Okta: grace period, Auth0: reuse interval).
+- Migration `0024` thêm index `refresh_tokens(prev_id)` cho truy vấn token con.
+- OAuth của MCP (ADR-060, Q8) vẫn giữ quy tắc chặt, không có khoảng ân hạn.
+
 ## 8. Nguồn (truy cập 2026-10-16)
 
 - Privy: [OAuth theo nền tảng](https://docs.privy.io/authentication/user-authentication/login-methods/oauth.md), [access token](https://docs.privy.io/authentication/user-authentication/access-tokens.md), [chuyển tài khoản trên mobile](https://docs.privy.io/recipes/mobile-account-transfer.md), [JWT-based auth setup](https://docs.privy.io/authentication/user-authentication/jwt-based-auth/setup.md), [usage theo nền tảng](https://docs.privy.io/authentication/user-authentication/jwt-based-auth/usage.md), [kiến trúc bảo mật ví](https://docs.privy.io/security/wallet-infrastructure/architecture.md), [Security FAQ](https://docs.privy.io/security/security-faqs.md), [export key trên mobile](https://docs.privy.io/recipes/mobile-key-export.md), [Flutter quickstart](https://docs.privy.io/basics/flutter/quickstart.md), [`privy_flutter`](https://pub.dev/packages/privy_flutter), [bảng giá](https://www.privy.io/pricing)

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/config/theme/app_colors.dart';
 import '../../core/config/theme/app_radius.dart';
 import '../../core/config/theme/app_typography.dart';
+import '../../core/config/app_prefs.dart';
 
 /// One stop of a [showGuidedTour]: the widget under [target] is spotlighted.
 class TourStep {
@@ -27,7 +28,7 @@ Future<void> showGuidedTour(BuildContext context, List<TourStep> steps) {
   return showGeneralDialog<void>(
     context: context,
     barrierColor: Colors.transparent,
-    barrierLabel: 'Hướng dẫn',
+    barrierLabel: tr('Hướng dẫn', 'Guide'),
     pageBuilder: (_, __, ___) => _GuidedTour(steps: visible),
   );
 }
@@ -255,12 +256,12 @@ class _TourCard extends StatelessWidget {
           OverflowBar(
             alignment: MainAxisAlignment.end,
             children: [
-              TextButton(onPressed: onSkip, child: const Text('Bỏ qua')),
+              TextButton(onPressed: onSkip, child: Text(tr('Bỏ qua', 'Skip'))),
               if (onBack != null)
-                TextButton(onPressed: onBack, child: const Text('Trước')),
+                TextButton(onPressed: onBack, child: Text(tr('Trước', 'Back'))),
               FilledButton(
                 onPressed: onNext,
-                child: Text(last ? 'Xong' : 'Tiếp'),
+                child: Text(last ? 'Xong' : tr('Tiếp', 'Next')),
               ),
             ],
           ),

@@ -245,11 +245,12 @@ func main() {
 	}
 
 	// --- HTTP
-	app := fiber.New(fiber.Config{
+	// BehindGateway: per-IP rate limits key on the real client, not the gateway container.
+	app := fiber.New(goauth.BehindGateway(fiber.Config{
 		AppName:               "user-service",
 		DisableStartupMessage: true,
 		BodyLimit:             8 << 20, // avatar/KYC multipart: 5MB file + form overhead
-	})
+	}))
 	app.Use(requestid.New())
 	app.Use(recoverer.New()) // a panicking handler must never kill the process
 	app.Use(cors.New(cors.Config{

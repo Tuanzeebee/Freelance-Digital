@@ -4,6 +4,7 @@ import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_spacing.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// Calls [onNearEnd] when the vertical list below it comes close to its end,
 /// also when the content is too short to scroll at all.
@@ -92,7 +93,7 @@ class LoadMoreFooter extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.only(top: AppSpacing.md),
         child: Semantics(
-          label: 'Đang tải thêm',
+          label: tr('Đang tải thêm', 'Loading more'),
           child: ExcludeSemantics(child: skeleton),
         ),
       );
@@ -103,13 +104,19 @@ class LoadMoreFooter extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Chưa tải được phần tiếp theo.',
+          Text(
+            tr(
+              'Chưa tải được phần tiếp theo.',
+              'Could not load the next part.',
+            ),
             textAlign: TextAlign.center,
             style: AppTypography.bodySM,
           ),
           const SizedBox(height: AppSpacing.sm),
-          OutlinedButton(onPressed: onRetry, child: const Text('Tải thêm')),
+          OutlinedButton(
+            onPressed: onRetry,
+            child: Text(tr('Tải thêm', 'Load more')),
+          ),
         ],
       ),
     );

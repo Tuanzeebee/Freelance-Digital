@@ -9,6 +9,7 @@ import { useDialogFocus } from '../../../lib/useDialogFocus';
 import { DIALOG_BTN } from '../project-ui/Dialog';
 import { ErrorBox, t, type Lang } from '../marketplace/ui';
 import { shownError } from './DataTable';
+import { PreviewDisable } from './PreviewDisable';
 
 interface RowDrawerProps {
   dataset: string;
@@ -27,6 +28,7 @@ export default function RowDrawer({ dataset, row, columns, spec, lang, onClose, 
   useDialogFocus(ref, onClose);
   const v = (key: string) => row[columns.findIndex((c) => c.key === key)] ?? null;
   const jobId = dataset === 'jobs' && v('status') === 'open' ? v('id') : null;
+  const assetId = dataset === 'assets' ? v('id') : null;
 
   return (
     <div className="fixed inset-0 z-[110] flex justify-end bg-slate-950/30" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -60,6 +62,7 @@ export default function RowDrawer({ dataset, row, columns, spec, lang, onClose, 
           })}
         </dl>
         {jobId && <CloseJob jobId={jobId} lang={lang} onDone={onClose} />}
+        {assetId && <PreviewDisable assetId={String(assetId)} lang={lang} />}
         {actions}
       </div>
     </div>

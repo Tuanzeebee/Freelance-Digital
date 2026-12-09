@@ -295,8 +295,48 @@ func TestToken_WrongVerifier_InvalidGrant(t *testing.T) {
 	}
 }
 
+// Staff accounts get no MCP token at all (not a role-stripped one): the owner rule is that an
+// AI app never acts under an admin or moderator identity.
+func TestToken_StaffAccount_InvalidGrant(t *testing.T) {
+	for _, role := range StaffRoles {
+		t.Run(role, func(t *testing.T) {
+			e := newOAuthEnv(t, role, "CLIENT")
+			if tr := e.exchange(e.code([]string{"search"})); tr.status != 400 || tr.Access != "" {
+				t.Fatalf("%+v", tr)
+			}
+		})
+	}
+}
+
+// A user promoted to staff after connecting an app loses it at the next refresh.
+func TestRefresh_PromotedToStaff_InvalidGrant(t *testing.T) {
+	e := newOAuthEnv(t, "CLIENT")
+	first := e.exchange(e.code([]string{"search"}))
+	if first.status != 200 {
+		t.Fatalf("%+v", first)
+	}
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO account_roles (account_id, role_id)
+		SELECT $1, id FROM roles WHERE code = 'ADMIN'`, e.account); err != nil {
+		t.Fatal(err)
+	}
+	if tr := e.refresh(first.Refresh); tr.status != 400 {
+		t.Fatalf("%+v", tr)
+	}
+}
+
+func TestRefresh_DeletionRequested_InvalidGrant(t *testing.T) {
+	e := newOAuthEnv(t)
+	first := e.exchange(e.code([]string{"search"}))
+	if _, err := e.pool.Exec(context.Background(), `UPDATE accounts SET deletion_requested_at = NOW() WHERE id = $1`, e.account); err != nil {
+		t.Fatal(err)
+	}
+	if tr := e.refresh(first.Refresh); tr.status != 400 {
+		t.Fatalf("%+v", tr)
+	}
+}
+
 func TestToken_AccessTokenClaims_AudProvaMCPScopeNoAdmin(t *testing.T) {
-	e := newOAuthEnv(t, "ADMIN", "CLIENT")
+	e := newOAuthEnv(t, "CLIENT")
 	tr := e.exchange(e.code([]string{"search", "credits"}))
 	if tr.status != 200 || tr.Expires < 890 || tr.Expires > 900 {
 		t.Fatalf("%+v", tr)
@@ -405,6 +445,31 @@ func TestRefresh_TenConcurrent_OneSuccessFamilyRevoked(t *testing.T) {
 	}
 	if st := familyStatuses(t, e); st["active"] != 0 || st["revoked"] < 2 {
 		t.Fatalf("statuses %v", st)
+	}
+}
+
+// With one DB connection, code that asks the pool for another one while its transaction
+// holds this one can never get it; a real pool deadlocks once every connection does it.
+func TestTokens_OneDBConnection_NoDeadlock(t *testing.T) {
+	e := newOAuthEnv(t)
+	code := e.code([]string{"search"})
+	cfg := e.pool.Config()
+	cfg.MaxConns = 1
+	one, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(one.Close)
+	e.st.Repo, e.st.Tx = repository.NewOAuthServerRepository(one), repository.NewTx(one)
+	e.st.Accounts, e.st.Roles = repository.NewAccountRepository(one), repository.NewRBACRepository(one)
+	// Closes the hung request's connection, so its context ends and the test fails here.
+	e.http.Timeout = 10 * time.Second
+	first := e.exchange(code)
+	if first.status != 200 {
+		t.Fatalf("exchange: %+v", first)
+	}
+	if tr := e.refresh(first.Refresh); tr.status != 200 {
+		t.Fatalf("refresh: %+v", tr)
 	}
 }
 

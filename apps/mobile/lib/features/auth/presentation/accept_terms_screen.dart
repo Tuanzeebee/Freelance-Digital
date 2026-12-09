@@ -10,22 +10,29 @@ import '../../../shared/widgets/async_view.dart';
 import '../data/auth_controller.dart';
 import '../data/me.dart';
 import '../providers/me_provider.dart';
+import '../../../core/config/app_prefs.dart';
 
-const _points = [
+List<(String, String)> get _points => [
   (
-    'Nội dung bị cấm',
-    'Không đăng nội dung bất hợp pháp, lừa đảo, quấy rối, khiêu dâm, xâm hại '
-        'trẻ em hoặc xâm phạm quyền của người khác.',
+    tr('Nội dung bị cấm', 'Prohibited content'),
+    tr(
+      'Không đăng nội dung bất hợp pháp, lừa đảo, quấy rối, khiêu dâm, xâm hại trẻ em hoặc xâm phạm quyền của người khác.',
+      'Do not post illegal, fraudulent, harassing or sexual content, content that harms children, or content that infringes others’ rights.',
+    ),
   ),
   (
-    'Báo cáo và xử lý',
-    'Bạn có thể báo cáo hoặc chặn người dùng. Prova xem xét báo cáo và có thể '
-        'gỡ nội dung hoặc khoá tài khoản vi phạm.',
+    tr('Báo cáo và xử lý', 'Reports and action'),
+    tr(
+      'Bạn có thể báo cáo hoặc chặn người dùng. Prova xem xét báo cáo và có thể gỡ nội dung hoặc khoá tài khoản vi phạm.',
+      'You can report or block users. Prova reviews reports and may remove content or suspend accounts that break the rules.',
+    ),
   ),
   (
-    'Dữ liệu của bạn',
-    'Prova xử lý dữ liệu tài khoản, giao dịch và tin nhắn để vận hành dịch vụ, '
-        'theo Chính sách bảo mật.',
+    tr('Dữ liệu của bạn', 'Your data'),
+    tr(
+      'Prova xử lý dữ liệu tài khoản, giao dịch và tin nhắn để vận hành dịch vụ, theo Chính sách bảo mật.',
+      'Prova processes account, transaction and message data to run the service, as set out in the Privacy Policy.',
+    ),
   ),
 ];
 
@@ -109,13 +116,16 @@ class _AcceptTermsScreenState extends ConsumerState<AcceptTermsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Điều khoản dùng Prova',
+              Text(
+                tr('Điều khoản dùng Prova', 'Prova terms of use'),
                 style: AppTypography.headingXL,
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Hãy đọc những điểm chính trước khi tiếp tục.',
+                tr(
+                  'Hãy đọc những điểm chính trước khi tiếp tục.',
+                  'Please read the key points before you continue.',
+                ),
                 style: AppTypography.bodyMD.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -130,9 +140,12 @@ class _AcceptTermsScreenState extends ConsumerState<AcceptTermsScreen> {
               Wrap(
                 spacing: AppSpacing.sm,
                 children: [
-                  for (final (title, page) in const [
-                    ('Điều khoản sử dụng', LegalPage.terms),
-                    ('Chính sách bảo mật', LegalPage.privacy),
+                  for (final (title, page) in [
+                    (tr('Điều khoản sử dụng', 'Terms of use'), LegalPage.terms),
+                    (
+                      tr('Chính sách bảo mật', 'Privacy Policy'),
+                      LegalPage.privacy,
+                    ),
                   ])
                     TextButton(
                       style: TextButton.styleFrom(
@@ -148,8 +161,11 @@ class _AcceptTermsScreenState extends ConsumerState<AcceptTermsScreen> {
                 onChanged: (value) => setState(() => _agreed = value ?? false),
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
-                title: const Text(
-                  'Tôi đã đọc và đồng ý với các nội dung trên.',
+                title: Text(
+                  tr(
+                    'Tôi đã đọc và đồng ý với các nội dung trên.',
+                    'I have read and agree to the above.',
+                  ),
                 ),
               ),
               if (_error case final error?) ...[
@@ -162,14 +178,14 @@ class _AcceptTermsScreenState extends ConsumerState<AcceptTermsScreen> {
               const SizedBox(height: AppSpacing.md),
               FilledButton(
                 onPressed: _agreed && !_busy ? _accept : null,
-                child: const Text('Đồng ý và tiếp tục'),
+                child: Text(tr('Đồng ý và tiếp tục', 'Agree and continue')),
               ),
               const SizedBox(height: AppSpacing.sm),
               TextButton(
                 onPressed: _busy
                     ? null
                     : () => ref.read(authControllerProvider).signOut(),
-                child: const Text('Đăng xuất'),
+                child: Text(tr('Đăng xuất', 'Sign out')),
               ),
             ],
           ),

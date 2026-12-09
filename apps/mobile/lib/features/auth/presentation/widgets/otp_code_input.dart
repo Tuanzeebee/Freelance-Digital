@@ -5,6 +5,7 @@ import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_spacing.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// One accessible autofill/paste target, with six visual digit cells.
 class OtpCodeInput extends StatefulWidget {
@@ -14,13 +15,13 @@ class OtpCodeInput extends StatefulWidget {
     this.enabled = true,
     this.onSubmitted,
     this.onChanged,
-    this.label = 'Mã xác thực 6 số',
+    this.label,
   });
   final TextEditingController controller;
   final bool enabled;
   final VoidCallback? onSubmitted;
   final ValueChanged<String>? onChanged;
-  final String label;
+  final String? label; // null: the generic 6-digit label
   @override
   State<OtpCodeInput> createState() => _OtpCodeInputState();
 }
@@ -79,7 +80,7 @@ class _OtpCodeInputState extends State<OtpCodeInput> {
           ),
           Positioned.fill(
             child: Semantics(
-              label: widget.label,
+              label: widget.label ?? tr('Mã xác thực 6 số', '6-digit code'),
               child: TextField(
                 controller: widget.controller,
                 focusNode: _focus,

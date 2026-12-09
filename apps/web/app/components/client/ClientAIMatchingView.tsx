@@ -4,9 +4,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { avatarOrDefault } from '../../../lib/avatar';
-import { AlertCircle, ArrowLeft, Heart, RefreshCw, Sparkles, Star, Users } from 'lucide-react';
+import { AlertCircle, ArrowLeft, MessageSquare, RefreshCw, Sparkles, Star, Users } from 'lucide-react';
 import ProfileView, { FreelancerProfileData } from '../workspace/ProfileView';
 import InviteDialog from './InviteDialog';
+import ChatOpenError from '../workspace/chat/ChatOpenError';
+import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 import { api, ApiError, errorMessage } from '../../../lib/api';
 import {
   CATEGORY, formatBudget, formatSavedAt, jobKeys, matchTimedOut, MAX_INVITES_PER_CALL, refreshJobMatches, useJobInvitations, useJobMatches,
@@ -34,7 +36,8 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onBack, the
   // States
   const [selectedFreelancer, setSelectedFreelancer] = useState<FreelancerProfileData | null>(null);
   const [openingProfile, setOpeningProfile] = useState<string | null>(null);
-  const [favorites, setFavorites] = useState<string[]>([]);
+  // Message a match straight away: about this job once they applied or were invited, a plain chat before that.
+  const chat = useOpenChatAbout();
   const [picked, setPicked] = useState<string[]>([]);
   const [inviting, setInviting] = useState(false);
   const invited = new Set((useJobInvitations(job?.id).data ?? []).map((i) => i.freelancer_id));
@@ -173,14 +176,6 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onBack, the
     else if (picked.length < MAX_INVITES_PER_CALL) setPicked([...picked, id]); // one invite call takes at most 20
   };
 
-  const toggleFavorite = (id: string) => {
-    if (favorites.includes(id)) {
-      setFavorites(favorites.filter(item => item !== id));
-    } else {
-      setFavorites([...favorites, id]);
-    }
-  };
-
   const savedAt = stored?.matched_at ? formatSavedAt(stored.matched_at) : '';
   // A job that is not open is never matched: no stored result there means "not run", not "searching".
   const notRun = status === 'none' && job?.status !== 'open';
@@ -217,7 +212,6 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onBack, the
             ) : (
               <ol className={styles.results}>
                 {freelancers.map((freelancer, index) => {
-                  const isFav = favorites.includes(freelancer.id);
                   const name = freelancer.display_name || freelancer.username;
                   const isPicked = picked.includes(freelancer.id);
                   const wasInvited = invited.has(freelancer.id);
@@ -249,12 +243,13 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onBack, the
                       <div className={styles.rowActions}>
                         <button
                           type="button"
-                          onClick={() => toggleFavorite(freelancer.id)}
-                          aria-pressed={isFav}
-                          aria-label={isVN ? `Lưu yêu thích ${name}` : `Favorite ${name}`}
+                          onClick={() => chat.open({ kind: 'job', id: job.id }, { peer: freelancer.id, fallbackPeer: freelancer.id })}
+                          disabled={chat.opening}
+                          aria-label={isVN ? `Nhắn tin cho ${name}` : `Message ${name}`}
+                          title={isVN ? 'Nhắn tin' : 'Message'}
                           className={styles.iconButton}
                         >
-                          <Heart aria-hidden="true" />
+                          <MessageSquare aria-hidden="true" />
                         </button>
                         {freelancer.username && (
                           <button type="button" onClick={() => openProfile(freelancer)} disabled={openingProfile !== null} className={styles.profileButton}>
@@ -267,6 +262,7 @@ export default function ClientAIMatchingView({ lang, job, onEditJob, onBack, the
                 })}
               </ol>
             )}
+            <ChatOpenError lang={lang} failed={chat.failed} hidden={chat.hidden} />
 
             {freelancers.length > 0 && (
               <div className={styles.inviteBar}>

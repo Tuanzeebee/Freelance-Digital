@@ -30,7 +30,7 @@ void main() {
   });
 
   test('every ramp style uses a bundled family and a ramp size', () {
-    const styles = [
+    final styles = [
       AppTypography.displayLarge,
       AppTypography.headingXL,
       AppTypography.headingLG,

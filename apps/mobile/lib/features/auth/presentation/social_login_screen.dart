@@ -4,6 +4,8 @@ import '../data/auth_controller.dart';
 import 'widgets/auth_option_scaffold.dart';
 import 'widgets/complete_sign_in.dart';
 import 'widgets/login_reference_icon.dart';
+import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/app_prefs.dart';
 
 class SocialLoginScreen extends StatefulWidget {
   const SocialLoginScreen({super.key, this.initialProvider, this.auth});
@@ -28,25 +30,37 @@ class _SocialLoginScreenState extends State<SocialLoginScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Đăng nhập nhanh',
+            tr('Đăng nhập nhanh', 'Quick sign-in'),
             style: authText(24, weight: FontWeight.w700, height: 1.2),
           ),
           SizedBox(height: 8 * scale),
           Text(
-            'Sử dụng tài khoản có sẵn để tiếp tục',
-            style: authText(14, color: const Color(0xFF7B8AA8)),
+            tr(
+              'Sử dụng tài khoản có sẵn để tiếp tục',
+              'Use an existing account to continue',
+            ),
+            style: authText(
+              14,
+              color: AppColors.tone(
+                const Color(0xFF7B8AA8),
+                const Color(0xFF94A3B8),
+              ),
+            ),
           ),
           SizedBox(height: 34 * scale),
           for (int i = 0; i < _providers.length; i++) ...[
             if (i != 0) SizedBox(height: 14 * scale),
             Material(
-              color: Colors.white,
+              color: AppColors.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14 * scale),
                 side: BorderSide(
                   color: _selected == _providers[i].$1
                       ? const Color(0xFF005BFF)
-                      : const Color(0xFFE1E8F4),
+                      : AppColors.tone(
+                          const Color(0xFFE1E8F4),
+                          const Color(0xFF1E293B),
+                        ),
                 ),
               ),
               clipBehavior: Clip.antiAlias,
@@ -59,7 +73,10 @@ class _SocialLoginScreenState extends State<SocialLoginScreen> {
                   } else {
                     authUnavailable(
                       context,
-                      'Đăng nhập với ${_providers[i].$2} sẽ sớm khả dụng.',
+                      tr(
+                        'Đăng nhập với ${_providers[i].$2} sẽ sớm khả dụng.',
+                        'Sign-in with ${_providers[i].$2} is coming soon.',
+                      ),
                     );
                   }
                 },
@@ -78,13 +95,19 @@ class _SocialLoginScreenState extends State<SocialLoginScreen> {
                       SizedBox(width: 25 * scale),
                       Expanded(
                         child: Text(
-                          'Đăng nhập với ${_providers[i].$2}',
+                          tr(
+                            'Đăng nhập với ${_providers[i].$2}',
+                            'Sign in with ${_providers[i].$2}',
+                          ),
                           style: authText(15, weight: FontWeight.w600),
                         ),
                       ),
                       Icon(
                         Icons.chevron_right_rounded,
-                        color: const Color(0xFF7585A2),
+                        color: AppColors.tone(
+                          const Color(0xFF7585A2),
+                          const Color(0xFF94A3B8),
+                        ),
                         size: 22 * scale,
                       ),
                     ],

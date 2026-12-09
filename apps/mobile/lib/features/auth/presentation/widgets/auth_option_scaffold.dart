@@ -7,17 +7,22 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/config/theme/app_typography.dart';
 import '../../../../core/router/route_names.dart';
 import 'login_reference_icon.dart';
+import '../../../../core/config/theme/app_colors.dart';
+import '../../../../core/config/app_prefs.dart';
 
 enum AuthOptionPage { email, wallet, social }
 
 TextStyle authText(
   double size, {
-  Color color = const Color(0xFF07172F),
+  Color? color,
   FontWeight weight = FontWeight.w400,
   double height = 1.3,
-}) => AppTypography.sized(
-  size,
-).copyWith(color: color, fontWeight: weight, height: height);
+}) => AppTypography.sized(size).copyWith(
+  color:
+      color ?? AppColors.tone(const Color(0xFF07172F), const Color(0xFFF1F5F9)),
+  fontWeight: weight,
+  height: height,
+);
 
 void authUnavailable(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
@@ -72,7 +77,10 @@ class AuthOptionScaffold extends StatelessWidget {
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: SystemUiOverlayStyle.light.copyWith(
       statusBarColor: Colors.transparent,
-      systemNavigationBarColor: const Color(0xFFFAFCFF),
+      systemNavigationBarColor: AppColors.tone(
+        const Color(0xFFFAFCFF),
+        const Color(0xFF020617),
+      ),
       systemNavigationBarIconBrightness: Brightness.dark,
     ),
     child: Scaffold(
@@ -183,7 +191,7 @@ class AuthOptionScaffold extends StatelessWidget {
                                 width: 36 * scale,
                                 height: 36 * scale,
                                 child: IconButton(
-                                  tooltip: 'Quay lại',
+                                  tooltip: tr('Quay lại', 'Back'),
                                   padding: EdgeInsets.zero,
                                   onPressed: () => context.canPop()
                                       ? context.pop()
@@ -249,7 +257,10 @@ class AuthOptionScaffold extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Đăng nhập bằng Ví',
+                                    tr(
+                                      'Đăng nhập bằng Ví',
+                                      'Sign in with a wallet',
+                                    ),
                                     style: authText(
                                       24,
                                       color: Colors.white,
@@ -259,7 +270,10 @@ class AuthOptionScaffold extends StatelessWidget {
                                   ),
                                   SizedBox(height: 7 * scale),
                                   Text(
-                                    'Kết nối ví để truy cập tài khoản của bạn',
+                                    tr(
+                                      'Kết nối ví để truy cập tài khoản của bạn',
+                                      'Connect a wallet to open your account',
+                                    ),
                                     style: authText(
                                       14,
                                       color: const Color(0xFFC4CEE0),
@@ -283,7 +297,10 @@ class AuthOptionScaffold extends StatelessWidget {
                             constraints.maxHeight - headerHeight,
                           ),
                         ),
-                        color: const Color(0xFFFAFCFF),
+                        color: AppColors.tone(
+                          const Color(0xFFFAFCFF),
+                          const Color(0xFF020617),
+                        ),
                         child: Stack(
                           children: [
                             if (page == AuthOptionPage.social)
@@ -328,7 +345,11 @@ class _SocialDecoration extends CustomPainter {
         ..lineTo(size.width, size.height * .62)
         ..lineTo(size.width, size.height)
         ..close(),
-      Paint()..color = const Color(0xFFF0F6FF),
+      Paint()
+        ..color = AppColors.tone(
+          const Color(0xFFF0F6FF),
+          const Color(0xFF0A1433),
+        ),
     );
     canvas.drawPath(
       Path()
@@ -336,7 +357,11 @@ class _SocialDecoration extends CustomPainter {
         ..lineTo(size.width, size.height * .78)
         ..lineTo(size.width, size.height)
         ..close(),
-      Paint()..color = const Color(0xFFEAF2FF),
+      Paint()
+        ..color = AppColors.tone(
+          const Color(0xFFEAF2FF),
+          const Color(0xFF10204A),
+        ),
     );
   }
 

@@ -23,17 +23,18 @@ import (
 // fakeAssetRepo mirrors pgAssetRepository semantics: unique content hash,
 // compare-and-set transitions, history and outbox written together.
 type fakeAssetRepo struct {
-	lastList repository.ListQuery
-	grants   map[uuid.UUID]repository.Grant // by order id
-	revoked  map[uuid.UUID]bool             // by order id
-	audits   []string
-	traffic  map[string]repository.DailyTraffic // asset|day
-	byID     map[uuid.UUID]*entity.Asset
-	sessions map[uuid.UUID]*repository.UploadSession
-	history  []repository.Transition
-	outbox   []repository.OutboxEvent
-	freezes  map[uuid.UUID]fakeFreeze    // by asset id
-	removed  map[uuid.UUID]*entity.Asset // RemoveForViolation, for RestoreAfterAppeal
+	lastList   repository.ListQuery
+	grants     map[uuid.UUID]repository.Grant // by order id
+	revoked    map[uuid.UUID]bool             // by order id
+	audits     []string
+	traffic    map[string]repository.DailyTraffic // asset|day
+	byID       map[uuid.UUID]*entity.Asset
+	sessions   map[uuid.UUID]*repository.UploadSession
+	history    []repository.Transition
+	historyErr error
+	outbox     []repository.OutboxEvent
+	freezes    map[uuid.UUID]fakeFreeze    // by asset id
+	removed    map[uuid.UUID]*entity.Asset // RemoveForViolation, for RestoreAfterAppeal
 }
 
 type fakeFreeze struct {
@@ -124,6 +125,19 @@ func (f *fakeAssetRepo) Transition(_ context.Context, t repository.Transition) e
 	f.history = append(f.history, t)
 	f.outbox = append(f.outbox, t.Events...)
 	return nil
+}
+
+func (f *fakeAssetRepo) LastTransitionAt(_ context.Context, id uuid.UUID, to, cause string) (*time.Time, error) {
+	if f.historyErr != nil {
+		return nil, f.historyErr
+	}
+	for _, h := range f.history {
+		if h.ID == id && h.To == to && h.Cause == cause {
+			at := time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)
+			return &at, nil
+		}
+	}
+	return nil, nil
 }
 
 func (f *fakeAssetRepo) status(id uuid.UUID) string { return f.byID[id].Status }
@@ -261,6 +275,14 @@ func (f *fakeStore) PresignGetInternal(_ context.Context, bucket, key string, _ 
 }
 func (f *fakeStore) Delete(_ context.Context, bucket, key string) error {
 	delete(f.objects, bucket+"/"+key)
+	return nil
+}
+func (f *fakeStore) DeletePrefix(_ context.Context, bucket, prefix string) error {
+	for k := range f.objects {
+		if strings.HasPrefix(k, bucket+"/"+prefix) {
+			delete(f.objects, k)
+		}
+	}
 	return nil
 }
 

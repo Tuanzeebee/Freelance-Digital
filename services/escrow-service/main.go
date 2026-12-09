@@ -110,11 +110,13 @@ func main() {
 		sepay = provider.NewSePay(cfg.SePaySecret, cfg.VietQRAccountNo)
 	}
 
-	app := fiber.New(fiber.Config{
+	// BehindGateway: per-IP rate limits (the SePay webhook included) key on the real client,
+	// not the gateway container that every request comes from.
+	app := fiber.New(goauth.BehindGateway(fiber.Config{
 		AppName:               "escrow-service",
 		DisableStartupMessage: true,
 		BodyLimit:             64 << 10,
-	})
+	}))
 	app.Get("/health", func(c *fiber.Ctx) error {
 		wallet := "disabled"
 		if cfg.Treasury != "" {

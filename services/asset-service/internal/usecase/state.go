@@ -50,7 +50,8 @@ func move(ctx context.Context, assets repository.AssetRepository, id uuid.UUID, 
 	if err != nil {
 		return nil, fmt.Errorf("move %s: %w", id, err)
 	}
-	if !CanTransition(a.Status, to) {
+	// t.From, when set, is the only status this move may start from (a caller's own edge).
+	if !CanTransition(a.Status, to) || (t.From != "" && t.From != a.Status) {
 		return a, fmt.Errorf("move %s %s→%s: %w: %w", id, a.Status, to, queue.ErrPermanent, ErrInvalidTransition)
 	}
 	t.ID, t.From, t.To = id, a.Status, to

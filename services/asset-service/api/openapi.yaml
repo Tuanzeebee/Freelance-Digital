@@ -235,6 +235,77 @@ paths:
                   - properties:
                       data: { $ref: "#/components/schemas/Ownership" }
 
+  /assets/{id}/verification:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    get:
+      security: [{}, { bearer: [] }]
+      summary: What was checked, what was not, and what each result does not prove
+      description: >-
+        Same visibility as GET /assets/{id}; moderators may read any asset. There is no total score.
+        A check may be shown as green only when status = passed and coverage = full.
+      responses:
+        "200":
+          description: Verification report
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data: { $ref: "#/components/schemas/Verification" }
+        "404": { description: Unknown asset, or not visible to the caller }
+
+  /assets/{id}/receipts:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    get:
+      security: [{}, { bearer: [] }]
+      summary: The asset's signed evidence receipts with their anchoring proofs
+      description: >-
+        Same visibility as the verification report. scheme says how to check each receipt with nothing but this
+        response and GET /assets/receipt-keys. Empty receipts while evidence is off.
+      responses:
+        "200":
+          description: Receipts in chain order
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          scheme: { type: string }
+                          receipts: { type: array, items: { $ref: "#/components/schemas/PublicReceipt" } }
+        "404": { description: Unknown asset, or not visible to the caller }
+
+  /assets/receipt-keys:
+    get:
+      security: [{}]
+      summary: Published receipt keys (Ed25519 JWK), rotated-out keys included
+      responses:
+        "200":
+          description: Keys; an empty list while evidence is off
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          keys:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                kid: { type: string }
+                                kty: { type: string, enum: [OKP] }
+                                crv: { type: string, enum: [Ed25519] }
+                                x: { type: string, description: base64url public key }
+        "429": { description: Rate limited }
+
   /assets/{id}/download:
     parameters: [{ $ref: "#/components/parameters/AssetID" }]
     post:
@@ -405,6 +476,136 @@ paths:
             image/jpeg: { schema: { type: string, format: binary } }
         "404": { description: NOT_FOUND }
 
+  # PE-1 Part C (D-17). Every route answers 404 while PREVIEW_ENABLED=false.
+  /assets/{id}/preview-options:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    get:
+      summary: Owner only. What the sealed bundle can preview as (images ≤48 paths, workflow .json files)
+      responses:
+        "200": { description: "{options: [{strategy, count, source_paths (≤48), skipped: {reason: n}, reason}]}" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /assets/{id}/previews:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    get:
+      summary: Previews of an asset. Owner and moderators see all with review data; others only published READY ones
+      responses:
+        "200": { description: "[preview]; Cache-Control private, no-store" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Owner starts a preview (≤20 a day). images starts at SCANNING then SELECTING; workflow goes straight to QUEUED
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [strategy]
+              properties:
+                strategy: { type: string, enum: [images, workflow, pdf, office, site], description: "pdf needs PREVIEW_PDF_ENABLED (Part D); office (PPTX DOCX XLSX ODP ODT PPT DOC) needs PREVIEW_OFFICE_ENABLED and PREVIEW_PDF_ENABLED (PE-2, ADR-065). Failures of office: OFFICE_CORRUPT, OFFICE_ENCRYPTED, OFFICE_LIMIT, RENDERER_OFF. site (interactive static site, PE-2 Part B) needs PREVIEW_SITE_ENABLED; failures SITE_LIMIT (over 2,000 files or 50 MiB), SITE_EMPTY (index.html not shipped), SITE_INFECTED, RENDERER_OFF" }
+                source_path: { type: string, description: "workflow, pdf, office: one file from preview-options" }
+                site_root: { type: string, description: "site: one root from preview-options (\"/\" or \"dir/\"), a directory holding index.html" }
+                consent_version: { type: string, enum: [site-v1], description: "site: the opt-in the seller ticked (every file under the root reaches the viewer's browser as it is); anything else is 400" }
+      responses:
+        "202": { description: "Preview row; rendering runs in asset-worker" }
+        "409": { description: "PREVIEW_EXISTS: a live preview of this kind exists" }
+        "422": { description: "NOT_PREVIEWABLE" }
+        "429": { description: "PREVIEW_QUOTA" }
+
+  /assets/{id}/previews/{pid}/selection:
+    parameters:
+      - { $ref: "#/components/parameters/AssetID" }
+      - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Owner confirms 1–12 images (none preselected, D-17 C-3) from the SELECTING candidates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [source_paths], properties: { source_paths: { type: array, maxItems: 12, items: { type: string } } } }
+      responses:
+        "202": { description: "QUEUED for render" }
+        "422": { description: "SELECTION_INVALID" }
+
+  /assets/{id}/previews/{pid}/publish:
+    parameters:
+      - { $ref: "#/components/parameters/AssetID" }
+      - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Owner publishes a READY preview after reviewing exactly the output whose hash they send back
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [output_hash]
+              properties:
+                output_hash: { type: string, description: "output_hash from GET previews; a re-render changes it" }
+                labels: { type: string, enum: [names, generic], description: "workflow only (D-17 C-6): generic shows Step n instead of node names" }
+      responses:
+        "200": { description: "Published; asset-worker issues the P1_RENDER receipt when EVIDENCE_ENABLED" }
+        "409": { description: "PREVIEW_CHANGED: review again" }
+
+  /assets/{id}/previews/{pid}/unpublish:
+    parameters:
+      - { $ref: "#/components/parameters/AssetID" }
+      - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Owner hides a published preview; every issued key is revoked at once
+      responses:
+        "200": { description: "Unpublished" }
+
+  /assets/{id}/previews/{pid}:
+    parameters:
+      - { $ref: "#/components/parameters/AssetID" }
+      - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      summary: Owner deletes a preview (FAILED DELETED); keys revoked, objects purged by the sweep
+      responses:
+        "200": { description: "{deleted: true}" }
+
+  /assets/{id}/preview-sessions:
+    parameters: [{ $ref: "#/components/parameters/AssetID" }]
+    post:
+      summary: Anyone who may see the asset gets a random 15-minute key for one preview (30/min at gateway and service)
+      description: Logs a view with the account id or a random guest session id, never an IP (D-17 C-2, 90-day retention).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [preview_id], properties: { preview_id: { type: string, format: uuid } } }
+      responses:
+        "201": { description: "{token, expires_at}" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /assets/{id}/previews/{pid}/pages/{n}/{size}:
+    get:
+      summary: One watermarked page (images or pdf strategy). Needs ?s=<key>; the key, the preview row and asset access are re-checked
+      parameters:
+        - { $ref: "#/components/parameters/AssetID" }
+        - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: n, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 12 } }
+        - { name: size, in: path, required: true, schema: { type: string, enum: [thumb, lg] } }
+        - { name: s, in: query, required: true, schema: { type: string } }
+      responses:
+        "200": { description: "image/jpeg; private, no-store; nosniff; CSP default-src 'none'" }
+        "403": { description: "PREVIEW_TOKEN: expired or revoked" }
+
+  /assets/{id}/previews/{pid}/candidates/{n}:
+    get:
+      summary: Owner review thumbnail of candidate n while SELECTING (key from preview-sessions)
+      parameters:
+        - { $ref: "#/components/parameters/AssetID" }
+        - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: n, in: path, required: true, schema: { type: integer, minimum: 0, maximum: 47 } }
+        - { name: s, in: query, required: true, schema: { type: string } }
+      responses:
+        "200": { description: "image/jpeg, same headers as pages" }
+        "403": { description: "PREVIEW_TOKEN" }
+
   /me/assets:
     get:
       x-phase: 5
@@ -535,6 +736,21 @@ paths:
         "200": { $ref: "#/components/responses/Asset" }
         "403": { $ref: "#/components/responses/Error" }
 
+  /moderation/assets/{id}/previews/{pid}/disable:
+    parameters:
+      - { $ref: "#/components/parameters/AssetID" }
+      - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Moderator stops a preview (D-17 C-5). Records who, when and why; every key revoked at once
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 500 } } }
+      responses:
+        "200": { description: "{disabled: true}" }
+        "403": { $ref: "#/components/responses/Error" }
+
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -627,6 +843,9 @@ components:
 
     Status:
       type: string
+      description: >-
+        Workflow state. PASSED means the upload pipeline ended and the asset may be registered. It is not
+        a statement about originality or safety; see GET /assets/{id}/verification.
       enum: [DRAFT, PENDING, DETECTING, PASSED, HOLD, REJECTED, FAILED, UPLOAD_FAILED,
              REGISTERING, REGISTERED, ABANDONED]
 
@@ -652,7 +871,13 @@ components:
         status: { $ref: "#/components/schemas/Status" }
         status_reason: { type: string, nullable: true, description: owner only }
         content_hash: { type: string, nullable: true }
-        detection_level: { type: string, nullable: true }
+        detection_verdict:
+          type: string
+          description: >-
+            Owner only. Outcome of the similarity detection, not of a safety or originality check.
+            NOT_COVERED = nothing was compared; PASS needs at least one compared file. Read
+            GET /assets/{id}/verification for what it covers.
+          enum: [PASS, NOT_COVERED, REGISTER_FLAGGED, PENDING_REVIEW, NEW_VERSION, REJECT, SELF_DUPLICATE, ERROR]
         preview: { $ref: "#/components/schemas/Preview" }
         size_bytes: { type: integer, format: int64 }
         file_count: { type: integer }
@@ -692,7 +917,6 @@ components:
         preview: { $ref: "#/components/schemas/Preview" }
         file_count: { type: integer }
         size_bytes: { type: integer, format: int64 }
-        detection_level: { type: string }
         seller_id: { type: string, format: uuid }
         seller_wallet: { type: string }
         onchain_asset_id: { type: string }
@@ -848,6 +1072,105 @@ components:
         name_vi: { type: string }
         name_en: { type: string }
         parent_slug: { type: string, nullable: true }
+
+    Verification:
+      type: object
+      required: [asset_id, content_hash, file_count, evidence_status, checks, not_checked]
+      properties:
+        asset_id: { type: string, format: uuid }
+        content_hash: { type: string }
+        file_count: { type: integer }
+        evidence_status:
+          type: string
+          enum: [available, pending, unavailable]
+          description: >-
+            available: the lines come from signed receipts for the current content_hash; pending: the bundle is
+            sealed and its receipts are not issued yet; unavailable: evidence is off or there is no sealed bundle
+        file_root: { type: string, description: "hex SHA-256 file root from the L1 receipt; absent without one" }
+        receipts:
+          type: array
+          description: Every receipt of the asset in chain order; the full signed form is at GET /assets/{id}/receipts
+          items: { $ref: "#/components/schemas/ReceiptSummary" }
+        catalogue_matches:
+          type: array
+          description: Moderators only. Assets of other owners holding a file of this bundle; never shown to anyone else
+          items: { type: string, format: uuid }
+        checks:
+          type: array
+          description: Always the same six checks, in this order; one without data is not_run
+          items: { $ref: "#/components/schemas/VerificationCheck" }
+        not_checked:
+          type: array
+          description: Never checked for any asset
+          items:
+            type: string
+            enum: [build, runtime_behaviour, dependency_vulnerabilities, dependency_licences, secrets,
+                   image_originality, document_originality, authorship]
+
+    VerificationCheck:
+      type: object
+      required: [id, status, coverage, checked, skipped, not_checked, evidence, does_not_prove, legacy]
+      properties:
+        id: { type: string, enum: [integrity, archive, malware, catalogue_bundle, catalogue_files, similarity_reference] }
+        status: { type: string, enum: [passed, attention, failed, not_covered, not_run] }
+        coverage: { type: string, enum: [full, partial, none] }
+        checked: { type: object, additionalProperties: { type: integer }, description: "e.g. {files: 2, of_files: 11}" }
+        skipped: { type: object, additionalProperties: { type: integer }, description: "not looked at, by reason" }
+        not_checked: { type: array, items: { type: string } }
+        reference:
+          type: object
+          nullable: true
+          description: What files were compared with; contains_prova_assets is false today, so the similarity check is never full
+        tool: { type: object, nullable: true, additionalProperties: { type: string } }
+        evidence: { type: string, enum: [status_history, database_constraint, detection_report, rescan, none] }
+        receipt_id: { type: string, format: uuid, description: "The signed receipt this line comes from; absent when derived" }
+        performed_at: { type: string, format: date-time, nullable: true }
+        does_not_prove: { type: array, items: { type: string } }
+        legacy: { type: boolean, description: Derived from older records instead of a signed receipt }
+
+    ReceiptSummary:
+      type: object
+      required: [id, level, seq, created_at, anchor_status]
+      properties:
+        id: { type: string, format: uuid }
+        level: { type: string, enum: [L1_INTEGRITY, L2_CHECKS, P1_RENDER] }
+        seq: { type: integer }
+        created_at: { type: string, format: date-time }
+        anchor_status: { type: string, enum: [unanchored, pending, anchored, failed] }
+        tx_hash: { type: string }
+
+    PublicReceipt:
+      type: object
+      required: [id, level, seq, jws, prev_hash, event_hash, created_at, anchor]
+      properties:
+        id: { type: string, format: uuid }
+        level: { type: string }
+        seq: { type: integer }
+        jws: { type: string, description: "compact EdDSA JWS, typ prova-evidence+jwt; the payload never names an account or a file hash" }
+        prev_hash: { type: string, description: "hex; empty for the first receipt" }
+        event_hash: { type: string, description: "hex sha256(prev_hash || sha256(jws))" }
+        created_at: { type: string, format: date-time }
+        anchor:
+          type: object
+          nullable: true
+          description: null until the receipt is in a batch
+          properties:
+            status: { type: string, enum: [pending, anchored, failed] }
+            merkle_root: { type: string }
+            leaf_index: { type: integer }
+            leaf_count: { type: integer }
+            proof:
+              type: array
+              items:
+                type: object
+                properties:
+                  hash: { type: string }
+                  side: { type: string, enum: [left, right] }
+            chain_id: { type: integer }
+            tx_hash: { type: string }
+            block_number: { type: integer }
+            anchored_by: { type: string }
+            explorer_url: { type: string }
 
     LicenseVerification:
       type: object

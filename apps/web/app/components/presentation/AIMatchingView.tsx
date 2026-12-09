@@ -12,11 +12,16 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
+import { formatVND } from '../../../lib/format';
+
 interface AIMatchingViewProps {
   lang: 'VN' | 'EN';
   onPostProject?: () => void;
   theme: 'light' | 'dark';
 }
+
+// Sample profiles are priced in VND like every price on Prova (ADR-011).
+const rateFrom = (vnd: number, lang: 'VN' | 'EN') => (lang === 'VN' ? `Từ ${formatVND(vnd)}/giờ` : `From ${formatVND(vnd)}/hr`);
 
 export default function AIMatchingView({ lang }: AIMatchingViewProps) {
   // Custom interactive search / text area prompt
@@ -39,7 +44,7 @@ export default function AIMatchingView({ lang }: AIMatchingViewProps) {
       rating: '4.9 (120)',
       matchPercentage: 92,
       skills: ['Figma', 'UI/UX', 'Web Design'],
-      rate: lang === 'VN' ? 'Từ 15 USDC/giờ' : 'From 15 USDC/hr',
+      rate: rateFrom(350000, lang),
       gender: 'female'
     },
     {
@@ -50,7 +55,7 @@ export default function AIMatchingView({ lang }: AIMatchingViewProps) {
       rating: '4.8 (98)',
       matchPercentage: 89,
       skills: ['React', 'Next.js', 'TypeScript'],
-      rate: lang === 'VN' ? 'Từ 18 USDC/giờ' : 'From 18 USDC/hr',
+      rate: rateFrom(450000, lang),
       gender: 'male'
     },
     {
@@ -61,7 +66,7 @@ export default function AIMatchingView({ lang }: AIMatchingViewProps) {
       rating: '4.9 (76)',
       matchPercentage: 87,
       skills: ['Node.js', 'MongoDB', 'React'],
-      rate: lang === 'VN' ? 'Từ 20 USDC/giờ' : 'From 20 USDC/hr',
+      rate: rateFrom(500000, lang),
       gender: 'male'
     }
   ]);
@@ -349,6 +354,7 @@ export default function AIMatchingView({ lang }: AIMatchingViewProps) {
                 </motion.div>
               ))}
             </div>
+            <p className="px-2 text-[11px] text-text-muted">{lang === 'VN' ? 'Ví dụ minh hoạ' : 'Illustrative example'}</p>
           </div>
 
         </div>

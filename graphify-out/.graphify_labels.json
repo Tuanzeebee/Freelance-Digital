@@ -1,5 +1,4 @@
 {
-  "15": "FDASmart — Backend Spec: Module 03 — Asset Management",
   "18": "OK",
   "25": "app_colors.dart",
   "26": "brandkit/SKILL.md",
@@ -125,7 +124,6 @@
   "359": "ADR-010: Privy lo đăng nhập và ví nhúng, Prova cấp phiên riêng (Google, GitHub, email độc lập)",
   "360": "2026-09-28 — Compose profiles cho dev + BuildKit cache",
   "377": "RegisterChat",
-  "446": "Spec: Luồng A — Job bảo mật, hợp đồng, escrow theo milestone, bàn giao, chứng nhận quyền",
   "462": "mem-snapshot.sh",
   "479": "Kiểm chứng pháp lý: thanh toán bằng \"tiền ví\" (ví điện tử và tiền mã hoá) tại Việt Nam",
   "492": "3. Đề xuất theo từng form",

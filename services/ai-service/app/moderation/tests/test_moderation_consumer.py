@@ -88,3 +88,12 @@ def test_routing_key_per_kind():
 
     assert routing_key({"kind": "asset"}) == "image.moderated.asset"
     assert routing_key({"kind": "job"}) == "image.moderated.job"
+
+
+def test_preview_kind_routes_to_preview():
+    # PE-1 Part C: preview pages are moderated like gallery images and answered on their own key.
+    from app.moderation.consumer import routing_key
+
+    out = handle_image_moderate({**EVENT, "kind": "preview", "ref_id": "page-1", "parent_id": "preview-1"}, FakeClassifier(score=0.95), fetch=lambda url: b"img")
+    assert out["kind"] == "preview" and out["verdict"] == "nsfw" and out["parent_id"] == "preview-1"
+    assert routing_key(out) == "image.moderated.preview"

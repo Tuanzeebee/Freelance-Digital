@@ -2,17 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// What a report points at (`target_kind` on `POST /chat/reports`).
 enum ReportKind { user, message, job }
 
-const reportReasons = [
-  ('harassment', 'Quấy rối hoặc đe doạ'),
+List<(String, String)> get reportReasons => [
+  ('harassment', tr('Quấy rối hoặc đe doạ', 'Harassment or threats')),
   ('spam', 'Spam'),
-  ('fraud', 'Lừa đảo'),
-  ('illegal', 'Nội dung bất hợp pháp'),
-  ('sexual', 'Nội dung khiêu dâm'),
-  ('other', 'Khác'),
+  ('fraud', tr('Lừa đảo', 'Scam')),
+  ('illegal', tr('Nội dung bất hợp pháp', 'Illegal content')),
+  ('sexual', tr('Nội dung khiêu dâm', 'Sexual content')),
+  ('other', tr('Khác', 'Other')),
 ];
 
 const reportNoteMax = 1000;
@@ -66,7 +67,7 @@ class ApiSafetyRepository implements SafetyRepository {
           ? name
           : username.isNotEmpty
           ? username
-          : 'Người dùng Prova',
+          : tr('Người dùng Prova', 'Prova user'),
       username: username,
     );
   }

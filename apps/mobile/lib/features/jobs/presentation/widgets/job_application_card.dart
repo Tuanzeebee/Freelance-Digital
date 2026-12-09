@@ -8,6 +8,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../../home/presentation/widgets/home_icons.dart';
 import '../../data/job_models.dart';
+import '../../../../core/config/app_prefs.dart';
 
 extension ProposalAppearance on ProposalState {
   IconData get icon => switch (this) {
@@ -49,15 +50,23 @@ extension ProposalAppearance on ProposalState {
 }
 
 /// The badge text: a terminated contract is named as such (ADR-019).
-String proposalBadge(MyProposal m) =>
-    m.endedByTermination ? 'Hợp đồng đã chấm dứt' : m.state.label;
+String proposalBadge(MyProposal m) => m.endedByTermination
+    ? tr('Hợp đồng đã chấm dứt', 'Contract terminated')
+    : m.state.label;
 
 String elapsed(DateTime? date) {
   if (date == null) return '—';
   final days = DateTime.now().difference(date).inDays;
-  if (days >= 7) return '${days ~/ 7} tuần trước';
-  if (days > 0) return '$days ngày trước';
-  return 'Hôm nay';
+  if (days >= 7) {
+    return tr(
+      '${days ~/ 7} tuần trước',
+      days < 14 ? '1 week ago' : '${days ~/ 7} weeks ago',
+    );
+  }
+  if (days > 0) {
+    return tr('$days ngày trước', days == 1 ? '1 day ago' : '$days days ago');
+  }
+  return tr('Hôm nay', 'Today');
 }
 
 ButtonStyle _outlined() => OutlinedButton.styleFrom(
@@ -216,22 +225,28 @@ class JobApplicationCard extends StatelessWidget {
     return _CardFrame(
       title: application.jobTitle,
       subtitle: application.jobStatus == JobStatus.open
-          ? 'Job đang mở'
-          : 'Job đã đóng',
+          ? tr('Job đang mở', 'Open job')
+          : tr('Job đã đóng', 'Closed job'),
       badge: statusBadge(
         proposalBadge(application),
         state.icon,
         state.ink,
         state.tint,
       ),
-      since: 'Ứng tuyển: ${elapsed(p.createdAt)}',
+      since: tr(
+        'Ứng tuyển: ${elapsed(p.createdAt)}',
+        'Applied: ${elapsed(p.createdAt)}',
+      ),
       body: [
         Wrap(
           spacing: 14,
           runSpacing: 6,
           children: [
             _IconLabel(HomeIcons.tag, formatVnd(p.priceVnd)),
-            _IconLabel(HomeIcons.calendar, '${p.days} ngày'),
+            _IconLabel(
+              HomeIcons.calendar,
+              tr('${p.days} ngày', '${p.days} days'),
+            ),
           ],
         ),
         const SizedBox(height: 5),
@@ -241,7 +256,7 @@ class JobApplicationCard extends StatelessWidget {
           FilledButton.icon(
             onPressed: onReconfirm,
             icon: const Icon(Icons.update_rounded, size: 16),
-            label: const Text('Xác nhận lại'),
+            label: Text(tr('Xác nhận lại', 'Reconfirm')),
             style: FilledButton.styleFrom(
               minimumSize: const Size(44, 31),
               visualDensity: const VisualDensity(vertical: -1),
@@ -254,14 +269,14 @@ class JobApplicationCard extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: onView,
             icon: const Icon(HomeIcons.eye, size: 16),
-            label: const Text('Xem chi tiết'),
+            label: Text(tr('Xem chi tiết', 'View details')),
             style: _outlined(),
           ),
         if (onWithdraw != null)
           TextButton.icon(
             onPressed: onWithdraw,
             icon: const Icon(HomeIcons.x, size: 16),
-            label: const Text('Hủy ứng tuyển'),
+            label: Text(tr('Hủy ứng tuyển', 'Withdraw')),
             style: _danger(),
           ),
       ],
@@ -289,8 +304,8 @@ class JobInvitationCard extends StatelessWidget {
     return _CardFrame(
       title: invitation.jobTitle,
       subtitle: invitation.jobStatus == JobStatus.open
-          ? 'Job đang mở'
-          : 'Job đã đóng',
+          ? tr('Job đang mở', 'Open job')
+          : tr('Job đã đóng', 'Closed job'),
       badge: statusBadge(
         invitationLabels[i.status] ?? i.status,
         declined ? HomeIcons.circleX : HomeIcons.bell,
@@ -299,7 +314,10 @@ class JobInvitationCard extends StatelessWidget {
             ? ProposalState.rejected.tint
             : AppColors.primary.withValues(alpha: .08),
       ),
-      since: 'Mời: ${elapsed(i.createdAt)}',
+      since: tr(
+        'Mời: ${elapsed(i.createdAt)}',
+        'Invited: ${elapsed(i.createdAt)}',
+      ),
       body: [
         if (i.message.isNotEmpty) ...[
           AppText.bodySM(i.message, color: AppColors.textPrimary),
@@ -317,7 +335,7 @@ class JobInvitationCard extends StatelessWidget {
           TextButton.icon(
             onPressed: onDecline,
             icon: const Icon(HomeIcons.x, size: 16),
-            label: const Text('Từ chối lời mời'),
+            label: Text(tr('Từ chối lời mời', 'Decline invitation')),
             style: _danger(),
           ),
       ],
@@ -354,19 +372,21 @@ class _JobMark extends StatelessWidget {
 }
 
 class _IconLabel extends StatelessWidget {
-  const _IconLabel(this.icon, this.label, {this.color = AppColors.textPrimary});
+  const _IconLabel(this.icon, this.label, {this.color});
 
   final IconData icon;
   final String label;
-  final Color color;
+  final Color? color; // null: AppColors.textPrimary, follows light/dark
 
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, color: color, size: 13),
+      Icon(icon, color: (color ?? AppColors.textPrimary), size: 13),
       const SizedBox(width: 4),
-      Flexible(child: AppText.labelSM(label, color: color)),
+      Flexible(
+        child: AppText.labelSM(label, color: (color ?? AppColors.textPrimary)),
+      ),
     ],
   );
 }

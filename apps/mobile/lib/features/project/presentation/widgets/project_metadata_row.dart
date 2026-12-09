@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// 3-column metadata strip ("Ngân sách / Hạn chót / Cấp độ") shown right
 /// under the project title.
@@ -24,7 +25,7 @@ class ProjectMetadataRow extends StatelessWidget {
       children: <Widget>[
         Expanded(
           child: _Cell(
-            label: 'Ngân sách',
+            label: tr('Ngân sách', 'Budget'),
             value: budget,
             valueStyle: AppTypography.sized(
               16,
@@ -35,7 +36,7 @@ class ProjectMetadataRow extends StatelessWidget {
         _divider(),
         Expanded(
           child: _Cell(
-            label: 'Hạn chót',
+            label: tr('Hạn chót', 'Deadline'),
             value: deadline,
             valueStyle: AppTypography.sized(14, base: AppTypography.headingSM),
           ),
@@ -43,7 +44,7 @@ class ProjectMetadataRow extends StatelessWidget {
         _divider(),
         Expanded(
           child: _Cell(
-            label: 'Cấp độ',
+            label: tr('Cấp độ', 'Level'),
             value: level,
             valueStyle: AppTypography.sized(14, base: AppTypography.headingSM),
           ),

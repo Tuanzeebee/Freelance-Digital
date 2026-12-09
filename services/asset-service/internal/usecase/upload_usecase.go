@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+	profanity "github.com/Tuanzeebee/Freelance-Digital/packages/go-profanity"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/repository"
@@ -155,7 +156,7 @@ func checkTitle(s string) (string, error) {
 	if n := utf8.RuneCountInString(s); n < 5 || n > 120 {
 		return "", &ValidationError{"title", "must be 5-120 characters"}
 	}
-	return s, nil
+	return profanity.Mask(s), nil // ADR-067; one '*' per letter, so the length check still holds
 }
 
 func checkDescription(s string) (string, error) {
@@ -163,7 +164,7 @@ func checkDescription(s string) (string, error) {
 	if utf8.RuneCountInString(s) > 5000 {
 		return "", &ValidationError{"description", "must be at most 5000 characters"}
 	}
-	return s, nil
+	return profanity.Mask(s), nil
 }
 
 func checkLicense(s string) error {
@@ -173,7 +174,7 @@ func checkLicense(s string) error {
 	return nil
 }
 
-// normalizeTags lowercases and trims tags in place.
+// normalizeTags lowercases, trims and masks offensive words (ADR-067) in tags, in place.
 func normalizeTags(tags []string) error {
 	if len(tags) > 10 {
 		return &ValidationError{"tags", "at most 10 tags"}
@@ -183,7 +184,7 @@ func normalizeTags(tags []string) error {
 		if t == "" || utf8.RuneCountInString(t) > 32 {
 			return &ValidationError{"tags", "each tag must be 1-32 characters"}
 		}
-		tags[i] = t
+		tags[i] = profanity.Mask(t)
 	}
 	return nil
 }

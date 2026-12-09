@@ -11,8 +11,8 @@ s.querySelectorAll('*').forEach(e=>{const t=[...e.childNodes].filter(n=>n.nodeTy
  if(t&&(x<0||y<0||x2>W+1||y2>H+1))out.off.push(t.slice(0,25)+' '+Math.round(x2)+','+Math.round(y2))});return out}'''
 with sync_playwright() as p:
     b=p.chromium.launch();pg=b.new_page(viewport={'width':1920,'height':1080})
-    for n in range(1,12):
-        pg.goto(f.as_uri()+f'?s={n}');pg.wait_for_load_state('networkidle');pg.wait_for_timeout(1200)
+    for n in range(1,14):
+        pg.goto(f.as_uri()+f'?s={n}');pg.wait_for_load_state('load'); pg.evaluate('document.fonts.ready.then(()=>1)');pg.wait_for_timeout(1200)
         o=pg.evaluate(JS);pg.screenshot(path=str(pathlib.Path(__file__).parent/f's{n:02d}.png'))
         print(n,'min',o['min'],repr(o['minText']),'OFF:'+'; '.join(o['off']) if o['off'] else '')
     b.close()

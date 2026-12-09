@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/orders/presentation/my_licenses_screen.dart';
+import '../../features/marketplace/presentation/widgets/asset_preview_pages.dart';
 import '../../features/marketplace/presentation/report_asset_screen.dart';
 import '../config/app_config.dart';
 import '../network/api_client.dart';
@@ -181,12 +182,10 @@ List<RouteBase> _routes(
     GoRoute(
       path: RouteNames.onboarding,
       redirect: (_, __) {
-        if (auth.ready) {
-          return auth.remembered != null ? RouteNames.login : null;
-        }
-        return auth.initialize().then(
-          (_) => auth.remembered != null ? RouteNames.login : null,
-        );
+        String? skipIntro() =>
+            auth.remembered != null || auth.introSeen ? RouteNames.login : null;
+        if (auth.ready) return skipIntro();
+        return auth.initialize().then((_) => skipIntro());
       },
       builder: (_, __) => const OnboardingScreen(),
     ),
@@ -332,7 +331,7 @@ List<RouteBase> _routes(
                 ),
                 GoRoute(
                   path: RouteNames.jobListSegment,
-                  builder: (_, __) => JobListScreen(inbox: inbox),
+                  builder: (_, __) => const JobListScreen(),
                 ),
                 GoRoute(
                   path: RouteNames.jobContractsSegment,
@@ -530,6 +529,9 @@ List<RouteBase> _routes(
     ),
     GoRoute(
       path: RouteNames.loginSocial,
+      redirect: (_, __) => auth.api.configured && !auth.privy.configured
+          ? RouteNames.loginMethods
+          : null,
       builder: (_, state) => SocialLoginScreen(
         initialProvider: state.uri.queryParameters['provider'],
         auth: auth,
@@ -547,6 +549,8 @@ List<RouteBase> _routes(
           key: ValueKey(asset.id),
           asset: asset,
           inbox: inbox,
+          // PE-1/PE-2: watermarked pages the seller published (D-23 R-4)
+          previews: AssetPreviewPages(assetId: asset.id),
         ),
       ),
     ),

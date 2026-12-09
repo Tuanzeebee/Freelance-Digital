@@ -41,7 +41,7 @@ void main() {
     final screens = <(String, Widget)>[
       ('create-job', const CreateJobScreen()),
       ('ai-matching', const AiMatchingScreen()),
-      ('jobs', JobListScreen(inbox: inbox)),
+      ('jobs', const JobListScreen()),
       ('application', const JobApplicationScreen(jobId: 'staking')),
     ];
     for (final (name, screen) in screens) {

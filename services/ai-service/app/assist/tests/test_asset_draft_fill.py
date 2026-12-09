@@ -101,3 +101,35 @@ def test_asset_draft_registered_everywhere():
     assert "asset_draft_fill" in schema.JSON_ACTIONS and "asset_draft_fill" in PROMPTS
     rf = schema.response_format("asset_draft_fill")["json_schema"]["schema"]
     assert rf["additionalProperties"] is False and set(rf["required"]) == set(DRAFT)
+
+
+# Upload-form AI fill (spec 2026-12-07 §3.5): a new category name, only with "other".
+def test_asset_draft_new_category_kept_with_other():
+    d = copy.deepcopy(DRAFT)
+    d["category"] = {**F("other", "inferred"), "new_name": "Chatbot AI"}
+    out = run(d)
+    assert out["category"]["value"] == "other" and out["category"]["new_name"] == "Chatbot AI"
+
+
+def test_asset_draft_new_category_dropped_next_to_a_seeded_slug():
+    d = copy.deepcopy(DRAFT)
+    d["category"] = {**F("web-app"), "new_name": "Something else"}
+    assert run(d)["category"]["new_name"] is None
+
+
+def test_asset_draft_new_category_clamped_and_blank_dropped():
+    d = copy.deepcopy(DRAFT)
+    d["category"] = {**F("other", "inferred"), "new_name": "y" * 60}
+    assert len(run(d)["category"]["new_name"]) == 40
+    d["category"] = {**F("other", "inferred"), "new_name": "   "}
+    assert run(d)["category"]["new_name"] is None
+
+
+def test_asset_draft_without_new_name_still_valid():
+    out = run(DRAFT)  # replies without the key (older prompt, MCP) still parse
+    assert out["category"]["value"] == "web-app" and out["category"]["new_name"] is None
+
+
+def test_asset_draft_prompt_reads_a_bundle_digest_and_names_a_new_category():
+    p = PROMPTS["asset_draft_fill"]
+    assert "file tree" in p and "new_name" in p

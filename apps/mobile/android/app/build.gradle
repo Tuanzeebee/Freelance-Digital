@@ -38,11 +38,9 @@ android {
     defaultConfig {
         applicationId = "com.freelancedigital.mobile"
         // Android 7 (API 24). privy_flutter needs 28, so the manifest overrides it
-        // and the Play build never starts Privy (AppConfig.privyConfigured).
-        // ponytail: temporary for the closed test. To bring Privy (Google login,
-        // embedded wallet) back to the Play build: minSdk = 28, drop the
-        // overrideLibrary line in AndroidManifest.xml and `!storeBuild` in
-        // AppConfig.privyConfigured, then bump versionCode.
+        // and Privy (Google login) only starts on Android 9+: MainActivity tells
+        // Dart the API level (AppConfig.privyConfigured). Older phones sign in
+        // with email OTP through the Gateway.
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

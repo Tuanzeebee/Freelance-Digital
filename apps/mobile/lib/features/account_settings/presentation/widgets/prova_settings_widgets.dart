@@ -1,13 +1,25 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/app_prefs.dart';
+
 import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_spacing.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../../home/presentation/widgets/home_icons.dart';
 
-const provaLanguage = 'Tiếng Việt';
-const provaSettingsInk = AppColors.gradientDarkStart;
+/// Current language, written in that language.
+String get provaLanguage => AppPrefs.english
+    ? 'English'
+    : 'Tiếng Việt'; // vi-only: a language's own name
+
+/// Current display mode label.
+String get provaDisplayMode => switch (AppPrefs.theme) {
+  AppThemeChoice.light => tr('Sáng', 'Light'),
+  AppThemeChoice.dark => tr('Tối', 'Dark'),
+  AppThemeChoice.system => tr('Theo hệ thống', 'System'),
+};
+Color get provaSettingsInk => AppColors.inkDeep;
 
 class ProvaSettingsRow extends StatelessWidget {
   const ProvaSettingsRow({
@@ -142,13 +154,55 @@ Future<T?> showProvaSettingsSheet<T>(
   ),
 );
 
-Future<void> showProvaLanguage(BuildContext context) =>
-    showProvaSettingsSheet<void>(
-      context,
-      title: 'Ngôn ngữ',
-      content: (_) => const ListTile(
-        title: AppText(provaLanguage),
-        trailing: Icon(HomeIcons.circleCheck, color: AppColors.primary),
-        subtitle: AppText.bodySM('Ngôn ngữ hiện được hỗ trợ trên Prova.'),
-      ),
-    );
+/// A sheet of [options]; the current one carries the check mark.
+Future<void> _pickSetting<T>(
+  BuildContext context, {
+  required String title,
+  required T current,
+  required List<(T, String)> options,
+  required Future<void> Function(T) onPick,
+}) async {
+  final picked = await showProvaSettingsSheet<T>(
+    context,
+    title: title,
+    content: (sheetContext) => Column(
+      children: [
+        for (final (value, label) in options)
+          ListTile(
+            title: AppText(label),
+            trailing: value == current
+                ? const Icon(HomeIcons.circleCheck, color: AppColors.primary)
+                : null,
+            selected: value == current,
+            onTap: () => Navigator.of(sheetContext).pop(value),
+          ),
+      ],
+    ),
+  );
+  if (picked != null && picked != current) await onPick(picked);
+}
+
+/// Tiếng Việt / English, each written in its own language.
+Future<void> showProvaLanguage(BuildContext context) => _pickSetting(
+  context,
+  title: tr('Ngôn ngữ', 'Language'),
+  current: AppPrefs.lang,
+  options: const [
+    (AppLangChoice.vi, 'Tiếng Việt'), // vi-only: a language's own name
+    (AppLangChoice.en, 'English'),
+  ],
+  onPick: AppPrefs.setLang,
+);
+
+/// Sáng / Tối / Theo hệ thống.
+Future<void> showProvaDisplayMode(BuildContext context) => _pickSetting(
+  context,
+  title: tr('Chế độ hiển thị', 'Display mode'),
+  current: AppPrefs.theme,
+  options: [
+    (AppThemeChoice.light, tr('Sáng', 'Light')),
+    (AppThemeChoice.dark, tr('Tối', 'Dark')),
+    (AppThemeChoice.system, tr('Theo hệ thống', 'System')),
+  ],
+  onPick: AppPrefs.setTheme,
+);

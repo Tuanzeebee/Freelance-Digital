@@ -206,6 +206,8 @@ func newFakeRBACRepo() *fakeRBACRepo {
 			{ID: 2, Code: "ADMIN", Name: "Admin"},
 			{ID: 3, Code: "CLIENT", Name: "Client"},
 			{ID: 4, Code: "BOTH", Name: "Freelancer+Client"},
+			{ID: 5, Code: "MODERATOR", Name: "Moderator"},
+			{ID: 6, Code: "SUPER_ADMIN", Name: "Super admin"},
 		},
 		permissions: []entity.Permission{
 			{ID: 1, Code: "ASSET_CREATE_OWN", Scope: entity.ScopeOwn, FunctionID: 1},
@@ -437,12 +439,75 @@ func TestAssignRole_UnknownAccount_ReturnsErrAccountNotFound(t *testing.T) {
 	}
 }
 
+// staffCaller adds an account holding roles and returns its id for use as the caller.
+func staffCaller(accts *fakeAccountRepo, rbac *fakeRBACRepo, roles ...string) *uuid.UUID {
+	id := uuid.New()
+	accts.accounts[id] = &entity.Account{ID: id, IsActive: true}
+	rbac.accountRoles[id] = roles
+	return &id
+}
+
+// Staff roles follow a hierarchy read from the DB: an ADMIN cannot make itself (or anyone)
+// SUPER_ADMIN or ADMIN, cannot strip other admins, and nobody changes their own staff roles.
+func TestStaffRoles_Hierarchy(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name       string
+		caller     []string // nil: no caller in context
+		self       bool
+		target     []string
+		role       string
+		revoke     bool
+		wantForbid bool
+	}{
+		{name: "admin grants itself super admin", caller: []string{"ADMIN"}, self: true, role: "SUPER_ADMIN", wantForbid: true},
+		{name: "admin grants another admin", caller: []string{"ADMIN"}, role: "ADMIN", wantForbid: true},
+		{name: "admin grants super admin", caller: []string{"ADMIN"}, role: "SUPER_ADMIN", wantForbid: true},
+		{name: "admin revokes another admin", caller: []string{"ADMIN"}, target: []string{"ADMIN"}, role: "ADMIN", revoke: true, wantForbid: true},
+		{name: "admin revokes super admin", caller: []string{"ADMIN"}, target: []string{"SUPER_ADMIN"}, role: "SUPER_ADMIN", revoke: true, wantForbid: true},
+		{name: "admin strips moderator from an admin", caller: []string{"ADMIN"}, target: []string{"ADMIN", "MODERATOR"}, role: "MODERATOR", revoke: true, wantForbid: true},
+		{name: "admin makes a user moderator", caller: []string{"ADMIN"}, role: "MODERATOR"},
+		{name: "admin removes a moderator", caller: []string{"ADMIN"}, target: []string{"MODERATOR"}, role: "MODERATOR", revoke: true},
+		{name: "moderator makes a moderator", caller: []string{"MODERATOR"}, role: "MODERATOR", wantForbid: true},
+		{name: "super admin makes an admin", caller: []string{"SUPER_ADMIN"}, role: "ADMIN"},
+		{name: "super admin revokes another super admin", caller: []string{"SUPER_ADMIN"}, target: []string{"SUPER_ADMIN"}, role: "SUPER_ADMIN", revoke: true},
+		{name: "super admin drops own super admin", caller: []string{"SUPER_ADMIN"}, self: true, role: "SUPER_ADMIN", revoke: true, wantForbid: true},
+		{name: "no caller grants admin", role: "ADMIN", wantForbid: true},
+		{name: "admin grants a persona role (not staff)", caller: []string{"ADMIN"}, role: "CLIENT"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			uc, accts, rbac := newRBACFixture(t)
+			var by *uuid.UUID
+			if c.caller != nil {
+				by = staffCaller(accts, rbac, c.caller...)
+			}
+			target := uuid.New()
+			if c.self {
+				target = *by
+			} else {
+				accts.accounts[target] = &entity.Account{ID: target, IsActive: true}
+				rbac.accountRoles[target] = c.target
+			}
+			var err error
+			if c.revoke {
+				err = uc.RevokeRole(ctx, target, c.role, by)
+			} else {
+				err = uc.AssignRole(ctx, target, c.role, by)
+			}
+			if c.wantForbid != errors.Is(err, ErrStaffRoleForbidden) || (!c.wantForbid && err != nil) {
+				t.Fatalf("err = %v, want forbidden %v", err, c.wantForbid)
+			}
+		})
+	}
+}
+
 func TestAssignRole_Success_AddsRoleToAccount(t *testing.T) {
 	uc, accts, rbac := newRBACFixture(t)
 	id := uuid.New()
 	accts.accounts[id] = &entity.Account{ID: id, Username: "hank", IsActive: true}
 
-	if err := uc.AssignRole(context.Background(), id, "ADMIN", nil); err != nil {
+	if err := uc.AssignRole(context.Background(), id, "ADMIN", staffCaller(accts, rbac, "SUPER_ADMIN")); err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
 	roles, _ := rbac.AccountRoles(context.Background(), id)
@@ -457,7 +522,7 @@ func TestRevokeRole_RemovesActiveRole(t *testing.T) {
 	accts.accounts[id] = &entity.Account{ID: id, Username: "ivy", IsActive: true}
 	rbac.accountRoles[id] = []string{"ADMIN", "FREELANCER"}
 
-	if err := uc.RevokeRole(context.Background(), id, "ADMIN"); err != nil {
+	if err := uc.RevokeRole(context.Background(), id, "ADMIN", staffCaller(accts, rbac, "SUPER_ADMIN")); err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
 	roles, _ := rbac.AccountRoles(context.Background(), id)
@@ -495,7 +560,7 @@ func TestAccountRoles_ReturnsAssigned(t *testing.T) {
 
 func TestRevokeRole_UnknownRole_ReturnsErrRoleNotFound(t *testing.T) {
 	uc, _, _ := newRBACFixture(t)
-	if err := uc.RevokeRole(context.Background(), uuid.New(), "NOPE"); !errors.Is(err, ErrRoleNotFound) {
+	if err := uc.RevokeRole(context.Background(), uuid.New(), "NOPE", nil); !errors.Is(err, ErrRoleNotFound) {
 		t.Fatalf("want ErrRoleNotFound; got %v", err)
 	}
 }

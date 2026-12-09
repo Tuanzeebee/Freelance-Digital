@@ -1,32 +1,41 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, CheckCircle2, Clock, Box, FileArchive, FileLock2, History, Info, Link2, Loader2, Lock, RotateCcw, ShieldCheck, Store, Trash2, UploadCloud, X } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Clock, Box, FileArchive, FileLock2, History, Info, Link2, Loader2, Lock, RotateCcw, ShieldCheck, Sparkles, Store, Trash2, UploadCloud, X } from 'lucide-react';
 
 import { ApiError, api, request } from '@/lib/api';
 import { DraftBundle, assetDraftKey, clearAssetDraft, loadAssetDraft, sameBundle, saveAssetDraft } from '@/lib/assetDraft';
 import {
   Asset, AssetType, UploadPlan, isFull, isZipFile, sha256Hex, uploadParts, useAsset, useAssetMutations, useCategories,
 } from '@/lib/assets';
+import { parseAssetAiOutput, type AssetAiOutput } from '@/lib/assetAi';
+import { loadRun, useBillingMe, usePlans } from '@/lib/billing';
+import { listBundle } from '@/lib/bundleHash';
 import { formatBytes } from '@/lib/format';
 import {
   blankDrafts, cheapestTier, draftError, draftsFromAsset, draftsToInput, sanitizeDrafts, type LicenseDrafts,
 } from '@/lib/licenses';
 import { canSell, selectRole, useSession } from '@/lib/session';
 import type { AssistInput } from '@/lib/assist';
+import { detectPreviewRows, type PreviewRow } from '@/lib/previewDetect';
 
 import { AIDescriptionField, CategoryCombobox, MAX_TAGS, TagCombobox, normalizeTag } from './AssetAssist';
 
 import {
   BackLink, Button, EmptyState, ErrorBox, Field, Lang, PageHeader, ReasonCard, Shimmer, StatusBadge, WalletGate,
-  assetTypeIcon, assetTypeLabel, card, heading, input, t, trustChecks,
+  assetTypeIcon, assetTypeLabel, card, heading, input, listingSteps, t,
 } from './ui';
 import styles from './upload-asset.module.css';
 import progressStyles from './upload-progress.module.css';
 import UploadRegistration from './UploadRegistration';
+import VerificationReport from './VerificationReport';
 import { LicensesEditor } from './LicensesEditor';
 import { DIALOG_BTN, Dialog } from '../project-ui';
 import { AssetImagesManager, ImagePicker } from './AssetImages';
+import { UploadPreviewChoice, type UploadPreviewValue } from './UploadPreviewChoice';
+import { UploadPreviewStatus, useAutoPreviews } from './UploadPreviewStatus';
+import AssetImportPanel from './AssetImportPanel';
+import AssetAiSuggestions from './AssetAiSuggestions';
 
 interface UploadAssetViewProps {
   lang: Lang;
@@ -37,6 +46,8 @@ interface UploadAssetViewProps {
   draftAssetId?: string;
   onNavigateToMarketplace: () => void;
   onOpenAsset?: (assetId: string) => void;
+  /** Opens the asset's edit page (its preview section); falls back to onOpenAsset. */
+  onEditAsset?: (assetId: string) => void;
 }
 
 const TYPES: AssetType[] = ['source_code', 'template_web', 'mobile_app', 'workflow'];
@@ -104,7 +115,7 @@ const stepsDone = (status: string) =>
  */
 function Steps({ lang, at, done = at, detailed = false, onPick, tour }: { lang: Lang; at: number; done?: number; detailed?: boolean; onPick?: (step: number) => void; tour?: string }) {
   const names = [t(lang, 'Thông tin', 'Details'), t(lang, 'Tải lên', 'Upload'), t(lang, 'Kiểm định', 'Verification'), t(lang, 'Đăng ký on-chain', 'On-chain')];
-  const notes = [t(lang, 'Mô tả & phân loại', 'Describe & categorize'), t(lang, 'Đóng gói & tải lên', 'Bundle & upload'), t(lang, 'Quét & kiểm tra AI', 'Scan & AI checks'), t(lang, 'Ghi quyền sở hữu', 'Record ownership')];
+  const notes = [t(lang, 'Mô tả & phân loại', 'Describe & categorize'), t(lang, 'Đóng gói & tải lên', 'Bundle & upload'), t(lang, 'Quét & đối chiếu mã', 'Scan & code comparison'), t(lang, 'Ghi quyền sở hữu', 'Record ownership')];
   return <ol data-tour={tour} className={detailed ? progressStyles.steps : styles.steps} aria-label={t(lang, 'Các bước', 'Steps')}>
     {names.map((n, i) => <li key={n} aria-current={i === at ? 'step' : undefined} data-done={i < done}>
       <span className={styles.stepNumber}>{detailed ? i < done && i !== at ? <Check size={18} /> : i === at ? <ShieldCheck size={18} /> : <Check size={16} /> : i + 1}</span>
@@ -191,7 +202,7 @@ function BecomeSeller({ lang, keepBuying }: { lang: Lang; keepBuying: boolean })
         </Button>
       </div>
       <ul className="space-y-4 md:border-l md:pl-8 border-slate-100 dark:border-white/[0.06]">
-        {trustChecks(lang).map((c) => (
+        {listingSteps(lang).map((c) => (
           <li key={c.title} className="grid grid-cols-[auto_1fr] gap-3">
             <c.icon className="w-4 h-4 mt-0.5 text-brand-cobalt" strokeWidth={2} />
             <div>
@@ -274,7 +285,7 @@ function BundleUpload({ lang, file, phase, progress, onCancel }: {
  * Steps 3–4: watch the pipeline, then register on-chain and list. Only polls
  * GET /assets/:id, so coming back here never re-runs the scan.
  */
-export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onReset, view, onStep, previousName, onRestore, queuedImages }: {
+export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onReset, view, onStep, previousName, onRestore, queuedImages, previewStatus }: {
   lang: Lang; assetId: string; bundle?: { name: string; size: number; hash?: string };
   onBack: () => void; onOpenAsset?: (id: string) => void;
   /** Failed checks: back to the form, keeping what was typed, to upload a fixed bundle. */
@@ -288,6 +299,8 @@ export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onR
   onRestore?: () => void;
   /** Preview images picked in step 1, uploaded now that the asset exists. */
   queuedImages?: File[];
+  /** Watermarked previews chosen in step 1: built and published on their own (UploadPreviewStatus). */
+  previewStatus?: React.ReactNode;
 }) {
   const q = useAsset(assetId);
   const a = q.data?.asset;
@@ -303,10 +316,10 @@ export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onR
   const scanning = ['PENDING', 'DETECTING'].includes(asset.status);
   const showChecks = !verified || view === 2;
   const checks = [
-    [t(lang, 'Kiểm tra tính toàn vẹn', 'File integrity check'), t(lang, 'Xác minh mã băm SHA-256', 'Verify SHA-256 checksum')],
-    [t(lang, 'Quét mã độc & bảo mật', 'Malware & security scan'), t(lang, 'Quét mã độc và cấu trúc gói', 'Scan for threats and unsafe archive paths')],
-    [t(lang, 'Phân tích nội dung AI', 'AI content analysis'), t(lang, 'Kiểm tra cấu trúc và tính nguyên bản', 'Analyze structure and originality')],
-    [t(lang, 'Kiểm định nội dung', 'Content verification'), t(lang, 'Chờ kết quả kiểm định từ hệ thống', 'Await the verification result')],
+    [t(lang, 'Mã băm và cấu trúc gói', 'Hash and archive structure'), t(lang, 'Tính SHA-256, kiểm giới hạn và đường dẫn trong .zip', 'Compute SHA-256, check .zip limits and paths')],
+    [t(lang, 'Quét mã độc', 'Malware scan'), t(lang, 'ClamAV quét cả gói', 'ClamAV scans the whole bundle')],
+    [t(lang, 'Trùng cả gói', 'Duplicate bundle'), t(lang, 'So mã băm với các tài sản khác trên Prova', 'Compare the hash with other Prova assets')],
+    [t(lang, 'Đối chiếu mã nguồn', 'Code comparison'), t(lang, 'So với kho tham chiếu, chỉ ngôn ngữ được hỗ trợ', 'Compare with the reference, supported languages only')],
   ];
 
   return (
@@ -323,29 +336,30 @@ export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onR
           <span className={progressStyles.stepBadge}>{t(lang, 'Bước 3', 'Step 3')}</span>
           <StatusBadge lang={lang} status={asset.status} />
         </div>
-        <h2>{t(lang, 'Kiểm định tài sản của bạn', 'Verifying Your Asset')}</h2>
-        <p className={progressStyles.subtitle}>{t(lang, 'Chúng tôi quét bảo mật và phân tích nội dung tệp bằng AI.', "We’re scanning your file for security issues and analyzing its content with AI.")}</p>
+        <h2>{t(lang, 'Xử lý tài sản của bạn', 'Processing Your Asset')}</h2>
+        <p className={progressStyles.subtitle}>{t(lang, 'Gói được quét mã độc và đối chiếu mã. Báo cáo sau đó ghi rõ phần nào đã kiểm, phần nào chưa.', 'The bundle is scanned for malware and its code is compared. The report then says what was checked and what was not.')}</p>
         <div className={progressStyles.scanOverview} data-scanning={scanning}>
           <div className={progressStyles.scanRing} data-scanning={scanning} data-complete={verified} data-blocked={blocked} role="status">
             <div>{verified ? <CheckCircle2 size={38} /> : blocked ? <Info size={38} /> : <Loader2 size={38} className="motion-safe:animate-spin" />}
-              <strong>{verified ? t(lang, 'Đã xác minh', 'Verified') : blocked ? t(lang, 'Cần xem xét', 'Needs review') : t(lang, 'Đang quét', 'Scanning')}</strong>
-              <small>{verified ? t(lang, 'Kiểm định hoàn tất', 'Checks completed') : t(lang, 'Phân tích & kiểm tra…', 'Scanning & analyzing…')}</small>
+              <strong>{verified ? t(lang, 'Đã xử lý xong', 'Processed') : blocked ? t(lang, 'Cần xem xét', 'Needs review') : t(lang, 'Đang quét', 'Scanning')}</strong>
+              <small>{verified ? t(lang, 'Xem kết quả bên dưới', 'See the results below') : t(lang, 'Quét & đối chiếu…', 'Scanning & comparing…')}</small>
             </div>
           </div>
           <ol className={progressStyles.checks}>
-            {checks.map(([title, body], i) => <li key={title} data-done={verified} aria-current={!verified && !blocked && i === 0 ? 'step' : undefined}>
-              <span>{verified ? <Check size={16} /> : i === 0 && !blocked ? <Loader2 size={16} className="motion-safe:animate-spin" /> : null}</span>
-              <div><strong>{title}</strong><p>{verified ? t(lang, 'Đã kiểm định', 'Verified') : body}</p></div>
+            {checks.map(([title, body], i) => <li key={title} aria-current={!verified && !blocked && i === 0 ? 'step' : undefined}>
+              <span>{!verified && i === 0 && !blocked ? <Loader2 size={16} className="motion-safe:animate-spin" /> : null}</span>
+              <div><strong>{title}</strong><p>{body}</p></div>
             </li>)}
           </ol>
         </div>
+        {verified && <VerificationReport lang={lang} assetId={asset.id} className="mt-4" />}
         <div className={progressStyles.scanDetails}>
-          <h3>{t(lang, 'Thông tin kiểm định', 'Scanning details')}</h3>
+          <h3>{t(lang, 'Thông tin gói', 'Bundle details')}</h3>
           <dl>
             <div><dt><FileArchive size={14} />{t(lang, 'Tên tệp', 'File name')}</dt><dd>{bundle?.name ?? asset.title}</dd></div>
             <div><dt><Box size={14} />{t(lang, 'Dung lượng', 'File size')}</dt><dd>{formatBytes(bundle?.size ?? asset.size_bytes)}</dd></div>
             <div><dt><FileArchive size={14} />{t(lang, 'Loại tệp', 'File type')}</dt><dd>ZIP Archive</dd></div>
-            <div><dt><ShieldCheck size={14} />Checksum (SHA-256)</dt><dd className={progressStyles.hash} title={asset.content_hash || bundle?.hash}>{asset.content_hash || bundle?.hash || t(lang, 'Đang chờ xác minh', 'Awaiting verification')}</dd></div>
+            <div><dt><ShieldCheck size={14} />Checksum (SHA-256)</dt><dd className={progressStyles.hash} title={asset.content_hash || bundle?.hash}>{asset.content_hash || bundle?.hash || t(lang, 'Đang chờ xử lý', 'Waiting to be processed')}</dd></div>
           </dl>
         </div>
         {live && (
@@ -403,6 +417,7 @@ export function UploadProgress({ lang, assetId, bundle, onBack, onOpenAsset, onR
         <p className={progressStyles.subtitle}>{t(lang, 'Trong lúc chờ kiểm định, thêm ảnh xem trước để người mua thấy sản phẩm của bạn.', 'While the checks run, add preview images so buyers can see your product.')}</p>
         <AssetImagesManager lang={lang} asset={asset} queued={queuedImages} />
       </section>
+      {previewStatus}
     </div>
   );
 }
@@ -418,7 +433,7 @@ export default function UploadAssetView(props: UploadAssetViewProps) {
 /** The "draft restored" notice hides itself after this long. */
 const RESTORED_NOTICE_MS = 10_000;
 
-function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketplace, onOpenAsset, draftKey }: UploadAssetViewProps & { draftKey: string }) {
+function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketplace, onOpenAsset, onEditAsset, draftKey }: UploadAssetViewProps & { draftKey: string }) {
   const categories = useCategories();
   const parent = useAsset(parentAssetId);
   const aiDraft = useAsset(parentAssetId ? undefined : draftAssetId);
@@ -466,8 +481,22 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
   const [replacing, setReplacing] = useState(false);
   /** The "clear everything" dialog is open. */
   const [confirmReset, setConfirmReset] = useState(false);
+  /** Watermarked previews asked for in this tab (spec 2026-12-05): not in the draft, a draft outlives the tab. */
+  const [preview, setPreview] = useState<UploadPreviewValue>({ on: false, choices: [] });
+  /** What the picked ZIP can be previewed as: undefined = no ZIP, 'unreadable' = its directory could not be read. */
+  const [previewRows, setPreviewRows] = useState<PreviewRow[] | 'unreadable'>();
   const draftRef = useRef<string | undefined>(undefined);
   const abort = useRef<AbortController | undefined>(undefined);
+  // AI fills the form from the bundle (spec 2026-12-07). A run confirmed before a reload reopens the panel.
+  const accountId = useSession()?.accountId;
+  const aiRun = `asset_draft_fill:${parentAssetId ?? draftAssetId ?? 'new'}`;
+  const [aiOpen, setAiOpen] = useState(() => !!loadRun(accountId, aiRun));
+  const [aiFile, setAiFile] = useState<File>();
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiReview, setAiReview] = useState<AssetAiOutput | null>(null);
+  const [aiFilled, setAiFilled] = useState(false);
+  const aiCost = usePlans().data?.ai_actions?.find((a) => a.code === 'asset_draft_fill')?.short_cost;
+  const balance = useBillingMe().data?.wallet?.balance;
 
   // Same query (and cache) UploadProgress polls; read here for the ETag and to know when we're done.
   const tracked = useAsset(assetId);
@@ -477,6 +506,11 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
   const verified = ['PASSED', 'REGISTERING', 'REGISTERED'].includes(uploadedStatus ?? '');
   /** On-chain already (or being registered): the asset can't be deleted, the bundle only changes through a new version. */
   const onChain = ['REGISTERING', 'REGISTERED'].includes(uploadedStatus ?? '');
+  // Chosen previews start once the bundle passes and publish when built: the seller agreed when turning them on.
+  const previewOutcomes = useAutoPreviews(assetId, uploadedStatus, preview.on ? preview.choices : []);
+  const previewStatus = assetId && (preview.on || previewOutcomes?.length) // also after a reload resumed them
+    ? <UploadPreviewStatus lang={lang} outcomes={previewOutcomes} onOpenEdit={() => (onEditAsset ?? onOpenAsset)?.(assetId)} />
+    : undefined;
   // The asset behind a stored id is gone (deleted elsewhere): back to the form, keeping the input.
   if (assetId && tracked.error instanceof ApiError && tracked.error.status === 404) setAssetId(undefined);
 
@@ -547,6 +581,7 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
     }
     setPrep({ progress: 0, ready: false });
     const current = () => seq === prepSeq.current;
+    Promise.resolve(f).then(listBundle).then((entries) => current() && setPreviewRows(detectPreviewRows(entries)), () => current() && setPreviewRows('unreadable'));
     const work = Promise.all([
       (async () => {
         if (!(await isZipFile(f))) throw new Error(t(lang, 'File này không phải tệp .zip hợp lệ.', 'This file is not a valid .zip archive.'));
@@ -627,7 +662,7 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
         onStep={(step) => (step <= 1 ? toForm() : setProgressView(step))}
         onReset={() => { toForm(); setReplacing(true); }}
         previousName={previous ? previous.bundle?.name ?? t(lang, 'gói trước', 'previous bundle') : undefined}
-        onRestore={restorePrevious} queuedImages={images} />
+        onRestore={restorePrevious} queuedImages={images} previewStatus={previewStatus} />
     );
   }
 
@@ -789,7 +824,7 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
   };
   const after = [
     { title: t(lang, 'Quét & kiểm tra cấu trúc', 'Scan & structure check'), body: t(lang, 'ClamAV + chặn zip-bomb, đường dẫn độc hại.', 'ClamAV plus zip-bomb and path-traversal guards.') },
-    { title: t(lang, 'AI kiểm tra trùng lặp', 'AI originality check'), body: t(lang, 'Nội dung gần giống sẽ được kiểm duyệt viên xem.', 'Close matches go to a human moderator.') },
+    { title: t(lang, 'Đối chiếu mã nguồn', 'Code comparison'), body: t(lang, 'So với kho tham chiếu, chỉ ngôn ngữ được hỗ trợ. Gói khớp nhiều sẽ được kiểm duyệt viên xem.', 'Compared with a reference, supported languages only. Close matches go to a human moderator.') },
     { title: t(lang, 'Mã hoá & lưu trữ', 'Encrypt & store'), body: t(lang, 'AES-256-GCM; người mua chỉ thấy cây thư mục + README.', 'AES-256-GCM; buyers only see the tree + README.') },
     { title: t(lang, 'Bạn ký đăng ký on-chain', 'You sign on-chain registration'), body: t(lang, 'Một giao dịch nhỏ trên Fuji, chủ sở hữu là ví của bạn.', 'One small Fuji transaction; your wallet is the owner.') },
   ];
@@ -804,7 +839,7 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
           title={parentAssetId ? t(lang, 'Đăng phiên bản mới', 'Publish a new version') : t(lang, 'Đăng bán tài sản số', 'Sell a digital asset')}
           subtitle={parentAssetId && p
             ? <>{t(lang, 'Kế thừa thông tin từ', 'Inherits details from')} <b className={heading}>{p.title}</b> (v{p.version}). {t(lang, 'Tải gói mới để kiểm định lại.', 'Upload the new bundle to re-verify.')}</>
-            : t(lang, 'Biến sản phẩm của bạn thành giá trị. Được kiểm định, bảo vệ và phân phối trên Prova.', 'Turn your product into value. Verified, protected and distributed on Prova.')}
+            : t(lang, 'Biến sản phẩm của bạn thành giá trị. Gói được quét, mã hoá và phân phối trên Prova.', 'Turn your product into value. Scanned, encrypted and distributed on Prova.')}
         />
         </div>
 
@@ -834,6 +869,52 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
             onPick={reviewing && !busy ? (step) => (step === 1
               ? document.querySelector('[data-section="4"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
               : toProgress(step)) : undefined} />
+          {!reviewing && (
+            <section className={styles.aiBar} data-tour="upload-ai-fill" aria-label={t(lang, 'AI điền giúp từ gói', 'AI fills it in from your bundle')}>
+              <span className={styles.aiBarIcon}><Sparkles className="w-5 h-5" strokeWidth={1.75} aria-hidden /></span>
+              <div className="min-w-0">
+                <h2>{t(lang, 'Tải gói lên để AI điền giúp', 'Pick your bundle and let AI fill this in')}</h2>
+                <p>{t(lang,
+                  `AI đọc cây thư mục, README và file cấu hình rồi đề xuất tiêu đề, mô tả, danh mục, loại và tag.${aiCost ? ` ${aiCost} Credit mỗi lần, chỉ trừ khi bạn xác nhận.` : ''} Gói này cũng là gói bạn tải lên.`,
+                  `The AI reads the file tree, README and config files, then suggests the title, description, category, type and tags.${aiCost ? ` ${aiCost} Credits a run, only after you confirm.` : ''} The same .zip becomes your bundle.`)}</p>
+              </div>
+              <label className={styles.aiPick} aria-disabled={busy || aiBusy}>
+                <FileArchive className="w-4 h-4" aria-hidden />
+                {file ? t(lang, 'Chọn gói khác', 'Choose another .zip') : t(lang, 'Chọn gói .zip', 'Choose a .zip')}
+                <input type="file" accept=".zip,application/zip" className="sr-only" disabled={busy || aiBusy}
+                  aria-label={t(lang, 'Chọn gói .zip cho AI đọc', 'Choose the .zip for the AI to read')}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f) return;
+                    pickFile(f);
+                    setAiFile(f);
+                    setAiOpen(true);
+                    setAiReview(null);
+                    setAiFilled(false);
+                  }} />
+              </label>
+              {aiFilled && <p className={styles.aiNote} role="status">{t(lang, 'Đã điền vào form. Kiểm tra lại từng mục trước khi tải lên.', 'Filled in. Check each field before you upload.')}</p>}
+            </section>
+          )}
+          {aiOpen && !reviewing && (
+            <AssetImportPanel key={aiFile ? `${aiFile.name}-${aiFile.lastModified}` : 'resume'} lang={lang} file={aiFile} resumeKey={aiRun}
+              onBusy={setAiBusy}
+              onClose={() => { setAiOpen(false); setAiFile(undefined); }}
+              onResult={(raw) => {
+                setAiBusy(false);
+                setAiOpen(false);
+                setAiFile(undefined);
+                const out = parseAssetAiOutput(raw);
+                if (out) setAiReview(out);
+                else setError(new Error(t(lang, 'Không đọc được kết quả của AI. Hãy thử lại.', 'The AI result could not be read. Try again.')));
+              }} />
+          )}
+          {aiReview && !reviewing && (
+            <AssetAiSuggestions lang={lang} output={aiReview} categories={categories.data ?? []} form={form} balance={balance}
+              onClose={() => setAiReview(null)}
+              onApply={(patch) => { setForm((f) => ({ ...f, ...patch })); setAiReview(null); setAiFilled(true); }} />
+          )}
           <fieldset disabled={busy} className={styles.mainFields}>
             <Section n={1} tour="upload-details" title={t(lang, 'Thông tin tài sản', 'Asset details')}>
               <p className={styles.sectionIntro}>{t(lang, 'Cung cấp thông tin chi tiết để giúp khách hàng hiểu rõ về sản phẩm của bạn.', 'Help buyers understand your product with clear details.')}</p>
@@ -955,10 +1036,15 @@ function UploadWizard({ lang, parentAssetId, draftAssetId, onNavigateToMarketpla
                 assist={assist}
               />
               </Section>
+              {!reviewing && (
+                <Section n={6} tour="upload-previews" title={t(lang, 'Bản xem trước có đóng dấu', 'Watermarked previews')}>
+                  <UploadPreviewChoice lang={lang} rows={previewRows} value={preview} onChange={setPreview} />
+                </Section>
+              )}
             </fieldset>
             <div data-tour="upload-after" className={styles.afterUpload}>
               <p className={`text-sm font-bold ${heading}`}>{t(lang, 'Sau khi bạn tải lên', 'After you upload')}</p>
-              <p className={styles.sectionIntro}>{t(lang, 'Tài sản sẽ trải qua các bước tự động để đảm bảo an toàn và chất lượng.', 'Your asset will go through a series of automated processes to ensure safety and quality.')}</p>
+              <p className={styles.sectionIntro}>{t(lang, 'Gói đi qua các bước tự động sau. Báo cáo ghi rõ phần nào đã kiểm, phần nào chưa.', 'The bundle goes through these automated steps. The report says what was checked and what was not.')}</p>
               <ol className="relative space-y-5 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-px before:bg-slate-200 dark:before:bg-white/10">
                 {after.map((s, i) => (
                   <li key={s.title} className="relative grid grid-cols-[auto_1fr] gap-3">

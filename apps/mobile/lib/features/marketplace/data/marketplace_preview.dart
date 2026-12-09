@@ -1,7 +1,9 @@
+// vi-only-file: enums are translated (label getters); the rest is preview demo data.
 import 'package:flutter/material.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../core/config/theme/app_colors.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Asset types of asset-service (`PublicAsset.asset_type`).
 enum AssetKind {
@@ -36,16 +38,28 @@ enum AssetKind {
 
   const AssetKind(
     this.api,
-    this.label,
-    this.shortLabel,
+    this._label,
+    this._shortLabel,
     this.icon,
     this.accent,
   );
   final String api;
-  final String label;
+  final String _label;
+  String get label => tr(_label, switch (this) {
+    sourceCode => 'Source code',
+    templateWeb => 'Web template',
+    mobileApp => 'Mobile app',
+    workflow => 'Workflow',
+  });
 
   /// Chip and card label, as Home's category chips write it.
-  final String shortLabel;
+  final String _shortLabel;
+  String get shortLabel => tr(_shortLabel, switch (this) {
+    sourceCode => 'Source code',
+    templateWeb => 'Template',
+    mobileApp => 'App',
+    workflow => 'Workflow',
+  });
   final IconData icon;
   final Color accent;
 
@@ -59,8 +73,13 @@ enum AssetLicense {
   commercial('Thương mại'),
   extended('Mở rộng');
 
-  const AssetLicense(this.label);
-  final String label;
+  const AssetLicense(this._label);
+  final String _label;
+  String get label => tr(_label, switch (this) {
+    personal => 'Personal',
+    commercial => 'Commercial',
+    extended => 'Extended',
+  });
 }
 
 /// Sort keys of `GET /assets/search`.
@@ -71,8 +90,15 @@ enum MarketSort {
   priceAsc('Giá tăng dần'),
   priceDesc('Giá giảm dần');
 
-  const MarketSort(this.label);
-  final String label;
+  const MarketSort(this._label);
+  final String _label;
+  String get label => tr(_label, switch (this) {
+    relevance => 'Most relevant',
+    newest => 'Newest',
+    popular => 'Popular',
+    priceAsc => 'Price: low to high',
+    priceDesc => 'Price: high to low',
+  });
 }
 
 /// Price presets; the API takes `min_vnd` / `max_vnd`, a phone gets bands.
@@ -82,8 +108,14 @@ enum PriceBand {
   to2m('1 – 2 triệu', 1000000, 2000000),
   over2m('Trên 2 triệu', 2000000, null);
 
-  const PriceBand(this.label, this.min, this.max);
-  final String label;
+  const PriceBand(this._label, this.min, this.max);
+  final String _label;
+  String get label => tr(_label, switch (this) {
+    under500k => 'Under 500,000đ',
+    to1m => '500,000đ – 1 million',
+    to2m => '1 – 2 million',
+    over2m => 'Over 2 million',
+  });
   final int min;
   final int? max;
 
@@ -111,7 +143,6 @@ class MarketAsset {
     this.fileCount = 0,
     this.sizeBytes = 0,
     this.version = 1,
-    this.detectionLevel = '',
     this.files = const [],
     this.readme,
     this.languages = const {},
@@ -141,9 +172,6 @@ class MarketAsset {
   final List<String> imageUrls;
   final int fileCount, sizeBytes, version;
 
-  /// How far the duplicate check went (`detection_level`).
-  final String detectionLevel;
-
   /// The package's file tree (T8), README text and languages by bytes.
   final List<({String path, int size})> files;
   final String? readme;
@@ -157,7 +185,7 @@ class MarketAsset {
     if (licensePrices.isEmpty) return formatVnd(priceVnd);
     final lowest = licensePrices.reduce((a, b) => a < b ? a : b);
     return licensePrices.length > 1
-        ? 'Từ ${formatVnd(lowest)}'
+        ? tr('Từ ${formatVnd(lowest)}', 'From ${formatVnd(lowest)}')
         : formatVnd(lowest);
   }
 }

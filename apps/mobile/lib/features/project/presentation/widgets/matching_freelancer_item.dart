@@ -126,7 +126,7 @@ class MatchingFreelancerItem extends StatelessWidget {
                 ),
               ],
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
               size: 20,
               color: AppColors.textHint,

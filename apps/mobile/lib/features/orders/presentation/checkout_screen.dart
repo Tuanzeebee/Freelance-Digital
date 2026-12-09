@@ -20,6 +20,7 @@ import '../data/orders_store.dart';
 import '../providers/orders_providers.dart';
 import 'widgets/order_ref_ui.dart';
 import 'widgets/sample_qr.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Buy an asset by VietQR (the only real-money rail, ADR-011): the server
 /// makes the order and the QR; the screen waits for the bank's webhook.
@@ -89,7 +90,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         _tick?.cancel();
         context.pushReplacement(RouteNames.orderDetailPath(order.id));
       } else if (!quiet && order.status == OrderStatus.awaitingPayment) {
-        _say('Chưa nhận được tiền. Ngân hàng có thể mất vài phút để báo.');
+        _say(
+          tr(
+            'Chưa nhận được tiền. Ngân hàng có thể mất vài phút để báo.',
+            'Payment not received yet. The bank can take a few minutes to report it.',
+          ),
+        );
       }
     } catch (e) {
       if (mounted && !quiet) _say(errorText(e));
@@ -150,7 +156,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               padding: EdgeInsets.fromLTRB(18 * s, 2 * s, 18 * s, 12 * s),
               children: [
                 OrderPageHeader(
-                  title: 'Thanh toán',
+                  title: tr('Thanh toán', 'Payment'),
                   scale: s,
                   fallback: RouteNames.marketplace,
                 ),
@@ -172,7 +178,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   ),
                   Center(
                     child: RefTextAction(
-                      label: 'Huỷ đơn',
+                      label: tr('Huỷ đơn', 'Cancel order'),
                       color: RefTokens.danger,
                       scale: s,
                       onPressed: _cancel,
@@ -203,8 +209,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 8,
                       children: [
-                        const AppText.body(
-                          'Tổng thanh toán',
+                        AppText.body(
+                          tr('Tổng thanh toán', 'Total'),
                           color: RefTokens.cardMeta,
                         ),
                         AppText.price(formatVnd(widget.asset.priceVnd)),
@@ -212,7 +218,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     ),
                     const SizedBox(height: 8),
                     _checkoutButton(
-                      label: 'Tạo mã thanh toán',
+                      label: tr('Tạo mã thanh toán', 'Create payment code'),
                       icon: Icons.qr_code_2_rounded,
                       onPressed: _busy ? null : _create,
                     ),
@@ -220,16 +226,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ),
                 OrderStatus.awaitingPayment => Semantics(
                   hint: _orders.sandbox
-                      ? 'Xác nhận chuyển khoản mô phỏng'
-                      : 'Kiểm tra trạng thái thanh toán',
+                      ? tr(
+                          'Xác nhận chuyển khoản mô phỏng',
+                          'Confirm simulated transfer',
+                        )
+                      : tr(
+                          'Kiểm tra trạng thái thanh toán',
+                          'Check payment status',
+                        ),
                   child: _checkoutButton(
-                    label: 'Tôi đã chuyển khoản',
+                    label: tr('Tôi đã chuyển khoản', 'I have transferred'),
                     icon: Icons.check_circle_outline_rounded,
                     onPressed: _busy ? null : _paid,
                   ),
                 ),
                 _ => _checkoutButton(
-                  label: 'Tạo đơn mới',
+                  label: tr('Tạo đơn mới', 'Create new order'),
                   onPressed: _busy ? null : _create,
                 ),
               },
@@ -302,9 +314,12 @@ class _AssetRow extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Tooltip(
-                message: 'Giấy phép ${asset.license.label.toLowerCase()}',
+                message: tr(
+                  'Giấy phép ${asset.license.label.toLowerCase()}',
+                  '${asset.license.label} license',
+                ),
                 child: AppText.body(
-                  'Người bán: ${asset.seller}',
+                  tr('Người bán: ${asset.seller}', 'Seller: ${asset.seller}'),
                   color: RefTokens.cardMeta,
                 ),
               ),
@@ -347,8 +362,8 @@ class _PaymentPanel extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const AppText(
-                          'Chuyển khoản VietQR',
+                        AppText(
+                          tr('Chuyển khoản VietQR', 'VietQR transfer'),
                           style: AppTypography.labelLG,
                           color: RefTokens.ink,
                           weight: FontWeight.w700,
@@ -356,8 +371,14 @@ class _PaymentPanel extends StatelessWidget {
                         const SizedBox(height: 3),
                         AppText.bodySM(
                           order == null
-                              ? 'Phương thức thanh toán mẫu'
-                              : 'Mã QR mẫu · Mô phỏng thanh toán',
+                              ? tr(
+                                  'Phương thức thanh toán mẫu',
+                                  'Sample payment method',
+                                )
+                              : tr(
+                                  'Mã QR mẫu · Mô phỏng thanh toán',
+                                  'Sample QR · Simulated payment',
+                                ),
                           color: RefTokens.cardMeta,
                         ),
                       ],
@@ -396,20 +417,22 @@ class _PaymentPanel extends StatelessWidget {
             _Countdown(left!),
           ],
           SizedBox(height: 12 * scale),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.verified_user_outlined,
                   color: AppColors.primary,
                   size: 28,
                 ),
-                SizedBox(width: 14),
+                const SizedBox(width: 14),
                 Expanded(
                   child: AppText.body(
-                    'Tiền được giữ trung gian đến khi bạn xác nhận hoặc hết hạn '
-                    'khiếu nại (tối đa ${Order.claimWindowDays} ngày).',
+                    tr(
+                      'Tiền được giữ trung gian đến khi bạn xác nhận hoặc hết hạn khiếu nại (tối đa ${Order.claimWindowDays} ngày).',
+                      'The money is held until you confirm or the claim period ends (up to ${Order.claimWindowDays} days).',
+                    ),
                     color: RefTokens.ink,
                   ),
                 ),
@@ -433,11 +456,11 @@ class _TransferSummary extends StatelessWidget {
     final fields = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const AppText.bodySM('Số tiền', color: RefTokens.cardMeta),
+        AppText.bodySM(tr('Số tiền', 'Amount'), color: RefTokens.cardMeta),
         AppText.price(formatVnd(payment.amountVnd)),
         const SizedBox(height: 9),
-        const AppText.bodySM(
-          'Nội dung chuyển khoản',
+        AppText.bodySM(
+          tr('Nội dung chuyển khoản', 'Transfer note'),
           color: RefTokens.cardMeta,
         ),
         Row(
@@ -459,14 +482,14 @@ class _TransferSummary extends StatelessWidget {
             ),
             const SizedBox(width: 3),
             OrderCopyButton(
-              label: 'Nội dung chuyển khoản',
+              label: tr('Nội dung chuyển khoản', 'Transfer note'),
               value: payment.content,
               backgroundColor: RefTokens.tagBg,
             ),
           ],
         ),
         const SizedBox(height: 8),
-        const AppText.bodySM('Đơn hàng', color: RefTokens.cardMeta),
+        AppText.bodySM(tr('Đơn hàng', 'Order'), color: RefTokens.cardMeta),
         AppText.mono(order.code, color: RefTokens.ink, weight: FontWeight.w700),
       ],
     );
@@ -503,7 +526,10 @@ class _Countdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Hết hạn sau ${formatRemaining(left)}',
+    label: tr(
+      'Hết hạn sau ${formatRemaining(left)}',
+      'Expires in ${formatRemaining(left)}',
+    ),
     excludeSemantics: true,
     child: DecoratedBox(
       decoration: BoxDecoration(
@@ -518,18 +544,18 @@ class _Countdown extends StatelessWidget {
           spacing: 8,
           runSpacing: 4,
           children: [
-            const Row(
+            Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                const Icon(
                   Icons.schedule_outlined,
                   color: AppColors.primary,
                   size: 24,
                 ),
-                SizedBox(width: 8),
+                const SizedBox(width: 8),
                 Flexible(
                   child: AppText(
-                    'Vui lòng thanh toán trong',
+                    tr('Vui lòng thanh toán trong', 'Please pay within'),
                     style: AppTypography.labelLG,
                     color: RefTokens.ink,
                   ),
@@ -560,25 +586,29 @@ class _BankDetails extends StatelessWidget {
     tilePadding: EdgeInsets.symmetric(horizontal: 8 * scale),
     shape: const Border(),
     collapsedShape: const Border(),
-    title: const AppText.label(
-      'Thông tin chuyển khoản mẫu',
+    title: AppText.label(
+      tr('Thông tin chuyển khoản mẫu', 'Sample transfer details'),
       color: RefTokens.ink,
     ),
     children: [
       RefInfoCard(
         scale: scale,
         rows: [
-          RefInfoRow('Ngân hàng', payment.bank, scale: scale),
+          RefInfoRow(tr('Ngân hàng', 'Bank'), payment.bank, scale: scale),
           RefInfoRow(
-            'Số tài khoản',
+            tr('Số tài khoản', 'Account number'),
             payment.accountNo,
             scale: scale,
             copy: payment.accountNo.replaceAll(' ', ''),
             mono: true,
           ),
-          RefInfoRow('Chủ tài khoản', payment.accountName, scale: scale),
           RefInfoRow(
-            'Số tiền',
+            tr('Chủ tài khoản', 'Account holder'),
+            payment.accountName,
+            scale: scale,
+          ),
+          RefInfoRow(
+            tr('Số tiền', 'Amount'),
             formatVnd(payment.amountVnd),
             scale: scale,
             copy: '${payment.amountVnd}',
@@ -625,13 +655,21 @@ class _Ended extends StatelessWidget {
           ),
           SizedBox(height: 13 * s),
           Text(
-            expired ? 'Đơn đã hết hạn thanh toán' : 'Bạn đã huỷ đơn này',
+            expired
+                ? tr(
+                    'Đơn đã hết hạn thanh toán',
+                    'The payment time for this order is over',
+                  )
+                : tr('Bạn đã huỷ đơn này', 'You cancelled this order'),
             textAlign: TextAlign.center,
             style: RefTokens.text(14, weight: FontWeight.w700),
           ),
           SizedBox(height: 5 * s),
           Text(
-            'Mã ${order.code} không còn nhận tiền. Tạo đơn mới để lấy mã QR khác.',
+            tr(
+              'Mã ${order.code} không còn nhận tiền. Tạo đơn mới để lấy mã QR khác.',
+              'Code ${order.code} no longer takes payments. Create a new order to get another QR code.',
+            ),
             textAlign: TextAlign.center,
             style: RefTokens.text(12.5, color: RefTokens.muted, height: 1.5),
           ),

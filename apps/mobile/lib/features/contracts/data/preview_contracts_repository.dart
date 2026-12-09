@@ -1,3 +1,4 @@
+// vi-only-file: preview-mode demo data stands in for user content.
 import 'dart:typed_data';
 
 import '../../../core/network/api_exception.dart';

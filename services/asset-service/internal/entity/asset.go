@@ -106,7 +106,7 @@ type Asset struct {
 	ParentAssetID *uuid.UUID `json:"parent_asset_id,omitempty"`
 
 	DetectionVerdict string          `json:"detection_verdict,omitempty"`
-	DetectionLevel   string          `json:"detection_level,omitempty"`
+	DetectionLevel   string          `json:"-"` // similarity band, not a safety level: see Verification
 	Preview          json.RawMessage `json:"preview,omitempty"`
 	TxHash           string          `json:"tx_hash,omitempty"`
 	OnchainAssetID   string          `json:"onchain_asset_id,omitempty"`
@@ -151,7 +151,6 @@ type PublicAsset struct {
 	Preview        json.RawMessage `json:"preview,omitempty"`
 	FileCount      int             `json:"file_count"`
 	SizeBytes      int64           `json:"size_bytes"`
-	DetectionLevel string          `json:"detection_level,omitempty"`
 	SellerID       uuid.UUID       `json:"seller_id"`
 	SellerWallet   string          `json:"seller_wallet,omitempty"`
 	OnchainAssetID string          `json:"onchain_asset_id,omitempty"`
@@ -207,7 +206,7 @@ func (a *Asset) Public() PublicAsset {
 		ID: a.ID, Title: a.Title, Description: a.Description, Category: a.Category,
 		AssetType: a.AssetType, Tags: a.Tags, License: a.License, PriceVND: a.PriceVND,
 		PriceAVAXWei: a.PriceAVAXWei, Preview: a.Preview, FileCount: a.FileCount,
-		SizeBytes: a.SizeBytes, DetectionLevel: a.DetectionLevel, SellerID: a.OwnerID,
+		SizeBytes: a.SizeBytes, SellerID: a.OwnerID,
 		SellerWallet: a.SellerWallet, OnchainAssetID: a.OnchainAssetID,
 		RegisteredAt: a.RegisteredAt, ListedAt: a.ListedAt, Version: a.Version,
 		ParentAssetID: a.ParentAssetID, Images: a.PublicImages(), Licenses: a.EffectiveLicenses(),

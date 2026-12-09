@@ -103,19 +103,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Card shows type, licence, on-chain tick and toggles favourite', (
-    tester,
-  ) async {
-    await _pump(tester, RouteNames.marketplacePath(query: 'laravel'));
-    final card = find.byType(MarketAssetCard);
-    expect(
-      find.descendant(of: card, matching: find.text('Mã nguồn')),
-      findsOneWidget,
-    );
-    expect(find.text('Thương mại'), findsOneWidget);
-    expect(find.text('Đã đăng ký on-chain'), findsOneWidget);
-    expect(find.byIcon(Icons.verified_rounded), findsOneWidget);
-  });
+  testWidgets(
+    'Card shows type, licence and on-chain record, no verified badge',
+    (tester) async {
+      await _pump(tester, RouteNames.marketplacePath(query: 'laravel'));
+      final card = find.byType(MarketAssetCard);
+      expect(
+        find.descendant(of: card, matching: find.text('Mã nguồn')),
+        findsOneWidget,
+      );
+      expect(find.text('Thương mại'), findsOneWidget);
+      expect(find.text('Đã đăng ký on-chain'), findsOneWidget);
+      expect(find.byIcon(Icons.verified_rounded), findsNothing);
+    },
+  );
 
   testWidgets('Default browse shows the four illustrated covers first', (
     tester,

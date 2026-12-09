@@ -8,6 +8,8 @@ import '../../../../shared/widgets/app_text.dart';
 import '../../../../shared/widgets/store_purchase_notice.dart';
 import '../../data/marketplace_preview.dart';
 import 'asset_thumb.dart';
+import '../../../../core/config/theme/app_colors.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class MarketAssetCard extends StatelessWidget {
   const MarketAssetCard(
@@ -31,10 +33,10 @@ class MarketAssetCard extends StatelessWidget {
         boxShadow: AppShadows.card,
       ),
       child: Material(
-        color: Colors.white,
+        color: AppColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.cardMD,
-          side: const BorderSide(color: RefTokens.cardBorder),
+          side: BorderSide(color: RefTokens.cardBorder),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -71,14 +73,6 @@ class MarketAssetCard extends StatelessWidget {
                               color: RefTokens.ink,
                             ),
                           ),
-                          if (asset.onchain) ...[
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.verified_rounded,
-                              size: 15,
-                              color: RefTokens.blue,
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -110,7 +104,7 @@ class MarketAssetCard extends StatelessWidget {
                           ),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.link_rounded,
                                 size: 14,
                                 color: RefTokens.successInk,
@@ -119,8 +113,11 @@ class MarketAssetCard extends StatelessWidget {
                               Flexible(
                                 child: AppText.labelSM(
                                   storeBuildOf(context)
-                                      ? 'Đã xác minh'
-                                      : 'Đã đăng ký on-chain',
+                                      ? tr('Đã đăng ký', 'Registered')
+                                      : tr(
+                                          'Đã đăng ký on-chain',
+                                          'Registered on-chain',
+                                        ),
                                   color: RefTokens.successInk,
                                 ),
                               ),

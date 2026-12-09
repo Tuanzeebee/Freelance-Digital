@@ -13,6 +13,8 @@ vi.mock('@/lib/orders', async (original) => ({
 }));
 vi.mock('./CheckoutPanel', () => ({ CheckoutPanel: () => null, DownloadButton: () => null }));
 vi.mock('./VerifyNFTOwnershipView', () => ({ OwnershipCard: () => null }));
+vi.mock('./AssetPages', () => ({ usePreviewTabs: () => ({}) })); // watermarked preview tabs have their own tests
+vi.mock('./VerificationReport', () => ({ default: ({ assetId }: { assetId: string }) => <div data-testid="verification-report">{assetId}</div> })); // has its own tests
 
 const fixture = vi.hoisted(() => ({
   asset: {
@@ -129,8 +131,8 @@ describe('AssetDetailsView', () => {
     const back = vi.fn();
     render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={back} />);
     expect(screen.getByRole('heading', { name: fixture.asset.title })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Verification report' })).toBeTruthy();
-    expect(screen.getByText('4/4 passed')).toBeTruthy();
+    expect(screen.getByTestId('verification-report').textContent).toBe(fixture.asset.id); // the real report, not fixed ticks
+    expect(screen.queryByText(/Verified|\d\/\d passed/)).toBeNull();
     expect(screen.getByText('Private link valid for 5 minutes, decrypted as it streams')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: /README/ }));
     expect(screen.getByText('Setup instructions')).toBeTruthy();
@@ -194,7 +196,7 @@ describe('AssetDetailsView', () => {
   });
 
   it('opens a chat with the seller about this asset on the messages tab', async () => {
-    fixture.openConversationAbout.mockResolvedValueOnce({ id: 'conv-1', context: null });
+    fixture.openConversationAbout.mockResolvedValueOnce({ id: 'conv-1', context: { kind: 'asset', id: 'asset-ui' } });
     render(<AssetDetailsView lang="EN" assetId="asset-ui" onBack={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Message seller' }));
     await waitFor(() => expect(fixture.requestOpen).toHaveBeenCalledWith({ tab: 'messages', conversationId: 'conv-1', chatContext: 'asset:asset-ui' }));

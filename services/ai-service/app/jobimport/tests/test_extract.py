@@ -118,6 +118,21 @@ def test_doctype_rejected():
     assert status_of(evil) == (415, "UNSUPPORTED_FORMAT")
 
 
+def test_doctype_in_utf16_part_rejected():
+    # expat reads UTF-16 from the BOM, so "<!DOCTYPE" never appears as ASCII bytes: the guard
+    # must look at the parsed document, not at the raw bytes.
+    xml = f'<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE d [<!ENTITY a "aaaa">]><w:document xmlns:w="{W}"><w:body>{para("&a;")}</w:body></w:document>'
+    evil = zipped({"[Content_Types].xml": DOCX_CT, "word/document.xml": xml.encode("utf-16")})
+    assert b"<!DOCTYPE" not in xml.encode("utf-16")
+    assert status_of(evil) == (415, "UNSUPPORTED_FORMAT")
+
+
+def test_utf16_part_without_doctype_still_reads():
+    xml = f'<?xml version="1.0" encoding="UTF-16"?><w:document xmlns:w="{W}"><w:body>{para("Thiết kế logo")}</w:body></w:document>'
+    ok = zipped({"[Content_Types].xml": DOCX_CT, "word/document.xml": xml.encode("utf-16")})
+    assert "Thiết kế logo" in extract_text(ok).text
+
+
 def test_file_over_4mb_rejected():
     assert status_of(b"a" * 4_000_001) == (413, "FILE_TOO_LARGE")
 

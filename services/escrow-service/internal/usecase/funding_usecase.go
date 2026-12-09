@@ -203,7 +203,7 @@ func (u *FundingUsecase) locate(ctx context.Context, tx *repository.Tx, in entit
 }
 
 func (u *FundingUsecase) lateAcceptable(ctx context.Context, tx *repository.Tx, o *entity.Order) (bool, error) {
-	offer, err := u.store.GetOffer(ctx, o.AssetID)
+	offer, err := tx.GetOffer(ctx, o.AssetID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return false, nil
 	}

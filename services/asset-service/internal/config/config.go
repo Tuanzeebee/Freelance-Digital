@@ -1,13 +1,20 @@
 package config
 
 import (
+	"crypto/ed25519"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+
+	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/evidence"
 )
 
 // Config holds runtime configuration for asset-service. All fields are loaded
@@ -57,7 +64,38 @@ type Config struct {
 	InternalHMACSecret string
 	// ADR-060 drafts from Prova AI results: GEN_RECEIPT_PUBLIC_KEYS ({kid: base64 Ed25519}); empty = off.
 	ReceiptPublicKeys, WebBaseURL string
-	AppEnv             string
+	AppEnv                        string
+
+	// PE-1 evidence receipts (EVIDENCE_ENABLED, default off). Both processes load the public
+	// keys; only asset-worker reads the signing key, through LoadEvidenceSigner.
+	EvidenceEnabled        bool
+	EvidencePublicKeys     map[string]ed25519.PublicKey
+	EvidenceAnchorInterval time.Duration // how often unanchored receipts become one batch
+	EvidenceAnchorRetry    time.Duration // a batch not anchored after this is requested again
+	BuildSHA               string        // written into receipts as runner.build
+
+	// PreviewEnabled turns on PE-1 Part C previews (PREVIEW_ENABLED, default false).
+	PreviewEnabled bool
+	// PreviewPDFEnabled turns on PDF previews (PREVIEW_PDF_ENABLED, default false, Part D); it
+	// only matters with PreviewEnabled. PDFRendererURL is the isolated pdf-renderer sidecar.
+	PreviewPDFEnabled bool
+	PDFRendererURL    string
+	// PreviewOfficeEnabled turns on Office previews (PREVIEW_OFFICE_ENABLED, default false, PE-2);
+	// they also need PreviewPDFEnabled. OfficeRendererURL is the isolated office-renderer sidecar.
+	PreviewOfficeEnabled bool
+	OfficeRendererURL    string
+	// PreviewSiteEnabled turns on interactive site previews (PREVIEW_SITE_ENABLED, default false,
+	// PE-2 Part B). BucketPreviews is the private bucket of packaged sites (one bucket per trust
+	// boundary, D-23 R-9): preview-gateway reads only this one.
+	PreviewSiteEnabled bool
+	BucketPreviews     string
+	// PreviewSiteKey signs session labels (PREVIEW_SITE_KEY, hex, at least 32 bytes; shared with
+	// preview-gateway only). PreviewSiteURL is the session URL with * for the label
+	// (PREVIEW_SITE_URL, e.g. https://*.provaspace.me/).
+	PreviewSiteKey       []byte
+	PreviewSiteURL       string
+	PreviewSweepInterval time.Duration // how often asset-worker runs the preview sweep
+	PreviewStuckAfter    time.Duration // a scan or render not finished after this is queued again
 }
 
 // Load reads configuration from the environment and returns it.
@@ -104,12 +142,94 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("config.Load: MODERATION_RETRY_AFTER must be a positive duration")
 	}
 	cfg.ModerationRetryAfter = retry
+	if err := loadEvidence(cfg); err != nil {
+		return nil, err
+	}
 	kek, err := loadKEK(cfg.AppEnv)
 	if err != nil {
 		return nil, err
 	}
 	cfg.KEK = kek
 	return cfg, nil
+}
+
+func loadEvidence(cfg *Config) error {
+	cfg.EvidenceEnabled = os.Getenv("EVIDENCE_ENABLED") == "true"
+	cfg.PreviewEnabled = os.Getenv("PREVIEW_ENABLED") == "true"
+	cfg.PreviewPDFEnabled = os.Getenv("PREVIEW_PDF_ENABLED") == "true"
+	cfg.PDFRendererURL = getEnv("PDF_RENDERER_URL", "http://pdf-renderer:8090")
+	if u, err := url.Parse(cfg.PDFRendererURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("config.Load: PDF_RENDERER_URL must be an http(s) URL")
+	}
+	cfg.PreviewOfficeEnabled = os.Getenv("PREVIEW_OFFICE_ENABLED") == "true"
+	cfg.OfficeRendererURL = getEnv("OFFICE_RENDERER_URL", "http://office-renderer:8095")
+	cfg.PreviewSiteEnabled = os.Getenv("PREVIEW_SITE_ENABLED") == "true"
+	cfg.BucketPreviews = getEnv("MINIO_BUCKET_PREVIEWS", "asset-previews")
+	cfg.PreviewSiteURL = getEnv("PREVIEW_SITE_URL", "http://*.preview.localhost:28096/")
+	if u, err := url.Parse(strings.Replace(cfg.PreviewSiteURL, "*", "x", 1)); err != nil || (u.Scheme != "http" && u.Scheme != "https") ||
+		strings.Count(cfg.PreviewSiteURL, "*") != 1 || !strings.HasPrefix(cfg.PreviewSiteURL, u.Scheme+"://*.") || u.Path != "/" || u.RawQuery != "" {
+		return fmt.Errorf("config.Load: PREVIEW_SITE_URL must look like https://*.provaspace.me/")
+	}
+	if cfg.PreviewSiteEnabled {
+		key, err := hex.DecodeString(os.Getenv("PREVIEW_SITE_KEY"))
+		if err != nil || len(key) < 32 {
+			return fmt.Errorf("config.Load: PREVIEW_SITE_KEY must be at least 32 bytes, hex, when PREVIEW_SITE_ENABLED")
+		}
+		cfg.PreviewSiteKey = key
+	}
+	if u, err := url.Parse(cfg.OfficeRendererURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("config.Load: OFFICE_RENDERER_URL must be an http(s) URL")
+	}
+	var perr error
+	if cfg.PreviewSweepInterval, perr = time.ParseDuration(getEnv("PREVIEW_SWEEP_INTERVAL", "5m")); perr != nil || cfg.PreviewSweepInterval <= 0 {
+		return fmt.Errorf("config.Load: PREVIEW_SWEEP_INTERVAL must be a positive duration")
+	}
+	if cfg.PreviewStuckAfter, perr = time.ParseDuration(getEnv("PREVIEW_STUCK_AFTER", "15m")); perr != nil || cfg.PreviewStuckAfter <= 0 {
+		return fmt.Errorf("config.Load: PREVIEW_STUCK_AFTER must be a positive duration")
+	}
+	cfg.BuildSHA = getEnv("BUILD_SHA", "dev")
+	var err error
+	if cfg.EvidenceAnchorInterval, err = time.ParseDuration(getEnv("EVIDENCE_ANCHOR_INTERVAL", "10m")); err != nil || cfg.EvidenceAnchorInterval <= 0 {
+		return fmt.Errorf("config.Load: EVIDENCE_ANCHOR_INTERVAL must be a positive duration")
+	}
+	if cfg.EvidenceAnchorRetry, err = time.ParseDuration(getEnv("EVIDENCE_ANCHOR_RETRY", "30m")); err != nil || cfg.EvidenceAnchorRetry <= 0 {
+		return fmt.Errorf("config.Load: EVIDENCE_ANCHOR_RETRY must be a positive duration")
+	}
+	raw := os.Getenv("EVIDENCE_PUBLIC_KEYS")
+	if raw == "" {
+		if cfg.EvidenceEnabled {
+			return fmt.Errorf("config.Load: EVIDENCE_PUBLIC_KEYS must be set when EVIDENCE_ENABLED=true")
+		}
+		return nil
+	}
+	keys, err := goauth.ParseReceiptPublicKeys(raw)
+	if err != nil {
+		return fmt.Errorf("config.Load: EVIDENCE_PUBLIC_KEYS: %w", err)
+	}
+	cfg.EvidencePublicKeys = keys
+	return nil
+}
+
+// LoadEvidenceSigner reads EVIDENCE_SIGNING_KEY for asset-worker only. With evidence off it
+// returns no key. With evidence on, the key must parse and its kid must be published, or
+// receipts would be signed that nobody can verify.
+func LoadEvidenceSigner(cfg *Config) (ed25519.PrivateKey, string, error) {
+	if !cfg.EvidenceEnabled {
+		return nil, "", nil
+	}
+	raw := os.Getenv("EVIDENCE_SIGNING_KEY")
+	if raw == "" {
+		return nil, "", fmt.Errorf("config.LoadEvidenceSigner: EVIDENCE_SIGNING_KEY must be set when EVIDENCE_ENABLED=true")
+	}
+	priv, err := evidence.ParsePrivate(raw)
+	if err != nil {
+		return nil, "", fmt.Errorf("config.LoadEvidenceSigner: %w", err)
+	}
+	kid := goauth.ReceiptKeyID(priv.Public().(ed25519.PublicKey))
+	if _, ok := cfg.EvidencePublicKeys[kid]; !ok {
+		return nil, "", fmt.Errorf("config.LoadEvidenceSigner: key %s is not in EVIDENCE_PUBLIC_KEYS", kid)
+	}
+	return priv, kid, nil
 }
 
 // devKEK is a fixed, public development key: originals sealed with it are

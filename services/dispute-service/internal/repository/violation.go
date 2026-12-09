@@ -50,13 +50,22 @@ func (s *Store) UpsertAsset(ctx context.Context, assetID, sellerID uuid.UUID) er
 
 // AssetSeller is the seller of a known asset (ErrNotFound: never listed).
 func (s *Store) AssetSeller(ctx context.Context, assetID uuid.UUID) (uuid.UUID, error) {
+	return assetSeller(ctx, s.pool, assetID)
+}
+
+// AssetSeller is Store.AssetSeller on the transaction's own connection.
+func (t *Tx) AssetSeller(ctx context.Context, assetID uuid.UUID) (uuid.UUID, error) {
+	return assetSeller(ctx, t.tx, assetID)
+}
+
+func assetSeller(ctx context.Context, q querier, assetID uuid.UUID) (uuid.UUID, error) {
 	var seller uuid.UUID
-	err := s.pool.QueryRow(ctx, `SELECT seller_id FROM dispute.assets WHERE asset_id = $1`, assetID).Scan(&seller)
+	err := q.QueryRow(ctx, `SELECT seller_id FROM dispute.assets WHERE asset_id = $1`, assetID).Scan(&seller)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, fmt.Errorf("Store.AssetSeller: %w", ErrNotFound)
+		return uuid.Nil, fmt.Errorf("repository.assetSeller: %w", ErrNotFound)
 	}
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("Store.AssetSeller: %w", err)
+		return uuid.Nil, fmt.Errorf("repository.assetSeller: %w", err)
 	}
 	return seller, nil
 }

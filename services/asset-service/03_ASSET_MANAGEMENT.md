@@ -155,7 +155,7 @@ PASSED       ─7 ngày không đăng ký / huỷ───▶ ABANDONED
 REGISTERING  ─registry.confirmed OK────────▶ REGISTERED
 REGISTERING  ─revert / sai tx / timeout 30'▶ PASSED             (cho thử lại)
 ```
-Map verdict ai-service (`app/similarity/detection/policy.py`) đủ 7 giá trị như trên. `REGISTER_FLAGGED` → `PASSED` nhưng giữ `detection_level` để UI hiện cờ.
+Map verdict ai-service (`app/similarity/detection/policy.py`) đủ 8 giá trị như trên (`NOT_COVERED` = không so được file nào, đi tiếp như `PASS` nhưng không được gọi là đã kiểm). `REGISTER_FLAGGED` → `PASSED`; cờ hiện ở `GET /assets/:id/verification` (`attention`), `detection_level` không còn trả ra API.
 
 `sale_status` độc lập: `DRAFT → LISTED ⇄ PAUSED`; chỉ khi `status = REGISTERED` (CHECK constraint + usecase).
 

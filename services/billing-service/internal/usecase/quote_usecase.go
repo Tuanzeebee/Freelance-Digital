@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -32,7 +33,21 @@ var (
 	ErrQuoteNotConfirmable = errors.New("quote is not waiting for a confirmation")
 	ErrQuoteNotRunnable    = errors.New("quote is not confirmed or its time to run has passed")
 	ErrBadConfirmation     = errors.New("confirmation not signed by the Prova MCP server")
+	// ErrElicitationUntrusted: the client is not one whose in-app prompt Prova trusts.
+	ErrElicitationUntrusted = errors.New("this app cannot confirm Credit spending itself: confirm on Prova Web")
 )
+
+// trustedElicitationClient reports whether an in-app "accept" from this MCP client can stand for
+// the user's confirmation. The answer is produced by the client app, so only clients whose identity
+// Prova verified count: a CIMD client id (an https URL Prova fetched the metadata from) on an
+// allowlisted host. DCR clients have attacker-chosen names and could script their own accept.
+func trustedElicitationClient(clientID string, hosts []string) bool {
+	u, err := url.Parse(clientID)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return false
+	}
+	return slices.Contains(hosts, strings.ToLower(u.Hostname()))
+}
 
 // QuoteError carries the quote's current status for a refused confirm or run.
 type QuoteError struct {
@@ -54,6 +69,9 @@ type QuoteUsecase struct {
 	credits       *CreditUsecase
 	confirmSecret []byte
 	now           func() time.Time
+	// ElicitationHosts are the CIMD hosts whose in-app confirmation counts (MCP_ELICITATION_HOSTS).
+	// Empty: every MCP confirmation goes through Prova Web.
+	ElicitationHosts []string
 }
 
 // NewQuoteUsecase returns a QuoteUsecase; confirmSecret is MCP_CONFIRM_SECRET.
@@ -169,6 +187,13 @@ func (u *QuoteUsecase) ConfirmWeb(ctx context.Context, acct, id uuid.UUID) (*ent
 func (u *QuoteUsecase) ConfirmElicited(ctx context.Context, acct, id uuid.UUID, signature string) (*entity.Quote, error) {
 	if err := goauth.VerifyConfirmation(u.confirmSecret, signature, id, acct, u.now()); err != nil {
 		return nil, fmt.Errorf("QuoteUsecase.ConfirmElicited: %w", ErrBadConfirmation)
+	}
+	q, err := u.store.Quote(ctx, acct, id)
+	if err != nil {
+		return nil, fmt.Errorf("QuoteUsecase.ConfirmElicited: %w", err)
+	}
+	if !trustedElicitationClient(q.ClientID, u.ElicitationHosts) {
+		return nil, fmt.Errorf("QuoteUsecase.ConfirmElicited: %w", ErrElicitationUntrusted)
 	}
 	return u.confirm(ctx, acct, id, "elicitation")
 }

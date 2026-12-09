@@ -9,7 +9,7 @@ Cập nhật file này khi có quyết định kiến trúc mới. Chi tiết t�
 
 - **Web:** Next.js 14 (App Router), TypeScript, TailwindCSS, shadcn/ui. Web3: wagmi v2 + viem, KHÔNG dùng ethers.js trực tiếp trong app. OCR giấy tờ KYC: tesseract.js chạy trên trình duyệt người duyệt; đọc QR: zxing-wasm trên trình duyệt (ADR-033). Hướng dẫn sử dụng (product tour): tự viết bằng `motion`, nội dung ở `apps/web/lib/tours.ts`, trạng thái đã xem ở `accounts.tours_seen` của user-service (ADR-052)
 - **Mobile:** Flutter 3.x, Dart, Riverpod
-  - Đăng nhập email OTP/MFA và sinh trắc học: Gateway + `local_auth`/`flutter_secure_storage`, bật bằng `PROVA_API_BASE_URL` (ADR-044). Các màn nghiệp vụ mobile đã nối API qua Gateway (ADR-045). Bản Google Play build bằng `PROVA_STORE_BUILD=true`: chỉ xem và dùng, không mua trong app, không có bề mặt crypto (ADR-055).
+  - Đăng nhập email OTP/MFA và sinh trắc học: Gateway + `local_auth`/`flutter_secure_storage`, bật bằng `PROVA_API_BASE_URL` (ADR-044). Các màn nghiệp vụ mobile đã nối API qua Gateway (ADR-045). Bản Google Play build bằng `PROVA_STORE_BUILD=true`: chỉ xem và dùng, không mua trong app, không có bề mặt crypto (ADR-055). Đăng nhập Google qua Privy chỉ trên Android 9+, máy Android 7–8 dùng OTP email. Ngôn ngữ VI/EN (`tr(vi, en)`) và chế độ sáng/tối (`AppPrefs`, màu trung tính là getter) theo ADR-066.
 - **Go services:** Go 1.26 toolchain (`golang:1.26-alpine`) + Fiber v2. Build/CI/test luôn dùng bản vá 1.26.x mới nhất; `go.mod` ≥ 1.22, chỉ nâng `go` directive khi dependency cần (ADR-003 phụ lục)
 - **AI service:** Python 3.11 + FastAPI
   - Matching: BM25 cho query tiếng Anh; SBERT đa ngôn ngữ cho query tiếng Việt có/không dấu, dịch vi→en → BM25 chỉ là fallback (ADR-042)
@@ -88,6 +88,9 @@ return fmt.Errorf("usecase.CreateAsset: %w", err)
 - **Thanh toán (ADR-011):** tiền thật chỉ đi qua VietQR, giá tính bằng VND. Rail ví crypto (`ONCHAIN_WALLET`) vẫn giữ và vẫn làm tiếp, nhưng chỉ là demo trên Fuji 43113: gắn nhãn demo, không quy đổi ra VND, tắt ở môi trường có người dùng thật. Chỉ bật với tiền thật khi có ADR mới sau khi luật cho phép
 - **Ví testnet (ADR-054):** tài khoản role `SANDBOX` (admin cấp) trả tài sản demo qua contract `ProvaEscrow` (`evm_escrow`) và nạp token qua QR tới trang Sandbox Bank. Chỉ Fuji/Sepolia, tắt mặc định bằng `CRYPTO_SANDBOX_ENABLED`, không tỉ giá, không đổi ra tiền; asset của seller sandbox không nhận rail tiền thật. Key chỉ ở blockchain-service. Demo: `docs/runbooks/wallet-sandbox-demo.md`
 - **Avalanche showcase (ADR-063):** Avalanche là lớp niềm tin, không phải lớp tiền. Contract Fuji đã verify trên Snowtrace (`contracts/hardhat.config.cjs`); địa chỉ, tx mẫu và cách tự kiểm ở mục "Built on Avalanche" của `README.md`
+- **Verified marketplace PE-1 (ADR-064):** báo cáo kiểm tra chỉ ghi điều đã chạy; biên nhận Ed25519 neo Merkle root on-chain (`EVIDENCE_ENABLED`); xem trước đóng dấu cho ảnh/workflow (`PREVIEW_ENABLED`) và PDF dựng trong sidecar `pdf-renderer` không secret, mạng internal (`PREVIEW_PDF_ENABLED`). Cả ba mặc định tắt, bật theo thứ tự ở `docs/runbooks/deploy.md`
+- **Biên nhận bằng chứng (ADR-064):** asset-worker ký L1/L2 sau khi seal, anchor theo lô; khoá chỉ ở asset-worker, tắt bằng `EVIDENCE_ENABLED`.
+- **Xem trước PE-2 (ADR-065):** tài liệu Office chuyển PDF trong sidecar `office-renderer` (LibreOffice không engine script, mạng internal `office`, `PREVIEW_OFFICE_ENABLED`); trang web tĩnh của seller chạy thử ở origin riêng `<label>.provaspace.me` qua `preview-gateway` (chỉ đọc MinIO, mạng internal `preview`, phiên 15 phút cho người đã đăng nhập, `PREVIEW_SITE_ENABLED`). Mã seller không bao giờ chạy trong app chính. Cả hai mặc định tắt; domain và chứng chỉ theo `docs/runbooks/deploy.md`
 
 ### API response — chuẩn cố định, không thay đổi
 ```json
@@ -154,7 +157,7 @@ HTTP status theo chuẩn REST (200, 201, 400, 401, 403, 404, 500). Quy ước ri
 
 | Module | Handover | Quyết định |
 |--------|----------|------------|
-| 03 Asset Management | `services/asset-service/HANDOVER.md` | `docs/decisions/003-asset-management-v2.md`, `050-asset-license-tiers.md` |
+| 03 Asset Management | `services/asset-service/HANDOVER.md` | `docs/decisions/003-asset-management-v2.md`, `050-asset-license-tiers.md`, `064-evidence-receipts.md` |
 | 05 Escrow & Transactions (VietQR thật, ví crypto demo; provider SePay chỉ Test mode, chưa cho phép tiền thật) | `services/escrow-service/HANDOVER.md` | `docs/decisions/004-escrow-dual-rail.md`, `011-payment-vietqr-primary-crypto-demo.md`, `037-sepay-bank-transfer-provider.md`, `050-asset-license-tiers.md`, `053-order-problem-reports-post-release-claims.md`, `054-crypto-wallet-sandbox.md` |
 | 06 Dispute & Violation (tranh chấp, báo cáo vi phạm, appeal) | `services/dispute-service/HANDOVER.md` (+ `RUNBOOK.md`) | `docs/decisions/006-dispute-violation.md`, `053-order-problem-reports-post-release-claims.md` |
 | Job Posting & quy trình job (đăng job, NDA, đề xuất, mời ứng tuyển, sửa job, thông báo, hợp đồng, bảng task) | `services/job-service/HANDOVER.md` | `docs/decisions/008-job-posting.md`, `012-job-confidentiality.md`, `014-nda-templates-versions.md`, `015-notifications-outbox-websocket-auth.md`, `016-job-workflow-dot1.md`, `017-contracts-nda-lock-chain.md`, `018-task-board.md`, `058-persisted-job-matching.md`, `059-ai-smart-job-posting.md` |

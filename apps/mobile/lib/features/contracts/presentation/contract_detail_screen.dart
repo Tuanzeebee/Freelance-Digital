@@ -13,6 +13,7 @@ import '../data/contracts_repository.dart';
 import '../providers/contracts_providers.dart';
 import 'contracts_screen.dart';
 import 'widgets/contract_sheets.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// One contract (T7): its terms, parties and text; signing, sending,
 /// declining and cancelling; once signed, progress, deliveries and
@@ -60,7 +61,7 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Huỷ'),
+              child: Text(tr('Huỷ', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
@@ -77,7 +78,7 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
   Widget build(BuildContext context) {
     final value = ref.watch(contractDetailProvider(_id));
     return JobWorkspaceFrame(
-      title: 'Chi tiết hợp đồng',
+      title: tr('Chi tiết hợp đồng', 'Contract details'),
       backFallback: RouteNames.jobContracts,
       children: [
         AsyncView(
@@ -106,7 +107,7 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
       gap,
       if (v.deliveries != null) ...[
         JobAction(
-          label: 'Bảng task',
+          label: tr('Bảng task', 'Task board'),
           outlined: true,
           icon: Icons.view_kanban_outlined,
           onPressed: () => context.push(RouteNames.contractBoardPath(_id)),
@@ -118,7 +119,7 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
       _parties(v),
       gap,
       JobAction(
-        label: 'Xem văn bản hợp đồng',
+        label: tr('Xem văn bản hợp đồng', 'View contract text'),
         outlined: true,
         icon: Icons.description_outlined,
         onPressed: () => Navigator.of(context).push(
@@ -139,7 +140,7 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
           children: [
             Expanded(
               child: Text(
-                v.jobTitle.isEmpty ? 'Hợp đồng' : v.jobTitle,
+                v.jobTitle.isEmpty ? tr('Hợp đồng', 'Contract') : v.jobTitle,
                 style: workspaceText(15, strong: true),
               ),
             ),
@@ -153,24 +154,36 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
           children: [
             WorkspaceMeta(
               Icons.history_rounded,
-              'Phiên bản ${v.contract.version}',
+              tr(
+                'Phiên bản ${v.contract.version}',
+                'Version ${v.contract.version}',
+              ),
             ),
             WorkspaceMeta(Icons.payments_outlined, formatVnd(v.totalVnd)),
             if (v.myRole case final r?)
-              WorkspaceMeta(Icons.person_outline, 'Bạn là ${r.label}'),
+              WorkspaceMeta(
+                Icons.person_outline,
+                tr('Bạn là ${r.label}', 'You are the ${r.label}'),
+              ),
           ],
         ),
         if (v.contract.declineReason.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
-            'Lý do từ chối: ${v.contract.declineReason}',
+            tr(
+              'Lý do từ chối: ${v.contract.declineReason}',
+              'Reason for declining: ${v.contract.declineReason}',
+            ),
             style: workspaceText(11.5),
           ),
         ],
         if (v.contract.cancelReason.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
-            'Lý do huỷ: ${v.contract.cancelReason}',
+            tr(
+              'Lý do huỷ: ${v.contract.cancelReason}',
+              'Reason for cancelling: ${v.contract.cancelReason}',
+            ),
             style: workspaceText(11.5),
           ),
         ],
@@ -191,8 +204,8 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
     final client = me == PartyRole.client;
     final party = JobAction(
       label: v.mine?.complete == true
-          ? 'Sửa thông tin pháp lý'
-          : 'Nhập thông tin pháp lý',
+          ? tr('Sửa thông tin pháp lý', 'Edit legal details')
+          : tr('Nhập thông tin pháp lý', 'Enter legal details'),
       outlined: true,
       onPressed: _busy
           ? null
@@ -206,52 +219,64 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
                   p.$2,
                   background: v.mine?.background ?? const [],
                 ),
-                'Đã lưu thông tin pháp lý.',
+                tr('Đã lưu thông tin pháp lý.', 'Legal details saved.'),
               );
             },
     );
     final editTerms = JobAction(
-      label: 'Sửa điều khoản',
+      label: tr('Sửa điều khoản', 'Edit terms'),
       outlined: true,
       onPressed: _busy
           ? null
           : () => context.push(RouteNames.contractTermsPath(_id)),
     );
     final cancel = JobAction(
-      label: 'Huỷ hợp đồng',
+      label: tr('Huỷ hợp đồng', 'Cancel contract'),
       outlined: true,
       onPressed: _busy
           ? null
           : () async {
               final reason = await askReason(
                 context,
-                title: 'Huỷ hợp đồng',
-                hint: 'Lý do huỷ',
-                action: 'Huỷ hợp đồng',
+                title: tr('Huỷ hợp đồng', 'Cancel contract'),
+                hint: tr('Lý do huỷ', 'Reason for cancelling'),
+                action: tr('Huỷ hợp đồng', 'Cancel contract'),
               );
               if (reason == null) return;
-              await _run((r) => r.cancel(_id, reason), 'Đã huỷ hợp đồng.');
+              await _run(
+                (r) => r.cancel(_id, reason),
+                tr('Đã huỷ hợp đồng.', 'Contract cancelled.'),
+              );
             },
     );
     switch (status) {
       case ContractStatus.draft when client:
         return [
           _note(
-            'Bản nháp chỉ bạn thấy. Kiểm tra điều khoản, nhập thông tin pháp lý rồi gửi cho freelancer.',
+            tr(
+              'Bản nháp chỉ bạn thấy. Kiểm tra điều khoản, nhập thông tin pháp lý rồi gửi cho freelancer.',
+              'Only you can see this draft. Check the terms, enter your legal details, then send it to the freelancer.',
+            ),
           ),
           JobAction(
-            label: 'Gửi cho freelancer',
+            label: tr('Gửi cho freelancer', 'Send to freelancer'),
             onPressed: _busy
                 ? null
                 : () async {
                     if (!await _confirm(
-                      'Gửi hợp đồng?',
-                      'Freelancer sẽ nhận phiên bản ${v.contract.version} để đọc và ký.',
-                      'Gửi',
+                      tr('Gửi hợp đồng?', 'Send the contract?'),
+                      tr(
+                        'Freelancer sẽ nhận phiên bản ${v.contract.version} để đọc và ký.',
+                        'The freelancer will get version ${v.contract.version} to read and sign.',
+                      ),
+                      tr('Gửi', 'Send'),
                     )) {
                       return;
                     }
-                    await _run((r) => r.send(_id), 'Đã gửi hợp đồng.');
+                    await _run(
+                      (r) => r.send(_id),
+                      tr('Đã gửi hợp đồng.', 'Contract sent.'),
+                    );
                   },
           ),
           editTerms,
@@ -264,26 +289,38 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
         return [
           if (signed)
             _note(
-              'Bạn đã ký phiên bản ${v.contract.version}. Đang chờ bên kia ký.',
+              tr(
+                'Bạn đã ký phiên bản ${v.contract.version}. Đang chờ bên kia ký.',
+                'You signed version ${v.contract.version}. Waiting for the other party to sign.',
+              ),
             )
           else ...[
-            if (!ready) _note('Lưu thông tin pháp lý trước khi ký.'),
+            if (!ready)
+              _note(
+                tr(
+                  'Lưu thông tin pháp lý trước khi ký.',
+                  'Save your legal details before signing.',
+                ),
+              ),
             JobAction(
-              label: 'Ký hợp đồng',
+              label: tr('Ký hợp đồng', 'Sign contract'),
               icon: Icons.draw_outlined,
               onPressed: _busy || !ready
                   ? null
                   : () async {
                       if (!await _confirm(
-                        'Ký hợp đồng?',
-                        'Bạn ký phiên bản ${v.contract.version} và xác nhận đã đọc văn bản hợp đồng.',
-                        'Ký',
+                        tr('Ký hợp đồng?', 'Sign the contract?'),
+                        tr(
+                          'Bạn ký phiên bản ${v.contract.version} và xác nhận đã đọc văn bản hợp đồng.',
+                          'You sign version ${v.contract.version} and confirm you have read the contract text.',
+                        ),
+                        tr('Ký', 'Sign'),
                       )) {
                         return;
                       }
                       await _run(
                         (r) => r.sign(_id, v.contract.version, v.hash),
-                        'Đã ký hợp đồng.',
+                        tr('Đã ký hợp đồng.', 'Contract signed.'),
                       );
                     },
             ),
@@ -292,21 +329,21 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
           if (client) ...[editTerms, cancel],
           if (!client)
             JobAction(
-              label: 'Từ chối hợp đồng',
+              label: tr('Từ chối hợp đồng', 'Decline contract'),
               outlined: true,
               onPressed: _busy
                   ? null
                   : () async {
                       final reason = await askReason(
                         context,
-                        title: 'Từ chối hợp đồng',
-                        hint: 'Lý do từ chối',
-                        action: 'Từ chối',
+                        title: tr('Từ chối hợp đồng', 'Decline contract'),
+                        hint: tr('Lý do từ chối', 'Reason for declining'),
+                        action: tr('Từ chối', 'Decline'),
                       );
                       if (reason == null) return;
                       await _run(
                         (r) => r.decline(_id, reason),
-                        'Đã từ chối hợp đồng.',
+                        tr('Đã từ chối hợp đồng.', 'Contract declined.'),
                       );
                     },
             ),
@@ -314,7 +351,7 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
       case ContractStatus.signed:
         return [
           JobAction(
-            label: 'Chấm dứt hợp đồng',
+            label: tr('Chấm dứt hợp đồng', 'End contract'),
             outlined: true,
             onPressed: _busy
                 ? null
@@ -323,7 +360,7 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
                     if (t == null) return;
                     await _run(
                       (r) => r.terminate(_id, t.$1, t.$2),
-                      'Đã chấm dứt hợp đồng.',
+                      tr('Đã chấm dứt hợp đồng.', 'Contract ended.'),
                     );
                   },
           ),
@@ -343,7 +380,10 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Chấm dứt bởi ${t.byRole.label}',
+            tr(
+              'Chấm dứt bởi ${t.byRole.label}',
+              'Ended by the ${t.byRole.label}',
+            ),
             style: workspaceText(13, strong: true),
           ),
           const SizedBox(height: 4),
@@ -352,7 +392,10 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
           if (t.response case final r?) ...[
             const SizedBox(height: 8),
             Text(
-              'Giải trình của ${r.role.label}',
+              tr(
+                'Giải trình của ${r.role.label}',
+                'Response from the ${r.role.label}',
+              ),
               style: workspaceText(12, strong: true),
             ),
             Text(r.text, style: workspaceText(11.5)),
@@ -360,7 +403,7 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
           if (canReply) ...[
             const SizedBox(height: 8),
             JobAction(
-              label: 'Gửi giải trình',
+              label: tr('Gửi giải trình', 'Send response'),
               outlined: true,
               compact: true,
               onPressed: _busy
@@ -368,15 +411,18 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
                   : () async {
                       final text = await askReason(
                         context,
-                        title: 'Giải trình',
-                        hint: 'Bạn chỉ gửi được một lần',
-                        action: 'Gửi giải trình',
+                        title: tr('Giải trình', 'Response'),
+                        hint: tr(
+                          'Bạn chỉ gửi được một lần',
+                          'You can only send this once',
+                        ),
+                        action: tr('Gửi giải trình', 'Send response'),
                         max: maxTerminationText,
                       );
                       if (text == null) return;
                       await _run(
                         (r) => r.respond(_id, text),
-                        'Đã gửi giải trình.',
+                        tr('Đã gửi giải trình.', 'Response sent.'),
                       );
                     },
             ),
@@ -397,16 +443,23 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
           Row(
             children: [
               Expanded(
-                child: Text('Tiến độ', style: workspaceText(13, strong: true)),
+                child: Text(
+                  tr('Tiến độ', 'Progress'),
+                  style: workspaceText(13, strong: true),
+                ),
               ),
-              if (p.level >= 2) const WorkspaceBadge('Quá hạn', neutral: true),
+              if (p.level >= 2)
+                WorkspaceBadge(tr('Quá hạn', 'Overdue'), neutral: true),
             ],
           ),
           const SizedBox(height: 4),
           Text(
             p.plans.isEmpty
-                ? 'Chưa xác nhận ngày bắt đầu.'
-                : 'Bắt đầu: ${dmy(p.plans.first.startDate)}${p.plans.first.note.isEmpty ? '' : ' · ${p.plans.first.note}'}',
+                ? tr(
+                    'Chưa xác nhận ngày bắt đầu.',
+                    'Start date not confirmed yet.',
+                  )
+                : '${tr('Bắt đầu', 'Start')}: ${dmy(p.plans.first.startDate)}${p.plans.first.note.isEmpty ? '' : ' · ${p.plans.first.note}'}',
             style: workspaceText(11.5),
           ),
           for (final r in p.reminders.take(3))
@@ -422,7 +475,10 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
               style: workspaceText(11.5),
             ),
             if (u.expectedDate case final d?)
-              Text('Dự kiến xong: ${dmy(d)}', style: workspaceText(10.5)),
+              Text(
+                tr('Dự kiến xong: ${dmy(d)}', 'Expected done: ${dmy(d)}'),
+                style: workspaceText(10.5),
+              ),
             for (final l in u.links)
               SelectableText(l, style: workspaceText(10.5)),
           ],
@@ -432,7 +488,7 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
               children: [
                 Expanded(
                   child: JobAction(
-                    label: 'Ngày bắt đầu',
+                    label: tr('Ngày bắt đầu', 'Start date'),
                     outlined: true,
                     compact: true,
                     onPressed: _busy
@@ -442,7 +498,10 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
                             if (s == null) return;
                             await _run(
                               (r) => r.startPlan(_id, s.$1, s.$2),
-                              'Đã xác nhận ngày bắt đầu.',
+                              tr(
+                                'Đã xác nhận ngày bắt đầu.',
+                                'Start date confirmed.',
+                              ),
                             );
                           },
                   ),
@@ -450,7 +509,7 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: JobAction(
-                    label: 'Cập nhật tiến độ',
+                    label: tr('Cập nhật tiến độ', 'Progress update'),
                     compact: true,
                     onPressed: _busy
                         ? null
@@ -464,7 +523,10 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
                                 expectedDate: u.expected,
                                 links: u.links,
                               ),
-                              'Đã gửi cập nhật tiến độ.',
+                              tr(
+                                'Đã gửi cập nhật tiến độ.',
+                                'Progress update sent.',
+                              ),
                             );
                           },
                   ),
@@ -502,7 +564,10 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
               ],
             ),
             Text(
-              'Hạn ${dmy(m.dueDate)} · nghiệm thu ${m.reviewDays} ngày · sửa tối đa ${m.maxRevisions} lần',
+              tr(
+                'Hạn ${dmy(m.dueDate)} · nghiệm thu ${m.reviewDays} ngày · sửa tối đa ${m.maxRevisions} lần',
+                'Due ${dmy(m.dueDate)} · ${m.reviewDays}-day review · up to ${m.maxRevisions} revisions',
+              ),
               style: workspaceText(10.5),
             ),
             if (deliveries?.milestones.where((d) => d.seq == m.seq).firstOrNull
@@ -532,22 +597,29 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
               neutral: m.state == MilestoneState.open,
             ),
             Text(
-              'Đã sửa ${m.revisionsUsed}/${m.maxRevisions}',
+              tr(
+                'Đã sửa ${m.revisionsUsed}/${m.maxRevisions}',
+                'Revised ${m.revisionsUsed}/${m.maxRevisions}',
+              ),
               style: workspaceText(10.5),
             ),
             if (m.reviewDueAt case final d?
                 when m.state == MilestoneState.inReview)
               Text(
-                'Hạn nghiệm thu ${formatDate(d.toLocal())}',
+                tr(
+                  'Hạn nghiệm thu ${formatDate(d.toLocal())}',
+                  'Review due ${formatDate(d.toLocal())}',
+                ),
                 style: workspaceText(10.5),
               ),
-            if (m.late) const WorkspaceBadge('Nộp trễ', neutral: true),
+            if (m.late)
+              WorkspaceBadge(tr('Nộp trễ', 'Submitted late'), neutral: true),
           ],
         ),
         for (final d in m.deliveries) ...[
           const SizedBox(height: 6),
           Text(
-            'Bản ${d.version}${d.at == null ? '' : ' · ${formatDate(d.at!.toLocal())}'}',
+            '${tr('Bản', 'Version')} ${d.version}${d.at == null ? '' : ' · ${formatDate(d.at!.toLocal())}'}',
             style: workspaceText(11.5, strong: true),
           ),
           Text(d.note, style: workspaceText(11.5)),
@@ -564,7 +636,10 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
                 icon: const Icon(Icons.attach_file_rounded, size: 16),
                 label: Text(
                   f.expired
-                      ? '${f.file.filename} (hết hạn lưu)'
+                      ? tr(
+                          '${f.file.filename} (hết hạn lưu)',
+                          '${f.file.filename} (storage expired)',
+                        )
                       : f.file.filename,
                 ),
                 onPressed: f.expired
@@ -575,17 +650,25 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
           if (d.review case final r?)
             Text(
               r.decision == 'revision_requested'
-                  ? 'Yêu cầu sửa: ${r.reason}'
+                  ? tr(
+                      'Yêu cầu sửa: ${r.reason}',
+                      'Changes requested: ${r.reason}',
+                    )
                   : r.decision == 'auto_accepted'
-                  ? 'Tự nghiệm thu khi hết hạn'
-                  : 'Đã nghiệm thu',
+                  ? tr(
+                      'Tự nghiệm thu khi hết hạn',
+                      'Auto-accepted when the review period ends',
+                    )
+                  : tr('Đã nghiệm thu', 'Accepted'),
               style: workspaceText(11),
             ),
         ],
         if (signed && me == PartyRole.freelancer && m.deliverable) ...[
           const SizedBox(height: 6),
           JobAction(
-            label: m.deliveries.isEmpty ? 'Nộp bàn giao' : 'Nộp bản sửa',
+            label: m.deliveries.isEmpty
+                ? tr('Nộp bàn giao', 'Submit delivery')
+                : tr('Nộp bản sửa', 'Submit revision'),
             compact: true,
             onPressed: _busy
                 ? null
@@ -603,7 +686,7 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
             children: [
               Expanded(
                 child: JobAction(
-                  label: 'Yêu cầu sửa',
+                  label: tr('Yêu cầu sửa', 'Request changes'),
                   outlined: true,
                   compact: true,
                   onPressed: _busy || m.revisionsUsed >= m.maxRevisions
@@ -611,15 +694,18 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
                       : () async {
                           final reason = await askReason(
                             context,
-                            title: 'Yêu cầu sửa',
-                            hint: 'Cần sửa những gì?',
-                            action: 'Gửi yêu cầu',
+                            title: tr('Yêu cầu sửa', 'Request changes'),
+                            hint: tr(
+                              'Cần sửa những gì?',
+                              'What needs to change?',
+                            ),
+                            action: tr('Gửi yêu cầu', 'Send request'),
                             max: maxRevisionReason,
                           );
                           if (reason == null) return;
                           await _run(
                             (r) => r.requestRevision(_id, latest.id, reason),
-                            'Đã gửi yêu cầu sửa.',
+                            tr('Đã gửi yêu cầu sửa.', 'Change request sent.'),
                           );
                         },
                 ),
@@ -627,21 +713,27 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: JobAction(
-                  label: 'Nghiệm thu',
+                  label: tr('Nghiệm thu', 'Accept'),
                   compact: true,
                   onPressed: _busy
                       ? null
                       : () async {
                           if (!await _confirm(
-                            'Nghiệm thu milestone?',
-                            'Bạn xác nhận bản ${latest.version} của "${m.title}" đạt yêu cầu. Không hoàn tác được.',
-                            'Nghiệm thu',
+                            tr(
+                              'Nghiệm thu milestone?',
+                              'Accept the milestone?',
+                            ),
+                            tr(
+                              'Bạn xác nhận bản ${latest.version} của "${m.title}" đạt yêu cầu. Không hoàn tác được.',
+                              'You confirm version ${latest.version} of "${m.title}" meets the requirements. This cannot be undone.',
+                            ),
+                            tr('Nghiệm thu', 'Accept'),
                           )) {
                             return;
                           }
                           await _run(
                             (r) => r.accept(_id, latest.id),
-                            'Đã nghiệm thu.',
+                            tr('Đã nghiệm thu.', 'Accepted.'),
                           );
                         },
                 ),
@@ -669,16 +761,31 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Điều khoản', style: workspaceText(13, strong: true)),
-          row('Quyền', rightsLabels[c.rightsKind] ?? c.rightsKind),
+          Text(
+            tr('Điều khoản', 'Terms'),
+            style: workspaceText(13, strong: true),
+          ),
+          row(
+            tr('Quyền', 'Rights'),
+            rightsLabels[c.rightsKind] ?? c.rightsKind,
+          ),
           if (c.rightsKind != 'assignment')
-            row('Thời hạn license', '${c.licenseTermMonths} tháng'),
-          row('Lãnh thổ', c.territory),
-          if (c.field.isNotEmpty) row('Lĩnh vực', c.field),
+            row(
+              tr('Thời hạn license', 'License term'),
+              tr(
+                '${c.licenseTermMonths} tháng',
+                '${c.licenseTermMonths} months',
+              ),
+            ),
+          row(tr('Lãnh thổ', 'Territory'), c.territory),
+          if (c.field.isNotEmpty) row(tr('Lĩnh vực', 'Field of use'), c.field),
           row(
             'Portfolio',
             c.portfolio == 'after_days'
-                ? 'Sau ${c.portfolioDays} ngày'
+                ? tr(
+                    'Sau ${c.portfolioDays} ngày',
+                    'After ${c.portfolioDays} days',
+                  )
                 : portfolioLabels[c.portfolio] ?? c.portfolio,
           ),
         ],
@@ -690,7 +797,7 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Các bên', style: workspaceText(13, strong: true)),
+        Text(tr('Các bên', 'Parties'), style: workspaceText(13, strong: true)),
         for (final role in PartyRole.values) ...[
           const SizedBox(height: 6),
           Row(
@@ -699,15 +806,15 @@ class _ContractDetailScreenState extends ConsumerState<ContractDetailScreen> {
                 child: Text(role.label, style: workspaceText(12, strong: true)),
               ),
               if (v.signedBy.contains(role))
-                const WorkspaceBadge('Đã ký')
+                WorkspaceBadge(tr('Đã ký', 'Signed'))
               else if (v.contract.status == ContractStatus.sent)
-                const WorkspaceBadge('Chưa ký', neutral: true),
+                WorkspaceBadge(tr('Chưa ký', 'Not signed'), neutral: true),
             ],
           ),
           Text(
             v.party(role)?.complete == true
                 ? '${v.party(role)!.legalName} · ${v.party(role)!.address}'
-                : 'Chưa nhập thông tin pháp lý',
+                : tr('Chưa nhập thông tin pháp lý', 'No legal details yet'),
             style: workspaceText(11.5),
           ),
         ],
@@ -722,7 +829,11 @@ class _ContractText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title.isEmpty ? 'Văn bản hợp đồng' : title)),
+    appBar: AppBar(
+      title: Text(
+        title.isEmpty ? tr('Văn bản hợp đồng', 'Contract text') : title,
+      ),
+    ),
     body: SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),

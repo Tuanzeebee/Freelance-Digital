@@ -14,6 +14,7 @@ import '../../../cases/providers/cases_providers.dart';
 import '../../data/orders_preview.dart';
 import '../../data/orders_store.dart';
 import '../../data/problem_report.dart';
+import '../../../../core/config/app_prefs.dart';
 
 /// Reports a problem with an order: a dispute while the order is being
 /// checked, a post-release claim after it ([claim] set). Returns the case
@@ -40,13 +41,15 @@ Future<String?> showProblemReportSheet(
 );
 
 enum _Upload {
-  waiting('Đang chờ'),
-  uploading('Đang tải lên'),
-  done('Đã tải lên'),
-  failed('Chưa tải lên được');
+  waiting('Đang chờ', 'Waiting'),
+  uploading('Đang tải lên', 'Uploading'),
+  done('Đã tải lên', 'Uploaded'),
+  failed('Chưa tải lên được', 'Upload failed');
 
-  const _Upload(this.label);
-  final String label;
+  const _Upload(this._label, [this._labelEn]);
+  final String _label;
+  final String? _labelEn;
+  String get label => _labelEn == null ? _label : tr(_label, _labelEn);
 }
 
 class ProblemReportSheet extends ConsumerStatefulWidget {
@@ -210,16 +213,21 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
     final discard = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Bỏ báo cáo này?'),
-        content: const Text('Nội dung bạn đã nhập sẽ không được lưu.'),
+        title: Text(tr('Bỏ báo cáo này?', 'Discard this report?')),
+        content: Text(
+          tr(
+            'Nội dung bạn đã nhập sẽ không được lưu.',
+            'What you entered will not be saved.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Tiếp tục nhập'),
+            child: Text(tr('Tiếp tục nhập', 'Keep editing')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Bỏ'),
+            child: Text(tr('Bỏ', 'Discard')),
           ),
         ],
       ),
@@ -258,7 +266,7 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
                   },
                 ),
               ),
-              const Divider(height: 1, color: AppColors.borderSoft),
+              Divider(height: 1, color: AppColors.borderSoft),
               SafeArea(top: false, child: _footer()),
             ],
           ),
@@ -276,12 +284,14 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
           children: [
             Expanded(
               child: AppText.headingMD(
-                _isClaim ? 'Báo lỗi sau mua' : 'Báo vấn đề',
+                _isClaim
+                    ? tr('Báo lỗi sau mua', 'Report after purchase')
+                    : tr('Báo vấn đề', 'Report a problem'),
                 color: AppColors.textPrimary,
               ),
             ),
             IconButton(
-              tooltip: 'Đóng',
+              tooltip: tr('Đóng', 'Close'),
               constraints: const BoxConstraints.tightFor(width: 44, height: 44),
               onPressed: _sending ? null : _leave,
               icon: const Icon(Icons.close_rounded),
@@ -293,7 +303,7 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
           child: Row(
             children: [
               AppText.labelSM(
-                'Bước ${_step + 1}/3',
+                tr('Bước ${_step + 1}/3', 'Step ${_step + 1}/3'),
                 color: AppColors.textSecondary,
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -335,24 +345,33 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
             AppSpacing.md,
           ),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          title: const AppText.label(
-            'Khiếu nại dùng khi nào',
+          title: AppText.label(
+            tr('Khiếu nại dùng khi nào', 'When to file a claim'),
             color: AppColors.textPrimary,
           ),
           children: [
-            const AppText.bodySM(
-              'Được khiếu nại: gói không đúng mô tả hoặc bản xem trước, không chạy được, thiếu file, file hỏng, chứa mã độc, sai giấy phép.',
+            AppText.bodySM(
+              tr(
+                'Được khiếu nại: gói không đúng mô tả hoặc bản xem trước, không chạy được, thiếu file, file hỏng, chứa mã độc, sai giấy phép.',
+                'You can claim when the package does not match the description or preview, does not run, is missing files, has broken files, contains malware or has the wrong license.',
+              ),
               color: AppColors.textPrimary,
             ),
             const SizedBox(height: AppSpacing.xs),
-            const AppText.bodySM(
-              'Không phải lý do khiếu nại: đổi ý, không hợp sở thích, đã dùng xong không cần nữa. Khiếu nại không có căn cứ có thể bị ghi lỗi.',
+            AppText.bodySM(
+              tr(
+                'Không phải lý do khiếu nại: đổi ý, không hợp sở thích, đã dùng xong không cần nữa. Khiếu nại không có căn cứ có thể bị ghi lỗi.',
+                'Not a reason to claim: changing your mind, not liking it, or no longer needing it. Claims without grounds can be recorded against you.',
+              ),
               color: AppColors.textPrimary,
             ),
             if (_isClaim) ...[
               const SizedBox(height: AppSpacing.xs),
-              const AppText.bodySM(
-                'Đơn đã hoàn tất nên tiền đã chuyển cho người bán. Prova chỉ hoàn được từ phần còn giữ lại của người bán; người bán cũng có thể đề nghị sửa lỗi.',
+              AppText.bodySM(
+                tr(
+                  'Đơn đã hoàn tất nên tiền đã chuyển cho người bán. Prova chỉ hoàn được từ phần còn giữ lại của người bán; người bán cũng có thể đề nghị sửa lỗi.',
+                  'The order is complete, so the money went to the seller. Prova can only refund from the part still held; the seller can also offer a fix.',
+                ),
                 color: AppColors.textPrimary,
               ),
             ],
@@ -360,8 +379,8 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
         ),
       ),
       const SizedBox(height: AppSpacing.md),
-      const AppText.label(
-        'Vấn đề thuộc loại nào',
+      AppText.label(
+        tr('Vấn đề thuộc loại nào', 'What kind of problem'),
         color: AppColors.textPrimary,
       ),
       RadioGroup<String>(
@@ -387,8 +406,11 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AppText.label(
-          'Mô tả vấn đề với gói đã nhận',
+        AppText.label(
+          tr(
+            'Mô tả vấn đề với gói đã nhận',
+            'Describe the problem with the package',
+          ),
           color: AppColors.textPrimary,
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -404,25 +426,37 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             hintText: _isClaim
-                ? 'Lỗi gì, các bước để gặp lại lỗi, và bạn mong đợi kết quả nào.'
-                : 'Ví dụ: file nào lỗi, bước nào không chạy, khác mô tả ở điểm nào.',
+                ? tr(
+                    'Lỗi gì, các bước để gặp lại lỗi, và bạn mong đợi kết quả nào.',
+                    'What is wrong, the steps to see it again, and what you expected.',
+                  )
+                : tr(
+                    'Ví dụ: file nào lỗi, bước nào không chạy, khác mô tả ở điểm nào.',
+                    'For example: which file is broken, which step fails, how it differs from the description.',
+                  ),
           ),
         ),
         const SizedBox(height: AppSpacing.xs),
         AppText.bodySM(
           n < reasonMin
-              ? 'Tối thiểu $reasonMin ký tự (hiện $n).'
+              ? tr(
+                  'Tối thiểu $reasonMin ký tự (hiện $n).',
+                  'At least $reasonMin characters (now $n).',
+                )
               : '$n/$reasonMax',
           color: n > reasonMax ? AppColors.error : AppColors.textSecondary,
         ),
         const SizedBox(height: AppSpacing.lg),
-        const AppText.label(
-          'Bằng chứng (không bắt buộc)',
+        AppText.label(
+          tr('Bằng chứng (không bắt buộc)', 'Evidence (optional)'),
           color: AppColors.textPrimary,
         ),
         const SizedBox(height: AppSpacing.xs),
-        const AppText.bodySM(
-          'Ảnh lỗi, video, log, hoặc ảnh chụp đoạn tin nhắn nếu người bán không trả lời hay không xử lý. Tối đa $maxEvidenceFiles tệp, mỗi tệp 50 MB.',
+        AppText.bodySM(
+          tr(
+            'Ảnh lỗi, video, log, hoặc ảnh chụp đoạn tin nhắn nếu người bán không trả lời hay không xử lý. Tối đa $maxEvidenceFiles tệp, mỗi tệp 50 MB.',
+            'Screenshots, videos, logs, or a screenshot of the chat if the seller did not reply or fix it. Up to $maxEvidenceFiles files, 50 MB each.',
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Align(
@@ -432,11 +466,11 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(44, 44),
               foregroundColor: AppColors.textPrimary,
-              side: const BorderSide(color: AppColors.border),
+              side: BorderSide(color: AppColors.border),
               shape: RoundedRectangleBorder(borderRadius: AppRadius.button),
             ),
             icon: const Icon(Icons.attach_file_rounded, size: 18),
-            label: const Text('Thêm bằng chứng'),
+            label: Text(tr('Thêm bằng chứng', 'Add evidence')),
           ),
         ),
         if (_fileError case final error?)
@@ -475,17 +509,26 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AppText.label('Loại vấn đề', color: AppColors.textSecondary),
+        AppText.label(
+          tr('Loại vấn đề', 'Problem type'),
+          color: AppColors.textSecondary,
+        ),
         const SizedBox(height: 2),
         AppText.body(label, color: AppColors.textPrimary),
         const SizedBox(height: AppSpacing.md),
-        const AppText.label('Mô tả', color: AppColors.textSecondary),
+        AppText.label(
+          tr('Mô tả', 'Description'),
+          color: AppColors.textSecondary,
+        ),
         const SizedBox(height: 2),
         AppText.body(_reason.text.trim(), color: AppColors.textPrimary),
         if (_files.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
           AppText.label(
-            'Bằng chứng (${_files.length} tệp)',
+            tr(
+              'Bằng chứng (${_files.length} tệp)',
+              'Evidence (${_files.length} files)',
+            ),
             color: AppColors.textSecondary,
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -493,8 +536,8 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
         ],
         if (claim != null) ...[
           const SizedBox(height: AppSpacing.md),
-          const AppText.label(
-            'Số tiền muốn được hoàn',
+          AppText.label(
+            tr('Số tiền muốn được hoàn', 'Amount to refund'),
             color: AppColors.textPrimary,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -505,11 +548,16 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(suffixText: 'đ'),
+            decoration: const InputDecoration(
+              suffixText: 'đ', // vi-only: currency sign
+            ),
           ),
           const SizedBox(height: AppSpacing.xs),
           AppText.bodySM(
-            'Tối đa ${formatVnd(claim.maxAmountVnd)}. Kiểm duyệt viên quyết số tiền cuối cùng.',
+            tr(
+              'Tối đa ${formatVnd(claim.maxAmountVnd)}. Kiểm duyệt viên quyết số tiền cuối cùng.',
+              'Up to ${formatVnd(claim.maxAmountVnd)}. A moderator decides the final amount.',
+            ),
             color: _requested == null
                 ? AppColors.error
                 : AppColors.textSecondary,
@@ -524,8 +572,11 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
           onChanged: _sending || _sent
               ? null
               : (v) => setState(() => _understood = v ?? false),
-          title: const AppText.body(
-            'Tôi hiểu khiếu nại chỉ dành cho vấn đề với gói đã nhận.',
+          title: AppText.body(
+            tr(
+              'Tôi hiểu khiếu nại chỉ dành cho vấn đề với gói đã nhận.',
+              'I understand claims are only for problems with the package I received.',
+            ),
             color: AppColors.textPrimary,
           ),
         ),
@@ -534,8 +585,11 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
         if (_sent && !_sending)
           AppText.bodySM(
             failed || _caseNo == null
-                ? 'Đã gửi báo cáo, nhưng có tệp chưa tải lên được. Nộp lại ở trang vụ việc.'
-                : 'Đã gửi báo cáo.',
+                ? tr(
+                    'Đã gửi báo cáo, nhưng có tệp chưa tải lên được. Nộp lại ở trang vụ việc.',
+                    'Report sent, but some files did not upload. Add them again on the case page.',
+                  )
+                : tr('Đã gửi báo cáo.', 'Report sent.'),
             color: AppColors.textPrimary,
             weight: FontWeight.w600,
           ),
@@ -558,7 +612,11 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
             style: shape.copyWith(
               backgroundColor: const WidgetStatePropertyAll(AppColors.primary),
             ),
-            child: Text(_caseNo == null ? 'Đóng' : 'Mở vụ việc'),
+            child: Text(
+              _caseNo == null
+                  ? tr('Đóng', 'Close')
+                  : tr('Mở vụ việc', 'Open case'),
+            ),
           )
         : FilledButton(
             key: Key(last ? 'problem-submit' : 'problem-next'),
@@ -592,12 +650,12 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
                   ),
             child: Text(
               _sending
-                  ? 'Đang gửi…'
+                  ? tr('Đang gửi…', 'Sending…')
                   : !last
-                  ? 'Tiếp tục'
+                  ? tr('Tiếp tục', 'Continue')
                   : _isClaim
-                  ? 'Gửi báo lỗi'
-                  : 'Gửi khiếu nại',
+                  ? tr('Gửi báo lỗi', 'Send report')
+                  : tr('Gửi khiếu nại', 'Send claim'),
               textAlign: TextAlign.center,
             ),
           );
@@ -621,11 +679,11 @@ class _ProblemReportSheetState extends ConsumerState<ProblemReportSheet> {
                     horizontal: AppSpacing.sm,
                   ),
                   foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.border),
+                  side: BorderSide(color: AppColors.border),
                   textStyle: AppTypography.labelLG,
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.button),
                 ),
-                child: const Text('Quay lại'),
+                child: Text(tr('Quay lại', 'Back')),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -683,7 +741,7 @@ class _EvidenceRow extends StatelessWidget {
                         errorBuilder: (_, __, ___) =>
                             const Icon(Icons.image_outlined, size: 18),
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.description_outlined,
                         size: 18,
                         color: AppColors.textSecondary,
@@ -709,7 +767,7 @@ class _EvidenceRow extends StatelessWidget {
             ),
             if (status == null)
               IconButton(
-                tooltip: 'Bỏ ${file.name}',
+                tooltip: tr('Bỏ ${file.name}', 'Remove ${file.name}'),
                 constraints: const BoxConstraints.tightFor(
                   width: 44,
                   height: 44,

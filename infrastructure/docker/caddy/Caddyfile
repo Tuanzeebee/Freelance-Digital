@@ -4,6 +4,24 @@
 # which api-gateway trusts from the docker network (TRUSTED_PROXIES).
 {
 	email {$ACME_EMAIL}
+	# No access log is enabled, but Caddy's error log (http.log.error, e.g. a 502 while an upstream
+	# restarts) records the request URI. Bearer secrets travel in some URIs: the preview key (?s=,
+	# PE-1 Part C), download tokens, dispute evidence links, KYC handoff tokens, the OAuth callback's
+	# code and state; PE-2: the 58-character session label of a site preview (<label>.PREVIEW_SITE_DOMAIN)
+	# in SNI, Host, Origin and Referer. They are replaced before any line is written; a site `log` block added later
+	# must use the same filter. Check: scripts/check-caddy-log-redaction.sh
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			# one regexp per field: query values end at & or #, path tokens at / ? or #
+			request>uri regexp "([?&](?:s|token|code|state)=)[^&#]*|(/(?:downloads|evidence-links|kyc/handoff)/)[^/?#]+" "${1}${2}REDACTED"
+			request>host regexp "[a-z2-7]{58}\." "REDACTED."
+			request>tls>server_name regexp "[a-z2-7]{58}\." "REDACTED."
+			request>headers>Origin regexp "[a-z2-7]{58}\." "REDACTED."
+			request>headers>Referer regexp "[a-z2-7]{58}\." "REDACTED."
+		}
+	}
 }
 
 # One domain (ADR-039 addendum): the landing at /, the workspace at /?v=dashboard.
@@ -12,15 +30,17 @@
 	# /mcp streams Server-Sent Events: never compress or buffer it.
 	@compressible not path /mcp
 	encode @compressible zstd gzip
-	# Security headers (ADR-057). Camera/mic: KYC selfie and chat calls. CSP is report-only
-	# until the violations from Privy, wagmi, Turnstile and WebRTC are listed; no HSTS preload.
+	# Security headers (ADR-057). Camera/mic: KYC selfie and chat calls. No HSTS preload.
+	# CSP stays report-only; the sources below are what the app loads (staging console 04/12/2026
+	# + code): Privy auth iframe/API, Turnstile, WalletConnect, Fuji RPC, DiceBear avatars,
+	# VietQR images, presigned MinIO, self-hosted OCR wasm. Enforcing it is its own change (ADR-057).
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
-		Content-Security-Policy-Report-Only "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://api.dicebear.com https://img.vietqr.io https://{$MINIO_PUBLIC_ENDPOINT}; media-src 'self' blob: https://{$MINIO_PUBLIC_ENDPOINT}; connect-src 'self' data: blob: https://auth.privy.io https://api.avax-test.network https://*.walletconnect.com https://*.walletconnect.org wss://relay.walletconnect.com wss://relay.walletconnect.org https://{$MINIO_PUBLIC_ENDPOINT}; frame-src https://auth.privy.io https://challenges.cloudflare.com https://verify.walletconnect.com https://verify.walletconnect.org https://*.{$PREVIEW_SITE_DOMAIN:provaspace.me}; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
 		-Server
 		-X-Powered-By
 	}
@@ -45,6 +65,11 @@
 		reverse_proxy web:3000
 	}
 }
+
+# PE-2 site previews (ADR-065): *.PREVIEW_SITE_DOMAIN -> preview-gateway, enabled per environment
+# by putting site.caddy next to the Origin CA certificate in /etc/caddy/preview-tls
+# (preview-site.caddy, docs/runbooks/deploy.md). No match = no block: Caddy starts as before.
+import /etc/caddy/preview-tls/*.caddy
 
 # Presigned uploads/downloads. Host is passed through unchanged: the signatures bind it.
 {$MINIO_PUBLIC_ENDPOINT} {

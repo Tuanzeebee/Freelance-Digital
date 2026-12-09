@@ -11,6 +11,16 @@ services:
     ports: !override ["28025:8025"] # e2e_dispute reads guest report links from the API
   minio:
     ports: !override ["29000:9000"]
+  preview-proxy:
+    # PE-2 Part B, local only: plays Caddy's part (production joins Caddy to the preview network, Part
+    # C) so a browser reaches <label>.preview.localhost:28096 while preview-gateway itself stays on
+    # the internal preview network. Keeps the Host header.
+    image: caddy:2.10.2-alpine
+    profiles: ["worker", "full"]
+    command: ["caddy", "reverse-proxy", "--from", ":8096", "--to", "preview-gateway:8096"]
+    ports: ["28096:8096"]
+    networks: [default, preview]
+    depends_on: [preview-gateway]
   meilisearch:
     ports: !override ["27700:7700"]
   clamav:
@@ -30,6 +40,13 @@ services:
     ports: ["29090:9090"]
     environment:
       MINIO_PUBLIC_ENDPOINT: localhost:29000
+      # PE-1 Part B: anchor evidence receipts quickly on Anvil (flag and keys come from the shell / .env)
+      EVIDENCE_ANCHOR_INTERVAL: 15s
+      EVIDENCE_ANCHOR_RETRY: 30s
+      # PE-1 Part C (e2e_preview.py): quick sweep, re-ask and stuck-render re-queue (flag from the shell)
+      MODERATION_RETRY_AFTER: 10s
+      PREVIEW_SWEEP_INTERVAL: 10s
+      PREVIEW_STUCK_AFTER: 30s
   blockchain-service:
     ports: !override ["28083:8083"]
     environment:

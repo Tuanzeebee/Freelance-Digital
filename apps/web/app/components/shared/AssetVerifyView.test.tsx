@@ -31,7 +31,7 @@ function open(query: string) {
 
 beforeEach(() => {
   localStorage.setItem('lang', 'VN');
-  fx.api.mockImplementation(async () => fx.ownership);
+  fx.api.mockImplementation(async (path: string) => (path.endsWith('/ownership') ? fx.ownership : path.endsWith('receipt-keys') ? { keys: [] } : { receipts: [] }));
   fx.read.mockImplementation(async () => fx.chain);
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -43,9 +43,12 @@ describe('AssetVerifyView', () => {
     expect(fx.api).not.toHaveBeenCalled();
   });
 
-  it('reads the chain and confirms ownership for a valid id', async () => {
+  it('reads the chain, says the records match and what that does not prove', async () => {
     open(`?asset=${ID}`);
-    expect(await screen.findByText('Blockchain xác nhận quyền sở hữu')).toBeTruthy();
+    expect(await screen.findByText('Bản ghi trên chuỗi khớp với Prova')).toBeTruthy();
+    expect(screen.getByText(/không kiểm tệp bạn đã tải, không nói ai là tác giả/)).toBeTruthy();
+    expect(screen.getByText(/so được gói bạn đã tải về/)).toBeTruthy();
+    expect(await screen.findByText('Chưa có biên nhận ký số cho tài sản này.')).toBeTruthy();
     expect(fx.api).toHaveBeenCalledWith(`/assets/${ID}/ownership`);
     expect(fx.read).toHaveBeenCalledWith(fx.ownership.contract, fx.ownership.onchain_asset_id, fx.ownership.content_hash);
     expect(screen.getByText('Avalanche Fuji · Testnet')).toBeTruthy();
@@ -66,7 +69,7 @@ describe('AssetVerifyView', () => {
 
   it('does not link to itself', async () => {
     open(`?asset=${ID}`);
-    await screen.findByText('Blockchain xác nhận quyền sở hữu');
+    await screen.findByText('Bản ghi trên chuỗi khớp với Prova');
     expect(screen.queryByRole('link', { name: /Trang kiểm chứng công khai/ })).toBeNull();
   });
 });

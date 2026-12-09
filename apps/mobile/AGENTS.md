@@ -38,8 +38,9 @@ Build APK cho máy thật và lỗi `libflutter.so`: xem `README.md`.
 
 ## Quy tắc
 
+- Ngôn ngữ và chế độ hiển thị (ADR-066): chữ mới viết `tr('tiếng Việt', 'English')` (`lib/core/config/app_prefs.dart`); bản Play không dùng từ escrow/NFT/on-chain/crypto ở cả tiếng Anh. Giá trị gửi API không dịch. Màu nền/chữ/viền lấy `AppColors` trung tính (getter, đổi theo sáng/tối) hoặc `AppColors.tone(sáng, tối)`, không viết `Colors.white` cho nền trang/thẻ; màu đổi theo theme không để trong `static final` hay biểu thức `const`. Kiểm bằng `test/dark_mode_screens_test.dart` và `tool/render_ux.dart` (`RENDER_DARK=1`, `RENDER_EN=1`).
 - Điều hướng qua `go_router` với hằng trong `RouteNames`.
 - 5 tab gốc theo thứ tự `home`, `jobs`, `inbox`, `profile`, `more` nằm trong `StatefulShellRoute` (`main_shell.dart`, bottom nav). Mở tab bằng `context.go` và màn chi tiết bằng `context.push`. Ví `/wallet` và các màn con thuộc nhánh Thêm, giữ thanh điều hướng. Nhấn Thêm luôn về `/more`.
 - Mọi ảnh khai báo trong `flutter.assets` của `pubspec.yaml` phải có file thật, thiếu file thì đóng gói APK thất bại.
-- Android tối thiểu API 24 (Android 7). privy_flutter cần 28 nên manifest dùng `overrideLibrary`; bản Play không bao giờ khởi tạo Privy (`AppConfig.privyConfigured`), đăng nhập bằng email OTP qua Gateway. Bật lại Privy cho bản Play thì phải đưa minSdk về 28 (`android/app/build.gradle`).
+- Android tối thiểu API 24 (Android 7). privy_flutter cần 28 nên manifest dùng `overrideLibrary`, và Privy (đăng nhập Google) chỉ khởi tạo khi máy từ Android 9 (API 28): `main()` hỏi API level qua kênh `prova/device` của `MainActivity` trước khi tạo `mobileAuth` (`AppConfig.privyConfigured`). Máy Android 7–8 đăng nhập bằng email OTP qua Gateway, không có nút Google. Bản Play dùng Privy nhưng không tạo ví nhúng (ADR-055).
 - Màn hoặc widget mới đi kèm widget test trong `test/`.

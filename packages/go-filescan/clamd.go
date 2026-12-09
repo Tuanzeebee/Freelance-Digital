@@ -81,6 +81,27 @@ func (c *Clamd) Scan(ctx context.Context, r io.Reader) (Result, error) {
 
 // readReply parses clamd's answer. clamd closes the socket early when the
 // size limit is hit, so a write error is resolved by reading its reply.
+// Version returns clamd's engine and signature database version ("ClamAV 1.4.3/27843/<date>"),
+// so a scan result can say which signatures it was checked against.
+func (c *Clamd) Version(ctx context.Context) (string, error) {
+	d := net.Dialer{Timeout: 10 * time.Second}
+	conn, err := d.DialContext(ctx, "tcp", c.Addr)
+	if err != nil {
+		return "", fmt.Errorf("filescan.Clamd.Version: dial: %w", err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
+	if _, err := conn.Write([]byte("zVERSION\x00")); err != nil {
+		return "", fmt.Errorf("filescan.Clamd.Version: %w", err)
+	}
+	line, _ := bufio.NewReader(io.LimitReader(conn, 1024)).ReadString(0)
+	line = strings.TrimSpace(strings.TrimRight(line, "\x00\n"))
+	if line == "" {
+		return "", fmt.Errorf("filescan.Clamd.Version: empty reply")
+	}
+	return line, nil
+}
+
 func (c *Clamd) readReply(conn net.Conn, writeErr error) (Result, error) {
 	line, err := bufio.NewReader(conn).ReadString(0)
 	line = strings.TrimRight(line, "\x00\n")

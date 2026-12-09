@@ -35,7 +35,7 @@ function RegistrationLayout({ lang, asset, bundle, onOpenAsset, step, address, h
   const active = listed ? 5 : registered ? 4 : submitted ? 3 : wallet ? 2 : 1;
   const pendingSignature = step === 'wallet';
   const rows = [
-    { title: t(lang, 'Chuẩn bị dữ liệu tài sản', 'Prepare asset data'), body: t(lang, 'Metadata và kết quả kiểm định đã sẵn sàng.', 'Metadata and verification results are ready.') },
+    { title: t(lang, 'Chuẩn bị dữ liệu tài sản', 'Prepare asset data'), body: t(lang, 'Metadata và kết quả kiểm tra đã sẵn sàng.', 'Metadata and check results are ready.') },
     { title: t(lang, 'Kết nối ví', 'Connect wallet'), body: wallet ? `${t(lang, 'Ví đã xác thực', 'Verified wallet')}: ${shortAddress(wallet)}` : t(lang, 'Kết nối ví đã xác thực để tiếp tục.', 'Connect a verified wallet to continue.') },
     { title: t(lang, 'Ký giao dịch', 'Sign transaction'), body: pendingSignature ? t(lang, 'Vui lòng xác nhận giao dịch trong ví.', 'Please confirm the transaction in your wallet.') : submitted ? t(lang, 'Đã gửi giao dịch lên mạng.', 'Transaction submitted to the network.') : step === 'attestation' ? t(lang, 'Đang lấy xác nhận kiểm định…', 'Preparing verification attestation…') : t(lang, 'Bấm Đăng ký on-chain để mở yêu cầu trong ví.', 'Click Register on-chain to request your wallet signature.') },
     { title: t(lang, 'Ghi quyền sở hữu trên Avalanche Fuji', 'Record ownership on Avalanche Fuji'), body: registered ? t(lang, 'Quyền sở hữu đã được xác nhận.', 'Ownership confirmed on-chain.') : t(lang, 'Chờ biên nhận giao dịch được xác minh.', 'Waiting for the transaction receipt to be verified.') },
@@ -70,7 +70,7 @@ function RegistrationLayout({ lang, asset, bundle, onOpenAsset, step, address, h
       </div>}
     </section>
     <section className={`${styles.panel} ${styles.summary}`} aria-label={t(lang, 'Tài sản đăng ký', 'Asset to Register')}>
-      <div className={styles.summaryTop}><h3>{t(lang, 'Tài sản đăng ký', 'Asset to Register')}</h3><span className={styles.status}><CheckCircle2 size={14} />{t(lang, 'Đã kiểm định', 'Verified')}</span></div>
+      <div className={styles.summaryTop}><h3>{t(lang, 'Tài sản đăng ký', 'Asset to Register')}</h3><span className={styles.status}><CheckCircle2 size={14} />{t(lang, 'Đã xử lý xong', 'Processed')}</span></div>
       <div className={styles.assetIntro}>
         <div className={styles.assetArtwork} aria-hidden="true"><div className={styles.previewWindow}><span /><div><i /><i /><i /></div><div><b /><b /><b /></div></div><Box size={25} /></div>
         <div className={styles.assetText}><h2>{asset.title}</h2><p>{asset.description || t(lang, 'Chưa có mô tả.', 'No description provided.')}</p>

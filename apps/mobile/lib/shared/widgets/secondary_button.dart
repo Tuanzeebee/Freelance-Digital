@@ -12,8 +12,8 @@ class SecondaryButton extends StatelessWidget {
     this.onPressed,
     this.height = 52,
     this.trailingIcon,
-    this.borderColor = AppColors.border,
-    this.labelColor = AppColors.textPrimary,
+    this.borderColor,
+    this.labelColor,
     this.fontSize = 16,
     this.fullWidth = true,
   });
@@ -22,8 +22,8 @@ class SecondaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final double height;
   final IconData? trailingIcon;
-  final Color borderColor;
-  final Color labelColor;
+  final Color? borderColor; // null: AppColors.border, follows light/dark
+  final Color? labelColor; // null: AppColors.textPrimary, follows light/dark
   final double fontSize;
   final bool fullWidth;
 
@@ -40,7 +40,10 @@ class SecondaryButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: AppRadius.button,
-            border: Border.all(color: borderColor, width: 1.5),
+            border: Border.all(
+              color: (borderColor ?? AppColors.border),
+              width: 1.5,
+            ),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -51,16 +54,24 @@ class SecondaryButton extends StatelessWidget {
                 Flexible(
                   child: Text(
                     label,
-                    style: AppTypography.sized(
-                      fontSize,
-                      base: AppTypography.labelLG,
-                    ).copyWith(color: labelColor, fontWeight: FontWeight.w700),
+                    style:
+                        AppTypography.sized(
+                          fontSize,
+                          base: AppTypography.labelLG,
+                        ).copyWith(
+                          color: (labelColor ?? AppColors.textPrimary),
+                          fontWeight: FontWeight.w700,
+                        ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (trailingIcon != null) ...<Widget>[
                   const SizedBox(width: 8),
-                  Icon(trailingIcon, color: labelColor, size: 18),
+                  Icon(
+                    trailingIcon,
+                    color: (labelColor ?? AppColors.textPrimary),
+                    size: 18,
+                  ),
                 ],
               ],
             ),

@@ -341,6 +341,11 @@ func TestClawback_HoldbackFirstThenReserve_CappedAtPayment(t *testing.T) {
 	if _, err := p.Clawback(ctx, Viewer{AccountID: o.BuyerID}, o.ID, big.NewInt(1000)); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("non-admin: %v", err)
 	}
+	for _, party := range []uuid.UUID{o.BuyerID, o.SellerID} {
+		if _, err := p.Clawback(ctx, Viewer{AccountID: party, Admin: true}, o.ID, big.NewInt(1000)); !errors.Is(err, ErrPartyAdmin) {
+			t.Fatalf("party admin clawback: %v", err)
+		}
+	}
 	r1, err := p.Clawback(ctx, admin, o.ID, big.NewInt(10000))
 	if err != nil || r1.FromHoldback.Int64() != 10000 || r1.FromReserve.Sign() != 0 {
 		t.Fatalf("first clawback: %+v %v", r1, err)

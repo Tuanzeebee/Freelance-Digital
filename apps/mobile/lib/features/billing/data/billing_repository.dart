@@ -237,7 +237,7 @@ class PreviewBillingRepository implements BillingRepository {
     id: id,
     status: 'succeeded',
     cost: 5,
-    output: 'Mục tiêu dự án: ${_input.trim()}',
+    output: 'Mục tiêu dự án: ${_input.trim()}', // vi-only: preview demo data
   );
 
   @override

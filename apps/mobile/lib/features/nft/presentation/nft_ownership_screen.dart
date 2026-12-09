@@ -12,24 +12,26 @@ import '../../../shared/widgets/verified_badge.dart';
 import 'widgets/nft_banner.dart';
 import 'widgets/nft_info_row.dart';
 import 'widgets/ownership_timeline.dart';
+import '../../../core/config/app_prefs.dart';
+import '../../../shared/widgets/store_purchase_notice.dart';
 
 /// Screen 4 — NFT Ownership.
 class NftOwnershipScreen extends StatelessWidget {
   const NftOwnershipScreen({super.key});
 
-  static const List<TimelineEvent> _events = <TimelineEvent>[
+  static List<TimelineEvent> get _events => <TimelineEvent>[
     TimelineEvent(
-      title: 'Mint bởi freelancer',
-      actor: 'Nguyễn Minh',
+      title: tr('Mint bởi freelancer', 'Minted by the freelancer'),
+      actor: 'Nguyễn Minh', // vi-only: preview demo data
       timestamp: '21/05/2024 14:32',
     ),
     TimelineEvent(
-      title: 'Hoàn thành dự án',
+      title: tr('Hoàn thành dự án', 'Project completed'),
       actor: 'Smart Contract',
       timestamp: '21/05/2024 15:10',
     ),
     TimelineEvent(
-      title: 'Chuyển quyền sở hữu',
+      title: tr('Chuyển quyền sở hữu', 'Ownership transferred'),
       actor: 'Tran Hoang',
       timestamp: '21/05/2024 15:11',
       isCurrent: true,
@@ -39,9 +41,10 @@ class NftOwnershipScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(
+      value: AppColors.statusBarStyle.copyWith(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness:
+            AppColors.statusBarStyle.statusBarIconBrightness,
       ),
       child: Scaffold(
         backgroundColor: AppColors.surface,
@@ -69,7 +72,9 @@ class NftOwnershipScreen extends StatelessWidget {
                   ),
                   Center(
                     child: Text(
-                      'NFT Ownership',
+                      storeBuildOf(context)
+                          ? tr('Chứng nhận sở hữu', 'Ownership proof')
+                          : 'NFT Ownership',
                       style: AppTypography.sized(
                         18,
                         base: AppTypography.headingLG,
@@ -105,14 +110,14 @@ class NftOwnershipScreen extends StatelessWidget {
               top: context.sy(590),
               width: context.sx(353),
               height: context.sy(178),
-              child: const _TimelineCard(events: _events),
+              child: _TimelineCard(events: _events),
             ),
             Positioned(
               left: context.sx(20),
               right: context.sx(20),
               top: context.sy(785),
               child: SecondaryButton(
-                label: 'Xem trên Explorer',
+                label: tr('Xem trên Explorer', 'View on Explorer'),
                 height: context.sy(50),
                 trailingIcon: Icons.open_in_new_rounded,
                 labelColor: AppColors.primary,
@@ -135,7 +140,7 @@ class _InfoBlock extends StatelessWidget {
     return Column(
       children: <Widget>[
         NftInfoRow.text(
-          label: 'Tên tài sản',
+          label: tr('Tên tài sản', 'Asset name'),
           value: 'E-commerce Website Design',
         ),
         SizedBox(height: context.sy(12)),
@@ -143,9 +148,15 @@ class _InfoBlock extends StatelessWidget {
         SizedBox(height: context.sy(12)),
         NftInfoRow.blockchain(label: 'Blockchain', chain: 'Avalanche'),
         SizedBox(height: context.sy(12)),
-        NftInfoRow.mono(label: 'Chuỗi khối', value: '0x7a3...9f2b'),
+        NftInfoRow.mono(
+          label: tr('Chuỗi khối', 'Blockchain'),
+          value: '0x7a3...9f2b',
+        ),
         SizedBox(height: context.sy(12)),
-        NftInfoRow.text(label: 'Ngày mint', value: '21/05/2024 14:32'),
+        NftInfoRow.text(
+          label: tr('Ngày mint', 'Minted on'),
+          value: '21/05/2024 14:32',
+        ),
         SizedBox(height: context.sy(12)),
         const _OwnerRow(),
       ],
@@ -161,7 +172,10 @@ class _OwnerRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('Chủ sở hữu hiện tại', style: AppTypography.sized(13)),
+        Text(
+          tr('Chủ sở hữu hiện tại', 'Current owner'),
+          style: AppTypography.sized(13),
+        ),
         const SizedBox(height: 8),
         Row(
           children: <Widget>[
@@ -204,7 +218,7 @@ class _OwnerRow extends StatelessWidget {
                         ).copyWith(color: AppColors.textSecondary),
                       ),
                       const SizedBox(width: 6),
-                      const Icon(
+                      Icon(
                         Icons.copy_outlined,
                         size: 12,
                         color: AppColors.textHint,
@@ -241,7 +255,7 @@ class _TimelineCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Lịch sử chuyển nhượng',
+              tr('Lịch sử chuyển nhượng', 'Transfer history'),
               style: AppTypography.sized(14, base: AppTypography.headingMD),
             ),
             const SizedBox(height: 12),

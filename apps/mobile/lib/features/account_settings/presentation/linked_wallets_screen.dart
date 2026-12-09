@@ -14,6 +14,7 @@ import '../../auth/providers/me_provider.dart';
 import '../../home/presentation/widgets/home_icons.dart';
 import '../../inbox/data/inbox_preview.dart';
 import 'widgets/account_settings_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Wallets linked to the account (T14), as web `LinkedWalletsPanel`.
 class LinkedWalletsScreen extends ConsumerStatefulWidget {
@@ -63,7 +64,11 @@ class _LinkedWalletsScreenState extends ConsumerState<LinkedWalletsScreen> {
 
   Future<void> _link() async {
     final wallets = ref.read(authControllerProvider).wallets;
-    if (!wallets.configured) return _say('Liên kết ví sẽ sớm khả dụng.');
+    if (!wallets.configured) {
+      return _say(
+        tr('Liên kết ví sẽ sớm khả dụng.', 'Wallet linking is coming soon.'),
+      );
+    }
     final brand = await showModalBottomSheet<WalletBrand>(
       context: context,
       showDragHandle: true,
@@ -100,18 +105,21 @@ class _LinkedWalletsScreenState extends ConsumerState<LinkedWalletsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Gỡ ví này?'),
+        title: Text(tr('Gỡ ví này?', 'Remove this wallet?')),
         content: Text(
-          'Ví ${shortAddress(wallet.address)} sẽ không còn đăng nhập được vào tài khoản.',
+          tr(
+            'Ví ${shortAddress(wallet.address)} sẽ không còn đăng nhập được vào tài khoản.',
+            'Wallet ${shortAddress(wallet.address)} will no longer sign in to this account.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Huỷ'),
+            child: Text(tr('Huỷ', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Gỡ ví'),
+            child: Text(tr('Gỡ ví', 'Remove wallet')),
           ),
         ],
       ),
@@ -130,9 +138,15 @@ class _LinkedWalletsScreenState extends ConsumerState<LinkedWalletsScreen> {
     final me = ref.watch(currentMeProvider);
     return AccountSettingsFrame(
       inbox: widget.inbox,
-      title: 'Ví đã liên kết',
-      description: 'Ví dùng để đăng nhập và nhận NFT trên Prova.',
-      footer: AccountAction('Liên kết ví', onPressed: _busy ? null : _link),
+      title: tr('Ví đã liên kết', 'Linked wallets'),
+      description: tr(
+        'Ví dùng để đăng nhập và nhận NFT trên Prova.',
+        'Wallets used to sign in and receive NFTs on Prova.',
+      ),
+      footer: AccountAction(
+        tr('Liên kết ví', 'Link wallet'),
+        onPressed: _busy ? null : _link,
+      ),
       child: me.when(
         loading: () => const Padding(
           padding: EdgeInsets.all(24),
@@ -140,15 +154,19 @@ class _LinkedWalletsScreenState extends ConsumerState<LinkedWalletsScreen> {
         ),
         error: (_, _) => Column(
           children: [
-            const Text('Chưa tải được danh sách ví.'),
+            Text(
+              tr('Chưa tải được danh sách ví.', 'Could not load your wallets.'),
+            ),
             TextButton(
               onPressed: () => ref.read(currentMeProvider.notifier).reload(),
-              child: const Text('Thử lại'),
+              child: Text(tr('Thử lại', 'Try again')),
             ),
           ],
         ),
         data: (me) => me == null || me.wallets.isEmpty
-            ? const AccountPanel(child: Text('Chưa liên kết ví nào.'))
+            ? AccountPanel(
+                child: Text(tr('Chưa liên kết ví nào.', 'No wallets linked.')),
+              )
             : Column(
                 children: [
                   for (final wallet in me.wallets) ...[
@@ -176,9 +194,12 @@ class _WalletRow extends StatelessWidget {
     final brand = WalletBrand.values.asNameMap()[wallet.type];
     final linked = wallet.linkedAt?.toLocal();
     final details = [
-      brand?.label ?? 'Ví',
+      brand?.label ?? tr('Ví', 'Wallet'),
       if (linked != null)
-        'Liên kết ${_two(linked.day)}/${_two(linked.month)}/${linked.year}',
+        tr(
+          'Liên kết ${_two(linked.day)}/${_two(linked.month)}/${linked.year}',
+          'Linked ${_two(linked.day)}/${_two(linked.month)}/${linked.year}',
+        ),
     ].join(' · ');
     final short = shortAddress(wallet.address);
     return AccountPanel(
@@ -212,7 +233,7 @@ class _WalletRow extends StatelessWidget {
                           borderRadius: AppRadius.cardSM,
                         ),
                         child: Text(
-                          'Chính',
+                          tr('Chính', 'Primary'),
                           style: AppTypography.bodySM.copyWith(
                             color: AppColors.primary,
                           ),
@@ -227,7 +248,10 @@ class _WalletRow extends StatelessWidget {
           ),
           TextButton(
             onPressed: onUnlink,
-            child: Text('Gỡ', semanticsLabel: 'Gỡ ví $short'),
+            child: Text(
+              tr('Gỡ', 'Remove'),
+              semanticsLabel: tr('Gỡ ví $short', 'Remove wallet $short'),
+            ),
           ),
         ],
       ),

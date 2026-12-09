@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { ArrowLeft, SearchCheck } from 'lucide-react';
 
 import { OwnershipCard } from '../marketplace/VerifyNFTOwnershipView';
+import EvidenceSection from './EvidenceSection';
 
 type Lang = 'VN' | 'EN';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,8 +34,8 @@ export default function AssetVerifyView() {
       <div className="max-w-3xl mx-auto px-4 py-10 md:py-16 space-y-6">
         <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-text-muted hover:text-text-primary"><ArrowLeft className="w-3.5 h-3.5" aria-hidden />Prova</Link>
         <header className="space-y-2">
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-text-primary">{tr('Kiểm chứng quyền sở hữu tài sản', 'Verify who owns an asset')}</h1>
-          <p className="text-sm text-text-muted max-w-[62ch] leading-relaxed">{tr('Trình duyệt của bạn tự đọc hợp đồng AssetRegistry trên Avalanche và so với bản ghi của Prova. Nếu hai bên lệch nhau, kết quả trên chain là đúng.', 'Your browser reads the AssetRegistry contract on Avalanche itself and compares it with Prova\'s record. If they differ, the chain is right.')}</p>
+          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-text-primary">{tr('Đối chiếu bản ghi sở hữu tài sản', 'Check an asset’s ownership record')}</h1>
+          <p className="text-sm text-text-muted max-w-[62ch] leading-relaxed">{tr('Trình duyệt của bạn tự đọc hợp đồng AssetRegistry trên Avalanche và so với bản ghi của Prova. Nếu hai bên lệch nhau, kết quả trên chain là đúng. Bên dưới, trình duyệt cũng kiểm biên nhận ký số của các lần kiểm gói và so được gói bạn đã tải về.', 'Your browser reads the AssetRegistry contract on Avalanche itself and compares it with Prova\'s record. If they differ, the chain is right. Below, it also checks the signed receipts of each bundle check and can compare a bundle you downloaded.')}</p>
           <p className="text-[12px] font-semibold text-text-muted">Avalanche Fuji · Testnet</p>
         </header>
 
@@ -53,6 +54,7 @@ export default function AssetVerifyView() {
         </form>
 
         {valid && <OwnershipCard key={id} lang={lang} assetId={id} publicLink={false} />}
+        {valid && <EvidenceSection key={`evidence-${id}`} lang={lang} assetId={id} />}
       </div>
     </main>
   );

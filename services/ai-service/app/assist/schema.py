@@ -154,6 +154,8 @@ class AssetCategoryF(_M):
                    "smart-contract", "automation-workflow", "ui-kit", "other"] | None
     status: Status
     reason: Reason
+    # Upload-form AI fill (spec 2026-12-07 §3.5): a short name when no seeded slug fits ("other").
+    new_name: Annotated[str, _clamp(40)] | None = None
 
 
 class AssetTypeF(_M):
@@ -247,6 +249,9 @@ def parse_output(action: str, raw: str) -> str:
     elif action == "asset_draft_fill":
         data = enforce_evidence(data, ASSET_EVIDENCE_FIELDS)
         data["tags"]["value"] = _tidy_tags(data["tags"]["value"])
+        cat = data["category"]
+        name = (cat["new_name"] or "").strip()
+        cat["new_name"] = name if name and cat["value"] == "other" else None
         if data["suggested_price_vnd"]["value"] is None:
             data["reference_price_vnd"] = reference_price(data)
     else:

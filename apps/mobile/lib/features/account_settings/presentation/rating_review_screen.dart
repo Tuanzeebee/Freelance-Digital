@@ -11,6 +11,7 @@ import '../../profile/data/profile_models.dart';
 import '../../profile/presentation/widgets/profile_ui.dart';
 import '../../profile/providers/profile_providers.dart';
 import 'widgets/account_settings_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// X20: completed orders waiting for my review (the order decides my side),
 /// then the reviews my profile received.
@@ -53,7 +54,9 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
       _comment.clear();
       _selected = null;
       _stars = 5;
-      messenger.showSnackBar(const SnackBar(content: Text('Đã gửi đánh giá.')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr('Đã gửi đánh giá.', 'Review sent.'))),
+      );
     } on Object catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
     } finally {
@@ -66,9 +69,11 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
     final me = ref.watch(myProfileProvider).value;
     return AccountSettingsFrame(
       inbox: widget.inbox,
-      title: 'Đánh giá & nhận xét',
-      description:
-          'Sau khi hoàn thành giao dịch, cả hai bên có thể đánh giá để xây dựng cộng đồng minh bạch và đáng tin cậy.',
+      title: tr('Đánh giá & nhận xét', 'Ratings & reviews'),
+      description: tr(
+        'Sau khi hoàn thành giao dịch, cả hai bên có thể đánh giá để xây dựng cộng đồng minh bạch và đáng tin cậy.',
+        'After a completed deal, both sides can leave a review to build an open, trusted community.',
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -84,7 +89,10 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
               ], me.id ?? ''),
             ),
           const SizedBox(height: 10),
-          const Text('Đánh giá trên hồ sơ', style: AppTypography.headingSM),
+          Text(
+            tr('Đánh giá trên hồ sơ', 'Profile rating'),
+            style: AppTypography.headingSM,
+          ),
           if (me != null)
             AsyncView(
               value: ref.watch(profileReviewsProvider(me.username)),
@@ -103,9 +111,12 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
 
   Widget _waiting(List<ReviewEligibility> orders, String me) {
     if (orders.isEmpty) {
-      return const AccountPanel(
+      return AccountPanel(
         child: Text(
-          'Chưa có đơn nào chờ đánh giá.',
+          tr(
+            'Chưa có đơn nào chờ đánh giá.',
+            'No orders waiting for a review.',
+          ),
           style: AppTypography.bodyMD,
         ),
       );
@@ -116,7 +127,10 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Đơn chờ đánh giá', style: AppTypography.headingSM),
+        Text(
+          tr('Đơn chờ đánh giá', 'Orders to review'),
+          style: AppTypography.headingSM,
+        ),
         const SizedBox(height: 6),
         for (final o in orders)
           Padding(
@@ -129,7 +143,10 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
             ),
           ),
         const SizedBox(height: 10),
-        const Text('Đánh giá tổng thể', style: AppTypography.headingSM),
+        Text(
+          tr('Đánh giá tổng thể', 'Overall rating'),
+          style: AppTypography.headingSM,
+        ),
         LayoutBuilder(
           builder: (context, constraints) {
             final stars = Row(
@@ -170,7 +187,10 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
           },
         ),
         const SizedBox(height: 8),
-        const Text('Nhận xét của bạn', style: AppTypography.headingSM),
+        Text(
+          tr('Nhận xét của bạn', 'Your review'),
+          style: AppTypography.headingSM,
+        ),
         const SizedBox(height: 6),
         TextField(
           key: const Key('account-review-comment'),
@@ -180,14 +200,16 @@ class _RatingReviewScreenState extends ConsumerState<RatingReviewScreen> {
           maxLength: 2000,
           style: AppTypography.bodySM.copyWith(color: AppColors.textPrimary),
           decoration: accountField().copyWith(
-            errorText: _missingComment ? 'Nhập nhận xét của bạn.' : null,
+            errorText: _missingComment
+                ? tr('Nhập nhận xét của bạn.', 'Write your review.')
+                : null,
           ),
           onChanged: (_) {
             if (_missingComment) setState(() => _missingComment = false);
           },
         ),
         AccountAction(
-          'Gửi đánh giá',
+          tr('Gửi đánh giá', 'Send review'),
           onPressed: _busy ? null : () => _send(selected.escrowId),
         ),
       ],
@@ -211,7 +233,9 @@ class _OrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final id = order.escrowId;
-    final side = me == order.buyerId ? 'người mua' : 'người bán';
+    final side = me == order.buyerId
+        ? tr('người mua', 'buyer')
+        : tr('người bán', 'seller');
     final amount = order.amount == null ? '' : ' · ${moneyText(order.amount!)}';
     return Material(
       color: AppColors.surface,
@@ -239,15 +263,24 @@ class _OrderCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Đơn #${id.length > 8 ? id.substring(0, 8) : id}',
+                      tr(
+                        'Đơn #${id.length > 8 ? id.substring(0, 8) : id}',
+                        'Order #${id.length > 8 ? id.substring(0, 8) : id}',
+                      ),
                       style: AppTypography.labelSM.copyWith(
                         color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text('Bạn là $side$amount', style: AppTypography.bodySM),
                     Text(
-                      'Hạn đánh giá ${formatDate(order.reviewDeadline.toLocal())}',
+                      tr('Bạn là $side$amount', 'You are the $side$amount'),
+                      style: AppTypography.bodySM,
+                    ),
+                    Text(
+                      tr(
+                        'Hạn đánh giá ${formatDate(order.reviewDeadline.toLocal())}',
+                        'Review by ${formatDate(order.reviewDeadline.toLocal())}',
+                      ),
                       style: AppTypography.labelSM,
                     ),
                   ],
@@ -265,7 +298,7 @@ class _OrderCard extends StatelessWidget {
                     vertical: 5,
                   ),
                   child: Text(
-                    'Hoàn thành',
+                    tr('Hoàn thành', 'Completed'),
                     style: AppTypography.labelSM.copyWith(
                       color: AppColors.textPrimary,
                     ),

@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/theme/app_typography.dart';
 import '../../core/config/theme/ref_tokens.dart';
+import '../../core/config/theme/app_colors.dart';
+import '../../core/config/app_prefs.dart';
 
 /// Widgets copied from the reference screens; every size is multiplied by
 /// [scale] (`RefTokens.scale`). See `docs/ui/MOBILE_PORT_REFERENCE.md`.
@@ -59,7 +61,7 @@ class RefHeader extends StatelessWidget {
       children: [
         RefRoundButton(
           icon: Icons.arrow_back_rounded,
-          tooltip: 'Quay lại',
+          tooltip: tr('Quay lại', 'Back'),
           scale: scale,
           onPressed: () =>
               context.canPop() ? context.pop() : context.go(fallback),
@@ -234,10 +236,10 @@ class RefTag extends StatelessWidget {
     );
     if (onRemove == null) return tag;
     return Tooltip(
-      message: removeTooltip ?? 'Bỏ $label',
+      message: removeTooltip ?? tr('Bỏ $label', 'Remove $label'),
       child: Semantics(
         button: true,
-        label: removeTooltip ?? 'Bỏ $label',
+        label: removeTooltip ?? tr('Bỏ $label', 'Remove $label'),
         child: ExcludeSemantics(
           child: InkWell(
             onTap: onRemove,
@@ -388,8 +390,8 @@ class RefBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: Colors.white,
+    decoration: BoxDecoration(
+      color: AppColors.surface,
       border: Border(top: BorderSide(color: RefTokens.barBorder)),
     ),
     child: SafeArea(
@@ -459,7 +461,7 @@ class RefPanelRow extends StatelessWidget {
       Container(
         width: 34 * scale,
         height: 34 * scale,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: RefTokens.panelIconBg,
           shape: BoxShape.circle,
         ),

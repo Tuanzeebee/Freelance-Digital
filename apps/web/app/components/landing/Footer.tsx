@@ -16,7 +16,7 @@ export default function Footer({ lang }: { lang: 'VN' | 'EN' }) {
       </nav>
       <nav aria-label={vn ? 'Tài liệu và kiểm chứng' : 'Documentation and verification'}>
         <a href="/?v=docs">{vn ? 'Vận hành & bảo mật' : 'Operations & security'}</a>
-        <a href="/verify">{vn ? 'Tra cứu bằng chứng sở hữu' : 'Verify ownership records'}</a>
+        <a href="/verify">{vn ? 'Tra cứu bản ghi sở hữu' : 'Verify ownership records'}</a>
         <a href="/?v=pricing">{vn ? 'Bảng giá · Phí nền tảng 8%' : 'Pricing · 8% platform fee'}</a>
       </nav>
       <p className={styles.copyright}>© 2026 Prova.</p>

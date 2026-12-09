@@ -10,6 +10,7 @@ import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/prova_logo.dart';
 import 'widgets/onboarding_icon_tile.dart';
 import 'widgets/pagination_dots.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Welcome layout measured from the 359 × 817 reference, without device chrome.
 class OnboardingScreen extends StatelessWidget {
@@ -152,24 +153,32 @@ class OnboardingScreen extends StatelessWidget {
                                               CrossAxisAlignment.start,
                                           children: <Widget>[
                                             Text.rich(
-                                              const TextSpan(
+                                              TextSpan(
                                                 children: <TextSpan>[
                                                   TextSpan(
-                                                    text: 'Nơi tài sản số\n',
-                                                    style: TextStyle(
+                                                    text: tr(
+                                                      'Nơi tài sản số\n',
+                                                      'Where digital assets\n',
+                                                    ),
+                                                    style: const TextStyle(
                                                       color: Colors.white,
                                                     ),
                                                   ),
                                                   TextSpan(
-                                                    text:
-                                                        'của bạn có giá trị\n',
-                                                    style: TextStyle(
+                                                    text: tr(
+                                                      'của bạn có giá trị\n',
+                                                      'hold their\n',
+                                                    ),
+                                                    style: const TextStyle(
                                                       color: Color(0xFF8CCBFF),
                                                     ),
                                                   ),
                                                   TextSpan(
-                                                    text: 'thật sự',
-                                                    style: TextStyle(
+                                                    text: tr(
+                                                      'thật sự',
+                                                      'real value',
+                                                    ),
+                                                    style: const TextStyle(
                                                       color: Color(0xFF70B9FF),
                                                     ),
                                                   ),
@@ -186,8 +195,7 @@ class OnboardingScreen extends StatelessWidget {
                                             ),
                                             SizedBox(height: 10 * scale),
                                             Text(
-                                              '${storeBuildOf(context) ? 'Trao đổi' : 'Mua bán, trao đổi'} và phát triển tài sản số\n'
-                                              'an toàn cho cộng đồng freelancer Việt Nam.',
+                                              '${storeBuildOf(context) ? tr('Trao đổi', 'Trade') : tr('Mua bán, trao đổi', 'Buy, sell, trade')} ${tr('và phát triển tài sản số\ncho cộng đồng freelancer Việt Nam.', 'and grow digital assets\nfor the freelance community of Vietnam.')}',
                                               style:
                                                   AppTypography.sized(
                                                     15,
@@ -244,7 +252,7 @@ class OnboardingScreen extends StatelessWidget {
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: <Widget>[
-                                        const Text('Bắt đầu'),
+                                        Text(tr('Bắt đầu', 'Get started')),
                                         SizedBox(width: 10 * scale),
                                         Icon(
                                           Icons.arrow_forward_rounded,

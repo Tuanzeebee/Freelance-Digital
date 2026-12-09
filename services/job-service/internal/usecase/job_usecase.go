@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	goauth "github.com/Tuanzeebee/Freelance-Digital/packages/go-auth"
+	profanity "github.com/Tuanzeebee/Freelance-Digital/packages/go-profanity"
 
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
@@ -710,6 +711,9 @@ func tidy(in JobInput) JobInput {
 	in.TargetAudience, in.FigmaURL = strings.TrimSpace(in.TargetAudience), strings.TrimSpace(in.FigmaURL)
 	in.Skills, in.Deliverables = trimAll(in.Skills), trimAll(in.Deliverables)
 	in.Summary = strings.TrimSpace(in.Summary)
+	// Offensive words are masked before anything is stored (ADR-067).
+	in.Title, in.Description, in.TargetAudience = profanity.Mask(in.Title), profanity.Mask(in.Description), profanity.Mask(in.TargetAudience)
+	in.Summary, in.Skills, in.Deliverables = profanity.Mask(in.Summary), maskAll(in.Skills), maskAll(in.Deliverables)
 	if in.Visibility == "" {
 		in.Visibility = visPublic
 	}
@@ -773,6 +777,14 @@ func ndaLocked(j *entity.Job, in JobInput) error {
 }
 
 func sameID(a, b *uuid.UUID) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+
+func maskAll(ss []string) []string {
+	out := make([]string, len(ss))
+	for i, s := range ss {
+		out[i] = profanity.Mask(s)
+	}
+	return out
+}
 
 func trimAll(ss []string) []string {
 	out := make([]string, len(ss))

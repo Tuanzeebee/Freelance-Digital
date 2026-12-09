@@ -96,7 +96,11 @@ func (h *RBACHandler) revokeRole(c *fiber.Ctx) error {
 		return Fail(c, fiber.StatusBadRequest, "INVALID_ID", "accountID must be a UUID")
 	}
 	role := c.Params("roleCode")
-	if err := h.uc.RevokeRole(c.Context(), id, role); err != nil {
+	var by *uuid.UUID
+	if caller, ok := middleware.AccountIDFromContext(c); ok {
+		by = &caller
+	}
+	if err := h.uc.RevokeRole(c.Context(), id, role, by); err != nil {
 		return mapRBACError(c, err)
 	}
 	return OK(c, fiber.Map{"account_id": id, "role": role, "revoked": true})
@@ -104,6 +108,8 @@ func (h *RBACHandler) revokeRole(c *fiber.Ctx) error {
 
 func mapRBACError(c *fiber.Ctx, err error) error {
 	switch {
+	case errors.Is(err, usecase.ErrStaffRoleForbidden):
+		return Fail(c, fiber.StatusForbidden, "STAFF_ROLE_FORBIDDEN", err.Error())
 	case errors.Is(err, usecase.ErrRoleNotFound):
 		return Fail(c, fiber.StatusNotFound, "ROLE_NOT_FOUND", err.Error())
 	case errors.Is(err, usecase.ErrPermissionNotFound):

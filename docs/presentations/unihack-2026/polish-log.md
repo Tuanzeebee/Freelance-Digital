@@ -18,3 +18,18 @@
 - S5 "EIP-712" broke across lines → nowrap.
 - Check script: every slide min text ≥24px (labels "verified/sender" 20px ≥16), nothing outside the stage.
 - PDF: print rule forces .reveal/.blk visible; 11 pages verified (p7 rendered).
+
+## Phase 4 update (25/11)
+- New slide 8 "Agents pay per check" (x402): four steps left, real staging terminal run right, Snowtrace block card under it. Orphans "price."/"gas."/"Prova." removed by shorter copy; empty lower-right filled by the proof card.
+- Next slide: x402 moved from roadmap to done; middle item "x402 everywhere" kept on one line so the three headings align.
+- Check script: 12 slides, min text 24px (labels 20px), nothing outside the stage; PDF 12 pages.
+
+## Event cover (25/11)
+- Slide 1 = UNIHACK cover in the layout of the organiser's 16:9 sponsor card, scaled to 1920x1080, red staircase at 216px.
+- Logos cut from the organiser's AVIF cards (Downloads/122-130.avif) into transparent PNGs by assets/brand/cut-logos.py (white marks: alpha from the darkest channel, so red blocks drop out; avalanche and team1 keep their red).
+- First cut lost the red "1" in team1 → re-cut in red+white mode.
+- Check: 13 slides, nothing outside the stage; PDF 13 pages.
+
+## Story pass (25/11)
+- Slide 3 now tells the Zalo-group story: "Scammed. Broken. No proof." The pair became Promised vs Delivered, the delivered grid with dashed missing cells (needed .copy i.n override, the grey fill beat .n).
+- Script: story on slide 3, "why Avalanche" on slide 4, Avalanche callbacks on 2/8/13; slide 5 skipped by default (5:05).

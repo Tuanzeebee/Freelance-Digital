@@ -262,6 +262,7 @@ Các con số trên đều là tham số `[GIẢ ĐỊNH]`, chưa chốt pháp l
 
 ## 6. Bẫy đã gặp
 
+- **Trong transaction chỉ đọc qua `tx`, không qua `store`:** `store.X` xin kết nối thứ hai từ pool; khi mọi kết nối đều đang giữ transaction thì treo vĩnh viễn (01/12/2026). Cần đọc thì thêm method trên `Tx`. Test mẫu: pool 1 kết nối, `TestReport_VerifyEmail_OneDBConnection_NoDeadlock`.
 - **Python trên Windows ghi CRLF.** Luôn dùng `newline=''`. Script có `'''` hoặc `\n` thì ghi ra file bằng Write rồi chạy, đừng nhét vào heredoc (heredoc làm vỡ cả hai).
 - **Nhiều file trộn CRLF và LF** (`queries/assets.sql`, `docker-compose.yml`, `main.go` của asset-service). Script sửa file phải dò cả hai kiểu xuống dòng. `gofmt -l` liệt kê file CRLF có sẵn, đó không phải lỗi mới.
 - **`.dockerignore` là whitelist:** service mới phải thêm dòng `!services/<svc>/`. Build image lần lượt từng cái, build song song làm Docker treo.

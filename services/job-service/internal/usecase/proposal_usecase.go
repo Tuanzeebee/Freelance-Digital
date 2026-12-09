@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	profanity "github.com/Tuanzeebee/Freelance-Digital/packages/go-profanity"
+
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/entity"
 	"github.com/Tuanzeebee/Freelance-Digital/services/job-service/internal/repository"
 )
@@ -91,7 +93,7 @@ func (u *ProposalUsecase) Submit(ctx context.Context, v Viewer, jobID uuid.UUID,
 	if !v.isFreelancer() {
 		return nil, ErrForbidden
 	}
-	in.CoverLetter = strings.TrimSpace(in.CoverLetter)
+	in.CoverLetter = profanity.Mask(strings.TrimSpace(in.CoverLetter)) // ADR-067
 	if err := validateProposal(in); err != nil {
 		return nil, fmt.Errorf("ProposalUsecase.Submit: %w", err)
 	}

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  BadgeCheck, Check, Download, Edit3, ExternalLink, Eye, FileArchive, GitBranch, KeyRound, Link2, MessageSquare, Pause, Play, ShieldCheck,
+  Download, Edit3, ExternalLink, Eye, FileArchive, GitBranch, KeyRound, Link2, MessageSquare, Pause, Play,
 } from 'lucide-react';
 
 import { isFull, shownImages, track, useAsset, useAssetMutations, useCategories } from '@/lib/assets';
@@ -18,16 +18,18 @@ import { useSession } from '@/lib/session';
 import { CHAIN } from '@/lib/wagmi';
 
 import { AssetImageGrid } from './AssetImages';
+import { usePreviewTabs } from './AssetPages';
 import AddToCartButton from './AddToCartButton';
 import ReportViolationButton from './ReportViolationButton';
 import { CheckoutPanel, DownloadButton } from './CheckoutPanel';
 import { LicensePicker } from './LicensePicker';
 import PaymentMethodPicker from './PaymentMethodPicker';
+import VerificationReport from './VerificationReport';
 import { OwnershipCard } from './VerifyNFTOwnershipView';
 import styles from './AssetDetailsView.module.css';
 import {
   BackLink, Button, Chip, CopyValue, ErrorBox, Lang, PipelineTrack, PreviewPanel, Price, ReasonCard, RegisterOnChain, Shimmer, StatusBadge, WalletAvatar,
-  TypeIcon, assetTypeLabel, card, heading, licenseDetail, t, trustChecks,
+  TypeIcon, assetTypeLabel, card, heading, licenseDetail, t,
 } from './ui';
 
 interface AssetDetailsViewProps {
@@ -114,6 +116,8 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
   const availability = useLicenseAvailability(assetId);
   const [picked, setPicked] = useState<License | null>(null);
   const [payPick, setPayPick] = useState<PayChoice | null>(null);
+  // the owner never reports their own asset: no report link under their own live preview
+  const previewTabs = usePreviewTabs(lang, assetId, !!q.data && !isFull(q.data.asset));
 
   useEffect(() => {
     track(assetId, 'view'); // server ignores owners and dedupes per viewer
@@ -150,7 +154,7 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
       body: licenseDetail(lang, l.tier),
     })),
     { icon: Download, title: t(lang, 'Tải xuống bảo mật, có thời hạn', 'Secure, time-limited download'), body: t(lang, 'Liên kết riêng dùng trong 5 phút, giải mã khi tải', 'Private link valid for 5 minutes, decrypted as it streams') },
-    { icon: Link2, title: t(lang, 'Bản ghi sở hữu công khai', 'Public ownership record'), body: t(lang, 'Đăng ký trên blockchain Avalanche', 'Registered on the Avalanche blockchain') },
+    ...(registered ? [{ icon: Link2, title: t(lang, 'Bản ghi sở hữu công khai', 'Public ownership record'), body: t(lang, 'Trên Avalanche Fuji (testnet)', 'On Avalanche Fuji (testnet)') }] : []),
   ];
 
   return (
@@ -182,36 +186,17 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
             {owner && owner.status !== 'PASSED' && <ReasonCard lang={lang} asset={owner} onOpenAsset={onOpenAsset} />}
           </header>
 
-          {owner ? (
+          {owner && (
             <section className={`${card} p-6 space-y-5`}>
-              <p className={`text-sm font-bold ${heading}`}>{t(lang, 'Tiến trình kiểm định', 'Verification progress')}</p>
+              <p className={`text-sm font-bold ${heading}`}>{t(lang, 'Tiến trình xử lý', 'Processing progress')}</p>
               <PipelineTrack lang={lang} status={owner.status} />
             </section>
-          ) : (
-            <section className={`${card} ${styles.verification}`} aria-labelledby="asset-verification-title">
-              <div className={styles.sectionHeading}>
-                <ShieldCheck className={styles.reportIcon} aria-hidden="true" />
-                <h2 id="asset-verification-title">{t(lang, 'Báo cáo kiểm định', 'Verification report')}</h2>
-                <Chip tone="success">{t(lang, '4/4 đạt', '4/4 passed')}</Chip>
-              </div>
-              <ul className={styles.checks}>
-                {trustChecks(lang).map((c) => (
-                  <li key={c.title} className={styles.check}>
-                    <Check className="absolute top-3 right-3 w-3.5 h-3.5 text-emerald-600" strokeWidth={2.5} aria-label={t(lang, 'Đạt', 'Passed')} />
-                    <span className="w-11 h-11 rounded-full grid place-items-center bg-blue-50 dark:bg-brand-cobalt/10 text-brand-cobalt">
-                      <c.icon className="w-5 h-5" strokeWidth={1.75} />
-                    </span>
-                    <p className={`text-[13px] font-semibold ${heading}`}>{c.title}</p>
-                    <p className="text-xs text-slate-500 leading-relaxed">{c.body}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
           )}
+          <VerificationReport lang={lang} assetId={a.id} />
 
           <div id="asset-preview" className={`${styles.preview} scroll-mt-4`}>
             <h2>{t(lang, 'Xem trước', 'Preview')}</h2>
-            <PreviewPanel lang={lang} preview={a.preview} assetId={a.id}
+            <PreviewPanel lang={lang} preview={a.preview} assetId={a.id} {...previewTabs}
               images={{ count: shownImages(a).length, node: <AssetImageGrid lang={lang} asset={a} /> }} />
           </div>
           {registered && <OwnershipCard lang={lang} assetId={a.id} />}
@@ -221,11 +206,6 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
           <div className={`${card} ${styles.priceCard}`}>
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm font-medium text-slate-500">{owner || offered.length < 2 ? t(lang, 'Giá', 'Price') : t(lang, 'Chọn giấy phép', 'Choose a license')}</p>
-              {registered && (
-                <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                  <BadgeCheck className="w-3.5 h-3.5" strokeWidth={2} /> {t(lang, 'Sở hữu đã xác minh', 'Verified ownership')}
-                </span>
-              )}
             </div>
             <div className={styles.priceValue}><Price vnd={chosen?.price_vnd ?? a.price_vnd} wei={chosen ? chosen.price_avax_wei || null : a.price_avax_wei} size="lg" demo={demo} /></div>
             {!owner && showPay && !soldOut && <PaymentMethodPicker lang={lang} options={payOpts} value={pay} onChange={setPayPick} />}
@@ -273,7 +253,7 @@ export default function AssetDetailsView({ lang, assetId, onBack, onEdit, onNewV
               <div className="min-w-0 flex-1">
                 {a.seller_wallet
                   ? <CopyValue lang={lang} value={a.seller_wallet} display={shortAddress(a.seller_wallet)} />
-                  : <p className="text-[13px] text-slate-500">{t(lang, 'Ví đã xác thực SIWE', 'SIWE-verified wallet')}</p>}
+                  : <p className="text-[13px] text-slate-500">{t(lang, 'Chưa có ví được ghi lại', 'No wallet on record')}</p>}
               </div>
               {explorer && a.seller_wallet && (
                 <a href={`${explorer}/address/${a.seller_wallet}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 dark:border-white/[0.08] text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-cobalt">

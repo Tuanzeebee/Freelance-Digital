@@ -11,6 +11,7 @@ import 'onboarding_draft.dart';
 import 'widgets/discovery_source_card.dart';
 import 'widgets/onboarding_icon_tile.dart';
 import 'widgets/onboarding_scaffold.dart';
+import '../../../core/config/app_prefs.dart';
 
 enum OnboardingReviewSection { role, source, interest, goal }
 
@@ -31,9 +32,11 @@ class OnboardingReviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OnboardingScaffold(
     step: 5,
-    title: 'Xem lại lựa chọn của bạn',
-    description:
-        'Kiểm tra thông tin trước khi hoàn tất thiết lập trải nghiệm Prova.',
+    title: tr('Xem lại lựa chọn của bạn', 'Review your choices'),
+    description: tr(
+      'Kiểm tra thông tin trước khi hoàn tất thiết lập trải nghiệm Prova.',
+      'Check your answers before finishing your Prova setup.',
+    ),
     illustration: Image.asset(
       'assets/images/onboarding/review.png',
       excludeFromSemantics: true,
@@ -43,14 +46,14 @@ class OnboardingReviewScreen extends StatelessWidget {
       children: [
         _tile(
           OnboardingReviewSection.role,
-          'Vai trò',
+          tr('Vai trò', 'Role'),
           draft.role!.title,
           OnboardingGlyph.user,
           scale,
         ),
         _tile(
           OnboardingReviewSection.source,
-          'Kênh biết đến Prova',
+          tr('Kênh biết đến Prova', 'How you found Prova'),
           draft.source!.label,
           draft.source == DiscoverySource.youtube
               ? OnboardingGlyph.video
@@ -59,7 +62,7 @@ class OnboardingReviewScreen extends StatelessWidget {
         ),
         _tile(
           OnboardingReviewSection.interest,
-          'Lĩnh vực quan tâm',
+          tr('Lĩnh vực quan tâm', 'Fields of interest'),
           draft.interests
               .map((interest) => interest.label.replaceAll('\n', ' '))
               .join('\n'),
@@ -68,7 +71,7 @@ class OnboardingReviewScreen extends StatelessWidget {
         ),
         _tile(
           OnboardingReviewSection.goal,
-          'Mục tiêu chính',
+          tr('Mục tiêu chính', 'Main goal'),
           draft.goal!.label.replaceAll('\n', ' '),
           draft.goal!.icon,
           scale,
@@ -82,7 +85,7 @@ class OnboardingReviewScreen extends StatelessWidget {
       final back = OutlinedButton.icon(
         onPressed: onBack,
         icon: const Icon(Icons.arrow_back_rounded, size: 18),
-        label: const Text('Quay lại'),
+        label: Text(tr('Quay lại', 'Back')),
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
           minimumSize: Size(0, height),
@@ -93,7 +96,7 @@ class OnboardingReviewScreen extends StatelessWidget {
         ),
       );
       final confirm = PrimaryButton(
-        label: 'Xác nhận & hoàn tất',
+        label: tr('Xác nhận & hoàn tất', 'Confirm & finish'),
         onPressed: onConfirm,
         trailingIcon: Icons.arrow_forward_rounded,
         borderRadius: AppRadius.cardMD,

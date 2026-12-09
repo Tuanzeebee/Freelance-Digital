@@ -12,6 +12,7 @@ import '../../inbox/presentation/widgets/safety_sheets.dart';
 import '../data/profile_models.dart';
 import '../providers/profile_providers.dart';
 import 'widgets/profile_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Anyone's public profile, by username.
 class PublicProfileScreen extends ConsumerStatefulWidget {
@@ -38,16 +39,19 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     return ProfileFrame(
       inbox: widget.inbox,
       footer: ProfileAction(
-        'Xem portfolio đầy đủ',
+        tr('Xem portfolio đầy đủ', 'View full portfolio'),
         Icons.folder_open_outlined,
         () => context.push(RouteNames.publicPortfolioOf(username)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
+          Padding(
             padding: profileInset,
-            child: Text('Hồ sơ người dùng', style: AppTypography.headingLG),
+            child: Text(
+              tr('Hồ sơ người dùng', 'User profile'),
+              style: AppTypography.headingLG,
+            ),
           ),
           const SizedBox(height: 10),
           AsyncView(
@@ -117,7 +121,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                           alignment: WrapAlignment.end,
                           children: [
                             ProfileAction(
-                              'Nhắn tin',
+                              tr('Nhắn tin', 'Message'),
                               Icons.chat_bubble_outline_rounded,
                               () => context.push(
                                 RouteNames.chatThreadPath(p.username),
@@ -125,7 +129,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                               neutral: true,
                             ),
                             ProfileAction(
-                              'Thuê ngay',
+                              tr('Thuê ngay', 'Hire now'),
                               Icons.work_outline_rounded,
                               () => context.push(RouteNames.jobCreate),
                             ),
@@ -179,30 +183,37 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                   stat(
                     Icons.view_in_ar_outlined,
                     counts[PortfolioKind.assetSold] ?? 0,
-                    'Tài sản đã bán',
+                    tr('Tài sản đã bán', 'Assets sold'),
                   ),
                   stat(
                     Icons.star_rounded,
                     ratingText(p.ratingAvg, p.ratingCount),
-                    'Đánh giá (${p.ratingCount})',
+                    tr(
+                      'Đánh giá (${p.ratingCount})',
+                      'Reviews (${p.ratingCount})',
+                    ),
                     warm: true,
                   ),
                   stat(
                     Icons.token_outlined,
                     counts[PortfolioKind.nftOwned] ?? 0,
-                    'NFT sở hữu',
+                    nftsOwnedLabel(context),
                   ),
                   stat(
                     Icons.storefront_outlined,
                     counts[PortfolioKind.assetListed] ?? 0,
-                    'Đang bán',
+                    tr('Đang bán', 'On sale'),
                     warm: true,
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               ProfileTabs(
-                labels: const ['Tài sản', 'Đánh giá', 'On-chain'],
+                labels: [
+                  tr('Tài sản', 'Assets'),
+                  tr('Đánh giá', 'Reviews'),
+                  chainTabLabel(context),
+                ],
                 selected: _tab,
                 onSelected: (index) => setState(() => _tab = index),
               ),
@@ -218,7 +229,10 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                 ),
                 2 => ProfileChainCard(
                   facts: [
-                    ('${counts[PortfolioKind.nftOwned] ?? 0}', 'NFT sở hữu'),
+                    (
+                      '${counts[PortfolioKind.nftOwned] ?? 0}',
+                      nftsOwnedLabel(context),
+                    ),
                   ],
                 ),
                 _ => ProfileAssetStrip(

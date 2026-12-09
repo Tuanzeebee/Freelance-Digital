@@ -17,6 +17,7 @@ import {
   UserRound,
   ArrowRight,
   Lightbulb,
+  MessageSquare,
 } from 'lucide-react';
 
 import { errorMessage } from '../../../lib/api';
@@ -44,6 +45,8 @@ import { applyMissing } from '../../../lib/profileLevel';
 import ProfileBasicsDialog from '../workspace/ProfileBasicsDialog';
 import { ChoiceChips } from '../project-ui';
 import NdaGate from './NdaGate';
+import ChatOpenError from '../workspace/chat/ChatOpenError';
+import { useOpenChatAbout } from '../workspace/chat/useOpenChatAbout';
 import { JobLogo } from '../shared/JobLogo';
 import { AttachmentImages } from '../shared/AttachmentImages';
 import styles from './apply-job.module.css';
@@ -84,6 +87,9 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
   const jobTitle = job.title;
   // ponytail: no client-name projection yet, so every client reads "Client"
   const clientName = 'Client';
+  // A public job does not hide its client (ADR-012), so the freelancer may ask before applying.
+  const chat = useOpenChatAbout();
+  const canMessageClient = job.visibility === 'public';
   const budgetMinMax = formatBudget(job);
   const durationDays = isVN ? `${job.duration_days} ngày` : `${job.duration_days} days`;
   const skillsList = job.skills;
@@ -332,7 +338,18 @@ export default function FreelancerApplyJobView({ lang, job: listed, onBack, onSu
             {figmaHref && <a className={styles.figma} href={figmaHref} target="_blank" rel="nofollow noopener noreferrer ugc"><ExternalLink aria-hidden="true" /><span>{t.figmaLink}</span><ArrowRight aria-hidden="true" /></a>}
           </section>}
 
-          <section className={styles.panel}><h2>{t.aboutClient}</h2><div className={styles.client}><div aria-hidden="true" className={styles.clientAvatar} /><strong>{clientName}</strong></div></section>
+          <section className={styles.panel}>
+            <h2>{t.aboutClient}</h2>
+            <div className={styles.client}>
+              <div aria-hidden="true" className={styles.clientAvatar} /><strong>{clientName}</strong>
+              {canMessageClient && (
+                <button type="button" onClick={() => chat.open({ kind: 'job', id: job.id })} disabled={chat.opening} className={styles.clientMessage}>
+                  <MessageSquare aria-hidden="true" />{isVN ? 'Nhắn tin cho client' : 'Message client'}
+                </button>
+              )}
+            </div>
+            <ChatOpenError lang={lang} failed={chat.failed} hidden={chat.hidden} />
+          </section>
         </div>
 
         {locked ? <div className={styles.gate}><NdaGate lang={lang} view={view} /></div> : <section className={`${styles.panel} ${styles.proposal}`} aria-label={t.yourProposal}>

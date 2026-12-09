@@ -8,6 +8,7 @@ import '../../../../core/utils/responsive.dart';
 import '../../../../shared/widgets/app_text.dart';
 import '../../../../shared/widgets/store_purchase_notice.dart';
 import 'home_icons.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class FeatureShortcuts extends StatelessWidget {
   const FeatureShortcuts({super.key, required this.onTap});
@@ -22,11 +23,15 @@ class FeatureShortcuts extends StatelessWidget {
   ];
 
   /// Play build (ADR-055): plain Vietnamese, no smart contract or NFT wording.
-  static const _storeItems = [
+  static List<(IconData, String, String)> get _storeItems => [
     (HomeIcons.brainCircuit, 'AI\nMatching', RouteNames.jobMatching),
-    (HomeIcons.filePenLine, 'Hợp\nđồng', RouteNames.orders),
-    (HomeIcons.layers, 'Chứng nhận sở hữu', RouteNames.nftOwnership),
-    (HomeIcons.scale, 'Tranh\nchấp', RouteNames.orders),
+    (HomeIcons.filePenLine, tr('Hợp\nđồng', 'Con-\ntracts'), RouteNames.orders),
+    (
+      HomeIcons.layers,
+      tr('Chứng nhận sở hữu', 'Ownership proof'),
+      RouteNames.nftOwnership,
+    ),
+    (HomeIcons.scale, tr('Tranh\nchấp', 'Dis-\nputes'), RouteNames.orders),
   ];
 
   @override

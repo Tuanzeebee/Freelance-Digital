@@ -1,8 +1,10 @@
+import '../config/app_prefs.dart';
+
 String _two(int n) => n.toString().padLeft(2, '0');
 
 /// `1490000` → `1.490.000đ`. Money is VND only (ADR-011).
 String formatVnd(int amount) =>
-    '${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')}đ';
+    '${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')}đ'; // vi-only: currency sign
 
 /// `13/11/2026`.
 String formatDate(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';
@@ -24,11 +26,17 @@ String formatCountdown(Duration left) {
 
 /// Coarse time left in words: `4 ngày 20 giờ`, `3 giờ 12 phút`, `8 phút`.
 String formatRemaining(Duration left) {
-  if (left.inMinutes < 1) return 'dưới 1 phút';
+  if (left.inMinutes < 1) return tr('dưới 1 phút', 'under 1 minute');
   final d = left.inDays, h = left.inHours % 24, m = left.inMinutes % 60;
-  if (d > 0) return h > 0 ? '$d ngày $h giờ' : '$d ngày';
-  if (left.inHours == 0) return '$m phút';
-  return m > 0 ? '${left.inHours} giờ $m phút' : '${left.inHours} giờ';
+  if (d > 0) {
+    return h > 0
+        ? tr('$d ngày $h giờ', '$d days $h hours')
+        : tr('$d ngày', '$d days');
+  }
+  if (left.inHours == 0) return tr('$m phút', '$m minutes');
+  return m > 0
+      ? tr('${left.inHours} giờ $m phút', '${left.inHours} hours $m minutes')
+      : tr('${left.inHours} giờ', '${left.inHours} hours');
 }
 
 /// `0x9f3c41d27ab08e55c1` → `0x9f3c…55c1`.
@@ -39,6 +47,7 @@ String shortHash(String hash) => hash.length <= 12
 /// Lower case without Vietnamese marks, for search and NAPAS names.
 String foldVietnamese(String text) {
   var value = text.toLowerCase();
+  // vi-only-begin: Vietnamese letters to fold, not text.
   const accents = [
     'àáảãạăằắẳẵặâầấẩẫậ',
     'èéẻẽẹêềếểễệ',
@@ -48,6 +57,7 @@ String foldVietnamese(String text) {
     'ỳýỷỹỵ',
     'đ',
   ];
+  // vi-only-end
   const letters = ['a', 'e', 'i', 'o', 'u', 'y', 'd'];
   for (var i = 0; i < accents.length; i++) {
     value = value.replaceAll(RegExp('[${accents[i]}]'), letters[i]);

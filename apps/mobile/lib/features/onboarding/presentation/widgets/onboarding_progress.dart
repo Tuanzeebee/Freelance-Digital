@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/config/theme/app_colors.dart';
 import '../../../../core/config/theme/app_radius.dart';
 import '../../../../core/config/theme/app_typography.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class OnboardingProgress extends StatelessWidget {
   const OnboardingProgress({super.key, required this.step, this.total = 5})
@@ -13,7 +14,7 @@ class OnboardingProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Bước $step/$total',
+    label: tr('Bước $step/$total', 'Step $step/$total'),
     child: ExcludeSemantics(
       child: Row(
         children: [
@@ -60,7 +61,7 @@ class OnboardingProgress extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
               child: Text(
-                'Bước $step/$total',
+                tr('Bước $step/$total', 'Step $step/$total'),
                 style: AppTypography.labelMD.copyWith(color: AppColors.primary),
               ),
             ),

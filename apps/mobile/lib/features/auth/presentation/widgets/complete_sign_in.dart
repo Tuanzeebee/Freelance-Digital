@@ -7,6 +7,7 @@ import '../../../../core/router/route_names.dart';
 import '../../data/auth_controller.dart';
 import '../../providers/me_provider.dart';
 import 'auth_option_scaffold.dart';
+import '../../../../core/config/app_prefs.dart';
 
 Future<void> completeSignIn(
   BuildContext context,
@@ -34,18 +35,21 @@ Future<void> offerQuickLogin(BuildContext context, AuthController auth) async {
     final enable = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Bật đăng nhập nhanh?'),
-        content: const Text(
-          'Dùng vân tay hoặc Face ID đã đăng ký trên thiết bị này để đăng nhập lần sau. Prova không thu thập dữ liệu sinh trắc học của bạn.',
+        title: Text(tr('Bật đăng nhập nhanh?', 'Turn on quick sign-in?')),
+        content: Text(
+          tr(
+            'Dùng vân tay hoặc Face ID đã đăng ký trên thiết bị này để đăng nhập lần sau. Prova không thu thập dữ liệu sinh trắc học của bạn.',
+            'Use the fingerprint or Face ID set up on this device to sign in next time. Prova does not collect your biometric data.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Để sau'),
+            child: Text(tr('Để sau', 'Not now')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Bật sinh trắc học'),
+            child: Text(tr('Bật sinh trắc học', 'Turn on biometrics')),
           ),
         ],
       ),

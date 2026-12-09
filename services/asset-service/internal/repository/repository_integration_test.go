@@ -111,7 +111,7 @@ func TestRepository_Transition_CompareAndSetWithHistoryAndOutbox(t *testing.T) {
 
 	err := repo.Transition(ctx, Transition{
 		ID: a.ID, From: entity.StatusDetecting, To: entity.StatusPassed, Cause: "ai",
-		DetectionVerdict: &verdict, DetectionReport: []byte(`{"verdict":"PASS"}`),
+		DetectionVerdict: &verdict, DetectionReport: []byte(`{"verdict":"PASS","summary":{"files_scanned":1}}`),
 		Events: []OutboxEvent{{Exchange: ExchangeAssetEvents, RoutingKey: "t", Payload: map[string]string{"k": key}}},
 	})
 	if err != nil {
@@ -134,6 +134,61 @@ func TestRepository_Transition_CompareAndSetWithHistoryAndOutbox(t *testing.T) {
 	}
 	if n := pendingOutbox(t, pool, key); n != 1 {
 		t.Fatalf("exactly one outbox row expected (stale transition rolled back); got %d", n)
+	}
+}
+
+// Rows written before D-12 hold PASS with nothing compared; no reader of this repository sees a PASS.
+func TestRepository_OldPassRow_ReadAsNotCovered(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	ctx := context.Background()
+	a := newAsset(entity.StatusDetecting)
+	if err := repo.Create(ctx, a, "user"); err != nil {
+		t.Fatal(err)
+	}
+	verdict, level := "PASS", "safe"
+	if err := repo.Transition(ctx, Transition{ID: a.ID, From: entity.StatusDetecting, To: entity.StatusPassed, Cause: "ai",
+		DetectionVerdict: &verdict, DetectionLevel: &level,
+		DetectionReport: []byte(`{"verdict":"PASS","level":"safe","summary":{"files_scanned":0,"files_skipped":18}}`)}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.GetByID(ctx, a.ID)
+	if err != nil || got.DetectionVerdict != entity.VerdictNotCovered {
+		t.Fatalf("%v %+v", err, got)
+	}
+	mine, err := repo.ListOwner(ctx, a.OwnerID, nil, nil, uuid.Nil, 10)
+	if err != nil || len(mine) != 1 || mine[0].DetectionVerdict != entity.VerdictNotCovered {
+		t.Fatalf("%v %+v", err, mine)
+	}
+}
+
+func TestRepository_LastTransitionAt_OnlyThatAssetStatusAndCause(t *testing.T) {
+	pool := testPool(t)
+	repo := NewAssetRepository(pool)
+	ctx := context.Background()
+	a, other := newAsset(entity.StatusPending), newAsset(entity.StatusPending)
+	for _, x := range []*entity.Asset{a, other} {
+		if err := repo.Create(ctx, x, "user"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if at, err := repo.LastTransitionAt(ctx, a.ID, entity.StatusDetecting, "worker"); err != nil || at != nil {
+		t.Fatalf("no row yet: %v %v", at, err)
+	}
+	if err := repo.Transition(ctx, Transition{ID: a.ID, From: entity.StatusPending, To: entity.StatusDetecting, Cause: "worker"}); err != nil {
+		t.Fatal(err)
+	}
+	at, err := repo.LastTransitionAt(ctx, a.ID, entity.StatusDetecting, "worker")
+	if err != nil || at == nil || time.Since(*at) > time.Minute || time.Since(*at) < -time.Minute {
+		t.Fatalf("%v %v", at, err)
+	}
+	for _, q := range []struct {
+		id        uuid.UUID
+		to, cause string
+	}{{other.ID, entity.StatusDetecting, "worker"}, {a.ID, entity.StatusDetecting, "cron"}, {a.ID, entity.StatusPassed, "worker"}} {
+		if at, err := repo.LastTransitionAt(ctx, q.id, q.to, q.cause); err != nil || at != nil {
+			t.Errorf("%+v: %v %v", q, at, err)
+		}
 	}
 }
 
@@ -239,7 +294,7 @@ func TestMarketQueries_SaleStatusETagAndKeysetPages(t *testing.T) {
 	pool := testPool(t)
 	repo := NewAssetRepository(pool)
 	ctx := context.Background()
-	if _, err := pool.Exec(ctx, `DELETE FROM cart_items; DELETE FROM asset_licenses; DELETE FROM issued_licenses; DELETE FROM entitlements; DELETE FROM asset_stats_daily;
+	if _, err := pool.Exec(ctx, `TRUNCATE evidence_anchor_leaves, evidence_anchor_batches, evidence_receipts, asset_files, preview_views, preview_pages, preview_candidates, asset_previews; DELETE FROM cart_items; DELETE FROM asset_licenses; DELETE FROM issued_licenses; DELETE FROM entitlements; DELETE FROM asset_stats_daily;
 		DELETE FROM asset_status_history; DELETE FROM asset_outbox; DELETE FROM assets`); err != nil {
 		t.Fatal(err)
 	}

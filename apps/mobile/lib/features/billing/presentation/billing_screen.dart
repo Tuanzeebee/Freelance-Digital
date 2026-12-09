@@ -16,6 +16,7 @@ import '../../marketplace/presentation/widgets/load_more.dart';
 import '../../marketplace/providers/seller_providers.dart';
 import '../data/billing_repository.dart';
 import '../providers/billing_providers.dart';
+import '../../../core/config/app_prefs.dart';
 
 String _planName(String code) => switch (code) {
   'pro' => 'Pro',
@@ -24,23 +25,35 @@ String _planName(String code) => switch (code) {
 };
 
 String _actionName(String code) => switch (code) {
-  'job_brief_optimize' => 'Tối ưu brief job',
-  'asset_description_optimize' => 'Tối ưu mô tả tài sản',
-  _ => 'Dùng AI',
+  'job_brief_optimize' => tr('Tối ưu brief job', 'Improve job brief'),
+  'asset_description_optimize' => tr(
+    'Tối ưu mô tả tài sản',
+    'Improve asset description',
+  ),
+  _ => tr('Dùng AI', 'AI use'),
 };
 
 String _txName(CreditTx t) => switch (t.kind) {
-  'grant' when t.reason == 'upgrade_diff' => 'Credit cộng thêm theo gói',
-  'grant' => 'Cấp Credit tháng mới',
+  'grant' when t.reason == 'upgrade_diff' => tr(
+    'Credit cộng thêm theo gói',
+    'Plan bonus Credit',
+  ),
+  'grant' => tr('Cấp Credit tháng mới', 'Monthly Credit grant'),
   'hold' =>
     t.reason.endsWith('_optimize')
         ? _actionName(t.reason)
-        : 'Giữ Credit cho một lần AI',
-  'commit' => 'AI đã trả kết quả, Credit đã giữ được trừ',
-  'release' => 'Hoàn Credit (AI chưa trả kết quả)',
-  'expire' => 'Credit cũ hết hạn',
-  'adjust' => 'Điều chỉnh',
-  _ => 'Giao dịch Credit',
+        : tr('Giữ Credit cho một lần AI', 'Credit held for an AI run'),
+  'commit' => tr(
+    'AI đã trả kết quả, Credit đã giữ được trừ',
+    'AI returned a result, held Credit deducted',
+  ),
+  'release' => tr(
+    'Hoàn Credit (AI chưa trả kết quả)',
+    'Credit refunded (no AI result)',
+  ),
+  'expire' => tr('Credit cũ hết hạn', 'Old Credit expired'),
+  'adjust' => tr('Điều chỉnh', 'Adjustment'),
+  _ => tr('Giao dịch Credit', 'Credit transaction'),
 };
 
 String _limitText(ProjectLimit l, String noun) =>
@@ -57,8 +70,11 @@ class BillingScreen extends ConsumerWidget {
       if (context.mounted) ref.read(creditHistoryProvider.notifier).loadMore();
     },
     child: JobWorkspaceFrame(
-      title: 'Gói & AI Credit',
-      subtitle: 'Hạn mức và số dư của tài khoản',
+      title: tr('Gói & AI Credit', 'Plan & AI Credit'),
+      subtitle: tr(
+        'Hạn mức và số dư của tài khoản',
+        'Your account limits and balance',
+      ),
       backFallback: RouteNames.more,
       children: [
         AsyncView(
@@ -79,7 +95,10 @@ class BillingScreen extends ConsumerWidget {
           _PricesPanel(prices: prices),
         ],
         const SizedBox(height: AppSpacing.lg),
-        Text('Lịch sử Credit', style: workspaceText(14, strong: true)),
+        Text(
+          tr('Lịch sử Credit', 'Credit history'),
+          style: workspaceText(14, strong: true),
+        ),
         const SizedBox(height: AppSpacing.sm),
         AsyncView(
           value: ref.watch(creditHistoryProvider),
@@ -90,8 +109,10 @@ class BillingScreen extends ConsumerWidget {
               if (list.items.isEmpty)
                 JobPanel(
                   child: Text(
-                    'Chưa dùng Credit nào. Mỗi lần nhờ AI tối ưu nội dung '
-                    'sẽ hiện ở đây.',
+                    tr(
+                      'Chưa dùng Credit nào. Mỗi lần nhờ AI tối ưu nội dung sẽ hiện ở đây.',
+                      'No Credit used yet. Each AI improvement will show here.',
+                    ),
                     style: workspaceText(12),
                   ),
                 ),
@@ -121,13 +142,13 @@ class _PlanPanel extends ConsumerWidget {
     final assets = ref.watch(assetLimitProvider).value;
     final jobs = ref.watch(jobLimitProvider).value;
     final projects = [
-      if (assets != null) _limitText(assets, 'tài sản'),
+      if (assets != null) _limitText(assets, tr('tài sản', 'assets')),
       if (jobs != null) _limitText(jobs, 'job'),
     ];
     final (status, ok) = switch (me.status) {
-      'grace' => ('Đã hết kỳ', false),
-      'expired' => ('Đã hết hạn', false),
-      _ => ('Đang hoạt động', true),
+      'grace' => (tr('Đã hết kỳ', 'Period ended'), false),
+      'expired' => (tr('Đã hết hạn', 'Expired'), false),
+      _ => (tr('Đang hoạt động', 'Active'), true),
     };
     return JobPanel(
       child: Column(
@@ -137,7 +158,10 @@ class _PlanPanel extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Gói hiện tại: ${_planName(me.plan)}',
+                  tr(
+                    'Gói hiện tại: ${_planName(me.plan)}',
+                    'Current plan: ${_planName(me.plan)}',
+                  ),
                   style: workspaceText(14, strong: true),
                 ),
               ),
@@ -146,14 +170,26 @@ class _PlanPanel extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           if (me.periodEnd case final end?)
-            Text('Kỳ đến ${formatDate(end)}', style: workspaceText(12)),
+            Text(
+              tr(
+                'Kỳ đến ${formatDate(end)}',
+                'Period until ${formatDate(end)}',
+              ),
+              style: workspaceText(12),
+            ),
           if (me.status == 'grace' && me.graceEnd != null)
             Text(
-              'Vẫn dùng được đến ${formatDate(me.graceEnd!)}',
+              tr(
+                'Vẫn dùng được đến ${formatDate(me.graceEnd!)}',
+                'Still usable until ${formatDate(me.graceEnd!)}',
+              ),
               style: workspaceText(12),
             ),
           if (projects.isNotEmpty)
-            Text('Dự án: ${projects.join(', ')}', style: workspaceText(12)),
+            Text(
+              '${tr('Dự án', 'Projects')}: ${projects.join(', ')}',
+              style: workspaceText(12),
+            ),
           const SizedBox(height: AppSpacing.sm),
           const StorePurchaseNotice(),
         ],
@@ -169,9 +205,9 @@ class _CreditPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final parts = [
-      ('Đã dùng', wallet.periodUsed, AppColors.textSecondary),
-      ('Đang xử lý', wallet.held, AppColors.warning),
-      ('Còn lại', wallet.balance, AppColors.primary),
+      (tr('Đã dùng', 'Used'), wallet.periodUsed, AppColors.textSecondary),
+      (tr('Đang xử lý', 'Processing'), wallet.held, AppColors.warning),
+      (tr('Còn lại', 'Left'), wallet.balance, AppColors.primary),
     ];
     return JobPanel(
       child: Column(
@@ -181,18 +217,24 @@ class _CreditPanel extends StatelessWidget {
             '${wallet.balance}',
             style: AppTypography.headingXL.copyWith(fontSize: 44, height: 1.1),
           ),
-          Text('Credit còn lại', style: workspaceText(13, strong: true)),
+          Text(
+            tr('Credit còn lại', 'Credit left'),
+            style: workspaceText(13, strong: true),
+          ),
           if (wallet.periodEnd case final end?)
             Text(
-              'Dùng được đến ${formatDate(end)}. Credit còn lại không '
-              'chuyển sang tháng sau.',
+              tr(
+                'Dùng được đến ${formatDate(end)}. Credit còn lại không chuyển sang tháng sau.',
+                'Usable until ${formatDate(end)}. Unused Credit does not carry over.',
+              ),
               style: workspaceText(12),
             ),
           const SizedBox(height: AppSpacing.md),
           Semantics(
-            label:
-                'Đã dùng ${wallet.periodUsed}, đang xử lý ${wallet.held}, '
-                'còn lại ${wallet.balance} Credit',
+            label: tr(
+              'Đã dùng ${wallet.periodUsed}, đang xử lý ${wallet.held}, còn lại ${wallet.balance} Credit',
+              '${wallet.periodUsed} used, ${wallet.held} processing, ${wallet.balance} Credit left',
+            ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(5),
               child: SizedBox(
@@ -253,7 +295,10 @@ class _PricesPanel extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Giá mỗi lần', style: workspaceText(13, strong: true)),
+        Text(
+          tr('Giá mỗi lần', 'Price per run'),
+          style: workspaceText(13, strong: true),
+        ),
         for (final p in prices)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -262,8 +307,10 @@ class _PricesPanel extends StatelessWidget {
               children: [
                 Text(_actionName(p.action), style: workspaceText(12)),
                 Text(
-                  '${p.shortCost} Credit đến ${p.longThreshold} ký tự, '
-                  '${p.longCost} Credit nếu dài hơn',
+                  tr(
+                    '${p.shortCost} Credit đến ${p.longThreshold} ký tự, ${p.longCost} Credit nếu dài hơn',
+                    '${p.shortCost} Credit up to ${p.longThreshold} characters, ${p.longCost} Credit if longer',
+                  ),
                   style: workspaceText(11),
                 ),
               ],
@@ -271,8 +318,10 @@ class _PricesPanel extends StatelessWidget {
           ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Chỉ trừ khi bạn xác nhận và AI trả kết quả. Lỗi thì Credit '
-          'được hoàn.',
+          tr(
+            'Chỉ trừ khi bạn xác nhận và AI trả kết quả. Lỗi thì Credit được hoàn.',
+            'Only deducted when you confirm and AI returns a result. On errors the Credit is refunded.',
+          ),
           style: workspaceText(11),
         ),
       ],

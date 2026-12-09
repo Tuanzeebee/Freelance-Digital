@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/config/theme/app_colors.dart';
 import '../../core/config/theme/app_typography.dart';
+import '../../core/config/app_prefs.dart';
 
 /// Row used at the top of each scrollable section:
 /// `[ headingMD title ............... Xem tất cả > ]`
@@ -9,13 +10,13 @@ class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
     required this.title,
-    this.actionLabel = 'Xem tất cả',
+    this.actionLabel,
     this.onActionTap,
     this.showAction = true,
   });
 
   final String title;
-  final String actionLabel;
+  final String? actionLabel; // null: Xem tất cả / See all
   final VoidCallback? onActionTap;
   final bool showAction;
 
@@ -31,7 +32,7 @@ class SectionHeader extends StatelessWidget {
             child: Row(
               children: <Widget>[
                 Text(
-                  actionLabel,
+                  actionLabel ?? tr('Xem tất cả', 'See all'),
                   style: AppTypography.labelMD.copyWith(
                     color: AppColors.primary,
                   ),

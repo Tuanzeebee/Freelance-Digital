@@ -8,6 +8,7 @@ import '../../../../shared/widgets/app_text.dart';
 import 'home_artwork.dart';
 import 'home_icons.dart';
 import '../../../../shared/widgets/store_purchase_notice.dart';
+import '../../../../core/config/app_prefs.dart';
 
 class ProjectCard extends StatelessWidget {
   const ProjectCard({
@@ -87,7 +88,7 @@ class ProjectCard extends StatelessWidget {
                             const SizedBox(width: AppSpacing.xs),
                             AppText.bodySM(
                               storeBuildOf(context)
-                                  ? 'Đã xác minh'
+                                  ? tr('Đã đăng ký', 'Registered')
                                   : 'On-chain',
                               color: AppColors.textPrimary,
                               weight: FontWeight.w500,

@@ -1,43 +1,75 @@
+import '../../../core/config/app_prefs.dart';
+
 /// License tiers (ADR-050, web `lib/licenses.ts`): names, what each allows and
 /// the terms printed on a certificate. Draft wording, reviewed before real use.
 const licenseTiers = ['personal', 'commercial', 'extended'];
 
 String tierName(String tier) => switch (tier) {
-  'personal' => 'Cá nhân',
-  'commercial' => 'Thương mại',
-  'extended' => 'Mở rộng',
+  'personal' => tr('Cá nhân', 'Personal'),
+  'commercial' => tr('Thương mại', 'Commercial'),
+  'extended' => tr('Mở rộng', 'Extended'),
   _ => tier,
 };
 
-const _resaleFile = 'Bán lại, chia sẻ hoặc phát tán file gốc';
-const _thirdParty = 'Vi phạm quyền của bên thứ ba';
+String get _resaleFile => tr(
+  'Bán lại, chia sẻ hoặc phát tán file gốc',
+  'Resell, share or distribute the original files',
+);
+String get _thirdParty =>
+    tr('Vi phạm quyền của bên thứ ba', 'Infringe third-party rights');
 
 /// What a holder may and may not do under [tier] (ADR-050 D2).
 ({List<String> can, List<String> cannot}) tierRights(String tier) =>
     switch (tier) {
       'commercial' => (
-        can: const [
-          'Dùng trong 1 sản phẩm cuối thương mại (ghi tên dự án khi mua)',
-          'Làm sản phẩm đó cho khách hàng của bạn',
+        can: [
+          tr(
+            'Dùng trong 1 sản phẩm cuối thương mại (ghi tên dự án khi mua)',
+            'Use in 1 commercial end product (name the project when buying)',
+          ),
+          tr(
+            'Làm sản phẩm đó cho khách hàng của bạn',
+            'Build that product for your client',
+          ),
         ],
-        cannot: const [
-          'Bán lại sản phẩm cuối dưới dạng template hoặc bộ công cụ',
-          'Dùng cho sản phẩm thứ hai (cần một giấy phép khác)',
+        cannot: [
+          tr(
+            'Bán lại sản phẩm cuối dưới dạng template hoặc bộ công cụ',
+            'Resell the end product as a template or toolkit',
+          ),
+          tr(
+            'Dùng cho sản phẩm thứ hai (cần một giấy phép khác)',
+            'Use it in a second product (needs another license)',
+          ),
           _resaleFile,
         ],
       ),
       'extended' => (
-        can: const [
-          'Dùng thương mại trong nhiều sản phẩm cuối',
-          'Bán lại sản phẩm cuối xây dựng từ tài sản',
+        can: [
+          tr(
+            'Dùng thương mại trong nhiều sản phẩm cuối',
+            'Commercial use in many end products',
+          ),
+          tr(
+            'Bán lại sản phẩm cuối xây dựng từ tài sản',
+            'Resell end products built from the asset',
+          ),
         ],
-        cannot: const [_resaleFile, _thirdParty],
+        cannot: [_resaleFile, _thirdParty],
       ),
       _ => (
-        can: const ['Dùng cho dự án cá nhân, học tập, không thu tiền'],
-        cannot: const [
-          'Dùng trong sản phẩm hoặc dịch vụ thương mại',
-          'Làm sản phẩm cho khách hàng',
+        can: [
+          tr(
+            'Dùng cho dự án cá nhân, học tập, không thu tiền',
+            'Use for personal or study projects, not for money',
+          ),
+        ],
+        cannot: [
+          tr(
+            'Dùng trong sản phẩm hoặc dịch vụ thương mại',
+            'Use in a commercial product or service',
+          ),
+          tr('Làm sản phẩm cho khách hàng', 'Build products for clients'),
           _resaleFile,
         ],
       ),
@@ -47,6 +79,7 @@ List<({String title, String body})> licenseTerms(String tier) {
   final rights = tierRights(tier);
   return [
     (
+      // vi-only-begin: license clauses are a legal text under Vietnamese law.
       title: 'Các bên',
       body:
           'Bên cấp phép là người bán đăng tài sản trên Prova. Bên nhận phép là người mua đứng tên đơn hàng. Prova là sàn trung gian, không phải một bên của giấy phép.',
@@ -69,6 +102,7 @@ List<({String title, String body})> licenseTerms(String tier) {
     (
       title: 'Luật áp dụng',
       body: 'Giấy phép chịu sự điều chỉnh của pháp luật Việt Nam.',
+      // vi-only-end
     ),
   ];
 }

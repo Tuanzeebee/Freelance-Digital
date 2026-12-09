@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'widgets/discovery_source_card.dart';
 import 'widgets/onboarding_scaffold.dart';
 import 'widgets/onboarding_choice_grid.dart';
+import '../../../core/config/app_prefs.dart';
 
 export 'widgets/discovery_source_card.dart' show DiscoverySource;
 
@@ -34,8 +35,14 @@ class _DiscoverySourceScreenState extends State<DiscoverySourceScreen> {
   @override
   Widget build(BuildContext context) => OnboardingScaffold(
     step: 2,
-    title: 'Bạn biết đến Prova qua kênh nào?',
-    description: 'Giúp chúng tôi hiểu cách bạn tìm thấy nền tảng.',
+    title: tr(
+      'Bạn biết đến Prova qua kênh nào?',
+      'How did you hear about Prova?',
+    ),
+    description: tr(
+      'Giúp chúng tôi hiểu cách bạn tìm thấy nền tảng.',
+      'Help us understand how you found the platform.',
+    ),
     onContinue: _source == null
         ? null
         // Read at tap time: a tap right after choosing sends that choice.

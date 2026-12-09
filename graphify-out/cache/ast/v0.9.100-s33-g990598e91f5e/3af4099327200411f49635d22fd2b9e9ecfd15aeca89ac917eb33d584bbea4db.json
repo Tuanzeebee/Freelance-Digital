@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_services_dispute_service_migrations_0008_signed_decisions_down_sql", "label": "0008_signed_decisions.down.sql", "file_type": "code", "source_file": "services/dispute-service/migrations/0008_signed_decisions.down.sql", "source_location": null}], "edges": []}

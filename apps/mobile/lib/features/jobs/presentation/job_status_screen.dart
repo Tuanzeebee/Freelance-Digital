@@ -13,6 +13,7 @@ import '../providers/jobs_providers.dart';
 import 'manage_jobs_screen.dart' show ProposalCard, cardName;
 import 'widgets/job_workspace_ui.dart';
 import 'widgets/jobs_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// The date a reopened job starts from (web `reopenDeadline`): its own
 /// deadline while still ahead and within 365 days, else today + its duration.
@@ -71,7 +72,7 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
         const <String, ProfileCard>{};
     return JobWorkspaceFrame(
       inbox: widget.inbox,
-      title: 'Quản lý trạng thái Job',
+      title: tr('Quản lý trạng thái Job', 'Manage job status'),
       backFallback: RouteNames.jobManage,
       children: [
         AsyncView(
@@ -87,10 +88,13 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
                 const SizedBox(height: 8),
                 WorkspaceTabs(
                   labels: [
-                    'Tổng quan',
+                    tr('Tổng quan', 'Overview'),
                     'Proposal (${proposals.length})',
-                    'Lời mời (${invitations.length})',
-                    'Lịch sử',
+                    tr(
+                      'Lời mời (${invitations.length})',
+                      'Invitations (${invitations.length})',
+                    ),
+                    tr('Lịch sử', 'History'),
                   ],
                   selected: _tab,
                   onSelected: (index) => setState(() => _tab = index),
@@ -99,7 +103,12 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
                 switch (_tab) {
                   1 => JobPanel(
                     child: proposals.isEmpty
-                        ? const Text('Job chưa có proposal.')
+                        ? Text(
+                            tr(
+                              'Job chưa có proposal.',
+                              'This job has no proposals yet.',
+                            ),
+                          )
                         : Column(
                             children: [
                               for (final p in proposals)
@@ -115,7 +124,12 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
                   ),
                   2 => JobPanel(
                     child: invitations.isEmpty
-                        ? const Text('Bạn chưa mời freelancer nào.')
+                        ? Text(
+                            tr(
+                              'Bạn chưa mời freelancer nào.',
+                              'You have not invited any freelancers yet.',
+                            ),
+                          )
                         : Column(
                             children: [
                               for (final i in invitations)
@@ -130,7 +144,10 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
                                   subtitle: i.createdAt == null
                                       ? null
                                       : Text(
-                                          'Mời ${workspaceDate(i.createdAt!.toLocal())}',
+                                          tr(
+                                            'Mời ${workspaceDate(i.createdAt!.toLocal())}',
+                                            'Invited ${workspaceDate(i.createdAt!.toLocal())}',
+                                          ),
                                         ),
                                   trailing: WorkspaceBadge(
                                     invitationLabels[i.status] ?? i.status,
@@ -147,7 +164,7 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
                   child: Text(
-                    'Quản lý job',
+                    tr('Quản lý job', 'Manage job'),
                     style: workspaceText(14, strong: true),
                   ),
                 ),
@@ -155,11 +172,17 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
                   _StatusAction(
                     icon: Icons.edit_outlined,
                     title: job.status == JobStatus.draft
-                        ? 'Sửa và đăng job'
-                        : 'Sửa job',
+                        ? tr('Sửa và đăng job', 'Edit and post job')
+                        : tr('Sửa job', 'Edit job'),
                     description: job.status == JobStatus.draft
-                        ? 'Hoàn tất thông tin rồi đăng để nhận proposal.'
-                        : 'Người đã ứng tuyển được báo và xác nhận lại khi bạn sửa mục quan trọng.',
+                        ? tr(
+                            'Hoàn tất thông tin rồi đăng để nhận proposal.',
+                            'Complete the details, then post to get proposals.',
+                          )
+                        : tr(
+                            'Người đã ứng tuyển được báo và xác nhận lại khi bạn sửa mục quan trọng.',
+                            'Applicants are notified and reconfirm when you change key fields.',
+                          ),
                     tone: JobsStyle.blue,
                     onTap: () => context.push(RouteNames.jobEditPath(_id)),
                   ),
@@ -168,9 +191,11 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
                 if (job.status == JobStatus.open) ...[
                   _StatusAction(
                     icon: Icons.lock_outline_rounded,
-                    title: 'Đóng job',
-                    description:
-                        'Ngừng nhận proposal mới. Người đã ứng tuyển được báo.',
+                    title: tr('Đóng job', 'Close job'),
+                    description: tr(
+                      'Ngừng nhận proposal mới. Người đã ứng tuyển được báo.',
+                      'Stop taking new proposals. Applicants are notified.',
+                    ),
                     onTap: _busy ? null : _confirmClose,
                   ),
                   const SizedBox(height: 5),
@@ -178,9 +203,11 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
                 if (job.hired) ...[
                   _StatusAction(
                     icon: Icons.lock_open_rounded,
-                    title: 'Mở lại job',
-                    description:
-                        'Khi hợp đồng của job bị chấm dứt, mở lại để tuyển người khác.',
+                    title: tr('Mở lại job', 'Reopen job'),
+                    description: tr(
+                      'Khi hợp đồng của job bị chấm dứt, mở lại để tuyển người khác.',
+                      'When the job\'s contract is terminated, reopen it to hire someone else.',
+                    ),
                     tone: JobsStyle.blue,
                     onTap: _busy ? null : () => _confirmReopen(job),
                   ),
@@ -188,9 +215,11 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
                 ],
                 _StatusAction(
                   icon: Icons.delete_outline_rounded,
-                  title: 'Xóa job',
-                  description:
-                      'Gỡ job khỏi danh sách. Bạn sẽ cần xác nhận thao tác này.',
+                  title: tr('Xóa job', 'Delete job'),
+                  description: tr(
+                    'Gỡ job khỏi danh sách. Bạn sẽ cần xác nhận thao tác này.',
+                    'Remove the job from the list. You will need to confirm this.',
+                  ),
                   onTap: _busy ? null : () => _confirmDelete(job),
                 ),
               ],
@@ -221,15 +250,20 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         scrollable: true,
-        title: const Text('Đóng job'),
+        title: Text(tr('Đóng job', 'Close job')),
         content: Form(
           key: form,
           child: TextFormField(
             key: const Key('close-job-reason'),
             maxLength: 200,
-            decoration: const InputDecoration(labelText: 'Lý do đóng job'),
+            decoration: InputDecoration(
+              labelText: tr('Lý do đóng job', 'Reason for closing'),
+            ),
             validator: (value) => value == null || value.trim().isEmpty
-                ? 'Nhập lý do đóng job.'
+                ? tr(
+                    'Nhập lý do đóng job.',
+                    'Enter a reason for closing the job.',
+                  )
                 : null,
             onSaved: (value) => reason = value!.trim(),
           ),
@@ -237,7 +271,7 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Hủy'),
+            child: Text(tr('Hủy', 'Cancel')),
           ),
           FilledButton(
             onPressed: () {
@@ -245,7 +279,7 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
               form.currentState!.save();
               Navigator.pop(dialogContext, reason);
             },
-            child: const Text('Xác nhận đóng'),
+            child: Text(tr('Xác nhận đóng', 'Close job')),
           ),
         ],
       ),
@@ -254,7 +288,7 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
     setState(() => _tab = 0);
     await _run(
       () => ref.read(jobsRepositoryProvider).close(_id, result),
-      'Đã đóng job.',
+      tr('Đã đóng job.', 'Job closed.'),
     );
   }
 
@@ -268,7 +302,7 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (_, update) => AlertDialog(
           scrollable: true,
-          title: const Text('Mở lại job'),
+          title: Text(tr('Mở lại job', 'Reopen job')),
           content: TextField(
             key: const Key('reopen-deadline'),
             controller: controller,
@@ -277,14 +311,17 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
               FilteringTextInputFormatter.allow(RegExp(r'[0-9/]')),
             ],
             decoration: InputDecoration(
-              labelText: 'Hạn chót mới (dd/mm/yyyy)',
+              labelText: tr(
+                'Hạn chót mới (dd/mm/yyyy)',
+                'New deadline (dd/mm/yyyy)',
+              ),
               errorText: error,
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Hủy'),
+              child: Text(tr('Hủy', 'Cancel')),
             ),
             FilledButton(
               onPressed: () {
@@ -301,7 +338,7 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
                   '${d.year}-${_two(d.month)}-${_two(d.day)}',
                 );
               },
-              child: const Text('Mở lại'),
+              child: Text(tr('Mở lại', 'Reopen')),
             ),
           ],
         ),
@@ -311,7 +348,7 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
     if (!mounted || due == null) return;
     await _run(
       () => ref.read(jobsRepositoryProvider).reopen(_id, due),
-      'Đã mở lại job.',
+      tr('Đã mở lại job.', 'Job reopened.'),
     );
   }
 
@@ -320,21 +357,27 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         scrollable: true,
-        title: const Text('Xóa job'),
+        title: Text(tr('Xóa job', 'Delete job')),
         content: Text(
           job.status == JobStatus.open
-              ? 'Xóa “${job.title}”? Job sẽ đóng và người đã ứng tuyển được báo.'
-              : 'Xóa “${job.title}” khỏi danh sách?',
+              ? tr(
+                  'Xóa “${job.title}”? Job sẽ đóng và người đã ứng tuyển được báo.',
+                  'Delete “${job.title}”? The job will close and applicants will be notified.',
+                )
+              : tr(
+                  'Xóa “${job.title}” khỏi danh sách?',
+                  'Remove “${job.title}” from the list?',
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Hủy'),
+            child: Text(tr('Hủy', 'Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Xác nhận xóa'),
+            child: Text(tr('Xác nhận xóa', 'Delete')),
           ),
         ],
       ),
@@ -347,7 +390,7 @@ class _JobStatusScreenState extends ConsumerState<JobStatusScreen> {
         ..invalidate(myJobsProvider)
         ..invalidate(jobStatsProvider);
       if (!mounted) return;
-      _say('Đã xóa job.');
+      _say(tr('Đã xóa job.', 'Job deleted.'));
       if (context.canPop()) {
         context.pop();
       } else {
@@ -376,14 +419,20 @@ class _History extends ConsumerWidget {
           if (job.createdAt != null)
             WorkspaceMeta(
               Icons.edit_note_rounded,
-              '${workspaceDate(job.createdAt!.toLocal())} · Tạo job',
+              tr(
+                '${workspaceDate(job.createdAt!.toLocal())} · Tạo job',
+                '${workspaceDate(job.createdAt!.toLocal())} · Job created',
+              ),
             ),
           if (job.publishedAt != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: WorkspaceMeta(
                 Icons.event_outlined,
-                '${workspaceDate(job.publishedAt!.toLocal())} · Đăng job',
+                tr(
+                  '${workspaceDate(job.publishedAt!.toLocal())} · Đăng job',
+                  '${workspaceDate(job.publishedAt!.toLocal())} · Job posted',
+                ),
               ),
             ),
           AsyncView(
@@ -399,8 +448,7 @@ class _History extends ConsumerWidget {
                       r.important
                           ? Icons.priority_high_rounded
                           : Icons.history_rounded,
-                      '${r.createdAt == null ? '—' : workspaceDate(r.createdAt!.toLocal())} · Lần sửa ${r.revision}: '
-                      '${{for (final f in r.changed.keys) jobFieldLabels[f] ?? f}.join(', ')}',
+                      '${r.createdAt == null ? '—' : workspaceDate(r.createdAt!.toLocal())} · ${tr('Lần sửa', 'Edit')} ${r.revision}: ${{for (final f in r.changed.keys) jobFieldLabels[f] ?? f}.join(', ')}',
                     ),
                   ),
               ],
@@ -411,7 +459,10 @@ class _History extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 8),
               child: WorkspaceMeta(
                 Icons.event_available_outlined,
-                '${workspaceDate(date.toLocal())} · Đóng job · ${_reason(job)}',
+                tr(
+                  '${workspaceDate(date.toLocal())} · Đóng job · ${_reason(job)}',
+                  '${workspaceDate(date.toLocal())} · Job closed · ${_reason(job)}',
+                ),
               ),
             ),
         ],
@@ -421,9 +472,9 @@ class _History extends ConsumerWidget {
 }
 
 String _reason(Job job) => job.hired
-    ? 'Đã ký hợp đồng'
+    ? tr('Đã ký hợp đồng', 'Contract signed')
     : job.closeReason.isEmpty
-    ? 'Không có lý do'
+    ? tr('Không có lý do', 'No reason given')
     : job.closeReason;
 
 class _Overview extends StatelessWidget {
@@ -447,10 +498,12 @@ class _Overview extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             closed
-                ? (job.hired ? 'Đã tuyển được freelancer' : 'Job đã được đóng')
+                ? (job.hired
+                      ? tr('Đã tuyển được freelancer', 'Freelancer hired')
+                      : tr('Job đã được đóng', 'The job is closed'))
                 : job.status == JobStatus.draft
-                ? 'Job đang là bản nháp'
-                : 'Đang nhận proposal',
+                ? tr('Job đang là bản nháp', 'The job is a draft')
+                : tr('Đang nhận proposal', 'Taking proposals'),
             textAlign: TextAlign.center,
             style: JobsStyle.text(
               16,
@@ -461,10 +514,19 @@ class _Overview extends StatelessWidget {
           const SizedBox(height: 5),
           Text(
             closed
-                ? 'Job đã dừng nhận proposal. Bạn vẫn xem được proposal và lịch sử.'
+                ? tr(
+                    'Job đã dừng nhận proposal. Bạn vẫn xem được proposal và lịch sử.',
+                    'The job no longer takes proposals. You can still see proposals and history.',
+                  )
                 : job.status == JobStatus.draft
-                ? 'Freelancer chưa thấy job này cho tới khi bạn đăng.'
-                : 'Bạn có thể quản lý proposal và theo dõi lịch sử của job tại đây.',
+                ? tr(
+                    'Freelancer chưa thấy job này cho tới khi bạn đăng.',
+                    'Freelancers do not see this job until you post it.',
+                  )
+                : tr(
+                    'Bạn có thể quản lý proposal và theo dõi lịch sử của job tại đây.',
+                    'Manage proposals and follow the job\'s history here.',
+                  ),
             textAlign: TextAlign.center,
             style: workspaceText(12),
           ),
@@ -476,7 +538,7 @@ class _Overview extends StatelessWidget {
                 Expanded(
                   child: _ArchiveTile(
                     icon: Icons.calendar_today_outlined,
-                    label: 'Ngày đóng',
+                    label: tr('Ngày đóng', 'Closed on'),
                     value: workspaceDate(date.toLocal()),
                     note: MaterialLocalizations.of(context).formatTimeOfDay(
                       TimeOfDay.fromDateTime(date.toLocal()),
@@ -488,7 +550,7 @@ class _Overview extends StatelessWidget {
                 Expanded(
                   child: _ArchiveTile(
                     icon: Icons.description_outlined,
-                    label: 'Lý do',
+                    label: tr('Lý do', 'Reason'),
                     value: _reason(job),
                     note: '',
                   ),

@@ -17,6 +17,7 @@ import '../../marketplace/data/marketplace_preview.dart';
 import '../../marketplace/presentation/widgets/asset_thumb.dart';
 import '../../marketplace/providers/market_providers.dart';
 import 'widgets/explore_page.dart';
+import '../../../core/config/app_prefs.dart';
 
 class ExploreScreen extends ConsumerWidget {
   const ExploreScreen({super.key, required this.inbox});
@@ -45,7 +46,7 @@ class ExploreScreen extends ConsumerWidget {
         const <MarketAsset>[];
     return ExplorePage(
       inbox: inbox,
-      title: 'Khám phá',
+      title: tr('Khám phá', 'Explore'),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
@@ -57,17 +58,17 @@ class ExploreScreen extends ConsumerWidget {
               final entries = [
                 _Portal(
                   key: const Key('explore-work'),
-                  title: 'Công việc',
-                  subtitle: 'Tìm việc & tuyển dụng',
+                  title: tr('Công việc', 'Work'),
+                  subtitle: tr('Tìm việc & tuyển dụng', 'Find work & hire'),
                   icon: HomeIcons.briefcase,
                   onTap: () => context.push(RouteNames.exploreWork),
                 ),
                 _Portal(
                   key: const Key('explore-assets'),
-                  title: 'Tài sản số',
+                  title: tr('Tài sản số', 'Digital assets'),
                   subtitle: storeBuildOf(context)
-                      ? 'Xem & quản lý'
-                      : 'Mua & quản lý',
+                      ? tr('Xem & quản lý', 'Browse & manage')
+                      : tr('Mua & quản lý', 'Buy & manage'),
                   icon: HomeIcons.box,
                   onTap: () => context.push(RouteNames.exploreAssets),
                 ),
@@ -96,7 +97,7 @@ class ExploreScreen extends ConsumerWidget {
         ),
         ExploreSectionHeading(
           actionKey: const Key('explore-all-jobs'),
-          title: 'Công việc gợi ý',
+          title: tr('Công việc gợi ý', 'Recommended jobs'),
           onOpen: () => context.push(RouteNames.jobList),
         ),
         _Shelf(
@@ -113,7 +114,7 @@ class ExploreScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         ExploreSectionHeading(
-          title: 'Tài sản đáng khám phá',
+          title: tr('Tài sản đáng khám phá', 'Assets worth a look'),
           onOpen: () => context.push(RouteNames.marketplace),
         ),
         _Shelf(
@@ -291,7 +292,11 @@ class _AssetCard extends StatelessWidget {
                   asset.title
                       .split(' (')
                       .first
-                      .replaceFirst(RegExp(r'^Bộ '), ''),
+                      .replaceFirst(
+                        // vi-only: trims a Vietnamese title word
+                        RegExp(r'^Bộ '),
+                        '',
+                      ),
                   weight: FontWeight.w600,
                   color: AppColors.textPrimary,
                   maxLines: 2,

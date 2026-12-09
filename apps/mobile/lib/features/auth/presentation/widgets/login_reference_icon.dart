@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/app_prefs.dart';
+
 /// Only the supplied brand/provider icons are clipped; all UI is native Flutter.
 class LoginReferenceIcon extends StatelessWidget {
   const LoginReferenceIcon({
@@ -16,7 +18,9 @@ class LoginReferenceIcon extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: width,
     height: height,
-    child: ClipRect(
+    // The crops carry the reference's white tile; round it on dark panels.
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(AppPrefs.dark ? width * 0.22 : 0),
       child: Stack(
         children: [
           Positioned(

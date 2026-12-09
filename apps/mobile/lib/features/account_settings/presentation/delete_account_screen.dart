@@ -11,22 +11,47 @@ import '../../../shared/widgets/app_text.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../auth/providers/me_provider.dart';
 import '../../jobs/presentation/widgets/job_workspace_ui.dart';
+import '../../../core/config/app_prefs.dart';
 
 // The same lists as the public /delete-account page.
-const _deleted = [
-  'Email, tên hiển thị, ảnh đại diện và hồ sơ công khai',
-  'Ví đã liên kết, liên kết đăng nhập Google hoặc Privy, xác thực hai bước',
-  'Kỹ năng và portfolio',
-  'Ảnh giấy tờ và ảnh chân dung dùng để xác minh danh tính',
-  'Mã thiết bị nhận thông báo',
-  'Nội dung tin nhắn bạn đã gửi và tệp đính kèm trong chat',
+List<String> get _deleted => [
+  tr(
+    'Email, tên hiển thị, ảnh đại diện và hồ sơ công khai',
+    'Email, display name, avatar and public profile',
+  ),
+  tr(
+    'Ví đã liên kết, liên kết đăng nhập Google hoặc Privy, xác thực hai bước',
+    'Linked wallets, Google or Privy sign-in links, two-step verification',
+  ),
+  tr('Kỹ năng và portfolio', 'Skills and portfolio'),
+  tr(
+    'Ảnh giấy tờ và ảnh chân dung dùng để xác minh danh tính',
+    'ID and portrait photos used for identity verification',
+  ),
+  tr('Mã thiết bị nhận thông báo', 'Notification device tokens'),
+  tr(
+    'Nội dung tin nhắn bạn đã gửi và tệp đính kèm trong chat',
+    'Messages you sent and chat attachments',
+  ),
 ];
 
-const _kept = [
-  'Đơn hàng, hoá đơn, tranh chấp và báo cáo vi phạm có liên quan, gắn với mã tài khoản đã ẩn danh',
-  'Nhật ký kiểm toán và đánh giá đã ẩn danh',
-  'Số giấy tờ ở dạng đã băm, chỉ để chống gian lận',
-  'Dữ liệu đã ghi lên blockchain, vì không thể sửa hoặc xoá',
+List<String> get _kept => [
+  tr(
+    'Đơn hàng, hoá đơn, tranh chấp và báo cáo vi phạm có liên quan, gắn với mã tài khoản đã ẩn danh',
+    'Related orders, invoices, disputes and violation reports, linked to an anonymized account ID',
+  ),
+  tr(
+    'Nhật ký kiểm toán và đánh giá đã ẩn danh',
+    'Anonymized audit logs and reviews',
+  ),
+  tr(
+    'Số giấy tờ ở dạng đã băm, chỉ để chống gian lận',
+    'Hashed ID numbers, only to prevent fraud',
+  ),
+  tr(
+    'Dữ liệu đã ghi lên blockchain, vì không thể sửa hoặc xoá',
+    'Data written to the blockchain, because it cannot be changed or deleted',
+  ),
 ];
 
 class DeleteAccountScreen extends ConsumerStatefulWidget {
@@ -65,8 +90,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         SnackBar(
           duration: const Duration(seconds: 8),
           content: Text(
-            'Đã nhận yêu cầu. Dữ liệu dự kiến được xoá vào '
-            '${formatDate(purgeAt.toLocal())}.',
+            tr(
+              'Đã nhận yêu cầu. Dữ liệu dự kiến được xoá vào ${formatDate(purgeAt.toLocal())}.',
+              'Request received. Your data is due to be deleted on ${formatDate(purgeAt.toLocal())}.',
+            ),
           ),
         ),
       );
@@ -108,24 +135,33 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         ? me.email
         : me.username ?? '';
     return JobWorkspaceFrame(
-      title: 'Xoá tài khoản',
+      title: tr('Xoá tài khoản', 'Delete account'),
       backFallback: RouteNames.settings,
       children: [
-        _list('Dữ liệu sẽ bị xoá', _deleted),
-        _list('Dữ liệu được giữ lại', _kept),
-        const AppText.body(
-          'Bạn sẽ bị đăng xuất và không đăng nhập lại được. '
-          'Dữ liệu cá nhân được xoá sau 30 ngày.',
+        _list(tr('Dữ liệu sẽ bị xoá', 'Data that will be deleted'), _deleted),
+        _list(tr('Dữ liệu được giữ lại', 'Data that is kept'), _kept),
+        AppText.body(
+          tr(
+            'Bạn sẽ bị đăng xuất và không đăng nhập lại được. Dữ liệu cá nhân được xoá sau 30 ngày.',
+            'You will be signed out and cannot sign in again. Personal data is deleted after 30 days.',
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
-        const AppText.body(
-          'Đơn hàng, hợp đồng hoặc tranh chấp đang chạy vẫn tiếp tục và có '
-          'thể bị ảnh hưởng. Hãy hoàn tất chúng trước.',
+        AppText.body(
+          tr(
+            'Đơn hàng, hợp đồng hoặc tranh chấp đang chạy vẫn tiếp tục và có thể bị ảnh hưởng. Hãy hoàn tất chúng trước.',
+            'Open orders, contracts or disputes continue and may be affected. Finish them first.',
+          ),
           color: AppColors.warning,
         ),
         const SizedBox(height: AppSpacing.xl),
         if (expected.isEmpty)
-          const AppText.body('Hãy đăng nhập để xoá tài khoản.')
+          AppText.body(
+            tr(
+              'Hãy đăng nhập để xoá tài khoản.',
+              'Sign in to delete your account.',
+            ),
+          )
         else ...[
           TextField(
             controller: _confirm,
@@ -133,7 +169,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             enableSuggestions: false,
             keyboardType: TextInputType.emailAddress,
             onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(labelText: 'Nhập $expected'),
+            decoration: InputDecoration(
+              labelText: tr('Nhập $expected', 'Type $expected'),
+            ),
           ),
           if (_error case final error?) ...[
             const SizedBox(height: AppSpacing.sm),
@@ -153,7 +191,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                           expected.toLowerCase()
                   ? _delete
                   : null,
-              child: const Text('Xoá tài khoản'),
+              child: Text(tr('Xoá tài khoản', 'Delete account')),
             ),
           ),
         ],

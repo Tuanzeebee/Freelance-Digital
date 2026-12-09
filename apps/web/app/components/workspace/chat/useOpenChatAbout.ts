@@ -20,7 +20,8 @@ export function useOpenChatAbout() {
     try {
       try {
         const r = await openConversationAbout(context, opts.peer);
-        requestOpen({ tab: 'messages', conversationId: r.id, chatContext: encodeContext(context) });
+        // No context back: a public job asked about before applying opens a plain chat.
+        requestOpen({ tab: 'messages', conversationId: r.id, ...(r.context && { chatContext: encodeContext(context) }) });
       } catch (e) {
         if (!(e instanceof ApiError && e.status === 404) || !opts.fallbackPeer) throw e;
         const r = await openConversation(opts.fallbackPeer);

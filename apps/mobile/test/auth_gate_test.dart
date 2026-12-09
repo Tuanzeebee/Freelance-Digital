@@ -134,6 +134,21 @@ void main() {
     expect(where(router), RouteNames.home);
   });
 
+  testWidgets('Google button is hidden when the phone cannot run Privy', (
+    tester,
+  ) async {
+    await open(tester, configured(), RouteNames.loginMethods);
+    expect(find.text('Google'), findsNothing);
+    expect(find.text('Đăng nhập bằng Email'), findsOneWidget);
+  });
+
+  testWidgets('social login opens the login methods without Privy', (
+    tester,
+  ) async {
+    final router = await open(tester, configured(), RouteNames.loginSocial);
+    expect(where(router), RouteNames.login);
+  });
+
   testWidgets('google_on_social_screen_signs_in', (tester) async {
     final auth = configured(privy: FakePrivy(hasWallet: true));
     final router = await open(tester, auth, RouteNames.loginSocial);

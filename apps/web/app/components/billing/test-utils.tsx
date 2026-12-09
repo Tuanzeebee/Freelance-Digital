@@ -17,6 +17,7 @@ export const catalog: Catalog = {
     { code: 'job_suggest_deliverables', short_cost: 15, long_cost: 15, long_threshold_chars: 8000, max_input_chars: 8000 },
     { code: 'job_suggest_skills', short_cost: 15, long_cost: 15, long_threshold_chars: 8000, max_input_chars: 8000 },
     { code: 'job_import', short_cost: 50, long_cost: 50, long_threshold_chars: 8000, max_input_chars: 8000 },
+    { code: 'asset_draft_fill', short_cost: 50, long_cost: 50, long_threshold_chars: 8000, max_input_chars: 8000 },
   ],
   rails: ['vietqr'],
 };

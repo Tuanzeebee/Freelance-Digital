@@ -12,9 +12,10 @@ import (
 	"github.com/Tuanzeebee/Freelance-Digital/services/asset-service/internal/queue"
 )
 
-func TestStatusForVerdict_MapsAllSevenPolicyVerdicts(t *testing.T) {
+func TestStatusForVerdict_MapsAllEightPolicyVerdicts(t *testing.T) {
 	cases := map[string]string{
 		"PASS":             entity.StatusPassed,
+		"NOT_COVERED":      entity.StatusPassed, // S-1: not compared, still listable
 		"REGISTER_FLAGGED": entity.StatusPassed,
 		"PENDING_REVIEW":   entity.StatusHold,
 		"NEW_VERSION":      entity.StatusHold,
@@ -116,6 +117,21 @@ func TestApplyDetection_FromWrongState_Rejected(t *testing.T) {
 	}
 }
 
+// A late or repeated detection.completed (the worker re-sends asset.uploaded for stale DETECTING
+// assets) must not decide an asset a moderator holds: HOLD → PASSED/REJECTED is the moderator's edge.
+func TestApplyDetection_AssetOnHold_LateEventDoesNotBypassModeration(t *testing.T) {
+	for _, verdict := range []string{"PASS", "REJECT"} {
+		uc, repo, id := statusFixture(t, entity.StatusHold)
+		err := uc.ApplyDetection(context.Background(), event(t, map[string]any{"asset_id": id.String(), "verdict": verdict}))
+		if !errors.Is(err, queue.ErrPermanent) || !errors.Is(err, ErrInvalidTransition) {
+			t.Fatalf("%s on HOLD: want a permanent invalid transition, got %v", verdict, err)
+		}
+		if repo.status(id) != entity.StatusHold || len(repo.history) != 0 || len(repo.outbox) != 0 {
+			t.Fatalf("%s on HOLD changed state: %s, %d history, %d events", verdict, repo.status(id), len(repo.history), len(repo.outbox))
+		}
+	}
+}
+
 func TestApplyRegistry_FromRegistering_Registers(t *testing.T) {
 	uc, repo, id := statusFixture(t, entity.StatusRegistering)
 	ok := event(t, map[string]any{"asset_id": id.String(), "tx_hash": "0xabc", "onchain_asset_id": "0xdef"})
@@ -179,5 +195,41 @@ func TestApplyRegistry_ChainError_ReturnsToPassedWithReason(t *testing.T) {
 	a := repo.byID[id]
 	if a.Status != entity.StatusPassed || a.StatusReason == "" {
 		t.Fatalf("chain error must return to PASSED with a reason: %+v", a)
+	}
+}
+
+// D-12: an asset moves on as before (S-1), but what is stored is never a PASS without a comparison,
+// whether ai-service says NOT_COVERED itself or an older one still says PASS/safe.
+func TestApplyDetection_NothingCompared_StoresNotCovered(t *testing.T) {
+	for name, fields := range map[string]map[string]any{
+		"new ai-service": {"verdict": "NOT_COVERED", "level": "", "summary": map[string]any{"coverage": map[string]any{"files_compared": 0}}},
+		"old ai-service": {"verdict": "PASS", "level": "safe", "summary": map[string]any{"files_scanned": 0, "files_skipped": 18}},
+		"no summary":     {"verdict": "PASS", "level": "safe"},
+	} {
+		uc, repo, id := statusFixture(t, entity.StatusDetecting)
+		fields["asset_id"] = id.String()
+		payload := event(t, fields)
+		if err := uc.ApplyDetection(context.Background(), payload); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		a := repo.byID[id]
+		if a.Status != entity.StatusPassed || a.DetectionVerdict != entity.VerdictNotCovered || a.DetectionLevel != "" {
+			t.Errorf("%s: status %s verdict %s level %q", name, a.Status, a.DetectionVerdict, a.DetectionLevel)
+		}
+		if h := repo.history[len(repo.history)-1]; h.Detail != entity.VerdictNotCovered {
+			t.Errorf("%s: history detail %q", name, h.Detail)
+		}
+		if string(a.DetectionReport) != string(payload) {
+			t.Errorf("%s: the raw report must be kept as received", name)
+		}
+	}
+}
+
+func TestApplyDetection_FilesCompared_KeepsPass(t *testing.T) {
+	uc, repo, id := statusFixture(t, entity.StatusDetecting)
+	err := uc.ApplyDetection(context.Background(), event(t, map[string]any{"asset_id": id.String(), "verdict": "PASS", "level": "very_low",
+		"summary": map[string]any{"files_scanned": 2, "coverage": map[string]any{"files_compared": 2}}}))
+	if a := repo.byID[id]; err != nil || a.DetectionVerdict != "PASS" || a.DetectionLevel != "very_low" {
+		t.Fatalf("%v %+v", err, a)
 	}
 }

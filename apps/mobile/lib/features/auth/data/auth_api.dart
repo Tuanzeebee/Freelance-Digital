@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../../../core/config/app_config.dart';
 import 'auth_session.dart';
 import '../../../core/network/network_status.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Auth traffic goes through the Gateway, using its existing mobile transport.
 class AuthApi {
@@ -73,7 +74,9 @@ class AuthApi {
     String? access,
   }) async {
     if (!configured) {
-      throw const AuthFailure('Chưa cấu hình kết nối đăng nhập.');
+      throw AuthFailure(
+        tr('Chưa cấu hình kết nối đăng nhập.', 'Sign-in is not configured.'),
+      );
     }
     try {
       final request = http.Request('POST', Uri.parse('$baseUrl/api/v1$path'))
@@ -96,27 +99,53 @@ class AuthApi {
         final code = error is Map ? error['code'] as String? ?? '' : '';
         throw AuthFailure(
           switch (code) {
-            'OTP_INVALID' => 'Mã xác thực không đúng hoặc đã hết hạn.',
-            'MFA_INVALID_CODE' => 'Mã xác thực hai bước không đúng.',
-            'ACCOUNT_BANNED' || 'ACCOUNT_SUSPENDED' =>
+            'OTP_INVALID' => tr(
+              'Mã xác thực không đúng hoặc đã hết hạn.',
+              'The code is wrong or has expired.',
+            ),
+            'MFA_INVALID_CODE' => tr(
+              'Mã xác thực hai bước không đúng.',
+              'The two-step code is wrong.',
+            ),
+            'ACCOUNT_BANNED' || 'ACCOUNT_SUSPENDED' => tr(
               'Tài khoản đang bị khóa. Vui lòng liên hệ hỗ trợ.',
-            'ACCOUNT_LOCKED' => 'Tài khoản tạm khóa. Vui lòng thử lại sau.',
-            'TOKEN_INVALID' ||
-            'TOKEN_REUSED' => 'Phiên đã hết hạn. Vui lòng đăng nhập bằng OTP.',
+              'The account is locked. Please contact support.',
+            ),
+            'ACCOUNT_LOCKED' => tr(
+              'Tài khoản tạm khóa. Vui lòng thử lại sau.',
+              'The account is temporarily locked. Please try again later.',
+            ),
+            'TOKEN_INVALID' || 'TOKEN_REUSED' => tr(
+              'Phiên đã hết hạn. Vui lòng đăng nhập bằng OTP.',
+              'Your session expired. Please sign in with a code.',
+            ),
             'SIWE_BAD_SIGNATURE' ||
             'SIWE_NONCE_INVALID' ||
             'SIWE_EXPIRED' ||
             'SIWE_BAD_MESSAGE' ||
             'SIWE_DOMAIN_MISMATCH' ||
-            'SIWE_BINDING_MISMATCH' =>
+            'SIWE_BINDING_MISMATCH' => tr(
               'Chữ ký ví không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.',
-            'SIWE_CHAIN_UNSUPPORTED' => 'Ví đang ở mạng không được hỗ trợ.',
-            'PRIVY_IDENTITY_MISMATCH' =>
+              'The wallet signature is invalid or expired. Please try again.',
+            ),
+            'SIWE_CHAIN_UNSUPPORTED' => tr(
+              'Ví đang ở mạng không được hỗ trợ.',
+              'The wallet is on an unsupported network.',
+            ),
+            'PRIVY_IDENTITY_MISMATCH' => tr(
               'Tài khoản Privy này thuộc người dùng khác.',
+              'This Privy account belongs to another user.',
+            ),
             _ =>
               response.statusCode == 429
-                  ? 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.'
-                  : 'Chưa thể đăng nhập. Vui lòng thử lại sau.',
+                  ? tr(
+                      'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.',
+                      'Too many tries. Please try again later.',
+                    )
+                  : tr(
+                      'Chưa thể đăng nhập. Vui lòng thử lại sau.',
+                      'Could not sign in. Please try again later.',
+                    ),
           },
           code: code,
           status: response.statusCode,
@@ -127,23 +156,35 @@ class AuthApi {
       rethrow;
     } on TimeoutException {
       appNetwork.reportUnreachable();
-      throw const AuthFailure(
-        'Kết nối quá lâu. Vui lòng kiểm tra mạng và thử lại.',
+      throw AuthFailure(
+        tr(
+          'Kết nối quá lâu. Vui lòng kiểm tra mạng và thử lại.',
+          'The connection timed out. Check your network and try again.',
+        ),
         code: AuthFailure.networkCode,
       );
     } on http.ClientException {
       appNetwork.reportUnreachable();
-      throw const AuthFailure(
-        'Không kết nối được Prova. Vui lòng kiểm tra mạng.',
+      throw AuthFailure(
+        tr(
+          'Không kết nối được Prova. Vui lòng kiểm tra mạng.',
+          'Cannot reach Prova. Please check your connection.',
+        ),
         code: AuthFailure.networkCode,
       );
     } on FormatException {
-      throw const AuthFailure(
-        'Phản hồi đăng nhập không hợp lệ. Vui lòng thử lại sau.',
+      throw AuthFailure(
+        tr(
+          'Phản hồi đăng nhập không hợp lệ. Vui lòng thử lại sau.',
+          'The sign-in response was invalid. Please try again later.',
+        ),
       );
     } on TypeError {
-      throw const AuthFailure(
-        'Phản hồi đăng nhập không hợp lệ. Vui lòng thử lại sau.',
+      throw AuthFailure(
+        tr(
+          'Phản hồi đăng nhập không hợp lệ. Vui lòng thử lại sau.',
+          'The sign-in response was invalid. Please try again later.',
+        ),
       );
     }
   }

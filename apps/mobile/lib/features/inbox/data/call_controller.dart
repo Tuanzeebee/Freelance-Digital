@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/config/app_prefs.dart';
 
 enum CallMedia { audio, video }
 
@@ -192,7 +193,7 @@ class CallController extends ChangeNotifier {
         speaker = kind == CallMedia.video;
         _offer = sdp;
         final name = '${caller['name'] ?? ''}'.trim();
-        peerName = name.isEmpty ? 'Người dùng Prova' : name;
+        peerName = name.isEmpty ? tr('Người dùng Prova', 'Prova user') : name;
       });
       _ring = Timer(ringFor, () {
         if (phase == CallPhase.incoming && callId == id) {
@@ -281,19 +282,30 @@ class CallController extends ChangeNotifier {
 
 /// Status line under the peer's name.
 String callStatus(CallController c) => switch (c.phase) {
-  CallPhase.outgoing => 'Đang gọi…',
+  CallPhase.outgoing => tr('Đang gọi…', 'Calling…'),
   CallPhase.incoming =>
-    c.media == CallMedia.video ? 'Cuộc gọi video đến' : 'Cuộc gọi thoại đến',
-  CallPhase.connecting => 'Đang kết nối…',
-  CallPhase.active => 'Đang trong cuộc gọi',
+    c.media == CallMedia.video
+        ? tr('Cuộc gọi video đến', 'Incoming video call')
+        : tr('Cuộc gọi thoại đến', 'Incoming voice call'),
+  CallPhase.connecting => tr('Đang kết nối…', 'Connecting…'),
+  CallPhase.active => tr('Đang trong cuộc gọi', 'In call'),
   CallPhase.idle => '',
   CallPhase.ended => switch (c.endReason) {
-    CallEnd.declined => 'Cuộc gọi bị từ chối',
-    CallEnd.missed => 'Không có người trả lời',
-    CallEnd.failed => 'Không kết nối được cuộc gọi',
-    CallEnd.busy => 'Người nhận đang bận',
-    CallEnd.noMedia => 'Chưa cấp quyền micro hoặc camera',
-    CallEnd.unavailable => 'Chưa gọi được lúc này, hãy thử lại',
-    _ => 'Cuộc gọi đã kết thúc',
+    CallEnd.declined => tr('Cuộc gọi bị từ chối', 'Call declined'),
+    CallEnd.missed => tr('Không có người trả lời', 'No answer'),
+    CallEnd.failed => tr(
+      'Không kết nối được cuộc gọi',
+      'Could not connect the call',
+    ),
+    CallEnd.busy => tr('Người nhận đang bận', 'The other person is busy'),
+    CallEnd.noMedia => tr(
+      'Chưa cấp quyền micro hoặc camera',
+      'Microphone or camera permission not granted',
+    ),
+    CallEnd.unavailable => tr(
+      'Chưa gọi được lúc này, hãy thử lại',
+      'Cannot call right now, try again',
+    ),
+    _ => tr('Cuộc gọi đã kết thúc', 'Call ended'),
   },
 };

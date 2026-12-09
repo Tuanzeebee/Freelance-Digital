@@ -1,0 +1,86 @@
+# English offensive words (ADR-067). One entry per line, lowercase; words of a phrase separated by one
+# space. Whole words only. Derived from LDNOOBW (CC-BY-4.0, see NOTICE), which is built to filter search
+# results, so most of it is left out here: words a design or freelance marketplace uses normally
+# (nude, panties, hardcore, sexual, escort, domination, suck, butt, nipple, xxx as a placeholder,
+# cum laude, porn policy wording such as "pornography"), and short words with other meanings
+# (ass, cock, dick, tit, fag, spic, boner, tranny).
+# Before adding a word, add a sentence that must stay unmasked to the test.
+
+fuck
+fucks
+fucked
+fucker
+fuckers
+fuckin
+fucking
+fck
+motherfucker
+motherfuckers
+clusterfuck
+fucktard
+fucktards
+shit
+shits
+shitty
+bullshit
+apeshit
+piece of shit
+asshole
+assholes
+arsehole
+assmunch
+bitch
+bitches
+bastard
+bastards
+cunt
+cunts
+twat
+wank
+wanker
+whore
+whores
+slut
+sluts
+pussy
+dildo
+blowjob
+blow job
+handjob
+hand job
+footjob
+rimjob
+cumshot
+cumshots
+creampie
+gangbang
+gang bang
+bukkake
+jizz
+porn
+porno
+milf
+hentai
+camwhore
+camslut
+shemale
+titties
+2g1c
+2 girls 1 cup
+two girls one cup
+goatse
+blumpkin
+nigger
+niggers
+nigga
+niggas
+faggot
+faggots
+kike
+wetback
+beaner
+beaners
+raghead
+towelhead
+jigaboo
+jiggaboo

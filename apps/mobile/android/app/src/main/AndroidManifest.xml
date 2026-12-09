@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- privy_flutter declares minSdk 28; it only runs when Privy is configured,
-         which the Play build never is (AppConfig.privyConfigured). -->
+    <!-- privy_flutter declares minSdk 28; Dart only starts it on Android 9+
+         (MainActivity "prova/device" channel, AppConfig.privyConfigured). -->
     <uses-sdk tools:overrideLibrary="io.privy.privyflutter,
             io.privy.sdkprivycore.sdk,
             io.privy.core.di.component,

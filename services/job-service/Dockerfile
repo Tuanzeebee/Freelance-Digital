@@ -8,6 +8,7 @@ WORKDIR /src
 COPY packages/go-auth/ packages/go-auth/
 COPY packages/go-filescan/ packages/go-filescan/
 COPY packages/go-imaging/ packages/go-imaging/
+COPY packages/go-profanity/ packages/go-profanity/
 COPY services/job-service/go.mod services/job-service/go.sum services/job-service/
 WORKDIR /src/services/job-service
 RUN --mount=type=cache,target=/go/pkg/mod go mod download

@@ -3,26 +3,36 @@ import 'package:flutter/material.dart';
 import '../../../core/config/theme/app_colors.dart';
 import '../../../core/config/theme/app_spacing.dart';
 import '../../../core/config/theme/app_typography.dart';
+import '../../../core/config/app_prefs.dart';
 
-const _points = [
+List<(String, String)> get _points => [
   (
-    'Prova thu thập',
-    'Ảnh giấy tờ, ảnh chân dung, họ tên, ngày sinh và số giấy tờ.',
+    tr('Prova thu thập', 'What Prova collects'),
+    tr(
+      'Ảnh giấy tờ, ảnh chân dung, họ tên, ngày sinh và số giấy tờ.',
+      'ID photos, a portrait, full name, date of birth and ID number.',
+    ),
   ),
   (
-    'Để làm gì',
-    'Xác minh danh tính để phòng chống gian lận và cho phép rút tiền.',
+    tr('Để làm gì', 'Why'),
+    tr(
+      'Xác minh danh tính để phòng chống gian lận và cho phép rút tiền.',
+      'To verify identity, prevent fraud and allow payouts.',
+    ),
   ),
   (
-    'Ai xử lý',
-    'Ảnh được mã hoá và chỉ người duyệt được Prova cấp quyền mới xem được. '
-        'Mỗi lần xem đều được ghi lại.',
+    tr('Ai xử lý', 'Who handles it'),
+    tr(
+      'Ảnh được mã hoá và chỉ người duyệt được Prova cấp quyền mới xem được. Mỗi lần xem đều được ghi lại.',
+      'Photos are encrypted and only reviewers Prova authorizes can see them. Every view is logged.',
+    ),
   ),
   (
-    'Lưu bao lâu',
-    'Ảnh bị xoá ngay sau khi có kết quả duyệt, hoặc sau 30 ngày nếu chưa được '
-        'duyệt. Sau đó Prova chỉ giữ họ tên, ngày hết hạn giấy tờ, mã băm của '
-        'số giấy tờ và của ảnh.',
+    tr('Lưu bao lâu', 'How long it is kept'),
+    tr(
+      'Ảnh bị xoá ngay sau khi có kết quả duyệt, hoặc sau 30 ngày nếu chưa được duyệt. Sau đó Prova chỉ giữ họ tên, ngày hết hạn giấy tờ, mã băm của số giấy tờ và của ảnh.',
+      'Photos are deleted right after the review result, or after 30 days if not reviewed. Then Prova keeps only the name, ID expiry date, and hashes of the ID number and photos.',
+    ),
   ),
 ];
 
@@ -48,7 +58,11 @@ class KycDisclosureScreen extends StatelessWidget {
       minimumSize: const Size.fromHeight(48),
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('Trước khi chụp giấy tờ')),
+      appBar: AppBar(
+        title: Text(
+          tr('Trước khi chụp giấy tờ', 'Before photographing your ID'),
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.xl),
@@ -64,13 +78,13 @@ class KycDisclosureScreen extends StatelessWidget {
               FilledButton(
                 style: style,
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Không đồng ý'),
+                child: Text(tr('Không đồng ý', 'Disagree')),
               ),
               const SizedBox(height: AppSpacing.sm),
               FilledButton(
                 style: style,
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Đồng ý và tiếp tục'),
+                child: Text(tr('Đồng ý và tiếp tục', 'Agree and continue')),
               ),
             ],
           ),

@@ -1,6 +1,7 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// The bank account sales are paid into; the server keeps only the last 4
 /// digits readable.
@@ -17,12 +18,20 @@ String napasName(String name) =>
 
 /// Mirrors escrow-service's checks so the form answers before the server.
 String? validatePayout(String bin, String number, String name) {
-  if (!RegExp(r'^[0-9]{6}$').hasMatch(bin)) return 'Chọn ngân hàng.';
+  if (!RegExp(r'^[0-9]{6}$').hasMatch(bin)) {
+    return tr('Chọn ngân hàng.', 'Pick a bank.');
+  }
   if (!RegExp(r'^[0-9]{6,19}$').hasMatch(number.replaceAll(' ', ''))) {
-    return 'Số tài khoản gồm 6–19 chữ số.';
+    return tr(
+      'Số tài khoản gồm 6–19 chữ số.',
+      'An account number has 6–19 digits.',
+    );
   }
   if (!RegExp(r'^[A-Z0-9 .-]{2,70}$').hasMatch(napasName(name))) {
-    return 'Tên chủ tài khoản viết như trên thẻ, không ký tự đặc biệt.';
+    return tr(
+      'Tên chủ tài khoản viết như trên thẻ, không ký tự đặc biệt.',
+      'Write the holder name as on the card, without special characters.',
+    );
   }
   return null;
 }

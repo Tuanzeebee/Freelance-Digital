@@ -38,11 +38,11 @@ type RegistryConfirmed struct {
 	Error          string `json:"error"`
 }
 
-// StatusForVerdict maps an ai-service verdict (policy.py, 7 values) onto the
+// StatusForVerdict maps an ai-service verdict (policy.py, 8 values) onto the
 // state machine. Unknown verdicts return "" so the caller rejects them.
 func StatusForVerdict(verdict string) string {
 	switch verdict {
-	case "PASS", "REGISTER_FLAGGED":
+	case entity.VerdictPass, "REGISTER_FLAGGED", entity.VerdictNotCovered: // not compared is not a reason to block
 		return entity.StatusPassed
 	case "PENDING_REVIEW", "NEW_VERSION":
 		return entity.StatusHold // needs owner/moderator action before registering
@@ -58,6 +58,8 @@ func StatusForVerdict(verdict string) string {
 // StatusUsecase applies queue events to the assets state machine.
 type StatusUsecase struct {
 	assets repository.AssetRepository
+	// EvidenceEnabled: a confirmed registration asks for an L1 receipt naming the on-chain record.
+	EvidenceEnabled bool
 }
 
 // NewStatusUsecase constructs a StatusUsecase.
@@ -76,7 +78,7 @@ func parseEvent(payload []byte, v any, assetID func() string) (uuid.UUID, error)
 	return id, nil
 }
 
-// ApplyDetection moves DETECTING → PASSED/HOLD/REJECTED/FAILED. The raw
+// ApplyDetection moves DETECTING → PASSED/HOLD/REJECTED/FAILED, and from no other status. The raw
 // payload is kept as the detection report (evidence spans, matches, summary).
 func (u *StatusUsecase) ApplyDetection(ctx context.Context, payload []byte) error {
 	var evt DetectionCompleted
@@ -96,12 +98,16 @@ func (u *StatusUsecase) ApplyDetection(ctx context.Context, payload []byte) erro
 		metrics.Verdicts.Inc("unknown") // never an untrusted string as a label
 		return fmt.Errorf("StatusUsecase.ApplyDetection: %w: unknown verdict %q", queue.ErrPermanent, evt.Verdict)
 	}
-	metrics.Verdicts.Inc(evt.Verdict)
-	t := repository.Transition{
-		Cause: "ai", Detail: evt.Verdict,
-		DetectionVerdict: &evt.Verdict, DetectionReport: payload,
+	metrics.Verdicts.Inc(evt.Verdict) // as received
+	verdict := entity.EffectiveVerdict(evt.Verdict, payload)
+	if verdict == entity.VerdictNotCovered {
+		evt.Level = "" // no comparison, no similarity band
 	}
-	if evt.Level != "" {
+	t := repository.Transition{
+		Cause: "ai", Detail: verdict,
+		DetectionVerdict: &verdict, DetectionReport: payload,
+	}
+	if evt.Level != "" || verdict == entity.VerdictNotCovered {
 		t.DetectionLevel = &evt.Level
 	}
 	if evt.Error != "" {
@@ -119,6 +125,9 @@ func (u *StatusUsecase) ApplyDetection(ctx context.Context, payload []byte) erro
 			t.Events = append(t.Events, attestationRequest(a))
 		}
 	}
+	// Only from DETECTING: HOLD → PASSED/REJECTED is the moderator's decision, and a late or
+	// re-sent detection must not take it.
+	t.From = entity.StatusDetecting
 	if _, err := move(ctx, u.assets, id, to, t); err != nil {
 		return fmt.Errorf("StatusUsecase.ApplyDetection: %w", err)
 	}
@@ -154,6 +163,9 @@ func (u *StatusUsecase) ApplyRegistry(ctx context.Context, payload []byte) error
 	// confirmation (already REGISTERED) is dropped without a second event.
 	if a, err := u.assets.GetByID(ctx, id); err == nil {
 		t.Events = []repository.OutboxEvent{platformEvent(TopicAssetRegistered, registeredPayload(a, evt))}
+	}
+	if u.EvidenceEnabled { // in the transition's transaction: a redelivery adds nothing
+		t.Events = append(t.Events, jobEvent(TopicAssetEvidence, id))
 	}
 	if _, err := move(ctx, u.assets, id, entity.StatusRegistered, t); err != nil {
 		return fmt.Errorf("StatusUsecase.ApplyRegistry: %w", err)

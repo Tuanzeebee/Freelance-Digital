@@ -14,4 +14,6 @@
 | Web tests 2,150 passing; AssetRegistry tests 29, coverage 100% | vitest / hardhat coverage run 24/11 |
 | AI: matching SBERT multilingual (VI), similarity tree-sitter + winnowing | CLAUDE.md |
 
+| x402 paid similarity check on staging: settle tx 0x9dbed42010970d6254c0b7014eb1cdc9c644ef1b5d28fbe390b6e7efe89c5ab3, Fuji block 61604989, success, 0.01 USDC; replay → 402 nonce_used (25/11) | Fuji receipt, ADR-063 §x402 |
+
 Not claimed (no data): user counts, revenue, partners.

@@ -18,6 +18,8 @@ type RefreshTokenRepository interface {
 	Create(ctx context.Context, t *entity.RefreshToken) error
 	GetByHash(ctx context.Context, tokenHash string) (*entity.RefreshToken, error)
 	MarkUsed(ctx context.Context, id uuid.UUID, at time.Time) error
+	// SuccessorUsed reports whether any token rotated from id was used or revoked since.
+	SuccessorUsed(ctx context.Context, id uuid.UUID) (bool, error)
 	Revoke(ctx context.Context, id uuid.UUID) error
 	RevokeFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeAllForAccount(ctx context.Context, accountID uuid.UUID) error
@@ -90,6 +92,18 @@ func (r *pgRefreshTokenRepository) MarkUsed(ctx context.Context, id uuid.UUID, a
 		return fmt.Errorf("pgRefreshTokenRepository.MarkUsed: %w", err)
 	}
 	return nil
+}
+
+func (r *pgRefreshTokenRepository) SuccessorUsed(ctx context.Context, id uuid.UUID) (bool, error) {
+	var used bool
+	err := r.db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM refresh_tokens
+			WHERE prev_id = $1 AND (used_at IS NOT NULL OR revoked_at IS NOT NULL))`, id).Scan(&used)
+	if err != nil {
+		return false, fmt.Errorf("pgRefreshTokenRepository.SuccessorUsed: %w", err)
+	}
+	return used, nil
 }
 
 func (r *pgRefreshTokenRepository) Revoke(ctx context.Context, id uuid.UUID) error {

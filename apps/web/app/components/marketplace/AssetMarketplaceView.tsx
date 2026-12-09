@@ -7,7 +7,7 @@ import { AssetType, BrowseFilters, MARKET_PAGE_SIZE, useBrowse, useCategories } 
 import { Pager, usePager } from '../project-ui';
 
 import {
-  TypeIcon, Button, EmptyState, ErrorBox, GridSkeleton, Lang, Segmented, Stagger, assetTypeLabel, input, t, trustChecks,
+  TypeIcon, Button, EmptyState, ErrorBox, GridSkeleton, Lang, Segmented, Stagger, assetTypeLabel, input, t, listingSteps,
 } from './ui';
 import MarketplaceAssetCard from './MarketplaceAssetCard';
 import styles from './marketplace.module.css';
@@ -51,13 +51,13 @@ export default function AssetMarketplaceView({
           <div>
             <p className={styles.eyebrow}>Marketplace · Avalanche</p>
             <h1 className={styles.title}>
-              {t(lang, 'Mã nguồn có kiểm chứng,', 'Verified source code,')}<br /><span>{t(lang, 'sở hữu minh bạch.', 'provable ownership.')}</span>
+              {t(lang, 'Mã nguồn có bằng chứng kiểm tra được,', 'Source code with checkable evidence,')}<br /><span>{t(lang, 'sở hữu có bản ghi.', 'ownership on record.')}</span>
             </h1>
             <p className={styles.subtitle}>
               {t(
                 lang,
-                'Mỗi tài sản đã qua quét mã độc, kiểm tra trùng lặp bằng AI và được ghi quyền sở hữu lên blockchain trước khi xuất hiện ở đây.',
-                'Every asset is malware-scanned, AI-checked for originality and has its ownership recorded on-chain before it appears here.',
+                'Mỗi tài sản có một báo cáo ghi rõ đã kiểm gì, chưa kiểm gì, và một bản ghi sở hữu trên Avalanche Fuji (testnet).',
+                'Every listing has a report of what was checked and what was not, and an ownership record on Avalanche Fuji (testnet).',
               )}
             </p>
           </div>
@@ -94,10 +94,10 @@ export default function AssetMarketplaceView({
           </div>
         </div>
 
-        <aside className={styles.trust} aria-label={t(lang, 'Cam kết kiểm định', 'Verification guarantees')}>
-          <p className={styles.trustTitle}>{t(lang, 'Mọi tài sản đều phải qua', 'Every asset must pass')}</p>
+        <aside className={styles.trust} aria-label={t(lang, 'Quy trình niêm yết', 'Listing process')}>
+          <p className={styles.trustTitle}>{t(lang, 'Trước khi một tài sản lên chợ', 'Before an asset is listed')}</p>
           <ol className={styles.trustList}>
-            {trustChecks(lang).map((c, i) => (
+            {listingSteps(lang).map((c, i) => (
               <li key={c.title} className={styles.trustItem}>
                 <span className={styles.trustIcon}>
                   <c.icon className="w-4 h-4" strokeWidth={2} />
@@ -162,7 +162,7 @@ export default function AssetMarketplaceView({
             title={filtered ? t(lang, 'Không có tài sản khớp bộ lọc', 'Nothing matches these filters') : t(lang, 'Chưa có tài sản nào được niêm yết', 'No assets listed yet')}
             body={filtered
               ? t(lang, 'Thử bỏ bớt bộ lọc hoặc chọn danh mục khác.', 'Try removing a filter or choosing another category.')
-              : t(lang, 'Tài sản xuất hiện ở đây sau khi hoàn tất kiểm định và đăng ký on-chain.', 'Assets appear here once verified and registered on-chain.')}
+              : t(lang, 'Tài sản xuất hiện ở đây sau khi xử lý xong và đăng ký on-chain.', 'Assets appear here once processed and registered on-chain.')}
             action={filtered
               ? <Button variant="secondary" onClick={() => setFilters({ ...filters, asset_type: '', category: '' })}>{t(lang, 'Xoá bộ lọc', 'Clear filters')}</Button>
               : <Button onClick={onNavigateToUpload}><PlusCircle className="w-4 h-4" /> {t(lang, 'Đăng tài sản đầu tiên', 'List the first asset')}</Button>}

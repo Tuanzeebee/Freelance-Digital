@@ -180,6 +180,26 @@ func TestJob_CreateDraft_EmptyAndFigma_StoredAsNullAndNormalized(t *testing.T) {
 	}
 }
 
+func TestJob_CreateDraftAndUpdate_OffensiveTitle_StoredMasked(t *testing.T) {
+	e := newEnv(t)
+	ctx, c := context.Background(), clientViewer()
+	in := validInput(tagOf())
+	in.Title = "Landing page vcl " + tagOf()
+	j, err := e.jobs.CreateDraft(ctx, c, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := repository.NewStore(e.pool).JobByID(ctx, j.ID)
+	if err != nil || stored.Title != "Landing page *** "+in.Title[len("Landing page vcl "):] {
+		t.Fatalf("stored title = %q, %v (ADR-067)", stored.Title, err)
+	}
+	in.Description = "Mô tả: đéo cần gấp. " + in.Description
+	u, err := e.jobs.Update(ctx, c, j.ID, in)
+	if err != nil || u.Description[:len("Mô tả: *** cần gấp.")] != "Mô tả: *** cần gấp." {
+		t.Fatalf("updated description = %q, %v", u.Description, err)
+	}
+}
+
 func TestJob_CreateDraft_OverDailyLimit_RateLimited(t *testing.T) {
 	e, ctx := newEnvWith(t, JobSettings{JobsPerDay: 2, StrikeLimit: 2, StrikeWindow: 720 * time.Hour, RescanAfter: 168 * time.Hour}), context.Background()
 	c := clientViewer()

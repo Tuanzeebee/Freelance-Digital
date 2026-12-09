@@ -5,9 +5,9 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  AlertCircle, AlertTriangle, ArrowLeft, Check, CheckCircle2, Code2, Copy, ExternalLink, FileText,
+  AlertCircle, AlertTriangle, ArrowLeft, BookOpen, Check, CheckCircle2, Code2, Copy, ExternalLink, FileText,
   Fingerprint, Folder, ImageIcon, Link2, Loader2, Lock, RefreshCw, ScanLine, ShieldCheck, Smartphone, UploadCloud, Wallet,
-  Workflow, XCircle, LayoutTemplate,
+  Workflow, ScrollText, XCircle, LayoutTemplate, MonitorPlay,
 } from 'lucide-react';
 import { useAccount, useConnect, useSignMessage, useSwitchAccount, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from 'wagmi';
 
@@ -268,11 +268,11 @@ export const statusText = (lang: Lang, s: AssetStatus) =>
   ({
     DRAFT: t(lang, 'Nháp – chưa tải file', 'Draft – no file yet'),
     PENDING: t(lang, 'Đang kiểm tra file', 'Checking file'),
-    DETECTING: t(lang, 'AI đang kiểm định', 'AI verification'),
-    PASSED: t(lang, 'Đạt – chờ đăng ký on-chain', 'Passed – ready to register'),
+    DETECTING: t(lang, 'Đang đối chiếu mã nguồn', 'Comparing source code'),
+    PASSED: t(lang, 'Sẵn sàng đăng ký on-chain', 'Ready to register on-chain'),
     HOLD: t(lang, 'Chờ kiểm duyệt viên', 'Waiting for moderator'),
     REJECTED: t(lang, 'Bị từ chối', 'Rejected'),
-    FAILED: t(lang, 'Kiểm định lỗi', 'Verification error'),
+    FAILED: t(lang, 'Lỗi khi xử lý', 'Processing error'),
     UPLOAD_FAILED: t(lang, 'File không hợp lệ', 'Invalid upload'),
     REGISTERING: t(lang, 'Đang xác minh giao dịch', 'Verifying transaction'),
     REGISTERED: t(lang, 'Đã đăng ký on-chain', 'Registered on-chain'),
@@ -452,13 +452,13 @@ export function explainReason(
         tone: 'danger', code, refId,
         title: t(lang, 'Trùng lặp với tài sản của người bán khác', 'Identical to another seller’s asset'),
         why: t(lang, `Gói này giống hệt 100% một tài sản đã được người khác đăng ký. ${hashNote}`, `This bundle is 100% identical to an asset already registered by someone else. ${hashNote}`),
-        meaning: t(lang, 'Nền tảng không cho bán lại tác phẩm đã có chủ sở hữu, để bảo vệ tác giả gốc và người mua.', 'Reselling work that already has an owner is not allowed, to protect the original author and buyers.'),
+        meaning: t(lang, 'Mỗi gói chỉ được đăng ký một lần trên Prova. Trùng mã băm không nói ai là tác giả và không phải kết luận vi phạm bản quyền.', 'A bundle can be registered once on Prova. A matching hash does not say who the author is and is not a copyright finding.'),
         next: t(lang, 'Nếu bạn là tác giả thật, hãy liên hệ hỗ trợ để mở tranh chấp kèm bằng chứng (repo, lịch sử commit).', 'If you are the real author, contact support to open a dispute with evidence (repo, commit history).'),
       };
     case 'SELF_DUPLICATE':
       return {
         tone: 'warn', code, refId,
-        title: t(lang, 'AI thấy gần giống tài sản cũ của bạn', 'AI found it nearly identical to your earlier asset'),
+        title: t(lang, 'Gần giống tài sản cũ của bạn', 'Nearly identical to your earlier asset'),
         why: t(lang, 'Nội dung không giống hệt từng byte nhưng phần lớn file trùng với một tài sản bạn đã đăng, nên được xem là cùng một sản phẩm.', 'The bytes differ, but most files match an asset you already published, so it counts as the same product.'),
         meaning: t(lang, 'Đăng lại gần như nguyên bản làm kho bị trùng và gây nhầm cho người mua.', 'Re-listing near-copies clutters the catalogue and confuses buyers.'),
         next: t(lang, 'Nếu đây là bản cập nhật, hãy dùng “Đăng phiên bản mới” từ tài sản gốc — AI sẽ chấp nhận là phiên bản mới.', 'If this is an update, use “Publish new version” from the original — the AI will accept it as a new version.'),
@@ -466,22 +466,22 @@ export function explainReason(
     case 'REJECT':
       return {
         tone: 'danger', code,
-        title: t(lang, 'AI phát hiện nội dung sao chép', 'AI detected copied content'),
-        why: t(lang, 'Phần lớn mã nguồn khớp với tài sản của người khác trong kho.', 'Most of the source matches assets from other sellers.'),
-        next: t(lang, 'Nếu bạn cho rằng AI nhầm (ví dụ dùng chung thư viện/boilerplate), liên hệ hỗ trợ để kiểm duyệt viên xem lại.', 'If you think this is a false positive (shared libraries/boilerplate), contact support for a human review.'),
+        title: t(lang, 'Mã nguồn rất giống kho tham chiếu', 'Source code closely matches the reference'),
+        why: t(lang, 'Phần lớn mã nguồn khớp với mã trong kho tham chiếu. Đây là kết quả so sánh tự động, không phải kết luận vi phạm bản quyền.', 'Most of the source matches code in the reference. This is an automatic comparison, not a copyright finding.'),
+        next: t(lang, 'Nếu kết quả nhầm (ví dụ dùng chung thư viện hoặc mã mẫu), liên hệ hỗ trợ để kiểm duyệt viên xem lại.', 'If this is a false match (shared libraries or boilerplate), contact support for a human review.'),
       };
     case 'PENDING_REVIEW':
       return {
         tone: 'info', code,
         title: t(lang, 'Đang chờ kiểm duyệt viên', 'Waiting for a moderator'),
-        why: t(lang, 'AI thấy một phần nội dung giống tài sản khác nhưng chưa đủ chắc để kết luận.', 'The AI found partial overlap with other assets but is not confident enough to decide.'),
+        why: t(lang, 'Mã nguồn khớp nhiều với kho tham chiếu, nên một người cần xem trước khi đăng ký.', 'The source matches the reference closely, so a person looks at it before registration.'),
         next: t(lang, 'Bạn không cần làm gì — kết quả sẽ có trong vòng 24 giờ.', 'Nothing to do — you will get a decision within 24 hours.'),
       };
     case 'NEW_VERSION':
       return {
         tone: 'info', code,
         title: t(lang, 'Giống một tài sản cũ của bạn', 'Similar to one of your earlier assets'),
-        why: t(lang, 'AI thấy đây giống một bản cập nhật, nhưng bạn không đăng nó dưới dạng “phiên bản mới”.', 'The AI sees an update, but it was not uploaded as a “new version”.'),
+        why: t(lang, 'Gói này giống một bản cập nhật, nhưng bạn không đăng nó dưới dạng “phiên bản mới”.', 'This looks like an update, but it was not uploaded as a “new version”.'),
         next: t(lang, 'Kiểm duyệt viên sẽ quyết định. Lần sau hãy dùng “Đăng phiên bản mới” để được duyệt tự động.', 'A moderator will decide. Next time use “Publish new version” to be approved automatically.'),
       };
     case 'MALWARE':
@@ -538,13 +538,13 @@ export function explainReason(
     case 'ERROR':
       return {
         tone: 'warn', code,
-        title: t(lang, 'Lỗi hệ thống kiểm định', 'Verification system error'),
+        title: t(lang, 'Lỗi hệ thống khi xử lý', 'Processing system error'),
         why: t(lang, 'Dịch vụ AI gặp lỗi khi xử lý gói — không phải do file của bạn.', 'The AI service failed while processing — not a problem with your file.'),
         next: t(lang, 'Hệ thống tự thử lại sau ít phút.', 'It will be retried automatically in a few minutes.'),
       };
     default:
       return raw
-        ? { tone: 'warn', code: code || 'UNKNOWN', title: t(lang, 'Không đạt kiểm định', 'Did not pass verification'), why: raw, next: t(lang, 'Liên hệ hỗ trợ kèm mã tài sản nếu cần giải thích thêm.', 'Contact support with the asset ID for details.') }
+        ? { tone: 'warn', code: code || 'UNKNOWN', title: t(lang, 'Không qua bước xử lý', 'Stopped during processing'), why: raw, next: t(lang, 'Liên hệ hỗ trợ kèm mã tài sản nếu cần giải thích thêm.', 'Contact support with the asset ID for details.') }
         : null;
   }
 }
@@ -603,12 +603,12 @@ export function ReasonCard({
 
 /* ---------- trust ---------- */
 
-/** The four checks every listed asset has passed, each backed by a real pipeline step. */
-export const trustChecks = (lang: Lang) => [
-  { icon: ScanLine, title: t(lang, 'Quét mã độc', 'Malware scan'), body: t(lang, 'ClamAV quét toàn bộ gói; file nhiễm bị loại ngay.', 'ClamAV scans the whole bundle; infected files are rejected.') },
-  { icon: Fingerprint, title: t(lang, 'Kiểm tra trùng lặp bằng AI', 'AI originality check'), body: t(lang, 'So với toàn bộ kho để chặn hàng sao chép.', 'Compared against the catalogue to block copies.') },
-  { icon: Lock, title: t(lang, 'Mã hoá khi lưu trữ', 'Encrypted at rest'), body: t(lang, 'AES-256-GCM; chỉ người mua có quyền mới tải được.', 'AES-256-GCM; only entitled buyers can download.') },
-  { icon: Link2, title: t(lang, 'Sở hữu ghi trên Avalanche', 'Ownership on Avalanche'), body: t(lang, 'Mã băm nội dung gắn với ví người bán, ai cũng kiểm chứng được.', 'Content hash bound to the seller wallet, publicly verifiable.') },
+/** What the upload process does, in general. The result for one asset is its VerificationReport. */
+export const listingSteps = (lang: Lang) => [
+  { icon: ScanLine, title: t(lang, 'Quét mã độc', 'Malware scan'), body: t(lang, 'ClamAV quét gói khi tải lên và loại gói bị phát hiện. Điều này không chứng minh mã là an toàn.', 'ClamAV scans the bundle at upload and rejects detected files. That does not prove the code is harmless.') },
+  { icon: Fingerprint, title: t(lang, 'Đối chiếu trùng lặp', 'Duplicate comparison'), body: t(lang, 'Chặn gói giống hệt một tài sản khác trên Prova. So mã chỉ dùng một kho tham chiếu và một số ngôn ngữ; báo cáo của từng tài sản ghi phạm vi. Bản đã sửa chưa phát hiện được.', 'Blocks a bundle identical to another Prova asset. Code is compared with one reference corpus, in some languages; each report states the scope. Modified copies are not detected yet.') },
+  { icon: Lock, title: t(lang, 'Mã hoá khi lưu trữ', 'Encrypted at rest'), body: t(lang, 'AES-256-GCM; chỉ người bán và người mua có quyền mới tải được.', 'AES-256-GCM; only the seller and entitled buyers can download.') },
+  { icon: Link2, title: t(lang, 'Bản ghi trên Avalanche Fuji', 'Record on Avalanche Fuji'), body: t(lang, 'Mã băm của gói gắn với ví người bán trên testnet, ai cũng đọc được. Bản ghi không chứng minh ai là tác giả.', 'The bundle hash is tied to the seller wallet on testnet and anyone can read it. It does not prove who the author is.') },
 ];
 
 type StepState = 'done' | 'current' | 'todo' | 'failed' | 'review';
@@ -618,7 +618,7 @@ export function pipelineSteps(lang: Lang, status: AssetStatus) {
   const names = [
     { icon: UploadCloud, name: t(lang, 'Tải lên', 'Upload') },
     { icon: ScanLine, name: t(lang, 'Quét & cấu trúc', 'Scan & structure') },
-    { icon: Fingerprint, name: t(lang, 'AI kiểm định', 'AI check') },
+    { icon: Fingerprint, name: t(lang, 'Đối chiếu mã', 'Code comparison') },
     { icon: Link2, name: t(lang, 'Đăng ký on-chain', 'On-chain') },
   ];
   const at: Record<AssetStatus, [number, StepState]> = {
@@ -749,12 +749,19 @@ export function AssetCard({ lang, asset, onOpen }: { lang: Lang; asset: PublicAs
 /* ---------- preview ---------- */
 
 /** File tree + README excerpt (plain text — never rendered as HTML), and the seller's preview images when given. */
-export function PreviewPanel({ lang, preview, assetId, images }: {
+export function PreviewPanel({ lang, preview, assetId, images, pages, workflow, pdf, live }: {
   lang: Lang; preview?: Preview | null; assetId?: string;
   /** The image tab: how many approved images, and what to show (AssetImageGrid). Left out with none. */
   images?: { count: number; node: React.ReactNode };
+  /** Published watermarked pages and workflow diagram (usePreviewTabs). Left out with none. */
+  pages?: { count: number; node: React.ReactNode };
+  workflow?: { count: number; node: React.ReactNode };
+  /** Published watermarked pages of a PDF in the bundle (PE-1 Part D). */
+  pdf?: { count: number; node: React.ReactNode };
+  /** A published interactive site preview (PE-2 Part B). */
+  live?: { node: React.ReactNode };
 }) {
-  const [tab, setTab] = useState<'tree' | 'readme' | 'images'>('tree');
+  const [tab, setTab] = useState<'tree' | 'readme' | 'images' | 'pages' | 'workflow' | 'document' | 'live'>('tree');
   const [showAll, setShowAll] = useState(false);
   if (!preview) {
     return <EmptyState icon={FileText} title={t(lang, 'Chưa có bản xem trước', 'No preview yet')} body={t(lang, 'Bản xem trước được tạo sau khi gói qua bước quét.', 'The preview is generated once the bundle passes scanning.')} />;
@@ -776,6 +783,10 @@ export function PreviewPanel({ lang, preview, assetId, images }: {
             { value: 'tree', label: <span className="inline-flex items-center gap-1.5"><Folder className="w-3.5 h-3.5" strokeWidth={2} />{t(lang, 'Cấu trúc', 'Files')} <span className="font-mono text-slate-400">{preview.tree.length}</span></span> },
             { value: 'readme', label: <span className="inline-flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" strokeWidth={2} />README</span> },
             ...(images?.count ? [{ value: 'images' as const, label: <span className="inline-flex items-center gap-1.5"><ImageIcon className="w-3.5 h-3.5" strokeWidth={2} />Preview <span className="font-mono text-slate-400">{images.count}</span></span> }] : []),
+            ...(pages?.count ? [{ value: 'pages' as const, label: <span className="inline-flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5" strokeWidth={2} />{t(lang, 'Trang', 'Pages')} <span className="font-mono text-slate-400">{pages.count}</span></span> }] : []),
+            ...(workflow?.count ? [{ value: 'workflow' as const, label: <span className="inline-flex items-center gap-1.5"><Workflow className="w-3.5 h-3.5" strokeWidth={2} />Workflow <span className="font-mono text-slate-400">{workflow.count}</span></span> }] : []),
+            ...(pdf?.count ? [{ value: 'document' as const, label: <span className="inline-flex items-center gap-1.5"><ScrollText className="w-3.5 h-3.5" strokeWidth={2} />{t(lang, 'Tài liệu', 'Document')} <span className="font-mono text-slate-400">{pdf.count}</span></span> }] : []),
+            ...(live ? [{ value: 'live' as const, label: <span className="inline-flex items-center gap-1.5"><MonitorPlay className="w-3.5 h-3.5" strokeWidth={2} />{t(lang, 'Chạy thử', 'Live preview')}</span> }] : []),
           ]}
         />
         <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
@@ -803,7 +814,7 @@ export function PreviewPanel({ lang, preview, assetId, images }: {
       )}
 
       <div className="mt-4 border-t border-slate-100 dark:border-white/[0.06] bg-[#FAFBFD] dark:bg-[#0B111C]">
-        {tab === 'images' && images ? images.node : tab === 'tree' ? (
+        {tab === 'images' && images ? images.node : tab === 'pages' && pages ? pages.node : tab === 'workflow' && workflow ? workflow.node : tab === 'document' && pdf ? pdf.node : tab === 'live' && live ? live.node : tab === 'tree' ? (
           <>
             <ul className="font-mono text-[12px] max-h-[26rem] overflow-auto divide-y divide-slate-100/70 dark:divide-white/[0.03]">
               {tree.map((f) => {
@@ -1073,7 +1084,7 @@ export function RegisterOnChain({ lang, asset, onSubmitted, render }: {
   }
 
   const stages: { key: typeof step; text: string }[] = [
-    { key: 'attestation', text: t(lang, 'Nền tảng ký xác nhận kết quả kiểm định', 'Platform signs the verification result') },
+    { key: 'attestation', text: t(lang, 'Nền tảng ký xác nhận gói đã qua quy trình tải lên', 'Platform signs that the bundle went through the upload process') },
     { key: 'wallet', text: t(lang, 'Bạn xác nhận giao dịch register() trong ví', 'You confirm register() in your wallet') },
     { key: 'reporting', text: t(lang, 'Hệ thống kiểm tra biên nhận trên chain', 'We verify the receipt on-chain') },
   ];

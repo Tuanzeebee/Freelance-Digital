@@ -154,8 +154,8 @@ export default function OnboardingPageView({
       title: lang === 'VN' ? 'Creator / Tác giả tài sản số' : 'Digital Creator / NFT Seller',
       badge: lang === 'VN' ? 'Kinh doanh Asset' : 'Sell Digital Assets',
       desc: lang === 'VN'
-        ? 'Bán beat âm nhạc, mô hình 3D, source code hoặc UI kit. Đăng ký tác quyền on-chain chống sao chép.'
-        : 'Sell digital assets, source code and UI templates with on-chain copyright protection.'
+        ? 'Bán beat âm nhạc, mô hình 3D, source code hoặc UI kit. Đăng ký bản ghi sở hữu on-chain (testnet).'
+        : 'Sell digital assets, source code and UI templates with an on-chain ownership record (testnet).'
     },
     {
       id: 'enterprise' as const,

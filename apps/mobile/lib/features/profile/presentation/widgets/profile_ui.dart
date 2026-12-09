@@ -13,6 +13,7 @@ import '../../../inbox/data/inbox_preview.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../data/profile_models.dart';
 import '../../../../shared/widgets/store_purchase_notice.dart';
+import '../../../../core/config/app_prefs.dart';
 import '../../data/profile_preview.dart' show profileMedia;
 
 const profileInset = EdgeInsets.symmetric(horizontal: 16);
@@ -38,13 +39,13 @@ class ProfileFrame extends StatelessWidget {
     appBar: navigationHeader
         ? ProvaTabAppBar.plain(inbox: inbox)
         : AppBar(
-            title: const ProvaWordmark(
+            title: ProvaWordmark(
               markSize: 27,
               textStyle: AppTypography.headingLG,
             ),
             leading: editing || context.canPop()
                 ? IconButton(
-                    tooltip: 'Quay lại',
+                    tooltip: tr('Quay lại', 'Back'),
                     onPressed: () => context.canPop()
                         ? context.pop()
                         : context.go(RouteNames.profile),
@@ -109,7 +110,7 @@ class ProfileAvatar extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size,
     child: DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: AppColors.surface,
       ),
@@ -159,16 +160,15 @@ class ProfileImage extends StatelessWidget {
           imageUrl: image,
           fit: fit,
           errorWidget: (_, _, _) =>
-              const ColoredBox(color: AppColors.surfaceSecondary),
-          placeholder: (_, _) =>
-              const ColoredBox(color: AppColors.surfaceSecondary),
+              ColoredBox(color: AppColors.surfaceSecondary),
+          placeholder: (_, _) => ColoredBox(color: AppColors.surfaceSecondary),
         )
       : Image.asset(
           '$profileMedia$image.png',
           fit: fit,
           excludeFromSemantics: true,
           errorBuilder: (_, _, _) =>
-              const ColoredBox(color: AppColors.surfaceSecondary),
+              ColoredBox(color: AppColors.surfaceSecondary),
         );
 }
 
@@ -195,11 +195,11 @@ class ProfileIdentity extends StatelessWidget {
             ),
             if (profile.kycVerified) ...[
               const SizedBox(width: 5),
-              const Icon(
+              Icon(
                 Icons.verified_rounded,
                 color: AppColors.primary,
                 size: 18,
-                semanticLabel: 'Đã xác minh',
+                semanticLabel: tr('Đã xác minh', 'Verified'),
               ),
             ],
           ],
@@ -213,7 +213,7 @@ class ProfileIdentity extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.location_on_outlined,
                 size: 15,
                 color: AppColors.textSecondary,
@@ -334,7 +334,7 @@ class ProfileTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       border: Border(bottom: BorderSide(color: AppColors.divider)),
     ),
     child: Row(
@@ -477,7 +477,7 @@ class ProfileStats extends StatelessWidget {
               color: tinted ? AppColors.surfaceSecondary : AppColors.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: AppRadius.cardSM,
-                side: const BorderSide(color: AppColors.borderSoft),
+                side: BorderSide(color: AppColors.borderSoft),
               ),
               child: InkWell(
                 borderRadius: AppRadius.cardSM,
@@ -507,7 +507,7 @@ class ProfileStats extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(child: text),
                             if (onSelected != null)
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right_rounded,
                                 size: 15,
                                 color: AppColors.textSecondary,
@@ -525,13 +525,27 @@ class ProfileStats extends StatelessWidget {
   );
 }
 
+/// Play build wording (ADR-055): no NFT or on-chain on profile screens.
+String nftsOwnedLabel(BuildContext context) => storeBuildOf(context)
+    ? tr('Chứng nhận sở hữu', 'Ownership proofs')
+    : tr('NFT sở hữu', 'NFTs owned');
+String chainTabLabel(BuildContext context) =>
+    storeBuildOf(context) ? tr('Chứng nhận', 'Proofs') : 'On-chain';
+String portfolioTitle(BuildContext context) =>
+    storeBuildOf(context) ? 'Portfolio' : 'Portfolio on-chain';
+
 /// `Đang bán` / `Đã bán` / `NFT #7` under a portfolio item.
-String portfolioCaption(PortfolioItem item) => switch (item.kind) {
-  PortfolioKind.assetListed => 'Đang bán',
-  PortfolioKind.assetSold => 'Đã bán',
-  PortfolioKind.nftOwned =>
-    item.tokenId == null ? 'NFT' : 'NFT #${item.tokenId}',
-};
+String portfolioCaption(PortfolioItem item, {bool store = false}) =>
+    switch (item.kind) {
+      PortfolioKind.assetListed => tr('Đang bán', 'On sale'),
+      PortfolioKind.assetSold => tr('Đã bán', 'Sold'),
+      PortfolioKind.nftOwned =>
+        store
+            ? tr('Chứng nhận', 'Proof')
+            : item.tokenId == null
+            ? 'NFT'
+            : 'NFT #${item.tokenId}',
+    };
 
 class ProfileAssetStrip extends StatelessWidget {
   const ProfileAssetStrip({super.key, required this.items});
@@ -540,7 +554,7 @@ class ProfileAssetStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => items.isEmpty
-      ? const ProfileEmpty('Chưa có tài sản nào.')
+      ? ProfileEmpty(tr('Chưa có tài sản nào.', 'No assets yet.'))
       : LayoutBuilder(
           builder: (context, constraints) {
             final width = ((constraints.maxWidth - 20) / 3).clamp(104.0, 145.0);
@@ -565,9 +579,9 @@ class ProfileAssetStrip extends StatelessWidget {
                             AspectRatio(
                               aspectRatio: 1.45,
                               child: item.thumbnailUrl == null
-                                  ? const ColoredBox(
+                                  ? ColoredBox(
                                       color: AppColors.surfaceSecondary,
-                                      child: Icon(
+                                      child: const Icon(
                                         Icons.view_in_ar_outlined,
                                         color: AppColors.primary,
                                       ),
@@ -589,7 +603,10 @@ class ProfileAssetStrip extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    portfolioCaption(item),
+                                    portfolioCaption(
+                                      item,
+                                      store: storeBuildOf(context),
+                                    ),
                                     style: AppTypography.labelSM,
                                   ),
                                 ],
@@ -642,9 +659,10 @@ class ProfileReviews extends StatelessWidget {
           '${ratingText(ratingAvg, ratingCount)} / 5',
           style: AppTypography.headingMD,
         ),
-        subtitle: Text('$ratingCount đánh giá'),
+        subtitle: Text(tr('$ratingCount đánh giá', '$ratingCount reviews')),
       ),
-      if (reviews.isEmpty) const ProfileEmpty('Chưa có đánh giá nào.'),
+      if (reviews.isEmpty)
+        ProfileEmpty(tr('Chưa có đánh giá nào.', 'No reviews yet.')),
       for (final r in reviews)
         Container(
           margin: const EdgeInsets.only(bottom: 8),
@@ -717,10 +735,12 @@ class ProfileChainCard extends StatelessWidget {
           children: [
             const Icon(Icons.link_rounded, color: AppColors.primary, size: 22),
             const SizedBox(width: 6),
-            const Expanded(
+            Expanded(
               flex: 3,
               child: Text(
-                'Bằng chứng on-chain',
+                storeBuildOf(context)
+                    ? tr('Bằng chứng ghi nhận', 'Recorded proof')
+                    : tr('Bằng chứng on-chain', 'On-chain proof'),
                 style: AppTypography.headingSM,
               ),
             ),
@@ -736,10 +756,22 @@ class ProfileChainCard extends StatelessWidget {
                   onPressed: () => showDialog<void>(
                     context: context,
                     builder: (context) => AlertDialog(
-                      title: const Text('Bằng chứng on-chain'),
+                      title: Text(
+                        storeBuildOf(context)
+                            ? tr('Bằng chứng ghi nhận', 'Recorded proof')
+                            : tr('Bằng chứng on-chain', 'On-chain proof'),
+                      ),
                       content: Text(
                         proofs.isEmpty
-                            ? 'Chưa có giao dịch on-chain nào.'
+                            ? storeBuildOf(context)
+                                  ? tr(
+                                      'Chưa có bản ghi nào.',
+                                      'No records yet.',
+                                    )
+                                  : tr(
+                                      'Chưa có giao dịch on-chain nào.',
+                                      'No on-chain transactions yet.',
+                                    )
                             : [
                                 for (final p in proofs)
                                   '${p.title}\n${shortHash(p.txHash!)}',
@@ -748,13 +780,13 @@ class ProfileChainCard extends StatelessWidget {
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(context),
-                          child: const Text('Đóng'),
+                          child: Text(tr('Đóng', 'Close')),
                         ),
                       ],
                     ),
                   ),
-                  child: const Text(
-                    'Xem bằng chứng',
+                  child: Text(
+                    tr('Xem bằng chứng', 'View proof'),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -768,7 +800,8 @@ class ProfileChainCard extends StatelessWidget {
           children: [
             for (final (value, label) in [
               ...facts,
-              if (!storeBuildOf(context)) ('Avalanche Fuji', 'Mạng demo'),
+              if (!storeBuildOf(context))
+                ('Avalanche Fuji', tr('Mạng demo', 'Demo network')),
             ])
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

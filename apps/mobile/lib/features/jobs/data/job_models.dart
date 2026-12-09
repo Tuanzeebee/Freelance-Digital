@@ -1,65 +1,76 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import '../../../core/config/app_prefs.dart';
 
 part 'job_models.freezed.dart';
 
 /// The six categories job-service accepts (X7).
 enum JobCategory {
-  design('Thiết kế'),
-  programming('Lập trình'),
+  design('Thiết kế', 'Design'),
+  programming('Lập trình', 'Programming'),
   blockchain('Blockchain'),
-  writing('Viết lách'),
+  writing('Viết lách', 'Writing'),
   marketing('Marketing'),
-  music('Âm nhạc');
+  music('Âm nhạc', 'Music');
 
-  const JobCategory(this.label);
-  final String label;
+  const JobCategory(this._label, [this._labelEn]);
+  final String _label;
+  final String? _labelEn;
+  String get label => _labelEn == null ? _label : tr(_label, _labelEn);
 
   static JobCategory? of(Object? v) =>
       values.where((c) => c.name == v).firstOrNull;
 }
 
 enum JobLevel {
-  beginner('Cơ bản'),
-  intermediate('Trung bình'),
-  expert('Chuyên gia');
+  beginner('Cơ bản', 'Entry'),
+  intermediate('Trung bình', 'Intermediate'),
+  expert('Chuyên gia', 'Expert');
 
-  const JobLevel(this.label);
-  final String label;
+  const JobLevel(this._label, [this._labelEn]);
+  final String _label;
+  final String? _labelEn;
+  String get label => _labelEn == null ? _label : tr(_label, _labelEn);
 
   static JobLevel? of(Object? v) =>
       values.where((c) => c.name == v).firstOrNull;
 }
 
 enum ProjectType {
-  oneTime('one_time', 'Một lần'),
-  longTerm('long_term', 'Dài hạn');
+  oneTime('one_time', 'Một lần', 'One-time'),
+  longTerm('long_term', 'Dài hạn', 'Ongoing');
 
-  const ProjectType(this.api, this.label);
-  final String api, label;
+  const ProjectType(this.api, this._label, [this._labelEn]);
+  final String api, _label;
+  final String? _labelEn;
+  String get label => _labelEn == null ? _label : tr(_label, _labelEn);
 
   static ProjectType? of(Object? v) =>
       values.where((c) => c.api == v).firstOrNull;
 }
 
 enum JobVisibility {
-  public('Công khai'),
-  anonymous('Ẩn danh'),
+  public('Công khai', 'Public'),
+  anonymous('Ẩn danh', 'Anonymous'),
   nda('NDA');
 
-  const JobVisibility(this.label);
-  final String label;
+  const JobVisibility(this._label, [this._labelEn]);
+  final String _label;
+  final String? _labelEn;
+  String get label => _labelEn == null ? _label : tr(_label, _labelEn);
 
   static JobVisibility of(Object? v) =>
       values.where((c) => c.name == v).firstOrNull ?? public;
 }
 
 enum JobStatus {
-  draft('Nháp'),
-  open('Đang mở'),
-  closed('Đã đóng');
+  draft('Nháp', 'Draft'),
+  open('Đang mở', 'Open'),
+  closed('Đã đóng', 'Closed');
 
-  const JobStatus(this.label);
-  final String label;
+  const JobStatus(this._label, [this._labelEn]);
+  final String _label;
+  final String? _labelEn;
+  String get label => _labelEn == null ? _label : tr(_label, _labelEn);
 
   static JobStatus of(Object? v) =>
       values.where((c) => c.name == v).firstOrNull ?? closed;
@@ -286,14 +297,16 @@ abstract class Proposal with _$Proposal {
 
 /// What a freelancer sees of their proposal (X9).
 enum ProposalState {
-  sent('Đã gửi'),
-  reconfirm('Cần xác nhận lại'),
-  rejected('Đã từ chối'),
-  withdrawn('Đã rút'),
-  contract('Có hợp đồng');
+  sent('Đã gửi', 'Sent'),
+  reconfirm('Cần xác nhận lại', 'Needs reconfirming'),
+  rejected('Đã từ chối', 'Declined'),
+  withdrawn('Đã rút', 'Withdrawn'),
+  contract('Có hợp đồng', 'Contracted');
 
-  const ProposalState(this.label);
-  final String label;
+  const ProposalState(this._label, [this._labelEn]);
+  final String _label;
+  final String? _labelEn;
+  String get label => _labelEn == null ? _label : tr(_label, _labelEn);
 }
 
 @freezed
@@ -357,11 +370,11 @@ abstract class Invitation with _$Invitation {
   );
 }
 
-const invitationLabels = {
-  'invited': 'Đã mời',
-  'viewed': 'Đã xem',
-  'applied': 'Đã ứng tuyển',
-  'declined': 'Đã từ chối',
+Map<String, String> get invitationLabels => {
+  'invited': tr('Đã mời', 'Invited'),
+  'viewed': tr('Đã xem', 'Viewed'),
+  'applied': tr('Đã ứng tuyển', 'Applied'),
+  'declined': tr('Đã từ chối', 'Declined'),
 };
 
 typedef MyInvitation = ({
@@ -381,11 +394,14 @@ typedef InviteResult = ({
   List<({String freelancerId, String reason})> skipped,
 });
 
-const skipReasons = {
-  'already_invited': 'đã được mời',
-  'already_applied': 'đã ứng tuyển',
-  'own_account': 'là tài khoản của bạn',
-  'former_contractor': 'từng có hợp đồng bị chấm dứt ở job này',
+Map<String, String> get skipReasons => {
+  'already_invited': tr('đã được mời', 'already invited'),
+  'already_applied': tr('đã ứng tuyển', 'already applied'),
+  'own_account': tr('là tài khoản của bạn', 'is your own account'),
+  'former_contractor': tr(
+    'từng có hợp đồng bị chấm dứt ở job này',
+    'had a terminated contract on this job',
+  ),
 };
 
 typedef JobStats = ({
@@ -415,22 +431,22 @@ JobRevision jobRevisionFromApi(Map<String, Object?> j) => (
   createdAt: _time(j['created_at']),
 );
 
-const jobFieldLabels = {
-  'title': 'tiêu đề',
-  'category': 'danh mục',
-  'project_type': 'loại dự án',
-  'level': 'cấp độ',
-  'skills': 'kỹ năng',
-  'description': 'mô tả',
-  'deliverables': 'sản phẩm bàn giao',
-  'target_audience': 'đối tượng',
+Map<String, String> get jobFieldLabels => {
+  'title': tr('tiêu đề', 'title'),
+  'category': tr('danh mục', 'category'),
+  'project_type': tr('loại dự án', 'project type'),
+  'level': tr('cấp độ', 'level'),
+  'skills': tr('kỹ năng', 'skills'),
+  'description': tr('mô tả', 'description'),
+  'deliverables': tr('sản phẩm bàn giao', 'deliverables'),
+  'target_audience': tr('đối tượng', 'audience'),
   'figma_url': 'link Figma',
-  'budget_type': 'ngân sách',
-  'budget_min_vnd': 'ngân sách',
-  'budget_max_vnd': 'ngân sách',
-  'duration_days': 'thời gian',
-  'deadline': 'hạn chót',
-  'summary': 'tóm tắt',
+  'budget_type': tr('ngân sách', 'budget'),
+  'budget_min_vnd': tr('ngân sách', 'budget'),
+  'budget_max_vnd': tr('ngân sách', 'budget'),
+  'duration_days': tr('thời gian', 'duration'),
+  'deadline': tr('hạn chót', 'deadline'),
+  'summary': tr('tóm tắt', 'summary'),
 };
 
 typedef NdaArticle = ({String title, String body, bool locked});

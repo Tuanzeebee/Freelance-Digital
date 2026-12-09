@@ -31,16 +31,16 @@ const fadeUp: Variants = {
 export default function TrustSection({ lang }: TrustSectionProps) {
   const cards_VN = [
     { icon: <ShieldCheck className="w-5 h-5" />, title: 'Ký quỹ đến khi nghiệm thu', desc: 'Tiền được giữ lại và chỉ chuyển cho người bán khi bạn xác nhận bàn giao.' },
-    { icon: <Award className="w-5 h-5" />, title: 'Bằng chứng sở hữu', desc: 'Mã băm tài sản ghi trên Avalanche, ai cũng kiểm tra được nguồn gốc.' },
+    { icon: <Award className="w-5 h-5" />, title: 'Bản ghi sở hữu', desc: 'Mã băm của gói ghi trên Avalanche Fuji, ai cũng đọc được. Bản ghi không chứng minh ai là tác giả.' },
     { icon: <Cpu className="w-5 h-5" />, title: 'AI Matching', desc: 'Gợi ý freelancer theo kỹ năng và kinh nghiệm, hỗ trợ tiếng Việt.' },
-    { icon: <CheckCircle2 className="w-5 h-5" />, title: 'Chống trùng lặp', desc: 'AI so sánh tài sản mới với kho hiện có để phát hiện nội dung sao chép.' },
+    { icon: <CheckCircle2 className="w-5 h-5" />, title: 'Đối chiếu trùng lặp', desc: 'Chặn gói giống hệt một tài sản khác. Bản đã sửa chưa phát hiện được.' },
   ];
 
   const cards_EN = [
     { icon: <ShieldCheck className="w-5 h-5" />, title: 'Escrow until acceptance', desc: 'Funds are held and only released to the seller once you accept the delivery.' },
-    { icon: <Award className="w-5 h-5" />, title: 'Proof of ownership', desc: 'Asset hashes are recorded on Avalanche, so anyone can check where an asset came from.' },
+    { icon: <Award className="w-5 h-5" />, title: 'Ownership record', desc: 'The bundle hash is recorded on Avalanche Fuji for anyone to read. It does not prove who the author is.' },
     { icon: <Cpu className="w-5 h-5" />, title: 'AI Matching', desc: 'Suggests freelancers by skills and experience, Vietnamese supported.' },
-    { icon: <CheckCircle2 className="w-5 h-5" />, title: 'Duplicate detection', desc: 'AI compares a new asset with the existing catalogue to catch copied content.' },
+    { icon: <CheckCircle2 className="w-5 h-5" />, title: 'Duplicate comparison', desc: 'Blocks a bundle identical to another asset. Modified copies are not detected yet.' },
   ];
 
   const cards = lang === 'EN' ? cards_EN : cards_VN;
@@ -60,7 +60,7 @@ export default function TrustSection({ lang }: TrustSectionProps) {
             Enterprise Trust Stack
           </span>
           <h2 className="text-xl font-bold mt-3 text-white">
-            {lang === 'EN' ? 'Absolute Legal Sourcing Commitments' : 'Cam kết Tính chuẩn xác và An toàn pháp lý'}
+            {lang === 'EN' ? 'How Prova works' : 'Prova hoạt động thế nào'}
           </h2>
         </motion.div>
         

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/providers/core_providers.dart';
+import '../../core/config/app_prefs.dart';
 
 /// The only web pages the app opens (ADR-055): none of them leads to a
 /// purchase.
@@ -45,8 +46,13 @@ Future<void> openLegalPage(BuildContext context, LegalPage page) async {
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      const SnackBar(
-        content: Text('Không mở được trang. Hãy xem trên website Prova.'),
+      SnackBar(
+        content: Text(
+          tr(
+            'Không mở được trang. Hãy xem trên website Prova.',
+            'Could not open the page. Please view it on the Prova website.',
+          ),
+        ),
       ),
     );
 }

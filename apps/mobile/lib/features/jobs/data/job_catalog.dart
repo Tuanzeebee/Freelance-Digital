@@ -1,3 +1,4 @@
+// vi-only-file: deliverable suggestions are saved into the job as written.
 /// The post-job pickers' suggestions, the same lists as web
 /// `ClientPostJobView` (SKILL_CATALOG, DELIVERABLE_CATALOG). Anything else
 /// can still be typed in.

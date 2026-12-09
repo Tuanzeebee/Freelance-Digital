@@ -1,4 +1,5 @@
 import 'profile_models.dart';
+import '../../../core/config/app_prefs.dart';
 
 /// Profile levels, the same rules as web `lib/profileLevel.ts`: L2 needs a
 /// headline, a bio and one skill; L3 is an approved KYC and does not need L2.
@@ -8,7 +9,11 @@ enum ProfileSuggestion { avatar, portfolio, social }
 
 enum ApplyItem { headline, skills }
 
-const profileLevelNames = ['Cơ bản', 'Hoàn chỉnh', 'KYC Verified'];
+List<String> get profileLevelNames => [
+  tr('Cơ bản', 'Basic'),
+  tr('Hoàn chỉnh', 'Complete'),
+  'KYC Verified',
+];
 
 typedef ProfileLevel = ({
   int level,
