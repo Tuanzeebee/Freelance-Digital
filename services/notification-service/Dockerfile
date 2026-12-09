@@ -7,6 +7,7 @@ ENV GOTOOLCHAIN=local
 WORKDIR /src
 COPY packages/go-auth/ packages/go-auth/
 COPY packages/go-filescan/ packages/go-filescan/
+COPY packages/go-profanity/ packages/go-profanity/
 COPY services/notification-service/go.mod services/notification-service/go.sum services/notification-service/
 WORKDIR /src/services/notification-service
 RUN --mount=type=cache,target=/go/pkg/mod go mod download

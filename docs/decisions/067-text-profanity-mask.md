@@ -17,7 +17,7 @@ A text model (PhoBERT/ViSoBERT trained on ViHSD, toxic-bert for English) scores 
 | T2 | Lists `vi.txt` and `en.txt` are embedded. They are derived from blue-eyes-vn/vietnamese-offensive-words (MIT) and LDNOOBW (CC-BY-4.0), credited in `NOTICE`, and filtered by hand: an entry that also reads as an ordinary word is left out (unaccented Vietnamese such as `buoi`, `cac`, `deo`, `bo me`, `cao lon`; `dm` = direct message, `dml` = SQL, `del`, `ml`; `dell ...`; English `nude`, `panties`, `hardcore`, `xxx`, `cum`, `ass`, `dick`). |
 | T3 | Whole words and short phrases only, never substrings ("class", "assessment" stay). Lowercase, NFC (macOS sends Vietnamese decomposed). Each word is also tried with leet digits as letters (`sh1t`), with letters repeated three or more times shortened (`đmmmm`, `fuuuck`), and single letters split by `. - _ *` or one space are joined (`đ.m`, `v c l`). Tone marks are never removed before matching: without them `cặc` would equal `các`. |
 | T4 | Each service masks in its usecase before it saves, so the stored text is the masked text and every reader (web, mobile, MCP, admin) sees the same thing. No original is kept. No service calls another. |
-| T5 | Scope: job (title, description, summary, skills, deliverables, target audience), proposal cover letter, asset (title, description, tags), profile (headline, bio, skill proposals), chat message body. |
+| T5 | Scope and where it runs: job title, description, summary, skills, deliverables, target audience (`tidy`, so create, edit and MCP drafts); proposal cover letter (`ProposalUsecase.Submit`); asset title, description, tags (`checkTitle`, `checkDescription`, `normalizeTags`, shared by POST, PATCH, upload session and MCP drafts); profile display name, headline, bio (`validateProfileInput`); skill proposals (`ProposeSkill`: a name that is only an offensive word folds to an empty slug and is refused); chat message body (`ChatUsecase.Send`). Display name was added to the owner's list because it is shown like the headline. |
 | T6 | A word joins a list only with a test sentence that must stay unmasked (`TestMask_OrdinaryText_Unchanged`). |
 
 ## Consequences and limits
@@ -29,5 +29,5 @@ A text model (PhoBERT/ViSoBERT trained on ViHSD, toxic-bert for English) scores 
 ## Phases
 
 1. `packages/go-profanity` + lists + tests. Done 09/12, coverage 97.3%.
-2. Wire into job-service, asset-service, user-service and notification-service usecases, with tests per field; Dockerfiles copy the package.
+2. Wired into job-service, asset-service, user-service and notification-service, with tests per field; Dockerfiles copy the package; CI path filters and a `go-profanity` unit job. Done 09/12.
 3. Local stack check (post a job, an asset, a profile and a chat message with listed words), then staging.

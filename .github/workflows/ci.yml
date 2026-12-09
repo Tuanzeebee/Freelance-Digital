@@ -88,18 +88,19 @@ jobs:
         with:
           filters: |
             api-gateway: ['services/api-gateway/**', 'packages/go-auth/**', '.github/workflows/ci.yml']
-            user-service: ['services/user-service/**', 'packages/go-auth/**', '.github/workflows/ci.yml']
+            user-service: ['services/user-service/**', 'packages/go-auth/**', 'packages/go-profanity/**', '.github/workflows/ci.yml']
             asset-service: ['services/asset-service/**', 'packages/**', '.github/workflows/ci.yml']
             escrow-service: ['services/escrow-service/**', 'packages/go-auth/**', '.github/workflows/ci.yml']
             dispute-service: ['services/dispute-service/**', 'packages/go-auth/**', 'packages/go-filescan/**', '.github/workflows/ci.yml']
             job-service: ['services/job-service/**', 'packages/**', '.github/workflows/ci.yml']
             blockchain-service: ['services/blockchain-service/**', '.github/workflows/ci.yml']
-            notification-service: ['services/notification-service/**', 'packages/go-auth/**', 'packages/go-filescan/**', '.github/workflows/ci.yml']
+            notification-service: ['services/notification-service/**', 'packages/go-auth/**', 'packages/go-filescan/**', 'packages/go-profanity/**', '.github/workflows/ci.yml']
             billing-service: ['services/billing-service/**', 'packages/go-auth/**', '.github/workflows/ci.yml']
             mcp-server: ['services/mcp-server/**', 'packages/go-auth/**', '.github/workflows/ci.yml']
             go-filescan: ['packages/go-filescan/**', '.github/workflows/ci.yml']
             go-auth: ['packages/go-auth/**', '.github/workflows/ci.yml']
             go-imaging: ['packages/go-imaging/**', '.github/workflows/ci.yml']
+            go-profanity: ['packages/go-profanity/**', '.github/workflows/ci.yml']
       # Services with integration tests: one entry per changed service; a change
       # under packages/ (or to this file) runs them all.
       - uses: dorny/paths-filter@v3

@@ -53,6 +53,7 @@ require (
 require (
 	github.com/ProjectZKM/Ziren/crates/go-runtime/zkvm_runtime v0.0.0-20251001021608-1fe7b43fc4d6 // indirect
 	github.com/Tuanzeebee/Freelance-Digital/packages/go-auth v0.0.0-00010101000000-000000000000
+	github.com/Tuanzeebee/Freelance-Digital/packages/go-profanity v0.0.0-00010101000000-000000000000
 	github.com/andybalholm/brotli v1.2.7 // indirect
 	github.com/bits-and-blooms/bitset v1.20.0 // indirect
 	github.com/boombuler/barcode v1.0.1-0.20190219062509-6c824513bacc
@@ -88,3 +89,5 @@ require (
 )
 
 replace github.com/Tuanzeebee/Freelance-Digital/packages/go-auth => ../../packages/go-auth
+
+replace github.com/Tuanzeebee/Freelance-Digital/packages/go-profanity => ../../packages/go-profanity
