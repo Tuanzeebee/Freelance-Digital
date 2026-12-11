@@ -59,6 +59,39 @@ func TestMask_OrdinaryText_Unchanged(t *testing.T) {
 	}
 }
 
+// Listed words glued together with no space (a title of "cặccặccặc") are one long word:
+// it is masked when it splits entirely into listed words or phrases written without spaces.
+func TestMask_ListedWordsGlued_Masked(t *testing.T) {
+	cases := map[string]string{
+		"cặccặccặccặccặccặc":  "******************",
+		"CẶCCẶC thiết kế":     "****** thiết kế",
+		"địtđịt khách":        "****** khách",
+		"đmvcl":               "*****",
+		"fuckfuckfuck this":   "************ this",
+		"bullshitfuck":        "************",
+		"mẹchamày":            "********",
+		"cặc cặccặc, lồnlồn!": "*** ******, ******!",
+		"sh1tsh1t":            "********",
+	}
+	for in, want := range cases {
+		if got := Mask(in); got != want {
+			t.Errorf("Mask(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Glued text that is not made only of listed words stays: no substring matching.
+func TestMask_GluedWithOrdinaryParts_Unchanged(t *testing.T) {
+	for _, in := range []string{
+		"cặcxyz", "abccặc", "assassin", "classclass", "Scunthorpe", "cocktailcocktail",
+		"Dickens", "buổibuổi", "cáccác", "mẹmẹ", "hashtag #designthinking",
+	} {
+		if got := Mask(in); got != in {
+			t.Errorf("Mask(%q) = %q, want unchanged", in, got)
+		}
+	}
+}
+
 func TestMask_DecomposedInput_MaskedAsNFC(t *testing.T) {
 	in := norm.NFD.String("đéo được")
 	if in == "đéo được" {
