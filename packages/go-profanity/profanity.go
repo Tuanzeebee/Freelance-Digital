@@ -24,6 +24,22 @@ var files embed.FS
 // byFirst holds every phrase, keyed by its first word.
 var byFirst = load()
 
+// glued holds every phrase written without spaces ("mẹ cha mày" → "mẹchamày"), for words
+// that run several listed ones together ("cặccặccặc"); maxGlued is the longest, in runes.
+var glued, maxGlued = gluedUnits()
+
+func gluedUnits() (map[string]bool, int) {
+	out, longest := map[string]bool{}, 0
+	for _, phrases := range byFirst {
+		for _, p := range phrases {
+			u := strings.Join(p, "")
+			out[u] = true
+			longest = max(longest, utf8.RuneCountInString(u))
+		}
+	}
+	return out, longest
+}
+
 func load() map[string][][]string {
 	out := map[string][][]string{}
 	for _, name := range []string{"vi.txt", "en.txt"} {
@@ -67,8 +83,8 @@ func Mask(s string) string {
 			i += n - 1
 		}
 	}
-	for _, t := range joined {
-		if matchAt([]token{t}, 0) == 1 {
+	for _, t := range append(words, joined...) {
+		if matchAt([]token{t}, 0) == 1 || gluedForm(t) {
 			spans = append(spans, [2]int{t.start, t.end})
 		}
 	}
@@ -103,6 +119,38 @@ func matchAt(toks []token, i int) int {
 		}
 	}
 	return best
+}
+
+// gluedForm reports whether a form of the word splits entirely into listed words or phrases
+// written without spaces ("cặccặc", "mẹchamày"). Only whole splits count, so "classclass" or
+// "cặcxyz" stay as they are.
+func gluedForm(t token) bool {
+	for _, f := range t.forms {
+		if splits(f) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// splits returns the fewest listed units w is made of, or 0 when it cannot be split into them.
+func splits(w string) int {
+	rs := []rune(w)
+	n := len(rs)
+	if n < 2 || n > 400 { // ponytail: very long words are skipped, raise the cap if spam needs it
+		return 0
+	}
+	best := make([]int, n+1) // best[i]: fewest units covering rs[:i], 0 = not reachable
+	for i := 1; i <= n; i++ {
+		for l := 1; l <= min(i, maxGlued); l++ {
+			if (l == i || best[i-l] > 0) && glued[string(rs[i-l:i])] {
+				if c := best[i-l] + 1; best[i] == 0 || c < best[i] {
+					best[i] = c
+				}
+			}
+		}
+	}
+	return best[n]
 }
 
 func phraseAt(toks []token, p []string) bool {
