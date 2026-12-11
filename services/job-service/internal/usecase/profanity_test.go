@@ -27,3 +27,11 @@ func TestTidy_OrdinaryText_Unchanged(t *testing.T) {
 		t.Fatalf("tidy changed ordinary text: %+v", got)
 	}
 }
+
+// The title in the owner's report (11/12/2026): listed words run together with no space.
+func TestTidy_GluedOffensiveWords_Masked(t *testing.T) {
+	in := tidy(JobInput{Title: "cặccặccặccặccặccặc", Description: "cặccặccặc cặccặc"})
+	if in.Title != "******************" || in.Description != "********* ******" {
+		t.Fatalf("tidy = %q / %q", in.Title, in.Description)
+	}
+}
