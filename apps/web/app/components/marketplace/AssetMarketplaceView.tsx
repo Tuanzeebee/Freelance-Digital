@@ -3,11 +3,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, PackageSearch, PlusCircle, Search, LayoutGrid } from 'lucide-react';
 
-import { AssetType, BrowseFilters, MARKET_PAGE_SIZE, useBrowse, useCategories } from '@/lib/assets';
+import { AssetType, BrowseFilters, MARKET_PAGE_SIZE, useBrowse } from '@/lib/assets';
 import { Pager, usePager } from '../project-ui';
 
 import {
-  TypeIcon, Button, EmptyState, ErrorBox, GridSkeleton, Lang, Segmented, Stagger, assetTypeLabel, input, t, listingSteps,
+  TypeIcon, Button, EmptyState, ErrorBox, GridSkeleton, Lang, Segmented, Stagger, assetTypeLabel, t, listingSteps,
 } from './ui';
 import MarketplaceAssetCard from './MarketplaceAssetCard';
 import styles from './marketplace.module.css';
@@ -26,12 +26,11 @@ export default function AssetMarketplaceView({
   lang, onSelectAsset, onNavigateToSearch, onNavigateToUpload,
 }: AssetMarketplaceViewProps) {
   const [q, setQ] = useState('');
-  const [filters, setFilters] = useState<BrowseFilters>({ sort: 'newest', category: '', asset_type: '' });
-  const categories = useCategories();
+  const [filters, setFilters] = useState<BrowseFilters>({ sort: 'newest', asset_type: '' });
   const browse = useBrowse(filters);
   const items = browse.data?.pages.flatMap((p) => p.items) ?? [];
-  const filtered = !!(filters.asset_type || filters.category);
-  const filterKey = `${filters.asset_type}|${filters.category}|${filters.sort}`;
+  const filtered = !!filters.asset_type;
+  const filterKey = filters.asset_type ?? '';
   const pager = usePager(items, browse, filterKey, MARKET_PAGE_SIZE);
 
   // A new page starts at the top of the catalog, not at the pager the buyer just pressed.
@@ -126,30 +125,6 @@ export default function AssetMarketplaceView({
               options={[{ value: '' as AssetType | '', label: <><LayoutGrid aria-hidden="true" />{t(lang, 'Tất cả', 'All')}</> }, ...TYPES.map((ty) => ({ value: ty as AssetType | '', label: <><TypeIcon type={ty} />{assetTypeLabel(lang, ty)}</> }))]}
             />
           </div>
-          <div className={styles.selects}>
-            <select
-              className={`${input} sm:w-48`}
-              value={filters.category}
-              onChange={(e) => setFilters({ ...filters, category: e.target.value })}
-              aria-label={t(lang, 'Danh mục', 'Category')}
-            >
-              <option value="">{t(lang, 'Mọi danh mục', 'All categories')}</option>
-              {categories.data?.map((c) => (
-                <option key={c.slug} value={c.slug}>{lang === 'VN' ? c.name_vi : c.name_en}</option>
-              ))}
-            </select>
-            <select
-              className={`${input} sm:w-44`}
-              value={filters.sort}
-              onChange={(e) => setFilters({ ...filters, sort: e.target.value as BrowseFilters['sort'] })}
-              aria-label={t(lang, 'Sắp xếp', 'Sort')}
-            >
-              <option value="newest">{t(lang, 'Mới nhất', 'Newest')}</option>
-              <option value="popular">{t(lang, 'Phổ biến', 'Popular')}</option>
-              <option value="price_asc">{t(lang, 'Giá tăng dần', 'Price: low → high')}</option>
-              <option value="price_desc">{t(lang, 'Giá giảm dần', 'Price: high → low')}</option>
-            </select>
-          </div>
         </div>
 
         {browse.isLoading ? (
@@ -161,10 +136,10 @@ export default function AssetMarketplaceView({
             icon={PackageSearch}
             title={filtered ? t(lang, 'Không có tài sản khớp bộ lọc', 'Nothing matches these filters') : t(lang, 'Chưa có tài sản nào được niêm yết', 'No assets listed yet')}
             body={filtered
-              ? t(lang, 'Thử bỏ bớt bộ lọc hoặc chọn danh mục khác.', 'Try removing a filter or choosing another category.')
+              ? t(lang, 'Thử chọn loại tài sản khác hoặc xoá bộ lọc.', 'Try another asset type or clear the filter.')
               : t(lang, 'Tài sản xuất hiện ở đây sau khi xử lý xong và đăng ký on-chain.', 'Assets appear here once processed and registered on-chain.')}
             action={filtered
-              ? <Button variant="secondary" onClick={() => setFilters({ ...filters, asset_type: '', category: '' })}>{t(lang, 'Xoá bộ lọc', 'Clear filters')}</Button>
+              ? <Button variant="secondary" onClick={() => setFilters({ ...filters, asset_type: '' })}>{t(lang, 'Xoá bộ lọc', 'Clear filters')}</Button>
               : <Button onClick={onNavigateToUpload}><PlusCircle className="w-4 h-4" /> {t(lang, 'Đăng tài sản đầu tiên', 'List the first asset')}</Button>}
           />
         ) : (
