@@ -55,7 +55,18 @@ describe('EntityListView', () => {
     await waitFor(() => expect(lastSpecs().at(-1)?.filters).toEqual([
       { column: 'owner_id', op: 'eq', values: [OWNER] },
       { column: 'sale_status', op: 'eq', values: ['LISTED'] },
+      { column: 'deleted_at', op: 'is_null' },
     ]));
+  });
+
+  // A soft-deleted row keeps its status ("open", "LISTED"), so it must not sit among the live ones.
+  it('TestEntityList_DeletedRows_OnlyUnderTheDeletedChip', async () => {
+    serve();
+    renderList();
+    await screen.findByText('Chủ An');
+    expect(lastSpecs()[0].filters).toEqual([{ column: 'deleted_at', op: 'is_null' }]);
+    fireEvent.click(screen.getByRole('tab', { name: 'Đã xoá' }));
+    await waitFor(() => expect(lastSpecs().at(-1)?.filters).toEqual([{ column: 'deleted_at', op: 'not_null' }]));
   });
 
   it('TestEntityList_NextPage_Offset50', async () => {

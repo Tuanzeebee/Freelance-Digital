@@ -20,6 +20,7 @@ const columns: ResultColumn[] = [
   { key: 'status', column: 'status', type: 'text' },
   { key: 'budget_min_vnd', column: 'budget_min_vnd', type: 'number' },
   { key: 'id', column: 'id', type: 'id' },
+  { key: 'deleted_at', column: 'deleted_at', type: 'time' },
 ];
 const spec = { dataset: 'jobs', columns: columns.map((c) => c.key) };
 
@@ -57,6 +58,11 @@ describe('RowDrawer', () => {
 
   it('TestRowDrawer_ClosedJob_HasNoCloseButton', () => {
     renderDrawer(['Logo', 'closed', null, JOB]);
+    expect(screen.queryByRole('button', { name: 'Đóng job' })).toBeNull();
+  });
+
+  it('TestRowDrawer_DeletedOpenJob_HasNoCloseButton', () => {
+    renderDrawer(['Logo', 'open', null, JOB, '2026-12-11T15:00:00Z']);
     expect(screen.queryByRole('button', { name: 'Đóng job' })).toBeNull();
   });
 });

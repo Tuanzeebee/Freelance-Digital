@@ -27,7 +27,7 @@ export default function RowDrawer({ dataset, row, columns, spec, lang, onClose, 
   const titleId = useId();
   useDialogFocus(ref, onClose);
   const v = (key: string) => row[columns.findIndex((c) => c.key === key)] ?? null;
-  const jobId = dataset === 'jobs' && v('status') === 'open' ? v('id') : null;
+  const jobId = dataset === 'jobs' && v('status') === 'open' && !v('deleted_at') ? v('id') : null;
   const assetId = dataset === 'assets' ? v('id') : null;
 
   return (
