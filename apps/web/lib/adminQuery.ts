@@ -435,7 +435,14 @@ export interface ListPreset {
   /** Text column the search box matches with contains; no box without one. */
   search?: string;
   searchNote?: [string, string];
+  /** Deleting keeps the row's status ("open", "LISTED"): show such rows only under a chip on deleted_at. */
+  hideDeleted?: boolean;
   filters: ListChip[];
+}
+
+/** where, plus "not deleted" for a preset that hides deleted rows, unless where asks about deleted_at itself. */
+export function withoutDeleted(preset: ListPreset, where: Filter[]): Filter[] {
+  return preset.hideDeleted && !where.some((f) => f.column === 'deleted_at') ? [...where, { column: 'deleted_at', op: 'is_null' }] : where;
 }
 
 const eq = (column: string, value: string): Filter[] => [{ column, op: 'eq', values: [value] }];
@@ -453,24 +460,28 @@ export const ADMIN_LIST_PRESETS: Record<'users' | 'jobs' | 'assets' | 'orders' |
   },
   jobs: {
     dataset: 'jobs',
-    columns: ['title', 'client_id', 'status', 'visibility', 'category', 'budget_min_vnd', 'budget_max_vnd', 'flagged', 'created_at', 'id'],
+    columns: ['title', 'client_id', 'status', 'visibility', 'category', 'budget_min_vnd', 'budget_max_vnd', 'flagged', 'created_at', 'id', 'deleted_at'],
     search: 'title',
+    hideDeleted: true,
     searchNote: ['Tìm theo tiêu đề chỉ ra job công khai; job bảo mật không có tiêu đề.', 'Title search only finds public jobs; confidential jobs have no title.'],
     filters: [
       { label: ['Nháp', 'Draft'], where: eq('status', 'draft') },
       { label: ['Đang mở', 'Open'], where: eq('status', 'open') },
       { label: ['Đã đóng', 'Closed'], where: eq('status', 'closed') },
       { label: ['Bị gắn cờ', 'Flagged'], where: eq('flagged', 'true') },
+      { label: ['Đã xoá', 'Deleted'], where: [{ column: 'deleted_at', op: 'not_null' }] },
     ],
   },
   assets: {
     dataset: 'assets',
-    columns: ['title', 'owner_id', 'category', 'asset_type', 'status', 'sale_status', 'price_vnd', 'created_at', 'id'],
+    columns: ['title', 'owner_id', 'category', 'asset_type', 'status', 'sale_status', 'price_vnd', 'created_at', 'id', 'deleted_at'],
     search: 'title',
+    hideDeleted: true,
     filters: [
       { label: ['Nháp', 'Draft'], where: eq('sale_status', 'DRAFT') },
       { label: ['Đang bán', 'Listed'], where: eq('sale_status', 'LISTED') },
       { label: ['Tạm dừng', 'Paused'], where: eq('sale_status', 'PAUSED') },
+      { label: ['Đã xoá', 'Deleted'], where: [{ column: 'deleted_at', op: 'not_null' }] },
     ],
   },
   orders: {

@@ -4,7 +4,7 @@ import { Lock, LockOpen, UserCog } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import {
-  ADMIN_LIST_PRESETS, BANNABLE_ROLES, banUser, EDITABLE_ROLES, formatCell, parseArray, ROLE_LABEL, roleChanges, saveRoles, STAFF_ROLES, unbanUser, useAdminQueries,
+  ADMIN_LIST_PRESETS, BANNABLE_ROLES, banUser, EDITABLE_ROLES, formatCell, parseArray, ROLE_LABEL, roleChanges, saveRoles, STAFF_ROLES, unbanUser, useAdminQueries, withoutDeleted,
   type Filter, type ListPreset, type QuerySpec,
 } from '../../../lib/adminQuery';
 import { hasPermission, useSession } from '../../../lib/session';
@@ -76,7 +76,7 @@ export default function UserDetailView({ userId, lang, onOpenUser }: UserDetailV
   // Header and every tab count in one batch.
   const specs = useMemo<QuerySpec[]>(() => [
     { dataset: 'users', columns: HEADER, filters: own('id', userId), limit: 1 },
-    ...TABS.flatMap((tb) => tb.parts.map((pt) => ({ dataset: pt.preset.dataset, measures: [{ agg: 'count' as const }], filters: own(pt.column, userId) }))),
+    ...TABS.flatMap((tb) => tb.parts.map((pt) => ({ dataset: pt.preset.dataset, measures: [{ agg: 'count' as const }], filters: withoutDeleted(pt.preset, own(pt.column, userId)) }))),
   ], [userId]);
   const { items, isLoading, error, refetch } = useAdminQueries(specs);
 

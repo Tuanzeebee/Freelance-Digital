@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 
 import {
-  USER_ID_COLUMNS, useAdminQuery, useUserNames,
+  USER_ID_COLUMNS, useAdminQuery, useUserNames, withoutDeleted,
   type Filter, type ListPreset, type QuerySpec, type ResultColumn, type Row, type Sort,
 } from '../../../lib/adminQuery';
 import FilterTabs from '../project-ui/FilterTabs';
@@ -42,7 +42,7 @@ export default function EntityListView({ preset, lang, extraFilters, onOpenUser,
 
   const extraKey = JSON.stringify(extraFilters ?? []);
   const spec = useMemo<QuerySpec>(() => {
-    const filters: Filter[] = [...(extraFilters ?? []), ...(chip === 'all' ? [] : preset.filters[Number(chip)].where)];
+    const filters = withoutDeleted(preset, [...(extraFilters ?? []), ...(chip === 'all' ? [] : preset.filters[Number(chip)].where)]);
     if (search && preset.search) filters.push({ column: preset.search, op: 'contains', values: [search] });
     return { dataset: preset.dataset, columns: preset.columns, filters, sort: [sort], limit: PAGE, offset: page * PAGE };
     // eslint-disable-next-line react-hooks/exhaustive-deps
