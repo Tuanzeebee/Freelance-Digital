@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError } from './api';
 import {
   ADMIN_LIST_PRESETS,
+  withoutDeleted,
   DashboardConflictError,
   columnLabel,
   currencyOf,
@@ -104,6 +105,16 @@ describe('labels', () => {
     expect(datasetLabel('nope', 'VN')).toBe('nope');
     expect(columnLabel('users', 'created_at', 'EN')).toBe('Created');
     expect(columnLabel('users', 'mystery_col', 'VN')).toBe('mystery_col');
+  });
+
+  it('jobs and assets leave deleted rows out unless the chip asks for them', () => {
+    for (const p of [ADMIN_LIST_PRESETS.jobs, ADMIN_LIST_PRESETS.assets]) {
+      const open = p.filters[1].where;
+      expect(withoutDeleted(p, open)).toEqual([...open, { column: 'deleted_at', op: 'is_null' }]);
+      const deleted = p.filters.find((f) => f.label[1] === 'Deleted')!.where;
+      expect(withoutDeleted(p, deleted)).toEqual(deleted);
+    }
+    expect(withoutDeleted(ADMIN_LIST_PRESETS.orders, [])).toEqual([]); // that view has no deleted_at
   });
 
   it('every preset column has a label', () => {
