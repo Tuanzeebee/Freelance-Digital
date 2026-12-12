@@ -39,17 +39,16 @@ describe('AssetMarketplaceView', () => {
     expect(onUpload).toHaveBeenCalledTimes(1);
   });
 
-  it('sends type, category, sorting and pagination to the existing browse API', async () => {
+  it('sends type and pagination to the browse API, with no category or sort picker', async () => {
     const fetcher = vi.fn((url: string) => Promise.resolve(url.startsWith('/api/v1/categories')
-      ? ok([{ slug: 'web', name_vi: 'Web', name_en: 'Web' }])
+      ? ok([])
       : ok({ items: [{ ...asset, id: url.includes('cursor=next') ? 'a2' : 'a1' }], next_cursor: url.includes('cursor=next') ? undefined : 'next' })));
     vi.stubGlobal('fetch', fetcher);
     renderView();
     await screen.findByText(asset.title);
     fireEvent.click(screen.getByRole('tab', { name: 'Source code' }));
-    fireEvent.change(screen.getByLabelText('Danh mục'), { target: { value: 'web' } });
-    fireEvent.change(screen.getByLabelText('Sắp xếp'), { target: { value: 'price_asc' } });
-    await waitFor(() => expect(fetcher.mock.calls.some(([u]) => u.includes('asset_type=source_code') && u.includes('category=web') && u.includes('sort=price_asc'))).toBe(true));
+    expect(screen.queryByRole('combobox')).toBeNull();
+    await waitFor(() => expect(fetcher.mock.calls.some(([u]) => u.includes('asset_type=source_code') && u.includes('sort=newest'))).toBe(true));
     fireEvent.click(await screen.findByRole('button', { name: 'Trang sau' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([u]) => u.includes('cursor=next'))).toBe(true));
     expect(screen.queryByRole('img')).toBeNull();
