@@ -23,6 +23,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Tags,
+  Undo2,
   Users,
 } from 'lucide-react';
 
@@ -45,7 +46,9 @@ import AdminDashboardView from './AdminDashboardView';
 import BillingAdminOverview from './BillingAdminOverview';
 import MismatchQueueView from './MismatchQueueView';
 import PlanConfigView from './PlanConfigView';
+import RefundQueueView from './RefundQueueView';
 import { useMismatches } from '@/lib/billingAdmin';
+import { REFUND_LIMIT, useRefunds } from '@/lib/refunds';
 
 interface AdminWorkspaceViewProps {
   lang: 'VN' | 'EN';
@@ -65,6 +68,7 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
   const t = (vn: string, en: string) => (lang === 'VN' ? vn : en);
   const mismatches = useMismatches();
   const waiting = mismatches.data?.length ?? 0;
+  const refundsWaiting = useRefunds('REQUESTED').data?.length ?? 0;
 
   const groups: ShellNavGroup[] = [
     {
@@ -103,6 +107,7 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
       items: [
         { id: 'dispute-console', label: t('Xét xử tranh chấp', 'Dispute review'), icon: Gavel },
         { id: 'arbiter-wallets', label: t('Ví trọng tài', 'Arbiter wallets'), icon: KeyRound },
+        { id: 'admin-refunds', label: t('Hoàn tiền', 'Refunds'), icon: Undo2, ...(refundsWaiting > 0 ? { badge: refundsWaiting >= REFUND_LIMIT ? `${REFUND_LIMIT}+` : String(refundsWaiting) } : {}) },
         { id: 'provider-commands', label: t('Lệnh giải ngân', 'Payout commands'), icon: Waypoints },
       ],
     },
@@ -227,6 +232,7 @@ export default function AdminWorkspaceView({ lang, theme, initialTab }: AdminWor
             : visible === 'skill-proposals' ? <SkillProposalsView lang={lang} />
             : visible === 'dispute-console' ? <DisputeConsoleView lang={lang} onOpenWallets={() => setTab('arbiter-wallets')} />
             : visible === 'arbiter-wallets' ? <ArbiterWalletsView lang={lang} />
+            : visible === 'admin-refunds' ? <RefundQueueView lang={lang} onOpenUser={openUser} />
             : visible === 'provider-commands' ? <ProviderCommandsView lang={lang} />
             : visible === 'demo-controls' ? <DemoControlsView lang={lang} />
             : visible === 'demo-flows' ? <AdminDemoFlows lang={lang} theme={theme} />

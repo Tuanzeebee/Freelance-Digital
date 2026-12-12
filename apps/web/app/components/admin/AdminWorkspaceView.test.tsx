@@ -5,8 +5,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Session } from '../../../lib/session';
 import AdminWorkspaceView from './AdminWorkspaceView';
 
-const m = vi.hoisted(() => ({ session: null as Session | null, waiting: 0 }));
+const m = vi.hoisted(() => ({ session: null as Session | null, waiting: 0, refunds: 0 }));
 vi.mock('../../../lib/billingAdmin', () => ({ useMismatches: () => ({ data: Array.from({ length: m.waiting }, (_, i) => ({ id: i })) }) }));
+vi.mock('../../../lib/refunds', () => ({ REFUND_LIMIT: 200, useRefunds: () => ({ data: Array.from({ length: m.refunds }, (_, i) => ({ id: i })) }) }));
+vi.mock('./RefundQueueView', () => ({ default: () => <div data-testid="refund-queue" /> }));
 vi.mock('./BillingAdminOverview', () => ({ default: () => <div data-testid="billing-overview" /> }));
 vi.mock('./MismatchQueueView', () => ({ default: () => <div data-testid="mismatch-queue" /> }));
 vi.mock('./PlanConfigView', () => ({ default: () => <div data-testid="plan-config" /> }));
@@ -71,6 +73,15 @@ describe('AdminWorkspaceView (Prova Admin)', () => {
     cleanup();
     render(<AdminWorkspaceView lang="VN" theme="light" initialTab="admin-mismatches" />);
     expect(screen.getByTestId('mismatch-queue')).toBeTruthy();
+  });
+
+  it('TestAdminWorkspace_RefundTab_ShowsTheQueueAndItsCount', () => {
+    m.session = admin(['ADMIN_VIEW_ALL']);
+    m.refunds = 6;
+    render(<AdminWorkspaceView lang="VN" theme="light" initialTab="admin-refunds" />);
+    expect(screen.getByTestId('refund-queue')).toBeTruthy();
+    expect(screen.getByText('6')).toBeTruthy();
+    m.refunds = 0;
   });
 
   it('TestAdminWorkspace_Sidebar_ThreeGroupsAndDashboardByDefault', () => {

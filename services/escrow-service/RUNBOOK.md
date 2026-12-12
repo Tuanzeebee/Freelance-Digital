@@ -132,6 +132,7 @@ If the account SePay watches is used for anything besides marketplace orders, ev
 Set the new key in Vault (`blockchain-secrets.ANCHOR_PRIVATE_KEY`) and restart blockchain-service. Past proofs stay valid, but their `anchored_by` is the old address. Publish every anchor address with the date range it was used, so verifiers can pass the right `--anchor-address`.
 
 ### Payout / refund queue aging (manual money-out, ADR-004 P8)
+Refunds have a screen: Prova Admin → Hoàn tiền (`/?v=admin&role=admin&tab=admin-refunds`), which does steps 1, 2 and 4. Payouts still go through the API.
 1. `GET /admin/payouts?status=SCHEDULED` / `GET /admin/refunds?status=REQUESTED`. A payout with `account: null` waits for the seller to add a payout account (`409 PAYOUT_ACCOUNT_MISSING`).
 2. `GET /admin/{payouts,refunds}/:id/instructions` decrypts the destination. **Every read is logged** in `escrow.pii_access_log`.
 3. Transfer by bank (VND), or from the treasury wallet in MetaMask (AVAX).
